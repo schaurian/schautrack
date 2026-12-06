@@ -152,6 +152,12 @@ class AddFoodViewModelTest {
         assertTrue(f.foods.calls("estimate").isEmpty())
     }
 
+    @Test
+    fun `an account without a key (cap 0) gets no Photo method`() {
+        val vm = vm(FakeApis(), me(ai = AiUsage(usedToday = 0, dailyLimit = 0, remaining = 0)))
+        assertFalse(vm.aiAvailable)
+    }
+
     // ---- barcode ----
 
     /** Plan L2 test 3, through the ViewModel: A, B, B → one lookup, for B. */
