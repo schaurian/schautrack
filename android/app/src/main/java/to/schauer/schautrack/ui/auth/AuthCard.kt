@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.R
 import to.schauer.schautrack.ui.design.Logo
@@ -140,7 +139,6 @@ fun AuthLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, e
         Text(
             text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
             color = if (enabled) c.foreground else c.mutedFg,
-            textDecoration = if (enabled) TextDecoration.Underline else null,
         )
     }
 }
