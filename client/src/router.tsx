@@ -8,6 +8,7 @@ import Register from '@/pages/Register/Register';
 import ForgotPassword from '@/pages/ForgotPassword/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword/ResetPassword';
 import VerifyEmail from '@/pages/VerifyEmail/VerifyEmail';
+import NotFound from '@/pages/NotFound/NotFound';
 
 // The authenticated and legal pages are code-split into their own chunks so
 // the initial (unauthenticated) load no longer ships the entire app.
@@ -56,6 +57,7 @@ export default function AppRouter() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/imprint" element={<Imprint />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );

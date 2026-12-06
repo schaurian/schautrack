@@ -12,13 +12,11 @@ import { useDayRollover } from '@/hooks/useDayRollover';
 import { viewLabel } from './viewLabel';
 import { QueryError } from '@/components/legacy/QueryError';
 import { SectionLabel } from '@/components/legacy/SectionLabel';
-import { Sheet } from '@/components/legacy/Sheet';
 import { Fab } from '@/components/legacy/Fab';
 import TodayPanel from './TodayPanel';
 import GoalPromptCard from './GoalPromptCard';
 import { shouldShowGoalPrompt } from '@/lib/goalFeedback';
-import EntryForm from './EntryForm';
-import SavedFoodsRow from './SavedFoodsRow';
+import AddFoodDrawer from './AddFoodDrawer';
 import Timeline from './Timeline';
 import EntryList from './EntryList';
 import WeightRow from './WeightRow';
@@ -233,30 +231,23 @@ export default function Dashboard() {
       {canEdit && (
         <>
           <Fab aria-label={t('entries.addFood')} onClick={() => setAddOpen(true)} />
-          <Sheet open={addOpen} onClose={() => setAddOpen(false)} title={t('entries.addFood')}>
-            <SavedFoodsRow selectedDate={selectedDate} onTracked={() => setAddOpen(false)} />
-            <EntryForm
-              selectedDate={selectedDate}
-              caloriesEnabled={dashboard.caloriesEnabled}
-              autoCalcCalories={dashboard.autoCalcCalories}
-              enabledMacros={dashboard.enabledMacros}
-              hasAiEnabled={dashboard.hasAiEnabled}
-              aiUsage={dashboard.aiUsage}
-              aiProviderName={dashboard.aiProviderName}
-              barcodeEnabled={dashboard.barcodeEnabled}
-              onSubmit={() => {
-                setAddOpen(false);
-                // Refresh locally as well as via the entry-change SSE echo. The
-                // echo alone is not enough: it only reaches this tab if the write
-                // and the open stream were served by the same instance, so behind
-                // a load balancer the entry would often not appear until reload.
-                // TanStack dedupes the echo's invalidation into this refetch when
-                // both land together, so the cost is not a guaranteed double-fetch.
-                queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-                queryClient.invalidateQueries({ queryKey: ['day-entries'] });
-              }}
-            />
-          </Sheet>
+          <AddFoodDrawer
+            open={addOpen}
+            onOpenChange={setAddOpen}
+            selectedDate={selectedDate}
+            config={dashboard}
+            onTracked={() => {
+              setAddOpen(false);
+              // Refresh locally as well as via the entry-change SSE echo. The
+              // echo alone is not enough: it only reaches this tab if the write
+              // and the open stream were served by the same instance, so behind
+              // a load balancer the entry would often not appear until reload.
+              // TanStack dedupes the echo's invalidation into this refetch when
+              // both land together, so the cost is not a guaranteed double-fetch.
+              queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+              queryClient.invalidateQueries({ queryKey: ['day-entries'] });
+            }}
+          />
         </>
       )}
 

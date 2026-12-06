@@ -2,24 +2,24 @@
  * Illustrations for the welcome tour.
  *
  * Each scene is a miniature of the real interface it describes — the same day
- * dots, the same activity ring, the same macro colors — rather than a generic
- * icon. Someone who reads the tour should recognise the shapes when they land
+ * dots, the same activity ring — rather than a generic icon. Grayscale, like
+ * the app: foreground, chart grays and the muted fill, from the theme tokens. Someone who reads the tour should recognise the shapes when they land
  * on the dashboard.
  *
  * Deliberately text-free: art that carries no words never needs translating,
  * and never breaks when a locale's string is twice as long.
  */
 
-const KCAL = '#6d8cff';
-const PROTEIN = '#22d3ee';
-const CARBS = '#a78bfa';
-const FAT = '#fb923c';
-const FIBER = '#4ade80';
-const SUCCESS = '#16a34a';
-const WARNING = '#eab308';
+const KCAL = 'var(--foreground)';
+const PROTEIN = 'var(--chart-2)';
+const CARBS = 'var(--chart-2)';
+const FAT = 'var(--chart-3)';
+const FIBER = 'var(--foreground)';
+const SUCCESS = 'var(--foreground)';
+const WARNING = 'var(--chart-3)';
 
-const HAIRLINE = 'rgba(255,255,255,0.10)';
-const FILL_FAINT = 'rgba(255,255,255,0.05)';
+const HAIRLINE = 'var(--border)';
+const FILL_FAINT = 'var(--muted)';
 
 /** Shared frame: fixed aspect box so every step's art occupies identical space. */
 function Scene({ children }: { children: React.ReactNode }) {
@@ -77,7 +77,7 @@ export function LogArt({ withAi = true }: { withAi?: boolean }) {
       {/* The entry field. */}
       <rect x={13} y={14} width={294} height={36} rx={10} fill={FILL_FAINT} stroke={HAIRLINE} />
       <rect x={27} y={27} width={2} height={12} rx={1} fill={KCAL} />
-      <rect x={37} y={29} width={64} height={8} rx={4} fill="rgba(255,255,255,0.18)" />
+      <rect x={37} y={29} width={64} height={8} rx={4} fill="var(--chart-4)" />
 
       <g>
         <rect x={x(0)} y={66} width={chipW} height={48} rx={10} fill={FILL_FAINT} stroke={HAIRLINE} />
@@ -124,7 +124,7 @@ export function DayArt() {
   return (
     <Scene>
       <g transform="rotate(-90 72 66)">
-        <circle cx={72} cy={66} r={r} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth={7} />
+        <circle cx={72} cy={66} r={r} fill="none" stroke="var(--muted)" strokeWidth={7} />
         <circle
           cx={72}
           cy={66}
@@ -138,14 +138,14 @@ export function DayArt() {
           style={{ filter: `drop-shadow(0 0 5px ${KCAL})` }}
         />
       </g>
-      <rect x={57} y={61} width={30} height={9} rx={4.5} fill="rgba(255,255,255,0.35)" />
+      <rect x={57} y={61} width={30} height={9} rx={4.5} fill="var(--chart-3)" />
 
       {bars.map(([color, pct], i) => {
         const y = 25 + i * 24;
         return (
           <g key={color}>
             <circle cx={148} cy={y + 4} r={4} fill={color} />
-            <rect x={162} y={y} width={145} height={9} rx={4.5} fill="rgba(255,255,255,0.07)" />
+            <rect x={162} y={y} width={145} height={9} rx={4.5} fill="var(--muted)" />
             <rect x={162} y={y} width={145 * pct} height={9} rx={4.5} fill={color} />
           </g>
         );
@@ -173,7 +173,7 @@ export function PlanArt() {
       <polyline points={points} fill="none" stroke={FIBER} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
       {points.split(' ').map((p) => {
         const [x, y] = p.split(',');
-        return <circle key={p} cx={x} cy={y} r={3.5} fill="#0e142a" stroke={FIBER} strokeWidth={2} />;
+        return <circle key={p} cx={x} cy={y} r={3.5} fill="var(--card)" stroke={FIBER} strokeWidth={2} />;
       })}
 
       <line x1={20} y1={TARGET_Y} x2={278} y2={TARGET_Y} stroke={CARBS} strokeWidth={1.5} strokeDasharray="5 5" opacity={0.6} />

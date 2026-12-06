@@ -25,6 +25,10 @@ export interface ResponsiveDialogProps {
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
   className?: string;
   bodyProps?: React.HTMLAttributes<HTMLDivElement> & { 'data-modal-layer'?: string };
+  /** On the dialog element itself (e.g. 'welcome-tour'). */
+  'data-testid'?: string;
+  /** Overrides for the header close button (its own label or test id). */
+  closeButtonProps?: { 'aria-label'?: string; 'data-testid'?: string };
   children: React.ReactNode;
 }
 
@@ -68,6 +72,8 @@ export function ResponsiveDialog({
   onEscapeKeyDown,
   className,
   bodyProps,
+  'data-testid': testId,
+  closeButtonProps,
   children,
 }: ResponsiveDialogProps) {
   const { t } = useTranslation('common');
@@ -94,7 +100,7 @@ export function ResponsiveDialog({
   const header = (
     <div className="flex items-center gap-2 px-4 pt-2 pb-2 md:px-6 md:pt-6">
       {headerStart}
-      <Title data-sheet-title tabIndex={-1} className="min-w-0 flex-1 truncate text-base font-semibold outline-none">
+      <Title data-sheet-title tabIndex={-1} className="min-w-0 flex-1 text-base font-semibold leading-snug outline-none">
         {title}
       </Title>
       <Button
@@ -103,6 +109,7 @@ export function ResponsiveDialog({
         size="icon-sm"
         data-dialog-close=""
         aria-label={t('ui.close')}
+        {...closeButtonProps}
         onClick={() => onOpenChange(false)}
       >
         <XIcon />
@@ -125,6 +132,7 @@ export function ResponsiveDialog({
     </div>
   ) : null;
   const describedBy = description ? {} : { 'aria-describedby': undefined };
+  const contentProps = { 'data-testid': testId, ...describedBy };
 
   if (desktop) {
     return (
@@ -135,7 +143,7 @@ export function ResponsiveDialog({
           onCloseAutoFocus={restoreFocus}
           onEscapeKeyDown={onEscapeKeyDown}
           className={cn('flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-lg', className)}
-          {...describedBy}
+          {...contentProps}
         >
           {header}
           {desc}
@@ -153,7 +161,7 @@ export function ResponsiveDialog({
         onCloseAutoFocus={restoreFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn('max-h-[90dvh]', className)}
-        {...describedBy}
+        {...contentProps}
       >
         {header}
         {desc}
