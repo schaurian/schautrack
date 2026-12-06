@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.SharedFlow
@@ -209,6 +210,8 @@ fun PlanScreen(
     val clearFailedMsg = stringResource(R.string.dashboard__plan_metricsform_toastclearfailed)
     val failedMsg = stringResource(R.string.common__errors_failedtosave)
     LaunchedEffect(vm) { vm.meUpdates.collect { onMe(it) } }
+    // Back on the tab: refetch, as the web refetches on mount (a unit or goal changed in Settings meanwhile).
+    LaunchedEffect(vm) { vm.refreshIfLoaded() }
     LaunchedEffect(vm) {
         vm.notices.collect { n ->
             toasts.show(
@@ -365,7 +368,7 @@ private fun StatusCard(plan: Plan, onHistory: () -> Unit) {
                 }
                 progressPct(plan)?.let { pct ->
                     StProgress(pct / 100f)
-                    Text(stringResource(R.string.dashboard__plan_percenttogoal, "%.0f".format(pct)), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
+                    Text(stringResource(R.string.dashboard__plan_percenttogoal, pct.roundToInt().toString()), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
                 }
                 plan.trend?.projectedDate?.let {
                     Text(stringResource(R.string.dashboard__plan_progress_projectedlabel, fmtDay(it)), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)

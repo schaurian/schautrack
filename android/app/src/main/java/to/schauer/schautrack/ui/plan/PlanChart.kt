@@ -105,8 +105,8 @@ fun planChartData(plan: Plan, today: LocalDate, showBodyFat: Boolean = true): Pl
     )
 }
 
-/** One decimal at most, in the device locale (the web's formatDecimal). */
-fun fmtDecimal(v: Double): String = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; minimumFractionDigits = 0 }.format(v)
+/** Exactly one decimal, in the device locale (the web's formatDecimal: 81.0, 25.0). */
+fun fmtDecimal(v: Double): String = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }.format(v)
 
 /** A day as the web's formatDay prints it (medium date, device locale). */
 fun fmtDay(iso: String): String = runCatching {
@@ -154,7 +154,7 @@ fun PlanChartCard(plan: Plan, today: LocalDate, modifier: Modifier = Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LineChart(
                 series, Modifier.testTag("plan-chart-canvas"), height = 208.dp, xRange = data.xRange, yRange = data.yRange,
-                yLabel = { fmtDecimal(it.toDouble()) }, markers = listOfNotNull(data.today), legend = false, description = title,
+                yLabel = { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(it.toDouble()) }, markers = listOfNotNull(data.today), legend = false, description = title,
             )
             Row(Modifier.fillMaxWidth().padding(start = 36.dp)) {
                 val mid = (data.xRange.start + data.xRange.endInclusive) / 2
