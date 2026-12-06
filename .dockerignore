@@ -18,3 +18,5 @@ playwright-report
 e2e
 helm
 .github
+# The Android app is built by android-ci.yml, never into the container image.
+android

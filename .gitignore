@@ -31,3 +31,12 @@ coverage.txt
 # Schemathesis contract-test report
 contract-report.xml
 .schemathesis/
+
+# Android app (android/ is the Gradle root)
+android/.gradle
+android/.idea
+android/local.properties
+android/**/build
+android/**/.cxx
+android/captures
+dotfiles/
