@@ -62,13 +62,15 @@ fun ThemePref.isDark(): Boolean = when (this) {
  * walks the roles in a fixed order (primary, secondary, tertiary, background,
  * error, the containers, inverseSurface, surface, …) and must never resolve a
  * card, sheet or field to red or to secondary grey text: DarkThemeTest holds that.
+ * `secondaryContainer` is `muted` so a muted surface resolves to `foreground`
+ * before `surfaceVariant` (whose content colour is muted-foreground) is reached.
  */
 fun StColors.toColorScheme(): ColorScheme = if (isDark) {
     darkColorScheme(
         primary = primary, onPrimary = primaryFg,
         primaryContainer = accent, onPrimaryContainer = foreground, inversePrimary = background,
         secondary = primary, onSecondary = primaryFg,
-        secondaryContainer = accent, onSecondaryContainer = foreground,
+        secondaryContainer = muted, onSecondaryContainer = foreground,
         tertiary = primary, onTertiary = primaryFg,
         tertiaryContainer = accent, onTertiaryContainer = foreground,
         background = background, onBackground = foreground,
@@ -89,7 +91,7 @@ fun StColors.toColorScheme(): ColorScheme = if (isDark) {
         primary = primary, onPrimary = primaryFg,
         primaryContainer = accent, onPrimaryContainer = foreground, inversePrimary = background,
         secondary = primary, onSecondary = primaryFg,
-        secondaryContainer = accent, onSecondaryContainer = foreground,
+        secondaryContainer = muted, onSecondaryContainer = foreground,
         tertiary = primary, onTertiary = primaryFg,
         tertiaryContainer = accent, onTertiaryContainer = foreground,
         background = background, onBackground = foreground,

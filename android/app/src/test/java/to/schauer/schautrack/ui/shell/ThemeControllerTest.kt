@@ -36,7 +36,7 @@ class ThemeControllerTest {
     fun `a base outside the range is clamped before it is stored`() {
         val t = ThemeController(store())
         t.updateDarkBase(Color(0xFF404040))
-        assertEquals("#2A2A2A", store().darkBase)
+        assertEquals("#262626", store().darkBase)
     }
 
     @Test

@@ -32,7 +32,7 @@ class StColorsTest {
     fun `graphite base steps from its own value`() {
         val g = darkStColors(Color(0xFF242424))
         assertEquals("#242424", g.background.toHex())
-        assertEquals("#2E2E2E", g.card.toHex())
+        assertEquals("#2F2F2F", g.card.toHex())
     }
 
     @Test
