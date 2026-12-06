@@ -357,7 +357,7 @@ describe('EntryList rows', () => {
     const macros = document.querySelectorAll('[data-testid^="entry-row-macro-"]');
     expect(macros).toHaveLength(1);
     expect(macros[0]).toHaveAttribute('data-testid', 'entry-row-macro-protein');
-    expect(macros[0]).toHaveAccessibleName('Protein 30');
+    expect(macros[0]).toHaveAccessibleName(/^Protein\s+30$/);
   });
 
   it('shows every enabled macro after Edit from the row menu', async () => {

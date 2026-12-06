@@ -332,11 +332,12 @@ describe('EntryList inline edit', () => {
     await user.keyboard('300');
     // Leaving with Tab: focus goes where the user moved it, not back.
     await user.tab();
-    const protein = screen.getByRole('button', { name: /protein/i });
-    expect(protein).toHaveFocus();
+    // The next control after the calories value is the row's actions menu.
+    const next = screen.getByRole('button', { name: 'Entry actions' });
+    expect(next).toHaveFocus();
     await waitFor(() => expect(updateEntry).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
-    expect(protein).toHaveFocus();
+    expect(next).toHaveFocus();
   });
 
   it('does not loop save and reopen while Enter is held in an inline edit', async () => {

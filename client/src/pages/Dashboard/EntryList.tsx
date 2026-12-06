@@ -102,7 +102,9 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
   // have moved on.
   const handleDeleted = (row: HTMLElement) => {
     const active = document.activeElement;
-    if (active && active !== document.body && !row.contains(active)) return;
+    // Still in the row's own menu (it is closing) counts as on the row.
+    const inMenu = !!active?.closest('[data-slot="dropdown-menu-content"]');
+    if (active && active !== document.body && !row.contains(active) && !inMenu) return;
     const buttons = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-entry-actions]') ?? []);
     const i = buttons.findIndex((b) => row.contains(b));
     const target = buttons[i + 1] ?? buttons[i - 1] ?? (headingId ? document.getElementById(headingId) : null);
@@ -180,6 +182,9 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
   // value yet can be filled in. Collapses when focus leaves the row.
   const [expanded, setExpanded] = useState(false);
   const pendingEditFocus = useRef(false);
+  // Delete picked from the menu: the row handles focus itself (handleDeleted),
+  // so the menu must not hand it back to this row's trigger afterwards.
+  const pendingDeleteFocus = useRef(false);
   const addToast = useToastStore((s) => s.addToast);
   const rowRef = useRef<HTMLDivElement>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -434,6 +439,16 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             <DropdownMenuContent
               align="end"
               onCloseAutoFocus={(e) => {
+                if (pendingDeleteFocus.current) {
+                  pendingDeleteFocus.current = false;
+                  e.preventDefault();
+                  // Unless the delete already moved focus on, stay on this row's trigger.
+                  const active = document.activeElement;
+                  if (!active || active === document.body || active.closest('[data-slot="dropdown-menu-content"]')) {
+                    rowRef.current?.querySelector<HTMLElement>('[data-entry-actions]')?.focus();
+                  }
+                  return;
+                }
                 // "Edit": focus the name in the now expanded row instead of the trigger.
                 if (!pendingEditFocus.current) return;
                 pendingEditFocus.current = false;
@@ -462,7 +477,10 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 variant="destructive"
                 className="min-h-11 lg:min-h-8"
                 disabled={deleting}
-                onSelect={handleDelete}
+                onSelect={() => {
+                  pendingDeleteFocus.current = true;
+                  void handleDelete();
+                }}
                 data-entry-delete=""
               >
                 <Trash2 aria-hidden="true" />
