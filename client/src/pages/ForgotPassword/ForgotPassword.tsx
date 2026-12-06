@@ -63,7 +63,7 @@ export default function ForgotPassword() {
         <ErrorAlert
           message={t('forgotPassword.failedToLoadCaptcha')}
           action={
-            <Button type="button" variant="outline" size="sm" className="mt-1" onClick={loadCaptcha}>
+            <Button type="button" variant="outline" size="sm" className="mt-1 text-foreground" onClick={loadCaptcha}>
               <RotateCw aria-hidden="true" />
               {t('ui.errorState.retry', { ns: 'common' })}
             </Button>

@@ -3,7 +3,7 @@ import { LegalPage } from './LegalPage';
 
 // The server renders the address and email as light-grey text on a
 // transparent SVG; inverting it in light mode keeps it readable on white.
-const svgClass = 'max-w-full invert dark:invert-0';
+const svgClass = 'max-w-full self-start invert dark:invert-0';
 
 export default function Imprint() {
   const { t } = useTranslation('landing');
