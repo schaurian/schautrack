@@ -234,8 +234,25 @@ func (h *PasskeyHandler) RegisterFinish(w http.ResponseWriter, r *http.Request) 
 	OkJSON(w)
 }
 
+// passkeyLoginExpectKey holds, for a passkey login that must sign in one
+// particular account, that account's email (lower-cased).
+const passkeyLoginExpectKey = "webauthn_login_expect"
+
+// ErrPasskeyAccountMismatch is LoginFinish's answer when the passkey belongs
+// to another account than the one the login was started for.
+const ErrPasskeyAccountMismatch = "passkey_account_mismatch"
+
 // LoginBegin starts WebAuthn assertion for login (no user context needed).
+//
+// ?expect_email=<email> binds the login to one account: the native app's
+// re-auth signs in again as the account it already holds, and LoginFinish
+// refuses a passkey of any other account rather than switching accounts.
 func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
+	expect := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("expect_email")))
+	if len(expect) > 254 || (expect != "" && !strings.Contains(expect, "@")) {
+		ErrorJSON(w, http.StatusBadRequest, "Invalid expect_email.")
+		return
+	}
 	options, sessionData, err := h.WebAuthn.BeginDiscoverableLogin()
 	if err != nil {
 		slog.Error("WebAuthn BeginDiscoverableLogin failed", "error", err)
@@ -246,6 +263,11 @@ func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
 	sess := session.GetSession(r)
 	sessionBytes, _ := json.Marshal(sessionData)
 	sess.Set("webauthn_login", string(sessionBytes))
+	if expect != "" {
+		sess.Set(passkeyLoginExpectKey, expect)
+	} else {
+		sess.Delete(passkeyLoginExpectKey)
+	}
 
 	JSON(w, http.StatusOK, options)
 }
@@ -259,6 +281,8 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess.Delete("webauthn_login")
+	expect := sess.GetString(passkeyLoginExpectKey)
+	sess.Delete(passkeyLoginExpectKey)
 
 	var sessionData webauthn.SessionData
 	if err := json.Unmarshal([]byte(sessionStr), &sessionData); err != nil {
@@ -296,6 +320,16 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ErrorJSON(w, http.StatusUnauthorized, "Passkey not found.")
 		return
+	}
+
+	// A login bound to one account (re-auth) never signs in another.
+	if expect != "" {
+		var accountEmail string
+		if err := h.Pool.QueryRow(r.Context(), `SELECT LOWER(email) FROM users WHERE id = $1`, record.UserID).Scan(&accountEmail); err != nil || accountEmail != expect {
+			slog.Warn("passkey re-auth rejected: passkey belongs to another account", "user_id", record.UserID)
+			ErrorJSON(w, http.StatusForbidden, ErrPasskeyAccountMismatch)
+			return
+		}
 	}
 
 	// Update sign count, backup state, and last used. BackupState can flip over a
