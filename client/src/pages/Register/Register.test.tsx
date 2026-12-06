@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Register from './Register';
 
 vi.mock('@/api/auth', () => ({
@@ -55,6 +55,12 @@ describe('Register: single sign-on button', () => {
 });
 
 describe('Register: consent without legal pages', () => {
+  // Radix Checkbox measures itself; jsdom has no ResizeObserver.
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
   it('shows the consent wording as plain text, with no link to /terms or /privacy', async () => {
     vi.mocked(getAuthInfo).mockResolvedValue({} as AuthInfo);
     vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, legalEnabled: true });
