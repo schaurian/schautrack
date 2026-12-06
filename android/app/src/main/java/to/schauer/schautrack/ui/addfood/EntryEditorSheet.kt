@@ -50,9 +50,25 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import to.schauer.schautrack.data.Entry
+import to.schauer.schautrack.data.EntryForm
 import to.schauer.schautrack.data.MacroKind
 import to.schauer.schautrack.ui.common.ErrorText
 import java.io.File
+import java.util.UUID
+
+/** The entry editor's state (moved here with the sheet from the deleted DayViewModel; L2 owns both now). */
+data class EditorState(
+    val form: EntryForm = EntryForm(),
+    /** null when creating a new entry. */
+    val editing: Entry? = null,
+    /** One key per new entry, reused on retry so a timed-out POST cannot log the meal twice. */
+    val idempotencyKey: String = UUID.randomUUID().toString(),
+    val saving: Boolean = false,
+    val estimating: Boolean = false,
+    val confidence: String? = null,
+    val error: String? = null,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
