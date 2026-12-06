@@ -61,8 +61,9 @@ test.describe('Timeline', () => {
     await loginAndGo(page);
 
     await openRangePicker(page);
-    // Day dots have aria-label "YYYY-MM-DD: status"
-    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]');
+    // Day dots have aria-label "YYYY-MM-DD: status"; pick one that is not
+    // today (today is the default and carries no ?date).
+    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]:not([data-today])');
     await expect(dots.nth(1)).toBeVisible({ timeout: 10000 });
     const dotDate = (await dots.nth(0).getAttribute('aria-label'))!.split(':')[0].trim();
     await dots.nth(0).click();
@@ -101,8 +102,8 @@ test.describe('Timeline', () => {
     await preset(page, '30d').click();
     await expect(preset(page, '30d')).toHaveAttribute('aria-checked', 'true');
 
-    // Day dots use aria-label="YYYY-MM-DD: status"
-    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]');
+    // Day dots use aria-label="YYYY-MM-DD: status"; skip today, the default.
+    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]:not([data-today])');
     const count = await dots.count();
 
     if (count < 2) {

@@ -127,7 +127,7 @@ test.describe.serial('Todos', () => {
     // Open the manager and click Edit on the specific todo
     await page.getByRole('button', { name: 'Manage todos' }).click();
 
-    const todoManagerRow = page.locator('li').filter({ hasText: 'Todo To Edit' });
+    const todoManagerRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Todo To Edit' });
     await expect(todoManagerRow).toBeVisible({ timeout: 5000 });
     await todoManagerRow.getByRole('button', { name: 'Edit' }).click();
 
@@ -153,7 +153,7 @@ test.describe.serial('Todos', () => {
 
     // Clean up: delete the renamed todo
     await page.getByRole('button', { name: 'Manage todos' }).click();
-    const renamedRow = page.locator('li').filter({ hasText: 'Renamed Todo' });
+    const renamedRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Renamed Todo' });
     await renamedRow.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
@@ -201,7 +201,7 @@ test.describe.serial('Todos', () => {
 
     // Open manager again to verify schedule text
     await page.getByRole('button', { name: 'Manage todos' }).click();
-    const weekdayRow = page.locator('li').filter({ hasText: 'Weekday Todo' });
+    const weekdayRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Weekday Todo' });
     await expect(weekdayRow).toBeVisible({ timeout: 5000 });
     // The schedule text shows "Mon, Wed" in the sub-label
     await expect(weekdayRow.getByText(/Mon.*Wed/)).toBeVisible({ timeout: 3000 });
@@ -327,7 +327,7 @@ test.describe.serial('Todos', () => {
 
     // Clean up
     await page.getByRole('button', { name: 'Manage todos' }).click();
-    const timedRow = page.locator('li').filter({ hasText: 'Timed Todo' });
+    const timedRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Timed Todo' });
     await timedRow.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
@@ -354,7 +354,7 @@ test.describe.serial('Todos', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     // Reopen it for editing — the saved time should be loaded into the picker
-    const managerRow = page.locator('li').filter({ hasText: 'Clearable Todo' });
+    const managerRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Clearable Todo' });
     await expect(managerRow).toBeVisible({ timeout: 5000 });
     await managerRow.getByRole('button', { name: 'Edit' }).click();
     const timeInput = page.getByTestId('time-picker-trigger');
@@ -411,7 +411,7 @@ test.describe.serial('Todos', () => {
 
     // Clean up
     await page.getByRole('button', { name: 'Manage todos' }).click();
-    await page.locator('li').filter({ hasText: 'Clearable Todo' }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Clearable Todo' }).getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
     await ctx.close();
@@ -490,7 +490,7 @@ test.describe('Todo time picker on a phone', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).tap();
 
     // Wait for the write to land before reading it back from the database
-    const createdRow = page.locator('li').filter({ hasText: 'Tap Only Todo' });
+    const createdRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Tap Only Todo' });
     await expect(createdRow).toBeVisible({ timeout: 5000 });
     expect(
       psql(`SELECT time_of_day FROM todos WHERE user_id = :id AND name = 'Tap Only Todo'`, { id: mobileUser.id })

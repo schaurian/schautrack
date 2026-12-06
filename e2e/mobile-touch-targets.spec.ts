@@ -30,6 +30,7 @@ async function openDashboard(browser: import('@playwright/test').Browser, width:
   await expect(page.getByRole('checkbox', { name: /^Check / }).first()).toBeVisible({ timeout: 15000 });
   // Below lg the history strip starts collapsed; open it to measure the dots.
   const show = page.getByRole('button', { name: 'Show history' });
+  await expect(show.or(page.getByRole('button', { name: 'Hide history' }))).toBeVisible();
   if (await show.isVisible()) await show.click();
   await expect(page.getByTestId('share-card').first()).toBeVisible();
   return { page, close: () => context.close() };
@@ -91,9 +92,11 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       // "8px dead zone between them" check has nothing left to measure; the
       // menu items themselves are 44px tall below lg.
       await page.getByRole('button', { name: 'Entry actions' }).first().click();
+      // Measured once the menu's zoom-in has finished (it opens at 95% scale).
       for (const name of ['Save as quick-add', 'Delete entry']) {
-        const item = await box(page.getByRole('menuitem', { name }));
-        expect(item.height, `${name} menu item height`).toBeGreaterThanOrEqual(MIN_TARGET);
+        const item = page.getByRole('menuitem', { name });
+        await expect.poll(async () => (await item.boundingBox())?.height ?? 0, { message: `${name} menu item height` })
+          .toBeGreaterThanOrEqual(MIN_TARGET);
       }
       await page.keyboard.press('Escape');
 
