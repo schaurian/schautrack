@@ -1,10 +1,18 @@
 name: Build and Push
 
+# Single trunk (2026-12-06): `main` is the only integration branch.
+#   - push to main   -> image sha-<8> + `main`, chart 0.0.<run>; staging.schautrack.com
+#                       follows that chart range by itself (ArgoCD registry poll).
+#   - Run workflow (workflow_dispatch) on main -> the RELEASE: next version from
+#                       scripts/next-version.sh, multi-arch image + `latest`, chart
+#                       <version>, git tag and GitHub release. Never automatic.
+#   - push of a v* tag -> rebuilds that version's image and chart (no new tag).
+# Production is pinned in the k8s repo, so neither path deploys it.
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-      - staging
     paths:
       - 'Dockerfile'
       - 'go.mod'
@@ -34,7 +42,6 @@ on:
   pull_request:
     branches:
       - main
-      - staging
     paths:
       - 'Dockerfile'
       - 'go.mod'
@@ -556,15 +563,22 @@ jobs:
             exit 0
           fi
 
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            # A release is ALWAYS a deliberate "Run workflow" on main, never a
+            # side effect of a merge.
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Releases are cut from main only (got $GITHUB_REF)."
+              exit 1
+            fi
             # Shared with create-tag, which re-runs it under the tag lock to
             # verify nothing moved in between (#402).
             NEW_VERSION=$(sh scripts/next-version.sh)
             echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=true" >> "$GITHUB_OUTPUT"
 
-          elif [[ "$GITHUB_REF" == "refs/heads/staging" ]]; then
-            VERSION="staging-${{ github.run_number }}"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            # Every merge to main: a staging build, never a release.
+            VERSION="sha-${GITHUB_SHA::8}"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=false" >> "$GITHUB_OUTPUT"
 
@@ -573,6 +587,8 @@ jobs:
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=false" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          EVENT: ${{ github.event_name }}
 
       - name: Determine build platforms
         id: platforms
@@ -597,13 +613,16 @@ jobs:
           # for this image — the Go binary is CGO_ENABLED=0 static and the client
           # build is arch-agnostic — but it is not empty. A native npm addon, or
           # a base image without an arm64 tag, would be caught one merge later
-          # than before. If that ever bites, build both on staging too rather
+          # than before. If that ever bites, build both on main pushes too rather
           # than reverting to both on every PR.
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          # Releases only: a dispatched release run, or a v* tag rebuild.
+          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
             echo 'platforms=["linux/amd64","linux/arm64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'platforms=["linux/amd64"]' >> "$GITHUB_OUTPUT"
           fi
+        env:
+          EVENT: ${{ github.event_name }}
 
   create-tag:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
@@ -726,7 +745,7 @@ jobs:
             BUILD_VERSION=${{ needs.compute-version.outputs.version }}
           # Build on every event (validates the image compiles, incl. client tsc),
           # but only push to the registry for push events — never from PR context.
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # Disable SLSA provenance / SBOM attestations. They are pushed as
@@ -736,7 +755,7 @@ jobs:
           sbom: false
 
       - name: Export digest
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p /tmp/digests
           touch "/tmp/digests/${DIGEST#sha256:}"
@@ -744,7 +763,7 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
 
       - name: Upload digest
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ strategy.job-index }}
@@ -755,11 +774,11 @@ jobs:
   create-manifest:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, build-and-push]
-    # Only assemble/push the multi-arch manifest for push events — PR builds
-    # do not push images, so there are no digests to reference.
-    if: github.event_name == 'push'
-    # Deliberately not serialised: on staging the tag it writes is unique per run
-    # (staging-<run_number>), and the digests it consumes are this run's own
+    # Only assemble/push the multi-arch manifest for push / release runs — PR
+    # builds do not push images, so there are no digests to reference.
+    if: github.event_name != 'pull_request'
+    # Deliberately not serialised: on main the tag it writes is unique per commit
+    # (sha-<8>; the moving `main` tag is last-writer-wins and only informational), and the digests it consumes are this run's own
     # upload-artifact output, so concurrent runs have nothing to contend over.
     permissions:
       contents: read
@@ -794,9 +813,12 @@ jobs:
           TAGS=()
           TAGS+=("${REGISTRY}/${IMAGE_NAME}:${VERSION}")
 
-          # Add 'latest' tag only for main branch non-staging releases
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]] && [[ ! "$VERSION" =~ ^staging- ]]; then
+          # 'latest' only for a release (dispatched release run or v* tag);
+          # 'main' for every main build, which is what staging runs.
+          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
             TAGS+=("${REGISTRY}/${IMAGE_NAME}:latest")
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            TAGS+=("${REGISTRY}/${IMAGE_NAME}:main")
           fi
 
           # Build list of image references from digests
@@ -816,6 +838,7 @@ jobs:
           done
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
+          EVENT: ${{ github.event_name }}
 
       - name: Inspect image
         run: |
@@ -920,7 +943,7 @@ jobs:
     needs: [compute-version, create-manifest]
     # Never package/publish the chart from PR context: for PRs compute-version
     # emits an 8-char SHA that is not valid semver (helm package would reject it).
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     # The chart is published as an OCI artifact to oci://ghcr.io/schaurian/charts
     # (package `charts/schautrack`), next to the image. It used to be a classic
     # Helm repo on the gh-pages branch behind helm.schautrack.com; that host is
@@ -928,10 +951,13 @@ jobs:
     # write chart files into it any more.
     #
     # Both channels share one OCI repository and are told apart by version:
-    # main publishes the release version (e.g. 2.9.2), staging publishes 0.0.N.
-    # The hosted ArgoCD apps (staging.schautrack.com, production.schautrack.com)
-    # select them by semver range (">=0.0.1 <1.0.0" and ">=2.0.0 <100.0.0") and
-    # poll the registry (~3 min), so there is no deploy nudge job.
+    # every push to main publishes 0.0.<run_number> (appVersion sha-<8>), a
+    # release run publishes the release version (e.g. 2.9.2). staging.schautrack.com
+    # selects ">=0.0.1 <1.0.0" and polls the registry (~3 min), so a merge to
+    # main deploys to staging with no nudge job. 0.0.N is deliberately NOT a
+    # prerelease: a plain range then matches it and can never reach a 2.x
+    # release. production.schautrack.com is pinned in the k8s repo and is
+    # bumped by hand.
     # OCI pushes are per version, so concurrent publishes cannot clobber each
     # other the way gh-pages index rewrites could.
     permissions:
@@ -950,7 +976,7 @@ jobs:
         run: |
           # The image tag the chart deploys by default.
           sed -i "s/^appVersion: .*/appVersion: \"${APP_VERSION}\"/" helm/schautrack/Chart.yaml
-          if [[ "$GITHUB_REF" == "refs/heads/staging" ]]; then
+          if [[ "$EVENT" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
             # 0.0.N, not a prerelease: a plain range then matches it.
             sed -i "s/^version: .*/version: 0.0.${RUN_NUMBER}/" helm/schautrack/Chart.yaml
           else
@@ -960,6 +986,7 @@ jobs:
         env:
           APP_VERSION: ${{ needs.compute-version.outputs.version }}
           RUN_NUMBER: ${{ github.run_number }}
+          EVENT: ${{ github.event_name }}
 
       - name: Package and push the chart to GHCR
         run: |

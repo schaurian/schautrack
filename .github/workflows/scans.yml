@@ -15,7 +15,7 @@ name: Security Scans
 # finish in seconds — this repo is public, so GitHub-hosted minutes are free.
 #
 # The `schedule` trigger only fires from the DEFAULT branch, so the weekly
-# runs start once this file has been promoted staging -> main; until then only
+# runs start once this file is on main; until then only
 # the pull_request/push/dispatch triggers are live.
 
 on:
@@ -29,7 +29,6 @@ on:
   pull_request:
     branches:
       - main
-      - staging
     paths:
       - 'Dockerfile'
       - 'go.mod'
@@ -42,7 +41,6 @@ on:
   push:
     branches:
       - main
-      - staging
     paths:
       - 'Dockerfile'
       - 'go.mod'

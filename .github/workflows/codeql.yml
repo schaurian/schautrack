@@ -23,11 +23,9 @@ on:
   push:
     branches:
       - main
-      - staging
   pull_request:
     branches:
       - main
-      - staging
   # Re-scan the unchanged tree weekly: the query packs improve continuously,
   # so last month's clean scan says nothing about what this month's queries
   # would find in the same code. (This is also exactly why the workflow is not

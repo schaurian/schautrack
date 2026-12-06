@@ -1,12 +1,5 @@
 # Schautrack
 
-> [!WARNING]
-> **This project is archived and no longer maintained.** The hosted instance at
-> schautrack.com was shut down on 2026-11-22. The code, the container images on
-> ghcr.io and the Helm chart at helm.schautrack.com stay available for
-> self-hosting, at your own risk: there will be no further releases, fixes or
-> security updates.
-
 [![Build Status](https://github.com/schaurian/schautrack/actions/workflows/build.yml/badge.svg)](https://github.com/schaurian/schautrack/actions)
 [![GitHub Release](https://img.shields.io/github/v/release/schaurian/schautrack)](https://github.com/schaurian/schautrack/releases)
 [![License](https://img.shields.io/github/license/schaurian/schautrack)](LICENSE)

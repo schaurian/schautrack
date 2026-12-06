@@ -1,24 +1,22 @@
 # Contributing to Schautrack
 
-> **This repository is archived and no longer accepts contributions.** The
-> workflow below is kept for reference only.
-
 Thanks for your interest in contributing!
 
 ## Branch Workflow
 
-This project integrates through `staging`, not `main`:
+`main` is the only integration branch:
 
 1. Fork the repository (or, if you have push access, create a topic branch).
-2. Create a feature branch from `staging` (e.g. `fix-entry-validation`).
+2. Create a feature branch from `main` (e.g. `fix-entry-validation`).
 3. Make your changes and commit them.
-4. Open a **pull request against `staging`**.
+4. Open a **pull request against `main`**.
 
-`staging` is the integration branch: it builds a `staging-*` container image and
-publishes the Helm chart to the staging channel. Releases flow from `staging` to
-`main` — merging to `main` auto-computes a semver tag, publishes the stable Helm
-chart, and creates a GitHub Release. Do **not** target `main` directly with
-feature PRs.
+Every merge to `main` builds a `sha-<commit>` container image and publishes the
+Helm chart as `0.0.<run>`, which staging (https://staging.schautrack.com) picks
+up on its own within minutes. Merging never cuts a release: a release is a
+deliberate **Run workflow** of *Build and Push* on `main`, which computes the
+next semver tag from the commit messages, publishes the multi-arch image and the
+release chart, and creates the GitHub Release. Production is bumped by hand.
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) prefixes
 (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, …) — CI derives the release
