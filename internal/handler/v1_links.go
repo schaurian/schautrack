@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -39,7 +40,23 @@ type v1Link struct {
 func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 	user := v1User(r)
 
-	rows, err := h.Pool.Query(r.Context(), `
+	out, err := h.linksV1(r.Context(), user.ID, 0)
+	if err != nil {
+		apierr.Write(w, r, dbFail("list links", err))
+		return
+	}
+	resp, err := h.linkListV1(r, user.ID, out)
+	if err != nil {
+		apierr.Write(w, r, dbFail("list link requests", err))
+		return
+	}
+	writeV1(w, http.StatusOK, resp)
+}
+
+// linksV1 reads the caller's accepted links, or only the one with otherID
+// when it is not 0.
+func (h *V1Handler) linksV1(ctx context.Context, userID, otherID int) ([]v1Link, error) {
+	rows, err := h.Pool.Query(ctx, `
 		SELECT
 			CASE WHEN l.requester_id = $1 THEN l.target_id ELSE l.requester_id END AS other_id,
 			u.email,
@@ -51,10 +68,10 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 		FROM account_links l
 		JOIN users u ON u.id = CASE WHEN l.requester_id = $1 THEN l.target_id ELSE l.requester_id END
 		WHERE l.status = 'accepted' AND (l.requester_id = $1 OR l.target_id = $1)
-		ORDER BY other_id`, user.ID)
+			AND ($2::int = 0 OR u.id = $2::int)
+		ORDER BY other_id`, userID, otherID)
 	if err != nil {
-		apierr.Write(w, r, dbFail("list links", err))
-		return
+		return nil, err
 	}
 	defer rows.Close()
 
@@ -63,8 +80,7 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 		var l v1Link
 		var withMe, toThem []byte
 		if err := rows.Scan(&l.UserID, &l.Email, &l.Label, &withMe, &toThem, &l.Timezone); err != nil {
-			apierr.Write(w, r, dbFail("scan link", err))
-			return
+			return nil, err
 		}
 		// The column can hold a name the server cannot load (written before
 		// validation existed); report the UTC that is actually in force, the
@@ -76,16 +92,7 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 		l.SharesToThem = decodeShareFlags(toThem)
 		out = append(out, l)
 	}
-	if err := rows.Err(); err != nil {
-		apierr.Write(w, r, dbFail("iterate links", err))
-		return
-	}
-	resp, err := h.linkListV1(r, user.ID, out)
-	if err != nil {
-		apierr.Write(w, r, dbFail("list link requests", err))
-		return
-	}
-	writeV1(w, http.StatusOK, resp)
+	return out, rows.Err()
 }
 
 // linkListV1 adds the pending requests and the slot count (parity contract,

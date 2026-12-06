@@ -26,16 +26,6 @@ var parityRoutes = []struct{ method, path string }{
 	{http.MethodGet, "/days?from=2026-11-01&to=2026-11-03"},
 	{http.MethodPost, "/entries/1/save-as-food"},
 	{http.MethodGet, "/events"},
-	{http.MethodPost, "/link-requests"},
-	{http.MethodPost, "/link-requests/1/accept"},
-	{http.MethodDelete, "/link-requests/1"},
-	{http.MethodPatch, "/links/2"},
-	{http.MethodDelete, "/links/2"},
-	{http.MethodPut, "/plan/metrics"},
-	{http.MethodDelete, "/plan/metrics"},
-	{http.MethodPut, "/plan/goal"},
-	{http.MethodDelete, "/plan/goal"},
-	{http.MethodPost, "/plan/goal/apply-budget"},
 }
 
 func serveParity(t *testing.T, method, path, body string, scopes ...string) *httptest.ResponseRecorder {
@@ -81,6 +71,15 @@ func requireNotImplemented(t *testing.T, rec *httptest.ResponseRecorder, what st
 	}
 }
 
+// requireReachesHandler asserts the scope middleware let the request through:
+// the handler's own 400 for an empty body, not a 403 (or a 501 stub).
+func requireReachesHandler(t *testing.T, rec *httptest.ResponseRecorder, what string) {
+	t.Helper()
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("%s: status = %d, want the handler's 400 for an empty body (%s)", what, rec.Code, rec.Body.String())
+	}
+}
+
 func requireForbidden(t *testing.T, rec *httptest.ResponseRecorder, what, scope string) {
 	t.Helper()
 	if rec.Code != http.StatusForbidden {
@@ -122,12 +121,15 @@ func TestPatchMeParityFieldsAnswerNotImplemented(t *testing.T) {
 func TestParityWriteScopes(t *testing.T) {
 	requireForbidden(t, serveParity(t, http.MethodPost, "/link-requests", "", service.ScopeLinksRead),
 		"POST /link-requests with links:read", service.ScopeLinksWrite)
-	requireNotImplemented(t, serveParity(t, http.MethodPost, "/link-requests", "", service.ScopeLinksWrite),
+	// B3 implemented it: with links:write the request reaches the handler,
+	// whose own validation answers (an empty body is a 400, before the
+	// database the stub router lacks).
+	requireReachesHandler(t, serveParity(t, http.MethodPost, "/link-requests", "", service.ScopeLinksWrite),
 		"POST /link-requests with links:write")
 
 	requireForbidden(t, serveParity(t, http.MethodPut, "/plan/goal", "", service.ScopePlanRead),
 		"PUT /plan/goal with plan:read", service.ScopePlanWrite)
-	requireNotImplemented(t, serveParity(t, http.MethodPut, "/plan/goal", "", service.ScopePlanWrite),
+	requireReachesHandler(t, serveParity(t, http.MethodPut, "/plan/goal", "", service.ScopePlanWrite),
 		"PUT /plan/goal with plan:write")
 
 	// The write scopes imply their reads, like every other :write scope.
@@ -152,8 +154,9 @@ func TestParityTwoScopeRoutes(t *testing.T) {
 		"apply-budget with plan:write only", service.ScopeSettingsWrite)
 	requireForbidden(t, serveParity(t, http.MethodPost, "/plan/goal/apply-budget", "", service.ScopeSettingsWrite),
 		"apply-budget with settings:write only", service.ScopePlanWrite)
-	requireNotImplemented(t, serveParity(t, http.MethodPost, "/plan/goal/apply-budget", "",
-		service.ScopePlanWrite, service.ScopeSettingsWrite), "apply-budget with both")
+	// With both scopes apply-budget reaches its handler, which needs the
+	// database the stub router lacks: TestV1ApplyBudgetNeedsBothScopes covers
+	// that half against Postgres.
 
 	requireForbidden(t, serveParity(t, http.MethodPost, "/entries/1/save-as-food", "", service.ScopeFoodsWrite),
 		"save-as-food with foods:write only", service.ScopeEntriesRead)
@@ -333,16 +336,6 @@ var v1ParityStubs = map[string]bool{
 	"GET /days":                       true, // B2
 	"POST /entries/{id}/save-as-food": true, // B2
 	"GET /events":                     true, // B2
-	"POST /link-requests":             true, // B3
-	"POST /link-requests/{id}/accept": true, // B3
-	"DELETE /link-requests/{id}":      true, // B3
-	"PATCH /links/{user_id}":          true, // B3
-	"DELETE /links/{user_id}":         true, // B3
-	"PUT /plan/metrics":               true, // B3
-	"DELETE /plan/metrics":            true, // B3
-	"PUT /plan/goal":                  true, // B3
-	"DELETE /plan/goal":               true, // B3
-	"POST /plan/goal/apply-budget":    true, // B3
 }
 
 // Every stub names a served route, and every stub still answers 501: an entry
