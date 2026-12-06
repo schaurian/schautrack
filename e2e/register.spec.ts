@@ -40,10 +40,10 @@ test.describe('Registration', () => {
     await page.getByLabel('Confirm Password').blur();
 
     // The field is flagged invalid (the FormMessage is wired to it) and its
-    // border is the destructive token, the only hue the UI keeps.
+    // border is the destructive token (light theme #b91c1c).
     const confirmInput = page.locator('#confirm-password');
     await expect(confirmInput).toHaveAttribute('aria-invalid', 'true');
-    await expect(confirmInput).toHaveCSS('border-top-color', 'rgb(220, 38, 38)');
+    await expect(confirmInput).toHaveCSS('border-top-color', 'rgb(185, 28, 28)');
     await expect(confirmInput).not.toHaveAttribute('data-status', 'success');
 
     // Error message should also appear

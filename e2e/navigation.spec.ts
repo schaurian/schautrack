@@ -30,7 +30,7 @@ test.describe('Navigation', () => {
 
     const { context: authed, page: settings } = await loginUser(browser, 'test@test.com', 'test1234test');
     await settings.goto('/settings#help');
-    await expect(settings.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(settings.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(settings.locator(legal)).toHaveCount(0);
     await authed.close();
   });

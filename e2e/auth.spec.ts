@@ -22,8 +22,8 @@ test.describe('Authentication', () => {
     const alert = page.getByRole('alert');
     await expect(alert).toBeVisible({ timeout: 5000 });
     await expect(alert).toContainText(/invalid credentials/i);
-    // Destructive variant, placed above the fields.
-    await expect(alert).toHaveCSS('color', 'rgb(220, 38, 38)');
+    // Destructive variant (light theme #b91c1c), placed above the fields.
+    await expect(alert).toHaveCSS('color', 'rgb(185, 28, 28)');
     const alertBox = await alert.boundingBox();
     const emailBox = await page.getByLabel('Email').boundingBox();
     expect(alertBox && emailBox && alertBox.y + alertBox.height <= emailBox.y).toBeTruthy();
