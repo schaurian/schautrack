@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listSavedFoodsWithShared, trackSavedFood } from '@/api/savedFoods';
 import { deleteEntry } from '@/api/entries';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { cn } from '@/lib/utils';
 import type { SavedFood } from '@/types';
-import SavedFoodsModal from './SavedFoodsModal';
 
 interface Props {
   selectedDate: string;
@@ -18,19 +19,23 @@ interface Props {
    * is finishing the task, so leaving the sheet up is a dead end.
    */
   onTracked?: () => void;
+  /** Opens the saved-foods manager (Add food's "manage" view). No button without it. */
+  onManage?: () => void;
 }
 
 const DESKTOP_CHIPS = 8;
 const MOBILE_CHIPS = 6;
 const LONG_PRESS_MS = 450;
 
-export default function SavedFoodsRow({ selectedDate, onTracked }: Props) {
+export default function SavedFoodsRow({ selectedDate, onTracked, onManage }: Props) {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
-  const [modalOpen, setModalOpen] = useState(false);
   const [tracking, setTracking] = useState<number | null>(null);
-  const [quantityPickerId, setQuantityPickerId] = useState<number | null>(null);
+  // Keyed per rendered chip, not per food: the desktop and mobile cuts both
+  // render (CSS hides one), and opening the picker on the hidden twin too
+  // would float a second popover anchored to nothing.
+  const [quantityPickerId, setQuantityPickerId] = useState<string | null>(null);
   // "+ more" unfolds the rest of the chips in place. It used to open the Manage
   // dialog, which stopped being able to track anything once the per-row Track
   // button was dropped — so every food past the cut became unloggable (#489).
@@ -89,75 +94,75 @@ export default function SavedFoodsRow({ selectedDate, onTracked }: Props) {
     setTracking(null);
   };
 
-  const renderChip = (food: SavedFood) => (
-    <Chip
-      key={food.id}
-      food={food}
-      loading={tracking === food.id}
-      quantityPickerOpen={quantityPickerId === food.id}
-      onTrack={(qty) => handleTrack(food, qty)}
-      onOpenQuantity={() => setQuantityPickerId(food.id)}
-      onCloseQuantity={() => setQuantityPickerId(null)}
-    />
-  );
+  const renderChip = (group: string) => (food: SavedFood) => {
+    const id = `${group}:${food.id}`;
+    return (
+      <Chip
+        key={food.id}
+        food={food}
+        loading={tracking === food.id}
+        quantityPickerOpen={quantityPickerId === id}
+        onTrack={(qty) => handleTrack(food, qty)}
+        onOpenQuantity={() => setQuantityPickerId(id)}
+        onCloseQuantity={() => setQuantityPickerId(null)}
+      />
+    );
+  };
 
   return (
-    <>
-      <div data-testid="saved-foods-row" className="rounded-2xl border border-white/[0.06] bg-white/[0.015] overflow-hidden">
-        <div className="px-4 py-2 border-b border-white/[0.06] flex items-center justify-between">
-          <h3 className="text-sm font-medium text-muted-foreground">{t('savedFoods.sectionTitle')}</h3>
-          <Button size="sm" variant="outline" onClick={() => setModalOpen(true)}>
+    <section data-testid="saved-foods-row" aria-labelledby="saved-foods-row-title" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="saved-foods-row-title" className="text-sm font-medium text-muted-foreground">{t('savedFoods.sectionTitle')}</h3>
+        {onManage && (
+          <Button type="button" size="sm" variant="ghost" onClick={onManage}>
             {t('savedFoods.manageButton')}
           </Button>
-        </div>
-        <div className="flex flex-wrap gap-1.5 p-3">
-          {expanded ? (
-            // One list once everything is shown: the two breakpoint lists below
-            // only exist to cut at a different count per width, and rendering
-            // both here would duplicate every chip in the DOM.
-            mine.map(renderChip)
-          ) : (
-            <>
-              <div className="contents max-sm:hidden">
-                {mine.slice(0, DESKTOP_CHIPS).map(renderChip)}
-              </div>
-              <div className="contents sm:hidden">
-                {mine.slice(0, MOBILE_CHIPS).map(renderChip)}
-              </div>
-            </>
-          )}
-          {mine.length > MOBILE_CHIPS && (
-            <button
-              type="button"
-              className={cn(
-                'rounded-full border border-dashed border-border bg-transparent text-muted-foreground px-3 py-1 text-sm hover:text-foreground hover:border-ring cursor-pointer transition-colors',
-                // Nothing is folded away on desktop until the desktop cut is
-                // passed, so don't offer to unfold there.
-                !expanded && mine.length <= DESKTOP_CHIPS && 'sm:hidden',
-              )}
-              aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
-            >
-              {expanded ? t('savedFoods.lessButton') : t('savedFoods.moreButton')}
-            </button>
-          )}
-        </div>
-
-        {borrowed.length > 0 && (
-          <div className="border-t border-white/[0.06] px-3 pb-3 pt-2" data-testid="saved-foods-shared">
-            <p className="mb-1.5 text-xs text-muted-foreground">{t('savedFoods.sharedHeading')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {(expanded ? borrowed : borrowed.slice(0, MOBILE_CHIPS)).map(renderChip)}
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {expanded ? (
+          // One list once everything is shown: the two breakpoint lists below
+          // only exist to cut at a different count per width, and rendering
+          // both here would duplicate every chip in the DOM.
+          mine.map(renderChip('all'))
+        ) : (
+          <>
+            <div className="contents max-sm:hidden">
+              {mine.slice(0, DESKTOP_CHIPS).map(renderChip('desktop'))}
             </div>
-          </div>
+            <div className="contents sm:hidden">
+              {mine.slice(0, MOBILE_CHIPS).map(renderChip('mobile'))}
+            </div>
+          </>
+        )}
+        {mine.length > MOBILE_CHIPS && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              'rounded-full border border-dashed text-muted-foreground',
+              // Nothing is folded away on desktop until the desktop cut is
+              // passed, so don't offer to unfold there.
+              !expanded && mine.length <= DESKTOP_CHIPS && 'sm:hidden',
+            )}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? t('savedFoods.lessButton') : t('savedFoods.moreButton')}
+          </Button>
         )}
       </div>
 
-      <SavedFoodsModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-      />
-    </>
+      {borrowed.length > 0 && (
+        <div className="flex flex-col gap-2 pt-1" data-testid="saved-foods-shared">
+          <p className="text-xs text-muted-foreground">{t('savedFoods.sharedHeading')}</p>
+          <div className="flex flex-wrap gap-2">
+            {(expanded ? borrowed : borrowed.slice(0, MOBILE_CHIPS)).map(renderChip('shared'))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -174,8 +179,7 @@ function Chip({ food, loading, quantityPickerOpen, onTrack, onOpenQuantity, onCl
   const { t } = useTranslation('dashboard');
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const chipRef = useRef<HTMLButtonElement | null>(null);
   const [pickerQty, setPickerQty] = useState(2);
 
   const parts: string[] = [];
@@ -191,36 +195,12 @@ function Chip({ food, loading, quantityPickerOpen, onTrack, onOpenQuantity, onCl
   const ownerSuffix = food.owner ? t('savedFoods.chipTooltipOwner', { owner: food.owner }) : '';
   const tooltip = `${t('savedFoods.chipTooltipBase', { name: food.name })}${parts.length > 0 ? t('savedFoods.chipTooltipDetails', { details: parts.join(' · ') }) : ''}${ownerSuffix}${t('savedFoods.chipTooltipHint')}`;
 
-  // Reset the picker quantity each time it opens so consecutive uses
-  // don't carry over the previous selection.
-  useEffect(() => {
-    if (quantityPickerOpen) setPickerQty(2);
-  }, [quantityPickerOpen]);
-
-  // Click-outside dismiss for the popover.
-  useEffect(() => {
-    if (!quantityPickerOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!popoverRef.current) return;
-      if (popoverRef.current.contains(e.target as Node)) return;
-      onCloseQuantity();
-    };
-    // Defer one tick so the opening pointer-up doesn't immediately close us.
-    const id = window.setTimeout(() => {
-      document.addEventListener('pointerdown', onPointerDown);
-    }, 0);
-    return () => {
-      window.clearTimeout(id);
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [quantityPickerOpen, onCloseQuantity]);
-
-  // Move focus into the popover when it opens so keyboard users land inside it.
-  useEffect(() => {
-    if (!quantityPickerOpen) return;
-    const first = popoverRef.current?.querySelector<HTMLElement>('button, [tabindex]');
-    first?.focus();
-  }, [quantityPickerOpen]);
+  // Each opening starts at 2, so consecutive uses don't carry over the
+  // previous choice.
+  const openQuantity = () => {
+    setPickerQty(2);
+    onOpenQuantity();
+  };
 
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current != null) {
@@ -236,12 +216,8 @@ function Chip({ food, loading, quantityPickerOpen, onTrack, onOpenQuantity, onCl
     (e.target as Element).releasePointerCapture?.(e.pointerId);
     longPressTimerRef.current = window.setTimeout(() => {
       longPressFiredRef.current = true;
-      onOpenQuantity();
+      openQuantity();
     }, LONG_PRESS_MS);
-  };
-
-  const handlePointerUp = () => {
-    clearLongPressTimer();
   };
 
   const handleClick = () => {
@@ -252,91 +228,80 @@ function Chip({ food, loading, quantityPickerOpen, onTrack, onOpenQuantity, onCl
     onTrack(1);
   };
 
-  const closeAndRestoreFocus = () => {
-    onCloseQuantity();
-    triggerRef.current?.focus();
-  };
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (quantityPickerOpen) return;
     // Shift+Enter / Shift+Space is the keyboard equivalent of long-press:
     // open the quantity picker instead of logging a single unit.
     if (e.shiftKey && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      onOpenQuantity();
+      openQuantity();
     }
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
     // Right-click is the desktop equivalent of long-press; open the picker.
     e.preventDefault();
-    if (!quantityPickerOpen) onOpenQuantity();
+    if (!quantityPickerOpen) openQuantity();
   };
 
   return (
-    <div className="relative inline-block">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onContextMenu={handleContextMenu}
-        disabled={loading}
-        className={cn(
-          'inline-flex items-center gap-1.5 rounded-full border border-border bg-white/[0.02] px-3 py-1 text-sm',
-          'hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors cursor-pointer',
-          'disabled:opacity-50 disabled:cursor-not-allowed',
-          'touch-none', // prevent iOS text-selection callout on long-press
-        )}
-        title={tooltip}
-        aria-label={food.owner ? t('savedFoods.chipSharedAriaLabel', { name: food.name, owner: food.owner }) : undefined}
-      >
-        {food.emoji && <span className="text-base leading-none">{food.emoji}</span>}
-        <span className="font-medium">{food.name}</span>
-        {food.owner && (
-          <span className="text-xs text-muted-foreground/80">{food.owner}</span>
-        )}
-      </button>
-
-      {quantityPickerOpen && (
-        <div
-          ref={popoverRef}
-          role="dialog"
-          aria-label={t('savedFoods.chooseQuantityAriaLabel', { name: food.name })}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              closeAndRestoreFocus();
-            }
-          }}
-          className="absolute left-1/2 z-20 mb-2 -translate-x-1/2 bottom-full flex flex-col items-center gap-2 rounded-lg border-2 border-border bg-card p-3 shadow-lg"
+    // Radix returns focus to the anchor's trigger on close and dismisses on an
+    // outside press or Escape — only the popover, never the Add food dialog.
+    <Popover open={quantityPickerOpen} onOpenChange={(open) => { if (!open) onCloseQuantity(); }}>
+      <PopoverAnchor asChild>
+        <button
+          ref={chipRef}
+          type="button"
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerDown}
+          onPointerUp={clearLongPressTimer}
+          onPointerLeave={clearLongPressTimer}
+          onPointerCancel={clearLongPressTimer}
+          onContextMenu={handleContextMenu}
+          disabled={loading}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-background px-4 text-sm lg:min-h-9',
+            'cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            'touch-none select-none', // no iOS text-selection callout on long-press
+          )}
+          title={tooltip}
+          aria-label={food.owner ? t('savedFoods.chipSharedAriaLabel', { name: food.name, owner: food.owner }) : undefined}
         >
-          <QuantityStepper value={pickerQty} onChange={setPickerQty} />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={closeAndRestoreFocus}
-            >
-              {t('savedFoods.cancelButton')}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                onCloseQuantity();
-                onTrack(pickerQty);
-              }}
-              loading={loading}
-            >
-              {t('savedFoods.logQuantityButton', { count: pickerQty })}
-            </Button>
-          </div>
+          {food.emoji && <span className="text-base leading-none">{food.emoji}</span>}
+          <span className="font-medium">{food.name}</span>
+          {food.owner && <span className="text-xs text-muted-foreground">{food.owner}</span>}
+        </button>
+      </PopoverAnchor>
+      <PopoverContent
+        side="top"
+        className="flex w-auto flex-col items-center gap-3 p-3"
+        aria-label={t('savedFoods.chooseQuantityAriaLabel', { name: food.name })}
+        // The chip is an anchor, not a trigger, so hand focus back to it.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          if (chipRef.current?.isConnected) chipRef.current.focus();
+        }}
+      >
+        <QuantityStepper value={pickerQty} onChange={setPickerQty} className="h-11 lg:h-9" />
+        <div className="flex gap-2">
+          <Button type="button" size="sm" variant="ghost" onClick={onCloseQuantity}>
+            {t('savedFoods.cancelButton')}
+          </Button>
+          <LoadingButton
+            type="button"
+            size="sm"
+            loading={loading}
+            onClick={() => {
+              onCloseQuantity();
+              onTrack(pickerQty);
+            }}
+          >
+            {t('savedFoods.logQuantityButton', { count: pickerQty })}
+          </LoadingButton>
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

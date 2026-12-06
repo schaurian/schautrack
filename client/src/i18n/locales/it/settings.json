@@ -342,5 +342,53 @@
     "heading": "Monitora il grasso corporeo",
     "description": "Registra una percentuale di grasso corporeo a ogni pesata. Fornisce massa magra/grassa e un budget calorico più preciso.",
     "toggleFailed": "Aggiornamento dell’impostazione non riuscito"
+  },
+  "sections": {
+    "goals": "Obiettivi e monitoraggio",
+    "preferences": "Preferenze",
+    "sharing": "Condivisione",
+    "ai": "IA",
+    "help": "Aiuto e informazioni",
+    "languageRegion": "Lingua e regione",
+    "description": "Obiettivi, preferenze e condivisione"
+  },
+  "accountSections": {
+    "profile": "Profilo",
+    "security": "Sicurezza",
+    "developer": "Sviluppatori",
+    "data": "I tuoi dati",
+    "support": "Assistenza",
+    "admin": "Amministrazione",
+    "adminLink": "Apri il pannello di amministrazione",
+    "danger": "Zona pericolosa",
+    "description": "Accesso, sicurezza e i tuoi dati",
+    "notLinked": "Non collegato",
+    "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_other": "{{count}} passkey"
+  },
+  "confirmUnlink": {
+    "title": "Scollegare {{provider}}?",
+    "body": "Puoi collegarlo di nuovo in seguito. Assicurati di avere ancora un altro modo per accedere.",
+    "confirm": "Scollega"
+  },
+  "adminTabs": {
+    "users": "Utenti",
+    "invites": "Inviti",
+    "settings": "Impostazioni"
+  },
+  "confirmDeleteUser": {
+    "title": "Eliminare {{email}}?",
+    "body": "Elimina l’account e tutti i suoi dati. Non si può annullare.",
+    "confirm": "Elimina utente"
+  },
+  "twofaSteps": {
+    "scan": "Scansiona il codice QR",
+    "confirm": "Inserisci il codice dell’app",
+    "backup": "Salva i codici di backup"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Riavvio necessario",
+    "dangerous": "Pericoloso"
   }
 }

@@ -371,5 +371,53 @@
     "cta": "Doel instellen",
     "dismiss": "Niet nu",
     "title": "Stel een caloriedoel in"
+  },
+  "dayHeader": {
+    "previousDay": "Vorige dag",
+    "nextDay": "Volgende dag",
+    "pickDate": "Kies een datum, {{date}} geselecteerd",
+    "backToToday": "Terug naar vandaag"
+  },
+  "viewSwitcher": {
+    "label": "Wiens dag",
+    "you": "Jij",
+    "viewing": "Je bekijkt {{name}}",
+    "readOnly": "Alleen-lezen",
+    "backToMe": "Terug naar mij"
+  },
+  "addFood": {
+    "methods": "Manieren om toe te voegen",
+    "scan": "Barcode scannen",
+    "photo": "Foto",
+    "saved": "Opgeslagen voeding",
+    "backToForm": "Terug naar het formulier",
+    "trackHint": "Vul een naam of calorieën in om te registreren.",
+    "date": "Datum"
+  },
+  "emptyDay": {
+    "title": "Nog niets geregistreerd",
+    "body": "Wat je vandaag eet, verschijnt hier.",
+    "action": "Voeg je eerste voeding toe",
+    "friend": "{{name}} heeft voor deze dag niets geregistreerd."
+  },
+  "entryRow": {
+    "untitled": "Naamloos",
+    "actions": "Acties voor invoer"
+  },
+  "dayCards": {
+    "weightNone": "Geen weging op deze dag",
+    "weightLast": "Laatst: {{value}} op {{date}}",
+    "editWeight": "Gewicht bewerken",
+    "addWeight": "Gewicht toevoegen",
+    "addNote": "Notitie toevoegen",
+    "editNote": "Notitie bewerken",
+    "manageTodos": "Taken beheren",
+    "showHistory": "Geschiedenis tonen",
+    "hideHistory": "Geschiedenis verbergen"
+  },
+  "planSetup": {
+    "title": "Vul je gegevens aan",
+    "body": "Voeg je lengte, gewicht en doel toe voor een dagbudget.",
+    "goalsLink": "Calorie- en macrodoelen"
   }
 }

@@ -23,30 +23,50 @@ test.describe.serial('Weight Tracking', () => {
     }
   }
 
+  // Weight is edited in the weight card's dialog with an explicit Save.
+  const weightDialog = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: /^(Add|Edit) weight$/ });
+  async function openWeight(page: import('@playwright/test').Page) {
+    await page.getByRole('button', { name: /^(Add|Edit) weight$/ }).click({ timeout: 15000 });
+    await expect(weightDialog(page)).toBeVisible();
+    return weightDialog(page).getByLabel(/^Weight in (kg|lb)$/);
+  }
+  async function saveWeight(page: import('@playwright/test').Page) {
+    await weightDialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
+    await expect(weightDialog(page)).toBeHidden();
+  }
+  async function deleteWeight(page: import('@playwright/test').Page) {
+    await openWeight(page);
+    await weightDialog(page).getByRole('button', { name: 'Delete weight entry' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+  }
+
   test('track and delete weight entry', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    const weightInput = page.locator('input[aria-label="Weight in kg"], input[aria-label="Weight in lb"]');
-    await weightInput.scrollIntoViewIfNeeded({ timeout: 5000 });
-
+    // Nothing tracked yet: the card offers "Add weight" and no delete exists.
+    await expect(page.getByRole('button', { name: 'Add weight' })).toBeVisible({ timeout: 10000 });
+    const weightInput = await openWeight(page);
+    await expect(weightDialog(page).getByRole('button', { name: 'Delete weight entry' })).toHaveCount(0);
     await weightInput.fill('75.5');
-    await weightInput.blur();
-    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
+    await saveWeight(page);
+    await expect(page.getByTestId('weight-value')).toContainText('75.5');
 
-    // WeightRow only renders the delete control while a weight entry exists for
-    // the selected date (`canEdit && weightEntry`), so it appearing is proof the
-    // entry was persisted server-side. Its visible text is just "Delete", so the
-    // title is the only unambiguous hook.
-    const deleteBtn = page.getByTitle('Delete weight entry');
-    await expect(deleteBtn).toBeVisible({ timeout: 5000 });
-    await deleteBtn.click();
+    // The delete control only exists in the dialog once the day has a weight,
+    // and asks for confirmation before removing it.
+    await openWeight(page);
+    await weightDialog(page).getByRole('button', { name: 'Delete weight entry' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(weightDialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('weight-value')).toContainText('75.5');
 
-    // ...and by the same guard it unmounts once the entry is gone — it never
-    // becomes a disabled button, so assert it is detached and the input cleared.
-    await expect(deleteBtn).toHaveCount(0, { timeout: 5000 });
-    await expect(weightInput).toHaveValue('', { timeout: 5000 });
+    await deleteWeight(page);
+    await expect(page.getByTestId('weight-value')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Add weight' })).toBeVisible();
 
     await ctx.close();
   });
@@ -56,23 +76,20 @@ test.describe.serial('Weight Tracking', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    const weightInput = page.locator('input[aria-label="Weight in kg"], input[aria-label="Weight in lb"]');
-    await weightInput.scrollIntoViewIfNeeded({ timeout: 5000 });
-
-    await weightInput.fill('70');
-    await weightInput.blur();
-    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
+    await (await openWeight(page)).fill('70');
+    await saveWeight(page);
+    await expect(page.getByTestId('weight-value')).toContainText('70');
     // Wait for toast to clear before second save to avoid overlap
     await expect(page.getByText('Weight tracked')).not.toBeVisible({ timeout: 8000 });
 
-    await weightInput.fill('75');
-    await weightInput.blur();
-    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
-
-    await expect(weightInput).toHaveValue('75', { timeout: 5000 });
+    const again = await openWeight(page);
+    await expect(again).toHaveValue('70');
+    await again.fill('75');
+    await saveWeight(page);
+    await expect(page.getByTestId('weight-value')).toContainText('75', { timeout: 5000 });
 
     // Cleanup
-    await page.locator('button[title="Delete weight entry"]').click();
+    await deleteWeight(page);
 
     await ctx.close();
   });
@@ -98,7 +115,9 @@ test.describe.serial('Weight Tracking', () => {
 
     // Verify the weight input label changed
     const expectedLabel = newValue === 'kg' ? 'Weight in kg' : 'Weight in lb';
-    await expect(page.locator(`input[aria-label="${expectedLabel}"]`)).toBeVisible({ timeout: 5000 });
+    await openWeight(page);
+    await expect(weightDialog(page).getByLabel(expectedLabel, { exact: true })).toBeVisible({ timeout: 5000 });
+    await page.keyboard.press('Escape');
 
     // Restore
     await page.goto(`${baseURL}/settings`);

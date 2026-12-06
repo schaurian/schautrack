@@ -17,7 +17,8 @@
     "logout": "Déconnexion",
     "login": "Connexion",
     "register": "Inscription",
-    "account": "Compte"
+    "account": "Compte",
+    "main": "Navigation principale"
   },
   "footer": {
     "tagline": "Un jour à la fois",
@@ -123,5 +124,41 @@
       }
     },
     "setGoal": "Définir votre objectif"
+  },
+  "ui": {
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "close": "Fermer",
+    "back": "Retour",
+    "edit": "Modifier",
+    "moreActions": "Plus d’actions",
+    "loading": "Chargement…",
+    "notShared": "Non partagé",
+    "errorState": {
+      "title": "Un problème est survenu",
+      "body": "Impossible de charger ce contenu. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer",
+      "details": "Détails"
+    },
+    "on": "Activé",
+    "off": "Désactivé"
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "Cette page n’existe pas ou a été déplacée.",
+    "toToday": "Aller à Aujourd’hui",
+    "toHome": "Aller à la page d’accueil"
+  },
+  "about": {
+    "title": "À propos",
+    "version": "Version {{version}}",
+    "source": "Code source",
+    "googlePlay": "Disponible sur Google Play"
   }
 }

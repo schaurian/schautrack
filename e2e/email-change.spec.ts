@@ -41,9 +41,9 @@ test.describe('Email Change', () => {
 
     const newEmail = `change-test-${Date.now()}@test.local`;
 
-    // Scroll to Change Email section
-    const emailHeading = page.getByText('Change Email', { exact: true });
-    await emailHeading.scrollIntoViewIfNeeded();
+    // Account → Profile → Change Email opens the form in a dialog.
+    await page.getByRole('button', { name: 'Change Email' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Email' })).toBeVisible({ timeout: 5000 });
 
     // Expire the step-up grace server-side (deterministic) so the modal triggers.
     expireStepUpGrace(user.id);
@@ -53,9 +53,14 @@ test.describe('Email Change', () => {
     await page.getByRole('button', { name: 'Send Verification Code' }).click();
     await completeStepUp(page, user.password);
 
-    // Should navigate to the verify page
+    // Should navigate to the verify page, with the dialog closed behind it.
     await page.waitForURL(/\/settings\/email\/verify/, { timeout: 10000 });
-    await expect(page.getByText('Verify New Email')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Verify New Email' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Closing the dialog popped its history entry before navigating, so the
+    // URL stays on the code page rather than being undone by that pop.
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/settings\/email\/verify/);
 
     // Verify an email was sent to the new address in MailPit
     let messages: Awaited<ReturnType<typeof fetchMailpitMessages>> = [];
@@ -83,8 +88,8 @@ test.describe('Email Change', () => {
     await loginAndGo(page, '/account');
 
     const newEmail = `verify-test-${Date.now()}@test.local`;
-    const emailSection = page.getByText('Change Email').first();
-    await emailSection.scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Email' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Email' })).toBeVisible({ timeout: 5000 });
 
     // Expire the step-up grace server-side.
     expireStepUpGrace(user.id);
@@ -124,8 +129,8 @@ test.describe('Email Change', () => {
 
     // Initiate an email change
     const newEmail = `cancel-test-${Date.now()}@test.local`;
-    const emailSection = page.getByText('Change Email').first();
-    await emailSection.scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Email' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Email' })).toBeVisible({ timeout: 5000 });
 
     // Expire the step-up grace server-side.
     expireStepUpGrace(user.id);
@@ -142,10 +147,9 @@ test.describe('Email Change', () => {
     // Should redirect back to /account (not /settings/email/verify)
     await page.waitForURL(/\/account$/, { timeout: 10000 });
 
-    // The Change Email form should be visible again (no pending indicator blocking it)
-    const emailSectionAfter = page.getByText('Change Email').first();
-    await emailSectionAfter.scrollIntoViewIfNeeded();
-    await expect(emailSectionAfter).toBeVisible({ timeout: 5000 });
+    // The Change Email form should be available again (no pending indicator blocking it)
+    await page.getByRole('button', { name: 'Change Email' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Email' })).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole('button', { name: 'Send Verification Code' })).toBeVisible({ timeout: 5000 });
 
     await ctx.close();

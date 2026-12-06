@@ -342,5 +342,53 @@
     "heading": "Vetpercentage bijhouden",
     "description": "Registreer bij elke weging een vetpercentage. Levert vetvrije/vetmassa en een nauwkeuriger caloriebudget.",
     "toggleFailed": "Bijwerken van instelling mislukt"
+  },
+  "sections": {
+    "goals": "Doelen & bijhouden",
+    "preferences": "Voorkeuren",
+    "sharing": "Delen",
+    "ai": "AI",
+    "help": "Hulp & info",
+    "languageRegion": "Taal & regio",
+    "description": "Doelen, voorkeuren en delen"
+  },
+  "accountSections": {
+    "profile": "Profiel",
+    "security": "Beveiliging",
+    "developer": "Ontwikkelaar",
+    "data": "Je gegevens",
+    "support": "Ondersteuning",
+    "admin": "Beheer",
+    "adminLink": "Beheerpaneel openen",
+    "danger": "Gevarenzone",
+    "description": "Inloggen, beveiliging en je gegevens",
+    "notLinked": "Niet gekoppeld",
+    "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_other": "{{count}} passkeys"
+  },
+  "confirmUnlink": {
+    "title": "{{provider}} ontkoppelen?",
+    "body": "Je kunt het later opnieuw koppelen. Zorg dat je nog een andere manier hebt om in te loggen.",
+    "confirm": "Ontkoppelen"
+  },
+  "adminTabs": {
+    "users": "Gebruikers",
+    "invites": "Uitnodigingen",
+    "settings": "Instellingen"
+  },
+  "confirmDeleteUser": {
+    "title": "{{email}} verwijderen?",
+    "body": "Dit verwijdert het account en alle gegevens. Dit kan niet ongedaan worden gemaakt.",
+    "confirm": "Gebruiker verwijderen"
+  },
+  "twofaSteps": {
+    "scan": "Scan de QR-code",
+    "confirm": "Voer de code uit je app in",
+    "backup": "Bewaar je back-upcodes"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Herstart vereist",
+    "dangerous": "Gevaarlijk"
   }
 }

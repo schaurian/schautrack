@@ -67,9 +67,9 @@ test.describe.serial('Bcrypt Migration', () => {
       await page.goto(`${baseURL}/account`);
       await page.waitForURL(/\/account/);
 
-      const passwordHeading = page.getByText('Change Password');
-      await passwordHeading.scrollIntoViewIfNeeded();
-      await expect(passwordHeading).toBeVisible({ timeout: 10000 });
+      // Account -> Security -> Change Password opens the form in a dialog.
+      await page.getByRole('button', { name: 'Change Password' }).click({ timeout: 10000 });
+      await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
 
       // Expire the step-up grace server-side (deterministic) so the modal
       // triggers, forcing a password re-verification — that's what exercises

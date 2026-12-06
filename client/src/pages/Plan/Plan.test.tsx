@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { PlanResponse } from '@/types';
@@ -46,9 +47,11 @@ const PLAN: PlanResponse = {
 
 function renderPlan() {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Plan />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Plan />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -86,5 +89,60 @@ describe('Plan chart timezone', () => {
   it("passes the user's stored timezone to PlanChart", async () => {
     renderPlan();
     expect(await screen.findByTestId('plan-chart')).toHaveAttribute('data-timezone', 'Pacific/Auckland');
+  });
+});
+
+// Until height, weight and a goal exist the page leads with what is missing;
+// the chart and progress have nothing honest to show yet.
+describe('Plan setup', () => {
+  it('leads with the setup card and hides the chart and progress when details are missing', async () => {
+    vi.mocked(getPlan).mockResolvedValue({
+      ...PLAN,
+      metrics: { heightCm: null, birthYear: null, sex: null, activityLevel: null, complete: false },
+      currentWeight: null,
+      bmi: null,
+      bmiCategory: null,
+      goal: null,
+      trend: null,
+    } as unknown as PlanResponse);
+    renderPlan();
+    const setup = await screen.findByTestId('plan-setup-card');
+    expect(setup).toHaveTextContent('Complete your details');
+    expect(screen.queryByTestId('plan-chart')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plan-progress')).not.toBeInTheDocument();
+    // The details are open for filling, and come right after the setup card.
+    expect(screen.getByLabelText('Height (cm)')).toBeInTheDocument();
+    expect(setup.compareDocumentPosition(screen.getByTestId('plan-details')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Weight is logged on Today; the missing step links there.
+    expect(screen.getByRole('link', { name: /Today/ })).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('shows status, chart, goal and budget once everything is set, with the details folded', async () => {
+    vi.mocked(getPlan).mockResolvedValue(PLAN);
+    renderPlan();
+    expect(await screen.findByTestId('plan-chart')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-setup-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('plan-progress')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recommended Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Calorie and macro goals/ })).toHaveAttribute('href', '/settings#goals');
+    expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Your Details/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('colours status: "On track" is a success-coloured badge with data-status', async () => {
+    vi.mocked(getPlan).mockResolvedValue(PLAN);
+    renderPlan();
+    const badge = (await screen.findByText('On track')).closest('[data-slot="badge"]');
+    expect(badge).toHaveAttribute('data-status', 'success');
+    expect(badge).toHaveClass('text-success', 'border-success');
+  });
+});
+
+describe('Plan load failure', () => {
+  it('shows the error state with a retry', async () => {
+    vi.mocked(getPlan).mockRejectedValue(new Error('boom'));
+    renderPlan();
+    expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

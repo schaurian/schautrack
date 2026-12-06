@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedFood } from '@/types';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import SavedFoodsRow from './SavedFoodsRow';
 
 // The quick-add row shows the first 8 foods on desktop / 6 on mobile and folds
@@ -182,5 +182,60 @@ describe('SavedFoodsRow overflow', () => {
 
     expect(screen.queryByText('Tracked Food 1')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+  });
+
+  // Shift+Enter is the keyboard long-press: a quantity picker in a popover,
+  // which logs the chosen count and hands focus back to the chip.
+  it('logs a chosen quantity from the chip\'s picker', async () => {
+    const user = userEvent.setup();
+    vi.mocked(trackSavedFood).mockReset().mockResolvedValue({ ok: true, entry: { id: 7 } as never });
+    vi.mocked(listSavedFoodsWithShared).mockResolvedValue({ ok: true, savedFoods: [food(1)] });
+    renderRow();
+
+    const chipButton = (await screen.findAllByRole('button', { name: 'Food 1' }))[0];
+    chipButton.focus();
+    await user.keyboard('{Shift>}{Enter}{/Shift}');
+    const picker = await screen.findByRole('dialog', { name: 'Choose quantity for Food 1' });
+    expect(trackSavedFood).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    await user.click(screen.getByRole('button', { name: 'Log 3×' }));
+    await waitFor(() => expect(trackSavedFood).toHaveBeenCalledWith(1, '2026-08-30', 3));
+    await waitFor(() => expect(picker).not.toBeInTheDocument());
+  });
+
+  it('Escape closes only the picker', async () => {
+    const user = userEvent.setup();
+    vi.mocked(trackSavedFood).mockReset();
+    vi.mocked(listSavedFoodsWithShared).mockResolvedValue({ ok: true, savedFoods: [food(1)] });
+    renderRow();
+
+    const chipButton = (await screen.findAllByRole('button', { name: 'Food 1' }))[0];
+    chipButton.focus();
+    await user.keyboard('{Shift>}{Enter}{/Shift}');
+    await screen.findByRole('dialog', { name: 'Choose quantity for Food 1' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(trackSavedFood).not.toHaveBeenCalled();
+    await waitFor(() => expect(chipButton).toHaveFocus());
+  });
+
+  it('offers Manage only when the host can show the manager', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSavedFoodsWithShared).mockResolvedValue({ ok: true, savedFoods: [food(1)] });
+    const onManage = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <SavedFoodsRow selectedDate="2026-08-30" onManage={onManage} />
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Manage' }));
+    expect(onManage).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderRow();
+    await screen.findAllByRole('button', { name: 'Food 1' });
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull();
   });
 });

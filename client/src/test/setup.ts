@@ -22,3 +22,27 @@ beforeAll(async () => {
 // component left mounted by one test cannot leak into the DOM the next one
 // queries — the usual cause of a test that passes alone and fails in a suite.
 afterEach(cleanup);
+
+// jsdom has no matchMedia, and sonner (the toaster) and the theme code call it
+// unguarded. Default to "no match" (light, fine pointer, below every
+// breakpoint); a test that needs another answer stubs it with vi.stubGlobal.
+if (typeof window.matchMedia !== 'function') {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList;
+}
+
+// jsdom has no pointer capture; vaul (the mobile drawer) calls it on press.
+if (!Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+}

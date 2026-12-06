@@ -1,43 +1,62 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { computeMacroStatus } from '@/lib/macros';
 import TodayPanel from './TodayPanel';
 
-// The ring used to read "1720 / 2200" and stop there, and a macro bar past its
-// target was simply full — 134/110 looked the same as 110/110.
+// The ring used to read "1720 / 2200" and stop there. The summary now says what
+// is left or over, and every status is encoded without hue: data-status plus
+// fill / hatch / dash, red only beyond the threshold.
 
-function renderPanel(opts: { total: number; goal: number | null; protein: number; proteinMode?: string; showDeltas?: boolean }) {
+function renderPanel(opts: {
+  total: number;
+  goal: number | null;
+  protein: number;
+  proteinMode?: string;
+  showDeltas?: boolean;
+  macros?: string[];
+  sharedMacros?: string[] | null;
+}) {
   const proteinMode = opts.proteinMode ?? 'limit';
+  const macros = opts.macros ?? ['protein'];
   return render(
-    <TodayPanel
-      dailyGoal={opts.goal}
-      todayTotal={opts.total}
-      caloriesEnabled
-      calorieStatus={computeMacroStatus(opts.total, opts.goal, 'limit', 10)}
-      enabledMacros={['protein']}
-      macroGoals={{ protein: 110 }}
-      todayMacroTotals={{ protein: opts.protein }}
-      macroStatuses={{ protein: computeMacroStatus(opts.protein, 110, proteinMode, 10) }}
-      macroModes={{ calories: 'limit', protein: proteinMode }}
-      selectedDate="2026-11-03"
-      todayStr="2026-11-03"
-      showDeltas={opts.showDeltas ?? true}
-    />,
+    <MemoryRouter>
+      <TodayPanel
+        dailyGoal={opts.goal}
+        todayTotal={opts.total}
+        caloriesEnabled
+        calorieStatus={computeMacroStatus(opts.total, opts.goal, 'limit', 10)}
+        enabledMacros={macros}
+        macroGoals={{ protein: 110, carbs: 250 }}
+        todayMacroTotals={{ protein: opts.protein }}
+        macroStatuses={{
+          protein: computeMacroStatus(opts.protein, 110, proteinMode, 10),
+          carbs: computeMacroStatus(0, 250, 'limit', 10),
+        }}
+        macroModes={{ calories: 'limit', protein: proteinMode }}
+        showDeltas={opts.showDeltas ?? true}
+        sharedMacros={opts.sharedMacros}
+      />
+    </MemoryRouter>,
   );
 }
 
 describe('TodayPanel remaining/over feedback', () => {
   it('shows calories left under the ring', () => {
     renderPanel({ total: 1720, goal: 2200, protein: 50 });
-    expect(screen.getByTestId('calorie-delta')).toHaveTextContent('480 left');
+    const delta = screen.getByTestId('calorie-delta');
+    expect(delta).toHaveTextContent('480 left');
+    expect(delta).toHaveAttribute('data-status', 'success');
   });
 
-  it('shows calories over in the threshold colour', () => {
+  it('marks calories beyond the threshold as danger, in the destructive colour', () => {
     renderPanel({ total: 2500, goal: 2200, protein: 50 });
     const delta = screen.getByTestId('calorie-delta');
     expect(delta).toHaveTextContent('+300 over');
-    // 300 over 2200 is past the 10% threshold: red, like the ring.
-    expect(delta).toHaveStyle({ color: '#ef4444' });
+    // 300 over 2200 is past the 10% threshold: destructive, like the ring.
+    expect(delta).toHaveAttribute('data-status', 'danger');
+    expect(delta).toHaveClass('text-destructive');
+    expect(screen.getByRole('img', { name: /^Calories: 2500 \/ 2200/ })).toHaveAttribute('data-status', 'danger');
   });
 
   it('shows no delta without a calorie goal', () => {
@@ -45,19 +64,27 @@ describe('TodayPanel remaining/over feedback', () => {
     expect(screen.queryByTestId('calorie-delta')).toBeNull();
   });
 
-  it('marks a macro past its limit with "+N over" and a goal tick', () => {
+  it('marks a macro past its limit with "+N over" and danger', () => {
     renderPanel({ total: 1720, goal: 2200, protein: 134 });
     expect(screen.getByTestId('macro-delta-protein')).toHaveTextContent('+24 over');
-    const marker = screen.getByTestId('macro-goal-marker-protein');
-    // The goal sits at 110/134 of the bar, not at its end.
-    expect(marker.style.left).toBe(`${(110 / 134) * 100}%`);
-    expect(screen.getByRole('img', { name: /Protein: 134 \/ 110 g, \+24 over/ })).toBeInTheDocument();
+    const row = screen.getByRole('img', { name: /Protein: 134 \/ 110 g, \+24 over/ });
+    expect(row).toHaveAttribute('data-status', 'danger');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-destructive');
   });
 
-  it('shows grams left and no tick under the limit', () => {
+  it('fills a macro over its limit but within the threshold in amber (warning)', () => {
+    renderPanel({ total: 1720, goal: 2200, protein: 115 });
+    expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'warning');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-warning');
+    expect(screen.getByTestId('macro-delta-protein')).toHaveClass('text-warning');
+  });
+
+  it('shows grams left with a solid bar under the limit', () => {
     renderPanel({ total: 1720, goal: 2200, protein: 86 });
     expect(screen.getByTestId('macro-delta-protein')).toHaveTextContent('24 left');
-    expect(screen.queryByTestId('macro-goal-marker-protein')).toBeNull();
+    expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'success');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-success');
+    expect(screen.getByTestId('macro-swatch-protein')).toHaveClass('bg-macro-protein');
   });
 
   it('says "to go" for a target not yet reached', () => {
@@ -65,14 +92,31 @@ describe('TodayPanel remaining/over feedback', () => {
     expect(screen.getByTestId('macro-delta-protein')).toHaveTextContent('30 to go');
   });
 
-  it('shows no deltas, tick or hatching on a friend\'s view', () => {
+  it("shows no deltas on a friend's view", () => {
     // A friend's totals against the viewer's goals: stating "+300 over" there
     // would present someone else's goal as theirs.
     renderPanel({ total: 2500, goal: 2200, protein: 134, showDeltas: false });
     expect(screen.queryByTestId('calorie-delta')).toBeNull();
     expect(screen.queryByTestId('macro-delta-protein')).toBeNull();
-    expect(screen.queryByTestId('macro-goal-marker-protein')).toBeNull();
-    const fill = screen.getByRole('img', { name: /^Protein: 134 \/ 110 g$/ }).querySelector<HTMLElement>('[style*="background"]');
-    expect(fill?.style.backgroundImage).toBe('');
+    expect(screen.getByRole('img', { name: /^Protein: 134 \/ 110 g$/ })).toBeInTheDocument();
+  });
+});
+
+describe("TodayPanel on a friend's day", () => {
+  it('prints "Not shared" for a macro the friend does not share, never a 0 / goal bar', () => {
+    renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein', 'carbs'], sharedMacros: ['protein'] });
+    const carbs = screen.getByTestId('macro-row-carbs');
+    expect(carbs).toHaveTextContent('Not shared');
+    expect(carbs).not.toHaveTextContent('0 /');
+    expect(screen.queryByTestId('macro-bar-carbs')).toBeNull();
+    expect(screen.queryByRole('img', { name: /^Carbs:/ })).toBeNull();
+    // The shared macro still shows its value.
+    expect(screen.getByRole('img', { name: /^Protein: 40 \/ 110 g$/ })).toBeInTheDocument();
+  });
+
+  it('shows neither a bar nor "Not shared" while the shared list is loading', () => {
+    renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein', 'carbs'], sharedMacros: null });
+    expect(screen.queryByText('Not shared')).toBeNull();
+    expect(screen.queryByTestId('macro-bar-carbs')).toBeNull();
   });
 });

@@ -1,38 +1,28 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { useAuthStore } from '@/stores/authStore';
+import { Button } from '@/components/ui/button';
+import { Logo } from '@/components/app/Logo';
 
 // Guest-only top bar. The authenticated shell (Sidebar + BottomNav in Layout)
-// replaced the old in-header navigation.
+// has its own navigation.
 export default function Header() {
   const { t } = useTranslation('common');
-  const user = useAuthStore((s) => s.user);
 
   return (
-    <header className="relative z-50">
-      <div className="mx-auto flex max-w-[1100px] items-center justify-between px-4 py-3">
-        <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-2 text-foreground no-underline">
-          <div className="size-11 rounded-xl overflow-hidden grid place-items-center shrink-0">
-            <img src="/logo-128.webp" alt="" width={44} height={44} decoding="async" className="w-full h-full object-cover block" />
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="text-[18px] font-bold tracking-tight">{t('app.name')}</span>
-            <span className="text-[13px] text-muted-foreground">{t('header.tagline')}</span>
-          </div>
+    <header className="sticky top-0 z-40 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 lg:px-8">
+        <Link to="/" className="flex items-center gap-2">
+          <Logo className="size-7" />
+          <span className="text-base font-semibold tracking-tight">{t('app.name')}</span>
         </Link>
-
-        {!user && (
-          <nav className="flex items-center gap-1">
-            <Link to="/login"
-              className="rounded-md px-3 py-2 text-base text-foreground transition-colors hover:bg-surface-hover hover:text-foreground">
-              {t('nav.login')}
-            </Link>
-            <Link to="/register"
-              className="rounded-md px-3 py-2 text-base text-foreground transition-colors hover:bg-surface-hover hover:text-foreground">
-              {t('nav.register')}
-            </Link>
-          </nav>
-        )}
+        <nav className="flex items-center gap-1">
+          <Button asChild variant="ghost">
+            <Link to="/login">{t('nav.login')}</Link>
+          </Button>
+          <Button asChild>
+            <Link to="/register">{t('nav.register')}</Link>
+          </Button>
+        </nav>
       </div>
     </header>
   );

@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import App from './App';
 import { i18nReady } from '@/i18n';
-// Self-hosted Noto Sans (weights 400/500/600/700) and Space Grotesk (500/700) —
+import { applyTheme, readThemePref, watchSystemTheme } from '@/lib/theme';
+// Self-hosted Noto Sans (weights 400/500/600/700) —
 // replaces the third-party Google Fonts request for GDPR compliance and
 // air-gapped/self-hosted support. Latin and Latin Extended only; see the header
 // of fonts.css for why the @font-face rules are declared there rather than
@@ -26,6 +27,12 @@ export const queryClient = new QueryClient({
 // Do not paint the fallback English UI before a returning user's stored
 // language has been loaded. Subsequent changes are handled by the backend
 // above and react-i18next re-renders once their namespace chunks arrive.
+// public/theme-init.js already painted the stored theme before any CSS loaded;
+// this re-applies it (and the theme-color metas) and follows the OS while the
+// preference is 'system'.
+applyTheme(readThemePref());
+watchSystemTheme();
+
 void i18nReady.then(() => {
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- index.html always ships #root; if it is missing, crashing at boot is the honest failure
   createRoot(document.getElementById('root')!).render(

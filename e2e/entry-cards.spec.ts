@@ -12,7 +12,7 @@ test.describe('Entry Cards', () => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
   });
 
-  test('entry rows display as cards with macro pills', async ({ browser }) => {
+  test('entry rows show calories and their macros', async ({ browser }) => {
     const { context: ctx, page } = await loginUser(browser, user.email, user.password);
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
@@ -42,29 +42,19 @@ test.describe('Entry Cards', () => {
     const nameBtn = page.getByRole('button', { name: 'Card Test' }).first();
     await expect(nameBtn).toBeVisible({ timeout: 8000 });
 
-    // Navigate up to the card container:
-    //   button(name) -> span.flex-1 -> div.flex(row1) -> div.rounded-[10px](card)
-    // MacroPill buttons live in the same rounded-[10px] div as the name
-    const card = nameBtn.locator('../../..');
-    await expect(card).toBeVisible();
+    // Each entry is a one-line [data-entry-row]: name, time, calories and the
+    // row menu, with the macros that have values on a muted line underneath.
+    const row = page.locator('[data-entry-row]').filter({ has: nameBtn }).first();
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', { name: /^Calories\b/ })).toBeVisible();
 
-    // The card should contain macro pill buttons (Calories at minimum)
-    const caloriePill = card.locator('button').filter({ hasText: /Calories/ });
-    const hasCal = await caloriePill.isVisible({ timeout: 3000 }).catch(() => false);
-
-    // Verify either calories pill or protein pill is present
     if (hasMacros) {
-      const proteinPill = card.locator('button').filter({ hasText: /Protein/ }).first();
-      const hasProt = await proteinPill.isVisible({ timeout: 3000 }).catch(() => false);
-      expect(hasCal || hasProt).toBe(true);
-
-      if (hasProt) {
-        // Verify the protein value "20" is shown in the pill
-        await expect(proteinPill).toContainText('20');
-      }
+      // The protein value "20" is shown on the macro line
+      const protein = row.getByTestId('entry-row-macro-protein');
+      await expect(protein).toHaveAccessibleName(/^Protein 20$/);
+      await expect(protein).toContainText('20');
     } else {
-      // At least calories pill should be present when calories tracking enabled
-      expect(hasCal).toBe(true);
+      await expect(row.getByRole('button', { name: /^Calories 300 kcal$/ })).toBeVisible();
     }
 
     await ctx.close();

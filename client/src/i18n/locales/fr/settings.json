@@ -342,5 +342,53 @@
     "heading": "Suivre la masse grasse",
     "description": "Enregistrez un pourcentage de masse grasse à chaque pesée. Fournit la masse maigre/grasse et un budget calorique plus précis.",
     "toggleFailed": "Échec de la mise à jour du paramètre"
+  },
+  "sections": {
+    "goals": "Objectifs et suivi",
+    "preferences": "Préférences",
+    "sharing": "Partage",
+    "ai": "IA",
+    "help": "Aide et à propos",
+    "languageRegion": "Langue et région",
+    "description": "Objectifs, préférences et partage"
+  },
+  "accountSections": {
+    "profile": "Profil",
+    "security": "Sécurité",
+    "developer": "Développeur",
+    "data": "Vos données",
+    "support": "Assistance",
+    "admin": "Administration",
+    "adminLink": "Ouvrir le panneau d’administration",
+    "danger": "Zone de danger",
+    "description": "Connexion, sécurité et vos données",
+    "notLinked": "Non lié",
+    "passkeyCount_one": "{{count}} clé d’accès",
+    "passkeyCount_other": "{{count}} clés d’accès"
+  },
+  "confirmUnlink": {
+    "title": "Dissocier {{provider}} ?",
+    "body": "Vous pourrez le lier à nouveau plus tard. Assurez-vous d’avoir encore un autre moyen de vous connecter.",
+    "confirm": "Dissocier"
+  },
+  "adminTabs": {
+    "users": "Utilisateurs",
+    "invites": "Invitations",
+    "settings": "Paramètres"
+  },
+  "confirmDeleteUser": {
+    "title": "Supprimer {{email}} ?",
+    "body": "Cela supprime le compte et toutes ses données. Action irréversible.",
+    "confirm": "Supprimer l’utilisateur"
+  },
+  "twofaSteps": {
+    "scan": "Scannez le code QR",
+    "confirm": "Saisissez le code de votre application",
+    "backup": "Enregistrez vos codes de secours"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Redémarrage requis",
+    "dangerous": "Dangereux"
   }
 }

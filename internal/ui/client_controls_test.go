@@ -204,3 +204,190 @@ func TestClientSrcIsWhereWeThinkItIs(t *testing.T) {
 		t.Fatal("select.tsx is a directory")
 	}
 }
+
+// hueLiteral matches a colour that bypasses the theme tokens: a hex literal,
+// rgb()/rgba(), a Tailwind palette colour, the retired display font or the
+// retired .surface class. Colour itself is fine as long as it is a token
+// (`primary`, `success`, `warning`, `destructive`, `macro-*`, `chart-*`, ...):
+// tokens are what give it a light and a dark value. See CLAUDE.md "Theme".
+var hueLiteral = regexp.MustCompile(
+	`#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|` +
+		`\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-` +
+		`(?:white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|` +
+		`\bfont-display\b|\bsurface\b`)
+
+// themeTokenAllowlist names the only files outside components/ui/ that may
+// hold a literal colour, each with the reason it has to.
+var themeTokenAllowlist = map[string]string{
+	"lib/theme.ts": "writes the <meta name=theme-color> values (#ffffff, and #1a1a1a as the " +
+		"fallback for --dark-base); " +
+		"the browser chrome reads a literal colour, not a CSS variable",
+	"pages/Settings/TwoFactorSettings.tsx": "the 2FA QR code must stay dark-on-light " +
+		"in dark mode too, or authenticator apps cannot scan it",
+}
+
+// findHueLiterals returns the 1-based lines of src that hold a hue literal,
+// ignoring comments.
+func findHueLiterals(src string) []int {
+	var lines []int
+	for i, line := range strings.Split(stripComments(src), "\n") {
+		if hueLiteral.MatchString(line) {
+			lines = append(lines, i+1)
+		}
+	}
+	return lines
+}
+
+// isClientSource reports whether rel (relative to client/src) is production
+// TypeScript the guards below should read. Tests are skipped: they pin literal
+// values (theme.test.ts asserts the #ffffff/#000000 theme-color) and render
+// nothing a user sees.
+func isClientSource(rel string) bool {
+	ext := filepath.Ext(rel)
+	if ext != ".ts" && ext != ".tsx" {
+		return false
+	}
+	base := filepath.Base(rel)
+	return !strings.Contains(base, ".test.") && !strings.HasSuffix(base, ".d.ts") &&
+		!strings.HasPrefix(filepath.ToSlash(rel), "test/")
+}
+
+// walkClientSource calls fn for every production source file under client/src
+// except the shared primitives, and fails the test if it found none.
+func walkClientSource(t *testing.T, fn func(rel, src string)) {
+	t.Helper()
+	scanned := 0
+	err := filepath.WalkDir(clientSrc, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, relErr := filepath.Rel(clientSrc, path)
+		if relErr != nil {
+			return relErr
+		}
+		if !isClientSource(rel) || strings.HasPrefix(rel, sharedUIDir+string(filepath.Separator)) {
+			return nil
+		}
+		src, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		scanned++
+		fn(filepath.ToSlash(rel), string(src))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walking %s: %v", clientSrc, err)
+	}
+	if scanned == 0 {
+		t.Fatalf("scanned no .ts/.tsx files under %s — this test is not reading real code", clientSrc)
+	}
+}
+
+// TestClientUsesThemeTokens keeps every colour on the theme tokens, so each one
+// has a light and a dark value. A hex or palette class slipped into a page
+// renders fine in one theme and passes every behavioural test, which is how
+// the pre-redesign UI ended up with eleven ad-hoc accent colours.
+func TestClientUsesThemeTokens(t *testing.T) {
+	used := map[string]bool{}
+	walkClientSource(t, func(rel, src string) {
+		lines := findHueLiterals(src)
+		if len(lines) == 0 {
+			return
+		}
+		if _, ok := themeTokenAllowlist[rel]; ok {
+			used[rel] = true
+			return
+		}
+		for _, line := range lines {
+			t.Errorf("client/src/%s:%d uses a literal colour or retired style; use the "+
+				"tokens in client/src/styles/global.css (see CLAUDE.md \"Theme\")", rel, line)
+		}
+	})
+	// A stale entry would silently exempt whatever lands in that file next.
+	for rel := range themeTokenAllowlist {
+		if !used[rel] {
+			t.Errorf("client/src/%s is allowlisted in themeTokenAllowlist but holds no colour "+
+				"literal any more; remove the entry", rel)
+		}
+	}
+}
+
+// legacyImport matches an import of the retired pre-redesign primitives, by
+// alias or by relative path.
+var legacyImport = regexp.MustCompile(`(?:from\s*|import\s*\(\s*|import\s+)['"][^'"]*components/legacy(?:/[^'"]*)?['"]`)
+
+// TestClientHasNoLegacyImports keeps the pre-redesign primitives gone. The
+// bridge directory existed only so pages could migrate one lane at a time.
+func TestClientHasNoLegacyImports(t *testing.T) {
+	legacyDir := filepath.Join(clientSrc, "components", "legacy")
+	if _, err := os.Stat(legacyDir); err == nil {
+		t.Errorf("%s exists again; the redesign removed the legacy bridge, build on components/ui and components/app", legacyDir)
+	}
+	walkClientSource(t, func(rel, src string) {
+		for i, line := range strings.Split(stripComments(src), "\n") {
+			if legacyImport.MatchString(line) {
+				t.Errorf("client/src/%s:%d imports from components/legacy; use components/ui or components/app", rel, i+1)
+			}
+		}
+	})
+}
+
+// TestHueLiteralDetection pins the colour-literal matcher with inline fixtures, so
+// a broken regex cannot turn the guard above into a no-op.
+func TestHueLiteralDetection(t *testing.T) {
+	cases := []struct {
+		src  string
+		want bool
+	}{
+		{`className="bg-[#0ea5e9]"`, true},
+		{`const c = '#a855f7'`, true},
+		{`style={{ color: 'rgba(0,0,0,.4)' }}`, true},
+		{`className="text-green-400"`, true},
+		{`className="bg-success"`, false},
+		{`className="text-macro-protein"`, false},
+		{`stroke="var(--chart-2)"`, false},
+		{`className="font-display"`, true},
+		{`className="surface p-4"`, true},
+		{`className="bg-white/50"`, true},
+		{`className="border-macro-kcal/20"`, false},
+		{`const cls = 'macro-stat--success'`, false},
+		{`navigate('/settings#goals')`, false},
+		{`<a href="#root">`, false},
+		{`className="bg-foreground"`, false},
+		{`className="text-destructive"`, false},
+		{`className="bg-hatch"`, false},
+		{`const surfaceArea = 1`, false},
+		{`// a comment about a surface`, false},
+	}
+	for _, tc := range cases {
+		got := len(findHueLiterals(tc.src)) > 0
+		if got != tc.want {
+			t.Errorf("findHueLiterals(%q) found=%v, want %v", tc.src, got, tc.want)
+		}
+	}
+}
+
+// TestLegacyImportDetection pins the legacy matcher.
+func TestLegacyImportDetection(t *testing.T) {
+	cases := []struct {
+		src  string
+		want bool
+	}{
+		{`import { Button } from '@/components/legacy/Button';`, true},
+		{`import { Card } from "../../components/legacy/Card"`, true},
+		{`const m = import('@/components/legacy/Sheet')`, true},
+		{`import x from '@/components/legacy'`, true},
+		{`import { Button } from '@/components/ui/button';`, false},
+		{`// legacy QueryError from components/legacy/QueryError`, false},
+	}
+	for _, tc := range cases {
+		got := false
+		for _, line := range strings.Split(stripComments(tc.src), "\n") {
+			got = got || legacyImport.MatchString(line)
+		}
+		if got != tc.want {
+			t.Errorf("legacyImport on %q = %v, want %v", tc.src, got, tc.want)
+		}
+	}
+}

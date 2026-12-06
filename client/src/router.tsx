@@ -7,6 +7,7 @@ import Register from '@/pages/Register/Register';
 import ForgotPassword from '@/pages/ForgotPassword/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword/ResetPassword';
 import VerifyEmail from '@/pages/VerifyEmail/VerifyEmail';
+import NotFound from '@/pages/NotFound/NotFound';
 
 // The authenticated pages are code-split into their own chunks so
 // the initial (unauthenticated) load no longer ships the entire app.
@@ -49,9 +50,12 @@ export default function AppRouter() {
         <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
         <Route path="/delete" element={<ProtectedRoute><DeleteAccount /></ProtectedRoute>} />
         <Route path="/settings/email/verify" element={<ProtectedRoute><VerifyEmailChange /></ProtectedRoute>} />
-        {/* Unknown paths (including the removed /imprint, /privacy and
-            /terms) go to the dashboard, which sends guests on to /login. */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        {/* The removed /imprint, /privacy and /terms go to the dashboard,
+            which sends guests on to /login. */}
+        <Route path="/imprint" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/privacy" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/terms" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );

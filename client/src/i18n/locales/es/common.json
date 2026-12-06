@@ -17,7 +17,8 @@
     "logout": "Cerrar sesión",
     "login": "Iniciar sesión",
     "register": "Registrarse",
-    "account": "Cuenta"
+    "account": "Cuenta",
+    "main": "Navegación principal"
   },
   "footer": {
     "tagline": "Un día a la vez",
@@ -123,5 +124,41 @@
       }
     },
     "setGoal": "Fija tu objetivo"
+  },
+  "ui": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "edit": "Editar",
+    "moreActions": "Más acciones",
+    "loading": "Cargando…",
+    "notShared": "No compartido",
+    "errorState": {
+      "title": "Algo salió mal",
+      "body": "No se pudo cargar. Comprueba tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "details": "Detalles"
+    },
+    "on": "Activado",
+    "off": "Desactivado"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "body": "Esta página no existe o se ha movido.",
+    "toToday": "Ir a Hoy",
+    "toHome": "Ir a la página de inicio"
+  },
+  "about": {
+    "title": "Acerca de",
+    "version": "Versión {{version}}",
+    "source": "Código fuente",
+    "googlePlay": "Disponible en Google Play"
   }
 }

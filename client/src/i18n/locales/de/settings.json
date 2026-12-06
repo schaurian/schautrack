@@ -342,5 +342,53 @@
     "heading": "Körperfett tracken",
     "description": "Erfasse bei jedem Wiegen den Körperfettanteil. Liefert Mager-/Fettmasse und ein genaueres Kalorienbudget.",
     "toggleFailed": "Einstellung konnte nicht aktualisiert werden"
+  },
+  "sections": {
+    "goals": "Ziele & Erfassung",
+    "preferences": "Einstellungen",
+    "sharing": "Teilen",
+    "ai": "KI",
+    "help": "Hilfe & Info",
+    "languageRegion": "Sprache & Region",
+    "description": "Ziele, Einstellungen und Teilen"
+  },
+  "accountSections": {
+    "profile": "Profil",
+    "security": "Sicherheit",
+    "developer": "Entwickler",
+    "data": "Deine Daten",
+    "support": "Support",
+    "admin": "Administration",
+    "adminLink": "Admin-Bereich öffnen",
+    "danger": "Gefahrenzone",
+    "description": "Anmeldung, Sicherheit und deine Daten",
+    "notLinked": "Nicht verknüpft",
+    "passkeyCount_one": "{{count}} Passkey",
+    "passkeyCount_other": "{{count}} Passkeys"
+  },
+  "confirmUnlink": {
+    "title": "{{provider}} trennen?",
+    "body": "Du kannst es später wieder verknüpfen. Stelle sicher, dass du dich noch auf andere Weise anmelden kannst.",
+    "confirm": "Trennen"
+  },
+  "adminTabs": {
+    "users": "Benutzer",
+    "invites": "Einladungen",
+    "settings": "Einstellungen"
+  },
+  "confirmDeleteUser": {
+    "title": "{{email}} löschen?",
+    "body": "Das löscht das Konto und alle seine Daten. Das kann nicht rückgängig gemacht werden.",
+    "confirm": "Benutzer löschen"
+  },
+  "twofaSteps": {
+    "scan": "QR-Code scannen",
+    "confirm": "Gib den Code aus deiner App ein",
+    "backup": "Speichere deine Backup-Codes"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Neustart erforderlich",
+    "dangerous": "Gefährlich"
   }
 }

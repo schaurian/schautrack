@@ -17,7 +17,8 @@
     "logout": "Abmelden",
     "login": "Anmelden",
     "register": "Registrieren",
-    "account": "Konto"
+    "account": "Konto",
+    "main": "Hauptnavigation"
   },
   "footer": {
     "tagline": "Ein Tag nach dem anderen",
@@ -123,5 +124,41 @@
       }
     },
     "setGoal": "Ziel festlegen"
+  },
+  "ui": {
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "close": "Schließen",
+    "back": "Zurück",
+    "edit": "Bearbeiten",
+    "moreActions": "Weitere Aktionen",
+    "loading": "Wird geladen…",
+    "notShared": "Nicht geteilt",
+    "errorState": {
+      "title": "Etwas ist schiefgelaufen",
+      "body": "Das konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+      "retry": "Erneut versuchen",
+      "details": "Details"
+    },
+    "on": "An",
+    "off": "Aus"
+  },
+  "theme": {
+    "label": "Design",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Diese Seite gibt es nicht oder sie wurde verschoben.",
+    "toToday": "Zu Heute",
+    "toHome": "Zur Startseite"
+  },
+  "about": {
+    "title": "Über",
+    "version": "Version {{version}}",
+    "source": "Quellcode",
+    "googlePlay": "Jetzt bei Google Play"
   }
 }

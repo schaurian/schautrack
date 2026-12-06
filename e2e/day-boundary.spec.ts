@@ -3,8 +3,8 @@ import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/hel
 
 // A dashboard left open across the user's midnight. When the next refetch
 // (window focus, SSE) brings the server's new "today", a user who was on today
-// must land on the new today — "Today" pill, and new entries filed under the
-// new date — instead of silently staying on yesterday.
+// must land on the new today — "Today" on the ‹ date › control, and new
+// entries filed under the new date — instead of silently staying on yesterday.
 //
 // The server's clock cannot be mocked from Playwright, so midnight is produced
 // the other way round: the user's stored zone is moved from UTC-12 to UTC+14.
@@ -19,6 +19,12 @@ const AFTER_TZ = 'Etc/GMT-14'; // UTC+14
 const ENTRY_NAME = 'After midnight snack';
 
 const dateIn = (tz: string) => new Date().toLocaleDateString('en-CA', { timeZone: tz });
+
+/** "YYYY-MM-DD" minus one calendar day. */
+const dayBefore = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+};
 
 let user: { email: string; password: string; id: string };
 
@@ -45,10 +51,11 @@ test.describe('Day boundary', () => {
 
       const { context, page } = await loginUser(browser, user.email, user.password, { timezoneId });
       await page.goto('/dashboard');
-      const pill = page.locator('header').filter({ has: page.locator('input[type="date"]') });
-      const dateInput = pill.locator('input[type="date"]');
-      await expect(dateInput).toHaveValue(before, { timeout: 15000 });
+      // The day control is ‹ date ›; the date button carries the shown day.
+      const pill = page.getByTestId('day-picker-trigger');
+      await expect(pill).toHaveAttribute('data-date', before, { timeout: 15000 });
       await expect(pill).toContainText('Today');
+      await expect(page.getByRole('button', { name: 'Next day' })).toBeDisabled();
       const shots = process.env.DAY_BOUNDARY_SHOTS;
       const tag = timezoneId.replace('/', '-');
       if (shots) await page.screenshot({ path: `${shots}/${tag}-1-before-midnight.png` });
@@ -63,8 +70,19 @@ test.describe('Day boundary', () => {
       await page.waitForTimeout(5500);
       await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
-      await expect(dateInput).toHaveValue(after, { timeout: 10000 });
+      await expect(pill).toHaveAttribute('data-date', after, { timeout: 10000 });
       await expect(pill).toContainText('Today');
+
+      // ‹ goes back one day, and the calendar brings today back.
+      await page.getByRole('button', { name: 'Previous day' }).click();
+      await expect(pill).toHaveAttribute('data-date', dayBefore(after));
+      await expect(pill).not.toContainText('Today');
+      await expect(page.getByRole('button', { name: 'Next day' })).toBeEnabled();
+      await pill.click();
+      await page.locator('[data-slot="popover-content"] td[data-today="true"] button').click();
+      await expect(pill).toHaveAttribute('data-date', after);
+      await expect(pill).toContainText('Today');
+      await expect(page.getByRole('button', { name: 'Next day' })).toBeDisabled();
 
       const dialog = await openAddFood(page);
       await dialog.locator('input[placeholder="Breakfast, snack..."]').fill(ENTRY_NAME);
@@ -88,9 +106,8 @@ test.describe('Day boundary', () => {
     // the server agree on the date at load time.
     await page.clock.install({ time: new Date() });
     await page.goto('/dashboard');
-    const pill = page.locator('header').filter({ has: page.locator('input[type="date"]') });
-    const dateInput = pill.locator('input[type="date"]');
-    await expect(dateInput).toHaveValue(before, { timeout: 15000 });
+    const pill = page.getByTestId('day-picker-trigger');
+    await expect(pill).toHaveAttribute('data-date', before, { timeout: 15000 });
     await expect(pill).toContainText('Today');
 
     // The server's day moves on (see the file header) — but nothing tells the
@@ -106,7 +123,7 @@ test.describe('Day boundary', () => {
     if (nextNoonUtc.getTime() <= now) nextNoonUtc.setUTCDate(nextNoonUtc.getUTCDate() + 1);
     await page.clock.fastForward(nextNoonUtc.getTime() - now + 6_000);
 
-    await expect(dateInput).toHaveValue(after, { timeout: 10000 });
+    await expect(pill).toHaveAttribute('data-date', after, { timeout: 10000 });
     await expect(pill).toContainText('Today');
     const shots = process.env.DAY_BOUNDARY_SHOTS;
     if (shots) await page.screenshot({ path: `${shots}/visible-tab-after-midnight.png` });
