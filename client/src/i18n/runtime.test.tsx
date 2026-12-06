@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type Catalog = Record<string, unknown>;
 
-const NAMESPACES = ['common', 'auth', 'dashboard', 'settings', 'landing'] as const;
+const NAMESPACES = ['common', 'auth', 'dashboard', 'settings'] as const;
 const DEFERRED_LANGUAGES = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt'];
 
 /**
@@ -27,7 +27,6 @@ const PROBE_KEYS: Record<(typeof NAMESPACES)[number], string> = {
   common: 'app.loading',
   auth: 'deleteAccount.couldNotDelete',
   dashboard: 'aiPhoto.analyzingText',
-  landing: 'imprint.heading',
   settings: 'account.logout',
 };
 

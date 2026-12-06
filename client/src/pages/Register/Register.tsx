@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useTranslation, Trans } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { register, getRegistrationInfo } from '@/api/auth';
 import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
@@ -27,11 +27,6 @@ export default function Register() {
   const [requireInvite, setRequireInvite] = useState(false);
   const [registrationDisabled, setRegistrationDisabled] = useState(false);
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
-  // Instances with legal pages (ENABLE_LEGAL) require terms acceptance and a
-  // separate explicit health-data consent (Art. 9(2)(a) GDPR) to register.
-  const [legalEnabled, setLegalEnabled] = useState(false);
-  const [legalAccepted, setLegalAccepted] = useState(false);
-  const [healthConsent, setHealthConsent] = useState(false);
   const navigate = useNavigate();
   const { fetchUser } = useAuthStore();
 
@@ -39,7 +34,6 @@ export default function Register() {
     getRegistrationInfo().then((info) => {
       if (!info.registrationEnabled) setRegistrationDisabled(true);
       else if (info.inviteRequired) setRequireInvite(true);
-      if (info.legalEnabled) setLegalEnabled(true);
     }).catch(() => {});
     getAuthInfo().then(setAuthInfo).catch(() => {});
   }, []);
@@ -60,8 +54,6 @@ export default function Register() {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         captcha: step === 'captcha' ? captcha : undefined,
         invite_code: step === 'credentials' ? inviteCode : undefined,
-        legal_accepted: step === 'credentials' && legalEnabled ? legalAccepted : undefined,
-        health_consent: step === 'credentials' && legalEnabled ? healthConsent : undefined,
       });
       if (result.requireInviteCode) { setRequireInvite(true); setLoading(false); return; }
       if (result.requireCaptcha && result.captchaSvg) { setCaptchaSvg(result.captchaSvg); setCaptchaQuestion(result.captchaQuestion || ''); setStep('captcha'); setCaptcha(''); setLoading(false); return; }
@@ -136,41 +128,6 @@ export default function Register() {
               {requireInvite && (
                 <Input label={t('register.inviteCodeLabel')} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} required placeholder={t('register.inviteCodePlaceholder')} />
               )}
-              {legalEnabled && (
-                <div className="flex flex-col gap-3 text-sm">
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={legalAccepted}
-                      onChange={(e) => setLegalAccepted(e.target.checked)}
-                      className="mt-1"
-                      aria-label={t('register.consent.termsCheckboxAriaLabel')}
-                    />
-                    <span className="text-muted-foreground">
-                      <Trans
-                        i18nKey="register.consent.termsText"
-                        ns="auth"
-                        components={{
-                          termsLink: <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline" />,
-                          privacyLink: <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline" />,
-                        }}
-                      />
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={healthConsent}
-                      onChange={(e) => setHealthConsent(e.target.checked)}
-                      className="mt-1"
-                      aria-label={t('register.consent.healthCheckboxAriaLabel')}
-                    />
-                    <span className="text-muted-foreground">
-                      {t('register.consent.healthText')}
-                    </span>
-                  </label>
-                </div>
-              )}
             </>
           ) : (
             <div className="flex flex-col gap-2">
@@ -185,7 +142,7 @@ export default function Register() {
               <Input label={t('register.captchaLabel')} value={captcha} onChange={(e) => setCaptcha(e.target.value)} required autoComplete="off" />
             </div>
           )}
-          <Button type="submit" loading={loading} disabled={step === 'credentials' && (!email || !password || !confirmPassword || password !== confirmPassword || (legalEnabled && (!legalAccepted || !healthConsent)))}>{step === 'credentials' ? t('register.continue') : t('register.submit')}</Button>
+          <Button type="submit" loading={loading} disabled={step === 'credentials' && (!email || !password || !confirmPassword || password !== confirmPassword)}>{step === 'credentials' ? t('register.continue') : t('register.submit')}</Button>
         </form>
         <div className="mt-6 text-sm">
           <Link to="/login">{t('register.alreadyHaveAccount')}</Link>

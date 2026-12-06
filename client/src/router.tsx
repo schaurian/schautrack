@@ -8,16 +8,13 @@ import ForgotPassword from '@/pages/ForgotPassword/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword/ResetPassword';
 import VerifyEmail from '@/pages/VerifyEmail/VerifyEmail';
 
-// The authenticated and legal pages are code-split into their own chunks so
+// The authenticated pages are code-split into their own chunks so
 // the initial (unauthenticated) load no longer ships the entire app.
 const Dashboard = lazyRoute(() => import('@/pages/Dashboard/Dashboard'));
 const Plan = lazyRoute(() => import('@/pages/Plan/Plan'));
 const Settings = lazyRoute(() => import('@/pages/Settings/Settings'));
 const Account = lazyRoute(() => import('@/pages/Account/Account'));
 const Admin = lazyRoute(() => import('@/pages/Admin/Admin'));
-const Privacy = lazyRoute(() => import('@/pages/Legal/Privacy'));
-const Terms = lazyRoute(() => import('@/pages/Legal/Terms'));
-const Imprint = lazyRoute(() => import('@/pages/Legal/Imprint'));
 const DeleteAccount = lazyRoute(() => import('@/pages/Delete/DeleteAccount'));
 const VerifyEmailChange = lazyRoute(() => import('@/pages/VerifyEmailChange/VerifyEmailChange'));
 
@@ -52,9 +49,9 @@ export default function AppRouter() {
         <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
         <Route path="/delete" element={<ProtectedRoute><DeleteAccount /></ProtectedRoute>} />
         <Route path="/settings/email/verify" element={<ProtectedRoute><VerifyEmailChange /></ProtectedRoute>} />
-        <Route path="/privacy" element={<Privacy />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/imprint" element={<Imprint />} />
+        {/* Unknown paths (including the removed /imprint, /privacy and
+            /terms) go to the dashboard, which sends guests on to /login. */}
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
   );

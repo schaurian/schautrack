@@ -7,7 +7,7 @@ import (
 )
 
 // staticAssetExts are file extensions for assets the SPA file server returns
-// verbatim (Vite build output, favicons, logos, fonts, imprint SVGs). None of
+// verbatim (Vite build output, favicons, logos, fonts). None of
 // these paths are handled by a route that reads the session or the current
 // user, so bypassing the auth middlewares for them is safe. Notably absent are
 // generic extensions like .json / .html that could collide with dynamic
@@ -24,8 +24,7 @@ var staticAssetExts = map[string]bool{
 // IsStaticAsset reports whether r is a safe-to-bypass request for a static
 // asset — Vite build output under /assets/, or a root file with a static
 // extension (favicons, logos, fonts). Such requests are served by the SPA file
-// server (or the settings-only imprint SVG handlers) and never consult the
-// session or the current user.
+// server and never consult the session or the current user.
 //
 // Only GET/HEAD requests match, and never anything under /api/ or /events/, so
 // every authenticated API route and the SSE stream keep their full session +

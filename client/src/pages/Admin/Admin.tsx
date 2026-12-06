@@ -201,7 +201,7 @@ interface SettingMeta {
 
 // Order in which sections are rendered; titles/descriptions come from the
 // `admin.sections.<key>` i18n catalog.
-const SECTION_ORDER = ['general', 'ai', 'oidc', 'passkeys', 'features', 'smtp', 'security', 'legal', 'seo'];
+const SECTION_ORDER = ['general', 'ai', 'oidc', 'passkeys', 'features', 'smtp', 'security', 'seo'];
 
 function AdminSettingsForm({
   settings,
@@ -347,7 +347,7 @@ function SettingField({
   const { t } = useTranslation('settings');
   const [revealing, setRevealing] = useState(false);
   const isEnv = meta.source === 'env';
-  const isBool = ['enable_legal', 'enable_barcode', 'oidc_require_invite', 'smtp_secure', 'trust_proxy', 'robots_index'].includes(settingKey);
+  const isBool = ['enable_barcode', 'oidc_require_invite', 'smtp_secure', 'trust_proxy', 'robots_index'].includes(settingKey);
   const isRegistrationMode = settingKey === 'enable_registration';
   // isDirty === `key in values`, so a dirty row always has a draft string;
   // `??` encodes that invariant without a non-null assertion.

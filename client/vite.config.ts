@@ -34,8 +34,6 @@ export default defineConfig({
       '/2fa': 'http://localhost:3000',
       '/admin': 'http://localhost:3000',
       '/delete': 'http://localhost:3000',
-      '/imprint/address.svg': 'http://localhost:3000',
-      '/imprint/email.svg': 'http://localhost:3000',
     },
   },
   build: {

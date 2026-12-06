@@ -3,13 +3,9 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
-	"os"
-	"strings"
 
 	"schautrack/internal/config"
-	"schautrack/internal/database"
 )
 
 func RobotsTxt(cfg *config.Config) http.HandlerFunc {
@@ -74,68 +70,4 @@ func AssetLinks(cfg *config.Config) http.HandlerFunc {
 			http.Error(w, "failed to encode asset links", http.StatusInternalServerError)
 		}
 	}
-}
-
-// ImprintAddressSVG handles GET /imprint/address.svg
-func ImprintAddressSVG(settings *database.SettingsCache) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		enableLegal := settings.GetEffectiveSetting(r.Context(), "enable_legal", os.Getenv("ENABLE_LEGAL"))
-		address := settings.GetEffectiveSetting(r.Context(), "imprint_address", os.Getenv("IMPRINT_ADDRESS"))
-		if enableLegal.Value == nil || *enableLegal.Value != "true" || address.Value == nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "image/svg+xml")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte(textToSvg(*address.Value)))
-	}
-}
-
-// ImprintEmailSVG handles GET /imprint/email.svg
-func ImprintEmailSVG(settings *database.SettingsCache) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		enableLegal := settings.GetEffectiveSetting(r.Context(), "enable_legal", os.Getenv("ENABLE_LEGAL"))
-		email := settings.GetEffectiveSetting(r.Context(), "imprint_email", os.Getenv("IMPRINT_EMAIL"))
-		if enableLegal.Value == nil || *enableLegal.Value != "true" || email.Value == nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "image/svg+xml")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte(textToSvg(*email.Value)))
-	}
-}
-
-func textToSvg(text string) string {
-	if text == "" {
-		return ""
-	}
-	lines := strings.Split(strings.ReplaceAll(text, "\\n", "\n"), "\n")
-	fontSize := 16
-	lineHeight := 24
-	height := len(lines) * lineHeight
-	maxLen := 0
-	for _, l := range lines {
-		if len(l) > maxLen {
-			maxLen = len(l)
-		}
-	}
-	width := int(math.Max(float64(maxLen*10), 100))
-
-	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">`, width, height, width, height)
-	sb.WriteString(`<style>text { font-family: "Space Grotesk", sans-serif; }</style>`)
-	for i, line := range lines {
-		fmt.Fprintf(&sb, `<text x="0" y="%d" fill="#e5e7eb" font-family="sans-serif" font-weight="500" font-size="%d">%s</text>`,
-			(i+1)*lineHeight-6, fontSize, escapeXml(line))
-	}
-	sb.WriteString(`</svg>`)
-	return sb.String()
-}
-
-func escapeXml(s string) string {
-	// Escape ampersands first so the entities added for the other characters
-	// are not escaped a second time.
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "'", "&apos;", `"`, "&quot;")
-	return r.Replace(s)
 }

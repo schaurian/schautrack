@@ -166,7 +166,7 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 - [x] [A] Toggle registration open/closed
 - [x] [A] Toggle barcode feature on/off
 - [x] [A] Configure global AI settings (provider, model, key, daily limit)
-- [x] [A] Configure legal settings (support email, imprint address/email, enable legal)
+- [x] [A] Configure support email
 - [x] [A] View/manage users
 - [x] [A] Delete a user (verify cascade deletes all their data)
 - [x] [A] Cannot delete yourself from admin panel
@@ -202,12 +202,11 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 - [x] [A] `/` redirects logged-out visitors to `/login`, logged-in users to `/dashboard`
 - [x] [A] SPA routing works (direct URL to `/settings`, `/login`, etc. loads correctly)
 
-## Legal Pages
+## Removed Legal Pages
 
-- [x] [A] Imprint page loads (when enabled)
-- [x] [A] Imprint address/email render as SVG (anti-scraping)
-- [x] [A] Privacy policy page loads (when enabled)
-- [x] [A] Legal pages hidden when `enable_legal` is off
+- [x] [A] No imprint, privacy or terms links in the footer or on the register form
+- [x] [A] `/imprint`, `/privacy`, `/terms` redirect (guests to `/login`), `/imprint/*.svg` serve no SVG
+- [x] [A] Registration has no consent step
 
 ## Go Backend Migration
 

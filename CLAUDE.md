@@ -289,7 +289,7 @@ nothing for a KDF to slow down, and argon2 would add ~50 ms of CPU to every requ
 
 ## Environment Variables
 
-> Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`ENABLE_LEGAL`, `STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
+> Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
 
 Required:
 - `DATABASE_URL`: PostgreSQL connection string
@@ -303,12 +303,8 @@ SEO:
 - `ROBOTS_INDEX`: Set to `true` to allow search-engine indexing (default: noindex)
 - `BASE_URL`: Base URL for SEO meta tags, the OIDC redirect fallback, and the `servers` entry of the served OpenAPI document (auto-detected from request if unset; the OpenAPI document falls back to the relative `/api/v1` instead, which clients resolve against this instance)
 
-Legal / support:
+Support:
 - `SUPPORT_EMAIL`: Contact email for support pages
-- `ENABLE_LEGAL`: Set to `true` to enable the `/imprint`, `/privacy`, `/terms` pages (read via `enable_legal` effective setting in `handler/legal.go`; can also be set via admin panel)
-- `IMPRINT_URL`: Custom imprint page URL (default: `/imprint`)
-- `IMPRINT_ADDRESS`: Full name and address text (rendered as SVG, use \n for line breaks)
-- `IMPRINT_EMAIL`: Email text (rendered as SVG)
 
 Features:
 - `ENABLE_BARCODE`: Enable barcode scanning via OpenFoodFacts (default: `true`, set `false` to disable)
