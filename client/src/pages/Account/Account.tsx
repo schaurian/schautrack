@@ -231,7 +231,7 @@ export default function Account() {
             <p className="text-sm text-muted-foreground">{t('danger.description')}</p>
             <Link
               to="/delete"
-              className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-destructive bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground sm:w-auto sm:self-start dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:bg-destructive')}
+              className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-destructive bg-transparent text-destructive hover:bg-destructive hover:text-destructive-foreground sm:w-auto sm:self-start dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:bg-destructive dark:hover:text-destructive-foreground')}
             >
               {t('danger.deleteAccount')}
             </Link>
