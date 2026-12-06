@@ -11,6 +11,7 @@ import (
 	"schautrack/internal/config"
 	"schautrack/internal/database"
 	"schautrack/internal/service"
+	"schautrack/internal/sse"
 )
 
 // GET/PATCH /me, the parity half (plan B2, tests 1–5): goals, modes, toggles,
@@ -210,6 +211,51 @@ func TestPatchMeFeatures(t *testing.T) {
 	me = e.patchMe(tok, `{"goal_threshold":0}`)
 	if me.User.GoalThreshold != 0 || !me.Features.Todos {
 		t.Errorf("threshold %d, todos %v; want 0 and todos untouched", me.User.GoalThreshold, me.Features.Todos)
+	}
+
+	// A features object that switches nothing is no update at all: a 400,
+	// not an UPDATE with an empty SET list.
+	for _, body := range []string{`{"features":{}}`, `{"features":{"todos":null}}`} {
+		requireProblem(t, e.patch("/api/v1/me", tok, body), http.StatusBadRequest)
+	}
+}
+
+// A goals change is broadcast as settings-change in the session Macros
+// handler's payload shape, so an open web tab refreshes its goals.
+func TestPatchMeGoalsBroadcastsSettingsChange(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	b := sse.NewBroker(nil) // no pool: SendEvent delivers synchronously
+	h := &V1Handler{Pool: e.Pool, BuildVersion: "test", Broker: b}
+	r := chi.NewRouter()
+	r.Mount("/api/v1", h.MountAPIV1(e.Pool))
+	e.Router = r
+	ch := b.Subscribe(e.UserID)
+	defer b.Unsubscribe(e.UserID, ch)
+
+	e.patchMe(e.token(service.ScopeSettingsWrite), `{"goals":{"fat":70}}`)
+	var msg string
+	select {
+	case m := <-ch:
+		msg = string(m)
+	default:
+		t.Fatal("no event was broadcast")
+	}
+	if !strings.HasPrefix(msg, "event: settings-change\n") {
+		t.Fatalf("event = %q, want settings-change", msg)
+	}
+	for _, want := range []string{`"fat":70`, `"protein":150`, `"calories_mode":"target"`, `"goalThreshold":15`, `"dailyGoal":2000`, `"enabledMacros":["protein"]`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("payload lacks %s: %s", want, msg)
+		}
+	}
+
+	// A features-only change is not a goals change: nothing is broadcast.
+	e.patchMe(e.token(service.ScopeSettingsWrite), `{"features":{"notes":true}}`)
+	select {
+	case m := <-ch:
+		t.Errorf("a features-only PATCH broadcast %q", m)
+	default:
 	}
 }
 
