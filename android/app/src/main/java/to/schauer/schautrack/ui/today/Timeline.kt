@@ -160,7 +160,8 @@ private fun ShareStrip(
             Box(Modifier.padding(top = 2.dp).width(24.dp).height(2.dp).background(if (active) c.foreground else androidx.compose.ui.graphics.Color.Transparent))
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (d in days) {
+            // Newest first, as the web lists them.
+            for (d in days.sortedByDescending { it.date }) {
                 val date = LocalDate.parse(d.date)
                 val status = DotStatus.parse(d.status)
                 val label = dotLabel(d, status)
