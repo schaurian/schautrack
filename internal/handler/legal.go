@@ -16,63 +16,16 @@ func RobotsTxt(cfg *config.Config) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		if cfg.RobotsIndex {
-			host := r.Host
-			protocol := "https"
-			if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") == "" {
-				protocol = "http"
-			}
-			if fwd := r.Header.Get("X-Forwarded-Proto"); fwd != "" {
-				protocol = fwd
-			}
-			fmt.Fprintf(w, `User-agent: *
+			fmt.Fprint(w, `User-agent: *
 Allow: /
 Disallow: /dashboard
 Disallow: /settings
 Disallow: /admin
 Disallow: /api/
-
-Sitemap: %s://%s/sitemap.xml
-`, protocol, host)
+`)
 		} else {
 			fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
 		}
-	}
-}
-
-func SitemapXml(cfg *config.Config) http.HandlerFunc {
-	type page struct {
-		Loc        string
-		Priority   string
-		Changefreq string
-	}
-	pages := []page{
-		{"/", "1.0", "weekly"},
-		{"/privacy", "0.5", "yearly"},
-		{"/terms", "0.5", "yearly"},
-		{"/imprint", "0.3", "yearly"},
-	}
-
-	return func(w http.ResponseWriter, r *http.Request) {
-		baseURL := cfg.BaseURL
-		if baseURL == "" {
-			protocol := "https"
-			if fwd := r.Header.Get("X-Forwarded-Proto"); fwd != "" {
-				protocol = fwd
-			}
-			baseURL = protocol + "://" + r.Host
-		}
-
-		var sb strings.Builder
-		sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-		sb.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
-		for _, p := range pages {
-			fmt.Fprintf(&sb, "  <url>\n    <loc>%s%s</loc>\n    <changefreq>%s</changefreq>\n    <priority>%s</priority>\n  </url>\n",
-				escapeXml(baseURL), escapeXml(p.Loc), escapeXml(p.Changefreq), escapeXml(p.Priority))
-		}
-		sb.WriteString("</urlset>")
-
-		w.Header().Set("Content-Type", "application/xml")
-		w.Write([]byte(sb.String()))
 	}
 }
 

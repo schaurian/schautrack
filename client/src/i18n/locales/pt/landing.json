@@ -1,31 +1,4 @@
 {
-  "hero": {
-    "title": "Acompanhe a nutrição, não a complexidade",
-    "subtitle": "Um rastreador de nutrição gratuito, de código aberto e autoalojável, que não interfere no seu dia a dia. Registe calorias e macros, defina objetivos e veja como está o seu dia num relance. Os seus dados, o seu servidor.",
-    "getStarted": "Começar",
-    "viewSource": "Ver Código-Fonte"
-  },
-  "features": {
-    "simpleLogging": {
-      "title": "Registo Simples",
-      "desc": "Registe calorias e macros em segundos. Ou leia um código de barras para obter dados nutricionais instantaneamente."
-    },
-    "aiEstimation": {
-      "title": "Estimativa por IA",
-      "desc": "Tire uma fotografia e deixe a IA estimar as calorias e macros por si."
-    },
-    "shareWithFriends": {
-      "title": "Partilhe com Amigos",
-      "desc": "Associe contas com amigos ou parceiros para se manterem mutuamente responsáveis."
-    },
-    "selfHostable": {
-      "title": "Autoalojável",
-      "desc": "Execute a sua própria instância. Os seus dados continuam a ser seus."
-    }
-  },
-  "googlePlay": {
-    "alt": "Disponível no Google Play"
-  },
   "imprint": {
     "heading": "Ficha Técnica",
     "addressAlt": "Morada",
