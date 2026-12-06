@@ -15,6 +15,8 @@ import org.junit.Before
 import org.junit.Rule
 import to.schauer.schautrack.MainActivity
 import to.schauer.schautrack.data.PrefsSessionStore
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Shared plumbing for the lanes' e2e flows (one `@Test` class per lane).
@@ -95,6 +97,47 @@ abstract class E2eBase {
         writeTheme(m)
         if (::scenario.isInitialized) scenario.recreate()
         compose.waitForIdle()
+    }
+
+    /** Theme "System" (follows the device's night mode), then recreates the activity. */
+    fun setSystemTheme() {
+        prefs().edit().putString(PrefsSessionStore.KEY_THEME, "system").commit()
+        if (::scenario.isInitialized) scenario.recreate()
+        compose.waitForIdle()
+    }
+
+    /** The device's night mode, as `cmd uimode night yes|no` sets it (the activity recreates). */
+    fun systemNight(on: Boolean) {
+        device.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}")
+        compose.waitForIdle()
+    }
+
+    /** Whether the screen's left edge, halfway down (page background), is dark. */
+    fun backgroundIsDark(): Boolean {
+        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: error("no screenshot")
+        val px = shot.getPixel(4, shot.height / 2)
+        val luma = (0.299 * ((px shr 16) and 0xFF) + 0.587 * ((px shr 8) and 0xFF) + 0.114 * (px and 0xFF))
+        return luma < 80
+    }
+
+    /**
+     * POSTs [json] to `/api/v1/[path]` with the signed-in app's own token, as
+     * another client (the web) would write: a change the app has to learn
+     * about through live updates. Returns the HTTP status.
+     */
+    fun apiPost(path: String, json: String): Int {
+        val session = PrefsSessionStore(context).load() ?: error("not signed in")
+        val c = URL(session.serverUrl.trimEnd('/') + "/api/v1/" + path).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Authorization", "Bearer ${session.token}")
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(json.toByteArray()) }
+            return c.responseCode
+        } finally {
+            c.disconnect()
+        }
     }
 
     /** Writes a screenshot of the device to /sdcard/Download/parity/{light|dark}-[name].png. */

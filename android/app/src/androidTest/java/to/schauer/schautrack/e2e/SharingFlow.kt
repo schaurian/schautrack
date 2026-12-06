@@ -58,6 +58,18 @@ class SharingFlow : E2eBase() {
         compose.waitForIdle()
     }
 
+    /** Settings → AI group → the saved-foods card's "Manage saved foods" sheet. */
+    private fun openSavedFoods() {
+        openSettings("ai", "settings-saved-foods")
+        compose.onNodeWithTag("saved-foods-manage").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForTag("saved-foods-sheet")
+    }
+
+    private fun closeSheet(tag: String) {
+        compose.onNodeWithTag("sheet-close").performSemanticsAction(SemanticsActions.OnClick)
+        waitGone(tag)
+    }
+
     private fun toggleState(tag: String): ToggleableState? =
         compose.onAllNodes(tagPrefix(tag)).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.ToggleableState)
 
@@ -85,16 +97,28 @@ class SharingFlow : E2eBase() {
 
     private fun flow() {
 
-        // 1. A invites B.
+        // 0. Round-2 finding 16: A opens Settings → Manage saved foods (A has "A-private-food",
+        //    seeded by the runner); after A signs out, B on the same device sees only B's own list.
         login()
+        openSavedFoods()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(PRIVATE_FOOD).fetchSemanticsNodes().isNotEmpty() }
+        closeSheet("saved-foods-sheet")
+
+        // 1. A invites B.
         openSettings("sharing", "settings-sharing")
         compose.onNodeWithTag("link-email").performScrollTo().performTextReplacement(friendEmail)
         compose.onNodeWithTag("link-email").performImeAction()
         waitForPrefix("link-outgoing-")
         logout()
 
-        // 2. B accepts.
+        // 2. B accepts. First: none of A's saved foods in B's settings.
         login(friendEmail, friendPassword)
+        openSavedFoods()
+        waitForTag("saved-foods-sheet")
+        compose.waitForIdle()
+        Thread.sleep(1_500) // the list loads; A's food must not appear in it
+        assertTrue("B sees A's saved food", compose.onAllNodesWithText(PRIVATE_FOOD).fetchSemanticsNodes().isEmpty())
+        closeSheet("saved-foods-sheet")
         openSettings("sharing", "settings-sharing")
         waitForPrefix("link-accept-")
         compose.onAllNodes(tagPrefix("link-accept-")).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -176,5 +200,10 @@ class SharingFlow : E2eBase() {
         compose.onNodeWithTag("tab-today").assertIsSelected()
 
         logout()
+    }
+
+    companion object {
+        /** Seeded for account A only (runner: e2e.sh, SharingFlow). */
+        const val PRIVATE_FOOD = "A-private-food"
     }
 }

@@ -133,6 +133,24 @@ class TodayFlow : E2eBase() {
         waitFor(hasText("72.5", substring = true) and tagPrefix("weight-value"))
         waitFor(hasText("18.5%", substring = true) and tagPrefix("weight-value"))
 
+        // Rows 14 and 36 across configuration changes (round-2 findings 1, 9, 13): with the theme on
+        // System, the device's night mode on and off (each recreates the activity) turns the app dark
+        // and light, and a change made elsewhere afterwards still arrives live.
+        setSystemTheme()
+        waitForTag("today-screen")
+        try {
+            systemNight(true)
+            compose.waitUntil(20_000) { backgroundIsDark() }
+            systemNight(false)
+            compose.waitUntil(20_000) { !backgroundIsDark() }
+        } finally {
+            systemNight(false)
+        }
+        waitForTag("today-screen")
+        val status = apiPost("entries", """{"calories":111,"name":"Live after night flip"}""")
+        check(status in 200..299) { "seeding the live entry answered $status" }
+        waitFor(hasText("Live after night flip"), 20_000)
+
         // Dark: the same screens.
         setTheme(Mode.Dark)
         waitForTag("today-screen")
@@ -157,6 +175,13 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("entries-card").performScrollTo()
         shot("today-empty")
 
+        // The same account signs out and back in within one process (round-2 finding 17):
+        // Today loads with the new token instead of failing on the revoked one.
+        logout()
+        login()
+        compose.onNodeWithTag("tab-today").performClick()
+        waitFor(hasText("Edited oats"))
+        check(gone("error-state")) { "Today failed after signing in again" }
         logout()
     }
 }
