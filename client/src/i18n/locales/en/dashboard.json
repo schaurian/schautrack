@@ -1,4 +1,13 @@
 {
+  "addFood": {
+    "backToForm": "Back to the form",
+    "date": "Date",
+    "methods": "Ways to add",
+    "photo": "Photo",
+    "saved": "Saved foods",
+    "scan": "Scan barcode",
+    "trackHint": "Enter a name or calories to track."
+  },
   "aiPhoto": {
     "analyzingText": "Analyzing food...",
     "capturePhotoAriaLabel": "Capture photo",
@@ -62,6 +71,17 @@
     "viewFriendDayAriaLabel": "View {{label}}'s day",
     "viewOwnDayAriaLabel": "View your day"
   },
+  "dayCards": {
+    "addNote": "Add a note",
+    "addWeight": "Add weight",
+    "editNote": "Edit note",
+    "editWeight": "Edit weight",
+    "hideHistory": "Hide history",
+    "manageTodos": "Manage todos",
+    "showHistory": "Show history",
+    "weightLast": "Last: {{value}} on {{date}}",
+    "weightNone": "No weigh-in for this day"
+  },
   "dayDot": {
     "reason": {
       "over": "{{metric}} {{pct}}% over",
@@ -75,6 +95,18 @@
       "under": "under goal",
       "zero": "no entries"
     }
+  },
+  "dayHeader": {
+    "backToToday": "Back to today",
+    "nextDay": "Next day",
+    "pickDate": "Choose a date, {{date}} selected",
+    "previousDay": "Previous day"
+  },
+  "emptyDay": {
+    "action": "Add your first food",
+    "body": "What you eat today shows up here.",
+    "friend": "{{name}} hasn't logged anything for this day.",
+    "title": "Nothing logged yet"
   },
   "entries": {
     "addFood": "Add food",
@@ -121,6 +153,10 @@
     "trackButton": "Track",
     "undoLabel": "Undo",
     "unnamedEntryFallback": "entry"
+  },
+  "entryRow": {
+    "actions": "Entry actions",
+    "untitled": "Untitled"
   },
   "goalPrompt": {
     "body": "The ring and the day squares fill against your goal. Without one they have nothing to measure.",
@@ -268,6 +304,11 @@
       "target_underweight": "Your target weight falls in the underweight BMI range."
     }
   },
+  "planSetup": {
+    "body": "Add your height, weight and goal to get a daily budget.",
+    "goalsLink": "Calorie and macro goals",
+    "title": "Complete your details"
+  },
   "savedFoods": {
     "addButton": "Add",
     "cancelButton": "Cancel",
@@ -352,6 +393,13 @@
     "toastDeleteFailed": "Failed to delete todo",
     "toastUpdateFailed": "Failed to update todo",
     "uncheckAriaLabel": "Uncheck {{name}}"
+  },
+  "viewSwitcher": {
+    "backToMe": "Back to me",
+    "label": "Whose day",
+    "readOnly": "Read-only",
+    "viewing": "Viewing {{name}}",
+    "you": "You"
   },
   "weight": {
     "bodyFatAriaLabel": "Body fat percentage",

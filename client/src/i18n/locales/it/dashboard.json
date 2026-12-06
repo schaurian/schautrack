@@ -371,5 +371,53 @@
     "cta": "Imposta obiettivo",
     "dismiss": "Non ora",
     "title": "Imposta un obiettivo di calorie"
+  },
+  "dayHeader": {
+    "previousDay": "Giorno precedente",
+    "nextDay": "Giorno successivo",
+    "pickDate": "Scegli una data, selezionata: {{date}}",
+    "backToToday": "Torna a oggi"
+  },
+  "viewSwitcher": {
+    "label": "Giornata di chi",
+    "you": "Tu",
+    "viewing": "Stai guardando {{name}}",
+    "readOnly": "Sola lettura",
+    "backToMe": "Torna a me"
+  },
+  "addFood": {
+    "methods": "Modi per aggiungere",
+    "scan": "Scansiona codice a barre",
+    "photo": "Foto",
+    "saved": "Alimenti salvati",
+    "backToForm": "Torna al modulo",
+    "trackHint": "Inserisci un nome o le calorie per registrare.",
+    "date": "Data"
+  },
+  "emptyDay": {
+    "title": "Ancora nessuna registrazione",
+    "body": "Quello che mangi oggi compare qui.",
+    "action": "Aggiungi il primo alimento",
+    "friend": "{{name}} non ha registrato nulla per questo giorno."
+  },
+  "entryRow": {
+    "untitled": "Senza nome",
+    "actions": "Azioni della voce"
+  },
+  "dayCards": {
+    "weightNone": "Nessuna pesata in questo giorno",
+    "weightLast": "Ultimo: {{value}} il {{date}}",
+    "editWeight": "Modifica peso",
+    "addWeight": "Aggiungi peso",
+    "addNote": "Aggiungi una nota",
+    "editNote": "Modifica nota",
+    "manageTodos": "Gestisci attività",
+    "showHistory": "Mostra cronologia",
+    "hideHistory": "Nascondi cronologia"
+  },
+  "planSetup": {
+    "title": "Completa i tuoi dati",
+    "body": "Aggiungi altezza, peso e obiettivo per ottenere un budget giornaliero.",
+    "goalsLink": "Obiettivi di calorie e macro"
   }
 }

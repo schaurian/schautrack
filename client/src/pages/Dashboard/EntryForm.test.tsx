@@ -26,10 +26,6 @@ function renderForm(overrides: Partial<React.ComponentProps<typeof EntryForm>> =
         caloriesEnabled
         autoCalcCalories={false}
         enabledMacros={['protein', 'carbs', 'fat']}
-        hasAiEnabled={false}
-        aiUsage={null}
-        aiProviderName={null}
-        barcodeEnabled={false}
         onSubmit={() => {}}
         {...overrides}
       />
@@ -306,11 +302,7 @@ describe('EntryForm date', () => {
           caloriesEnabled
           autoCalcCalories={false}
           enabledMacros={[]}
-          hasAiEnabled={false}
-          aiUsage={null}
-          aiProviderName={null}
-          barcodeEnabled={false}
-          onSubmit={() => {}}
+                  onSubmit={() => {}}
         />
       </QueryClientProvider>
     );
@@ -331,5 +323,25 @@ describe('EntryForm date', () => {
     fireEvent.change(dateInput(), { target: { value: '2026-11-01' } });
     rerender('2026-11-04');
     expect(dateInput().value).toBe('2026-11-01');
+  });
+});
+
+// Track sits in the sticky row at the bottom of the form. While it cannot
+// submit, a line under it says what is missing instead of a silent grey button.
+describe('EntryForm Track row', () => {
+  it('explains a disabled Track and drops the hint once there is something to track', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(track()).toBeDisabled();
+    expect(track()).toHaveAccessibleDescription('Enter a name or calories to track.');
+    await user.type(field('entry-calories'), '120');
+    expect(track()).toBeEnabled();
+    expect(screen.queryByText('Enter a name or calories to track.')).toBeNull();
+  });
+
+  it('keeps Track the form\'s own submit button', () => {
+    renderForm();
+    expect(track().closest('form')).not.toBeNull();
+    expect(track()).toHaveAttribute('type', 'submit');
   });
 });

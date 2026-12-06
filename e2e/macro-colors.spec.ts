@@ -2,15 +2,24 @@ import { test, expect } from '@playwright/test';
 import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
 
 // TodayPanel renders calories as an SVG progress ring (components/ui/Ring.tsx)
-// and each macro as a glowing bar (Dashboard/TodayPanel.tsx MacroBar).
-// Both are colored from MacroStatus via lib/ring.ts ringColor():
-//   macro-stat--success → #22c55e (green)
-//   macro-stat--warning → #f59e0b (amber)
-//   macro-stat--danger  → #ef4444 (red)
-// Both wrappers are <div role="img" aria-label="<Label>: <value> / <goal> <unit>">.
-//   Ring: contains an <svg> with circle[0]=track and circle[1]=progress (stroke).
-//   MacroBar: contains a track div wrapping a fill div whose inline style sets
-//             `background` (and a matching box-shadow glow) to the status color.
+// and each macro as a bar (Dashboard/TodayPanel.tsx MacroRow). Status is
+// encoded without hue (lib/status.ts): every status-bearing element carries
+// data-status="success|warning|danger|none"; success is a solid foreground
+// fill, warning a hatch / dashed stroke, and only danger uses the destructive
+// colour. Both wrappers are <div role="img" aria-label="<Label>: <value> / <goal> <unit>">.
+
+/** The computed colour of a background token class, read from a probe element. */
+async function tokenColor(page: import('@playwright/test').Page, cls: string): Promise<string> {
+  return page.evaluate((c) => {
+    const probe = document.createElement('div');
+    probe.className = c;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, cls);
+}
+const destructiveColor = (page: import('@playwright/test').Page) => tokenColor(page, 'bg-destructive');
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'UTC' });
 
@@ -41,7 +50,7 @@ test.describe('Macro Status Colors', () => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${limitUser.id}`);
   });
 
-  test('target mode: over goal shows success/green fill on the protein bar', async ({ browser }) => {
+  test('target mode: over goal shows success (green, not destructive) on the protein bar', async ({ browser }) => {
     // Insert entry directly to guarantee protein=120 is recorded (avoids form input fragility)
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, protein_g, entry_name)
           VALUES (${targetUser.id}, '${TODAY}', 500, 120, 'High protein meal')`);
@@ -55,15 +64,19 @@ test.describe('Macro Status Colors', () => {
     await expect(proteinBar).toBeVisible({ timeout: 10000 });
     await expect(proteinBar).toHaveAttribute('aria-label', /^Protein: 120 \/ 100 g, \+20 over$/, { timeout: 8000 });
 
-    // In target mode, protein=120 >= goal=100 → success → green bar fill
-    const proteinFill = proteinBar.locator('div[style*="background"]');
+    // In target mode, protein=120 >= goal=100 → success → success-green fill
+    await expect(proteinBar).toHaveAttribute('data-status', 'success');
+    const proteinFill = page.getByTestId('macro-bar-protein');
     await expect(proteinFill).toBeVisible();
-    await expect(proteinFill).toHaveCSS('background-color', 'rgb(34, 197, 94)'); // #22c55e
+    await expect(proteinFill).toHaveClass(/\bbg-success\b/);
+    const fill = await proteinFill.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fill).toBe(await tokenColor(page, 'bg-success'));
+    expect(fill).not.toBe(await destructiveColor(page));
 
     await ctx.close();
   });
 
-  test('limit mode: over goal shows destructive/red styling on calories ring', async ({ browser }) => {
+  test('limit mode: over goal beyond the threshold shows the destructive ring', async ({ browser }) => {
     // Insert entry directly for reliable calorie tracking
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name)
           VALUES (${limitUser.id}, '${TODAY}', 1200, 'Over limit meal')`);
@@ -77,9 +90,11 @@ test.describe('Macro Status Colors', () => {
     await expect(kcalRing).toBeVisible({ timeout: 10000 });
     await expect(kcalRing.getByText('1200')).toBeVisible({ timeout: 8000 });
 
-    // In limit mode, calories=1200 > goal=1000 → danger → red ring
-    const kcalStroke = await kcalRing.locator('circle').nth(1).getAttribute('stroke');
-    expect(kcalStroke).toBe('#ef4444');
+    // In limit mode, calories=1200 > goal=1000 by 20% → danger → destructive ring
+    await expect(kcalRing).toHaveAttribute('data-status', 'danger');
+    const kcalStroke = await kcalRing.locator('circle').nth(1).evaluate((el) => getComputedStyle(el).stroke);
+    expect(kcalStroke).toBe(await destructiveColor(page));
+    await expect(page.getByTestId('calorie-delta')).toHaveAttribute('data-status', 'danger');
 
     await ctx.close();
   });

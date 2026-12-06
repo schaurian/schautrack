@@ -39,7 +39,6 @@ const nodeModules = resolve(clientRoot, 'node_modules');
 /** Weights each family is expected to ship, per the design. */
 const EXPECTED_WEIGHTS: Record<string, number[]> = {
   'Noto Sans': [400, 500, 600, 700],
-  'Space Grotesk': [500, 700],
 };
 
 /** The two subsets the supported locales need. */

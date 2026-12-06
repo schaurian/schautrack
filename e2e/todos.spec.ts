@@ -65,12 +65,13 @@ test.describe.serial('Todos', () => {
 
     // Toggle complete (checkbox on the right)
     const todoRow = page.locator('li').filter({ hasText: 'E2E Test Todo' });
-    const checkbox = todoRow.locator('button, input[type="checkbox"]').last();
+    const checkbox = todoRow.getByRole('checkbox', { name: 'Check E2E Test Todo' });
     await checkbox.click();
+    await expect(todoRow.getByRole('checkbox', { name: 'Uncheck E2E Test Todo' })).toBeChecked();
     await expect(todoRow.locator('.line-through')).toBeVisible({ timeout: 3000 });
 
-    // Open Edit to delete
-    await page.getByRole('button', { name: 'Edit' }).first().click();
+    // Open the manager to delete
+    await page.getByRole('button', { name: 'Manage todos' }).click();
 
     // Find "Remove" button for our todo in the manager
     await page.getByRole('button', { name: 'Remove' }).click();
@@ -89,13 +90,13 @@ test.describe.serial('Todos', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    // Open the manager via the Edit button (there should be at least one todo, or create one)
+    // Open the manager via the Manage todos button (there should be at least one todo, or create one)
     const todosSection = page.locator('div').filter({ has: page.getByText('Todos', { exact: true }) }).first();
     await todosSection.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
 
     // If there are no todos, create one first
     const addTodoBtn = page.getByText('Add a todo');
-    const editBtn = page.getByRole('button', { name: 'Edit' }).first();
+    const editBtn = page.getByRole('button', { name: 'Manage todos' });
     const hasAddBtn = await addTodoBtn.isVisible({ timeout: 2000 }).catch(() => false);
 
     if (hasAddBtn) {
@@ -124,9 +125,9 @@ test.describe.serial('Todos', () => {
     await expect(page.getByText('Todo To Edit')).toBeVisible({ timeout: 5000 });
 
     // Open the manager and click Edit on the specific todo
-    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.getByRole('button', { name: 'Manage todos' }).click();
 
-    const todoManagerRow = page.locator('li').filter({ hasText: 'Todo To Edit' });
+    const todoManagerRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Todo To Edit' });
     await expect(todoManagerRow).toBeVisible({ timeout: 5000 });
     await todoManagerRow.getByRole('button', { name: 'Edit' }).click();
 
@@ -151,8 +152,8 @@ test.describe.serial('Todos', () => {
     await expect(page.getByText('Renamed Todo')).toBeVisible({ timeout: 10000 });
 
     // Clean up: delete the renamed todo
-    await page.getByRole('button', { name: 'Edit' }).first().click();
-    const renamedRow = page.locator('li').filter({ hasText: 'Renamed Todo' });
+    await page.getByRole('button', { name: 'Manage todos' }).click();
+    const renamedRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Renamed Todo' });
     await renamedRow.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
@@ -164,14 +165,14 @@ test.describe.serial('Todos', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    // Open manager — if no todos yet, we need the Edit button to be visible
+    // Open manager — with no todos yet the card offers "Add a todo" instead
     const addTodoBtn = page.getByText('Add a todo');
     const hasAddBtn = await addTodoBtn.isVisible({ timeout: 2000 }).catch(() => false);
 
     if (hasAddBtn) {
       await addTodoBtn.click();
     } else {
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.getByRole('button', { name: 'Manage todos' }).click();
       await page.getByRole('button', { name: 'Add todo' }).click();
     }
 
@@ -192,19 +193,15 @@ test.describe.serial('Todos', () => {
 
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-    // Close the manager. This has to be a real wait, not a probe: row-level
-    // Edit buttons share the name with the section toggle, so if the manager
-    // is still open the Edit.first() below opens an inline edit instead of
-    // reopening the manager, and the row's name turns into an input that
-    // hasText can no longer match.
+    // Close the manager, and wait for it to be gone before reopening it.
     const doneBtn = page.getByRole('button', { name: 'Done' });
     await expect(doneBtn.last()).toBeVisible({ timeout: 10000 });
     await doneBtn.last().click();
     await expect(page.getByRole('button', { name: 'Add todo' })).toBeHidden({ timeout: 10000 });
 
     // Open manager again to verify schedule text
-    await page.getByRole('button', { name: 'Edit' }).first().click();
-    const weekdayRow = page.locator('li').filter({ hasText: 'Weekday Todo' });
+    await page.getByRole('button', { name: 'Manage todos' }).click();
+    const weekdayRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Weekday Todo' });
     await expect(weekdayRow).toBeVisible({ timeout: 5000 });
     // The schedule text shows "Mon, Wed" in the sub-label
     await expect(weekdayRow.getByText(/Mon.*Wed/)).toBeVisible({ timeout: 3000 });
@@ -304,7 +301,7 @@ test.describe.serial('Todos', () => {
     if (hasAddBtn) {
       await addTodoBtn.click();
     } else {
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.getByRole('button', { name: 'Manage todos' }).click();
       await page.getByRole('button', { name: 'Add todo' }).click();
     }
 
@@ -317,8 +314,7 @@ test.describe.serial('Todos', () => {
 
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-    // Close the manager, waiting for it rather than probing — see the note in
-    // the weekday spec about Edit.first() hitting a row-level Edit.
+    // Close the manager, waiting for it rather than probing.
     const doneBtn = page.getByRole('button', { name: 'Done' });
     await expect(doneBtn.last()).toBeVisible({ timeout: 10000 });
     await doneBtn.last().click();
@@ -330,8 +326,8 @@ test.describe.serial('Todos', () => {
     await expect(todoRow.getByText(/08:00/)).toBeVisible({ timeout: 3000 });
 
     // Clean up
-    await page.getByRole('button', { name: 'Edit' }).first().click();
-    const timedRow = page.locator('li').filter({ hasText: 'Timed Todo' });
+    await page.getByRole('button', { name: 'Manage todos' }).click();
+    const timedRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Timed Todo' });
     await timedRow.getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
@@ -348,7 +344,7 @@ test.describe.serial('Todos', () => {
     if (await addTodoBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await addTodoBtn.click();
     } else {
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.getByRole('button', { name: 'Manage todos' }).click();
       await page.getByRole('button', { name: 'Add todo' }).click();
     }
     const nameInput = page.locator('input[placeholder="Todo name"]');
@@ -358,7 +354,7 @@ test.describe.serial('Todos', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     // Reopen it for editing — the saved time should be loaded into the picker
-    const managerRow = page.locator('li').filter({ hasText: 'Clearable Todo' });
+    const managerRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Clearable Todo' });
     await expect(managerRow).toBeVisible({ timeout: 5000 });
     await managerRow.getByRole('button', { name: 'Edit' }).click();
     const timeInput = page.getByTestId('time-picker-trigger');
@@ -376,7 +372,10 @@ test.describe.serial('Todos', () => {
 
     const overlapping = await clearBtn.evaluate((btn) => {
       const target = btn.getBoundingClientRect();
-      return [...document.body.querySelectorAll('*')]
+      // The manager is a modal dialog: the page underneath is inert and not
+      // what could cover the button, so look only inside the dialog.
+      const scope = btn.closest('[role="dialog"]') ?? document.body;
+      return [...scope.querySelectorAll('*')]
         .filter((el) => el !== btn && !el.contains(btn) && !btn.contains(el))
         .filter((el) => {
           const r = el.getBoundingClientRect();
@@ -414,8 +413,8 @@ test.describe.serial('Todos', () => {
     ).toBe('NULL');
 
     // Clean up
-    await page.getByRole('button', { name: 'Edit' }).first().click();
-    await page.locator('li').filter({ hasText: 'Clearable Todo' }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('button', { name: 'Manage todos' }).click();
+    await page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Clearable Todo' }).getByRole('button', { name: 'Remove' }).click();
     await page.getByRole('button', { name: 'Done' }).last().click();
 
     await ctx.close();
@@ -456,7 +455,7 @@ test.describe('Todo time picker on a phone', () => {
     if (await addTodoBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await addTodoBtn.click();
     } else {
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.getByRole('button', { name: 'Manage todos' }).click();
       await page.getByRole('button', { name: 'Add todo' }).click();
     }
     const nameInput = page.locator('input[placeholder="Todo name"]');
@@ -494,7 +493,7 @@ test.describe('Todo time picker on a phone', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).tap();
 
     // Wait for the write to land before reading it back from the database
-    const createdRow = page.locator('li').filter({ hasText: 'Tap Only Todo' });
+    const createdRow = page.getByRole('dialog', { name: 'Manage todos' }).locator('li').filter({ hasText: 'Tap Only Todo' });
     await expect(createdRow).toBeVisible({ timeout: 5000 });
     expect(
       psql(`SELECT time_of_day FROM todos WHERE user_id = :id AND name = 'Tap Only Todo'`, { id: mobileUser.id })

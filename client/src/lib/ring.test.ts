@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ringProgress, ringColor } from './ring';
+import { ringProgress, ringStroke } from './ring';
 
 describe('ringProgress', () => {
   it('computes percent toward goal', () => expect(ringProgress(50, 200)).toBe(25));
@@ -9,10 +9,17 @@ describe('ringProgress', () => {
   it('is 0 for zero value with goal', () => expect(ringProgress(0, 200)).toBe(0));
 });
 
-describe('ringColor', () => {
-  it('maps success status to green', () => expect(ringColor('macro-stat--success', 'protein')).toBe('#22c55e'));
-  it('maps warning status to amber', () => expect(ringColor('macro-stat--warning', 'kcal')).toBe('#f59e0b'));
-  it('maps danger status to red', () => expect(ringColor('macro-stat--danger', 'fat')).toBe('#ef4444'));
-  it('falls back to the macro color without status', () => expect(ringColor('', 'protein')).toBe('var(--color-macro-protein)'));
-  it('falls back to primary for unknown macro', () => expect(ringColor('', 'nope')).toBe('var(--color-primary)'));
+describe('ringStroke', () => {
+  it('draws success solid in the success colour', () =>
+    expect(ringStroke('macro-stat--success')).toEqual({ stroke: 'var(--success)' }));
+  it('dashes warning in the warning colour', () =>
+    expect(ringStroke('macro-stat--warning')).toEqual({ stroke: 'var(--warning)', dasharray: '6 4' }));
+  it('uses destructive for danger', () =>
+    expect(ringStroke('macro-stat--danger')).toEqual({ stroke: 'var(--destructive)' }));
+  it('is muted without a status', () =>
+    expect(ringStroke('')).toEqual({ stroke: 'var(--muted-foreground)' }));
+  it('takes the macro colour without a status', () =>
+    expect(ringStroke('', 'protein')).toEqual({ stroke: 'var(--macro-protein)' }));
+  it('lets a status win over the macro colour', () =>
+    expect(ringStroke('macro-stat--danger', 'protein')).toEqual({ stroke: 'var(--destructive)' }));
 });

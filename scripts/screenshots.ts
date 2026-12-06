@@ -73,27 +73,27 @@ async function composeHero(browser: Browser) {
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { width: 1600px; height: 900px; background: #04060d; display: grid; place-items: center; }
-    /* Same glows as the app's own background, so the frame feels like part of it. */
+    body { width: 1600px; height: 900px; background: #1a1a1a; display: grid; place-items: center; }
+    /* The dark theme's grey stage, lit by the brand sky and purple. */
     .stage {
       position: relative; width: 1600px; height: 900px; overflow: hidden;
       background:
-        radial-gradient(circle at 76% 6%, rgba(168, 85, 247, 0.17), transparent 46%),
-        radial-gradient(circle at 10% 92%, rgba(14, 165, 233, 0.14), transparent 44%),
-        linear-gradient(160deg, #060a16 0%, #080e1f 55%, #05070f 100%);
+        radial-gradient(circle at 85% 0%, rgba(168, 85, 247, 0.16), transparent 45%),
+        radial-gradient(circle at 10% 90%, rgba(14, 165, 233, 0.12), transparent 45%),
+        #1a1a1a;
     }
     .desktop {
       position: absolute; right: 60px; top: 130px; width: 1010px; height: 616px;
       overflow: hidden; border-radius: 18px;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.09), 0 40px 90px rgba(0,0,0,0.7);
+      box-shadow: 0 0 0 1px #333, 0 40px 90px #000;
     }
     .desktop img { width: 100%; display: block; }
     /* No fixed height: at this width the phone screenshot fits whole, so the
        frame never cuts through a card. */
     .phone {
       position: absolute; width: 250px; overflow: hidden;
-      border-radius: 38px; border: 8px solid #0d1226; background: #0d1226;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.11), 0 34px 74px rgba(0,0,0,0.75);
+      border-radius: 38px; border: 8px solid #111; background: #111;
+      box-shadow: 0 0 0 1px #333, 0 34px 74px #000;
     }
     .phone img { width: 100%; display: block; }
     .phone-back { left: 70px; top: 140px; }
@@ -120,13 +120,10 @@ async function composeHero(browser: Browser) {
 
   // ---- desktop -----------------------------------------------------------
   const desktop = await browser.newPage({ viewport: DESKTOP, deviceScaleFactor: 2 });
-  await desktop.goto(`${BASE}/`);
-  await shot(desktop, 'landing-desktop');
-
   await login(desktop);
   await shot(desktop, 'dashboard-desktop', true);
   // Keep the historical standalone dashboard.png ending on a whole card.
-  await shotThrough(desktop, 'dashboard', 'section:has-text("Timeline")');
+  await shotThrough(desktop, 'dashboard', 'section[aria-labelledby="history-heading"]');
 
   await desktop.goto(`${BASE}/plan`);
   await shot(desktop, 'plan-desktop', true);

@@ -1,136 +1,113 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-
 @custom-variant dark (&:is(.dark *));
 
-@theme {
+:root {
+  /* The one knob for the dark theme: every dark surface is mixed from it.
+     Override it (here, or on <html> at runtime) to make dark lighter or deeper.
+     Every text colour keeps 4.5:1 on background, card and popover for any base
+     from #0c0c0c to #262626; keep it a dark grey, never pure black. */
+  --dark-base: #1a1a1a;
+  --radius: 0.625rem;
+  /* Light: near-white surfaces, near-black text, sky-blue brand. */
+  --background: #ffffff;  --foreground: #18181b;
+  --card: #ffffff;        --card-foreground: #18181b;
+  --popover: #ffffff;     --popover-foreground: #18181b;
+  --primary: #0369a1;     --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;   --secondary-foreground: #18181b;
+  --muted: #f4f4f5;       --muted-foreground: #52525b;
+  --accent: #e0f2fe;      --accent-foreground: #0c4a6e;
+  --destructive: #b91c1c; --destructive-foreground: #ffffff;
+  --success: #15803d;     --success-foreground: #ffffff;
+  --warning: #b45309;     --warning-foreground: #ffffff;
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  --border: #e4e4e7;      --input: #d4d4d8;   --ring: #0284c7;
+  --macro-kcal: #4f46e5; --macro-protein: #0e7490; --macro-carbs: #7c3aed;
+  --macro-fat: #c2410c;  --macro-fiber: #4d7c0f;   --macro-sugar: #be185d;
+  --chart-1: #0369a1; --chart-2: #9333ea; --chart-3: #15803d; --chart-4: #b45309; --chart-5: #be185d;
+  --sidebar: #fafafa; --sidebar-foreground: #18181b; --sidebar-border: #e4e4e7;
+  --sidebar-accent: #e0f2fe; --sidebar-accent-foreground: #0c4a6e;
+  color-scheme: light;
+}
+.dark {
+  /* Dark: grey surfaces stepped up from --dark-base, brand hues lightened so
+     they hold contrast on grey. */
+  --background: var(--dark-base);
+  --foreground: #ededed;
+  --card: color-mix(in srgb, var(--dark-base), #ffffff 5%);
+  --card-foreground: #ededed;
+  --popover: color-mix(in srgb, var(--dark-base), #ffffff 7%);
+  --popover-foreground: #ededed;
+  --primary: #38bdf8;     --primary-foreground: #082f49;
+  --secondary: color-mix(in srgb, var(--dark-base), #ffffff 10%);
+  --secondary-foreground: #ededed;
+  --muted: color-mix(in srgb, var(--dark-base), #ffffff 10%);
+  --muted-foreground: #a3a3a3;
+  --accent: color-mix(in srgb, var(--dark-base), #38bdf8 20%);
+  --accent-foreground: #ededed;
+  --destructive: #f87777; --destructive-foreground: #450a0a;
+  --success: #4ade80;     --success-foreground: #052e16;
+  --warning: #fbbf24;     --warning-foreground: #451a03;
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  --border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
+  --input: color-mix(in srgb, var(--dark-base), #ffffff 22%);
+  --ring: #38bdf8;
+  --macro-kcal: #8b95f9; --macro-protein: #22d3ee; --macro-carbs: #a78bfa;
+  --macro-fat: #fb923c;  --macro-fiber: #a3e635;   --macro-sugar: #f472b6;
+  --chart-1: #38bdf8; --chart-2: #c084fc; --chart-3: #4ade80; --chart-4: #fbbf24; --chart-5: #f472b6;
+  --sidebar: color-mix(in srgb, var(--dark-base), #ffffff 3%);
+  --sidebar-foreground: #ededed;
+  --sidebar-border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
+  --sidebar-accent: color-mix(in srgb, var(--dark-base), #38bdf8 20%);
+  --sidebar-accent-foreground: #ededed;
+  color-scheme: dark;
+}
+@theme inline {
   --font-sans: 'Noto Sans', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Noto Sans', system-ui, sans-serif;
-
-  --color-background: #05080f;
-  --color-foreground: #e5e7eb;
-
-  --color-card: #0e142a;
-  --color-card-foreground: #e5e7eb;
-
-  --color-primary: #6d8cff;
-  --color-primary-foreground: #ffffff;
-
-  --color-secondary: #a855f7;
-  --color-secondary-foreground: #ffffff;
-
-  --color-muted: #1e293b;
-  --color-muted-foreground: #c4cad4;
-
-  --color-accent: #6d8cff;
-  --color-accent-foreground: #ffffff;
-
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #ffffff;
-
-  --color-success: #16a34a;
-  --color-success-foreground: #ffffff;
-
-  --color-warning: #eab308;
-  --color-warning-foreground: #ffffff;
-
-  --color-border: #222c42;
-  --color-input: rgba(255, 255, 255, 0.08);
-  --color-ring: #6d8cff;
-
-  --color-surface: rgba(255, 255, 255, 0.03);
-  --color-surface-hover: rgba(255, 255, 255, 0.06);
-  --color-divider: rgba(255, 255, 255, 0.05);
-
-  /* Macro colors */
-  --color-macro-kcal: #6d8cff;
-  --color-macro-protein: #22d3ee;
-  --color-macro-carbs: #a78bfa;
-  --color-macro-fat: #fb923c;
-  --color-macro-fiber: #4ade80;
-  --color-macro-sugar: #f472b6;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-
-  /* A toast whose slot was taken over by a newer one (Toaster, replaceKey):
-     a short swap-in bump so a second "Entry deleted" reads as a new event
-     rather than nothing happening. Neutralized by the reduced-motion block
-     below. */
-  --animate-toast-replace: toast-replace 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success); --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning); --color-warning-foreground: var(--warning-foreground);
+  --color-brand: var(--brand); --color-brand-foreground: var(--brand-foreground);
+  --color-macro-kcal: var(--macro-kcal); --color-macro-protein: var(--macro-protein);
+  --color-macro-carbs: var(--macro-carbs); --color-macro-fat: var(--macro-fat);
+  --color-macro-fiber: var(--macro-fiber); --color-macro-sugar: var(--macro-sugar);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border); --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+}
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+  ::selection { @apply bg-primary text-primary-foreground; }
 }
 
 @layer base {
   html {
     height: 100%;
     scroll-behavior: smooth;
-    color-scheme: dark;
     overflow-x: hidden;
   }
-
-  body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-size: 15px;
-    line-height: 1.5;
-    /* Kept clearly darker than .surface: the cards should read as raised out
-       of the page, not float on a background of the same weight. */
-    background-image:
-      radial-gradient(circle at 85% 0%, rgba(168, 85, 247, 0.07), transparent 45%),
-      radial-gradient(circle at 10% 80%, rgba(14, 165, 233, 0.05), transparent 45%),
-      linear-gradient(160deg, #05080f 0%, #070c18 55%, #05070f 100%);
-    background-attachment: fixed;
-    min-height: 100%;
-  }
-
-  ::selection {
-    background: rgba(14, 165, 233, 0.3);
-    color: var(--color-foreground);
-  }
-
   #root {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
   }
-
-  a {
-    @apply text-primary no-underline transition-colors;
-  }
-
-  a:hover {
-    color: #8da8ff;
-  }
-
   input, select, textarea, button {
     font-family: inherit;
-    font-size: inherit;
   }
-
-  /* Autofill fix for dark theme */
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px var(--color-background) inset !important;
-    -webkit-text-fill-color: var(--color-foreground) !important;
-    box-shadow: 0 0 0 1000px var(--color-background) inset !important;
-    caret-color: var(--color-foreground);
-    transition: background-color 5000s ease-in-out 0s;
-  }
-
-  /* Style date and time inputs for dark theme */
-  input[type="date"],
-  input[type="time"] {
-    color-scheme: dark;
-  }
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.7);
-    cursor: pointer;
-  }
-
-  /* Hide number input spinners */
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -139,83 +116,11 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
-
-  /* Better checkboxes */
-  input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
-    border: 1.5px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-muted);
-    cursor: pointer;
-    transition: all 0.15s ease;
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  input[type="checkbox"]:checked {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-  }
-
-  input[type="checkbox"]:checked::after {
-    content: '';
-    position: absolute;
-    left: 4.5px;
-    top: 1.5px;
-    width: 5px;
-    height: 9px;
-    border: solid white;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-
-  input[type="checkbox"]:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  /* Custom scrollbar */
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: var(--color-background); }
-  ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #1e2a3e; }
-  * { scrollbar-width: thin; scrollbar-color: var(--color-border) var(--color-background); }
-}
-
-@layer components {
-  /* Surface: the app's card language (design direction "C").
-     Gradient fill + hairline edge + 1px inner top highlight.
-
-     The page sits well below the card tone, so the cards can carry a real
-     drop shadow as well as the hairline. The hairline is drawn as a 0-blur
-     spread shadow instead of a border so it costs no layout box. */
-  .surface {
-    background: linear-gradient(145deg, #141c36, #0e142a);
-    border-radius: 22px;
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      0 2px 12px rgba(0, 0, 0, 0.45);
-  }
-}
-
-@keyframes toast-replace {
-  0% { transform: translateX(12px) scale(0.96); opacity: 0.35; }
-  45% { transform: translateX(-3px) scale(1.035); opacity: 1; }
-  100% { transform: none; opacity: 1; }
-}
-
-@keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
 }
 
 /* Respect the OS "reduce motion" preference: neutralize persistent animations
-   and smooth scrolling for users with vestibular disorders. Kept unlayered with !important so it overrides
-   Tailwind's utility-layer animate-* classes. */
+   and smooth scrolling for users with vestibular disorders. Kept unlayered with
+   !important so it overrides Tailwind's utility-layer animate-* classes. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

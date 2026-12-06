@@ -87,8 +87,8 @@ export default defineConfig({
     // ---------------------------------------------------------------------
     // The admin_settings lane.
     //
-    // Three admin_settings rows are global, mutable and observable by every
-    // request: enable_barcode, enable_legal and enable_registration. A spec
+    // Two admin_settings rows are global, mutable and observable by every
+    // request: enable_barcode and enable_registration. A spec
     // that FLIPS one corrupts any spec that READS it while the flip is in
     // effect, and those windows are seconds wide (a login, a page load and an
     // assertion) — not something a retry hides.
@@ -103,7 +103,7 @@ export default defineConfig({
     //   admin ─► admin-settings ─► invite ─► settings-readers
     //   \___________ writers ____________/   \___ readers ___/
     //
-    // Everything that touches those three flags lives in this one serial lane,
+    // Everything that touches those two flags lives in this one serial lane,
     // writers first and readers last. `chromium` contains neither a writer nor
     // a reader, so nothing depends on it — which is the whole point. It used to
     // sit upstream of the lane, and one retry-exhausted test out of its 212
@@ -116,8 +116,8 @@ export default defineConfig({
     // would delete the whole lane behind it. mobile-shell.spec in particular is
     // the flakiest file in the suite and must never gate anything.
     //
-    // MAINTENANCE: a spec that reads enable_barcode / enable_legal /
-    // enable_registration belongs in `settings-readers`, not in `chromium`; a
+    // MAINTENANCE: a spec that reads enable_barcode / enable_registration
+    // belongs in `settings-readers`, not in `chromium`; a
     // spec that writes one belongs in `admin`, `admin-settings` or `invite`.
     // Getting it wrong buys a rare, unattributable flake, so check this when a
     // spec starts visiting /register or the barcode scanner.
@@ -135,17 +135,14 @@ export default defineConfig({
       },
       dependencies: ['admin-setup'],
     },
-    // Writers: barcode-extended flips enable_barcode, legal flips enable_legal.
+    // Writer: barcode-extended flips enable_barcode.
     {
       name: 'admin-settings',
-      testMatch: [/barcode-extended\.spec\.ts/, /legal\.spec\.ts/],
+      testMatch: [/barcode-extended\.spec\.ts/],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['admin'],
     },
-    // Invite tests register through the UI and flip enable_registration. Run
-    // them strictly AFTER the legal tests so enable_legal is in its final
-    // (true) state and the register form's consent checkboxes are deterministic
-    // instead of racing the legal.spec toggles.
+    // Invite tests register through the UI and flip enable_registration.
     {
       name: 'invite',
       testMatch: /invite-code\.spec\.ts/,
@@ -159,9 +156,7 @@ export default defineConfig({
     //   mobile-shell.spec       — same, for the scanner-above-sheet test
     //   register.spec           — needs registration open (no invite field)
     //   email-verification.spec — registers through the UI, so it needs open
-    //                             registration AND a stable enable_legal: the
-    //                             consent flags are enforced server-side at
-    //                             submit, long after the form was rendered.
+    //                             registration.
     // Same `use` as `chromium`: barcode.spec rides the shared session, the
     // other three build their own contexts.
     {
@@ -187,7 +182,7 @@ export default defineConfig({
     // repeated here.
     {
       name: 'chromium',
-      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /legal\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
+      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'e2e/.auth/user.json',

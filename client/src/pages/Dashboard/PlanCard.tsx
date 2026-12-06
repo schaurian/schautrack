@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { getPlan } from '@/api/plan';
-import { cn } from '@/lib/utils';
+import { ChevronRight } from 'lucide-react';
 import { formatDecimal } from '@/lib/format';
-import { SectionLabel } from '@/components/ui/SectionLabel';
+import { Badge } from '@/components/ui/badge';
+import { STATUS_BADGE, type Status } from '@/lib/status';
 import PlanChart from '../Plan/PlanChart';
 
 interface Props {
@@ -21,15 +22,15 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
   // the field.
   const weightUnit = data?.unit || contextUnit;
 
-  // Small local mapping — mirrors the status→label/color approach in Plan.tsx
-  // (not exported there, so duplicated here rather than reaching across pages).
-  const TREND_STATUS: Record<string, { label: string; classes: string }> = {
-    ahead: { label: t('plan.card.trend.ahead'), classes: 'bg-success/10 border-success/35 text-green-300' },
-    on_track: { label: t('plan.card.trend.onTrack'), classes: 'bg-success/10 border-success/35 text-green-300' },
-    behind: { label: t('plan.card.trend.behind'), classes: 'bg-warning/10 border-warning/35 text-yellow-300' },
-    stalled: { label: t('plan.card.trend.stalled'), classes: 'bg-warning/10 border-warning/35 text-yellow-300' },
-    wrong_direction: { label: t('plan.card.trend.wrongDirection'), classes: 'bg-destructive/10 border-destructive/35 text-red-300' },
-    insufficient_data: { label: t('plan.card.trend.insufficientData'), classes: 'bg-surface border-white/6 text-muted-foreground' },
+  // Trend labels mirror Plan.tsx (not exported there), in the status colours:
+  // green on track, amber off pace, red the wrong way.
+  const TREND_STATUS: Record<string, { label: string; status: Status }> = {
+    ahead: { label: t('plan.card.trend.ahead'), status: 'success' },
+    on_track: { label: t('plan.card.trend.onTrack'), status: 'success' },
+    behind: { label: t('plan.card.trend.behind'), status: 'warning' },
+    stalled: { label: t('plan.card.trend.stalled'), status: 'warning' },
+    wrong_direction: { label: t('plan.card.trend.wrongDirection'), status: 'danger' },
+    insufficient_data: { label: t('plan.card.trend.insufficientData'), status: 'none' },
   };
 
   if (data?.goal?.status !== 'active') return null;
@@ -50,35 +51,31 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
   return (
     <Link
       to="/plan"
-      className="surface block p-4 no-underline text-foreground transition-[filter] hover:brightness-110"
+      className="block rounded-xl border bg-card p-4 text-card-foreground no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:p-6"
     >
-      <SectionLabel
-        right={trend ? (
-          <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', trend.classes)}>
-            {trend.label}
-          </span>
-        ) : undefined}
-      >
-        {t('plan.card.title')}
-      </SectionLabel>
-      <div className="px-1 py-1 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="text-lg font-bold tabular-nums">
-            {data.currentWeight != null ? formatDecimal(data.currentWeight) : '—'}
-            <span className="text-sm text-muted-foreground font-normal"> {weightUnit}</span>
-            <span className="text-muted-foreground font-normal mx-1.5">&rarr;</span>
-            {formatDecimal(goal.target_weight)}
-            <span className="text-sm text-muted-foreground font-normal"> {weightUnit}</span>
+      <section aria-labelledby="plan-card-heading" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="plan-card-heading" className="text-base font-semibold">{t('plan.card.title')}</h2>
+          <div className="flex items-center gap-1">
+            {trend && <Badge variant="outline" data-status={trend.status} className={STATUS_BADGE[trend.status]}>{trend.label}</Badge>}
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
           </div>
+        </div>
+        <div className="text-2xl font-semibold tabular-nums">
+          {data.currentWeight != null ? formatDecimal(data.currentWeight) : '—'}
+          <span className="text-sm font-normal text-muted-foreground"> {weightUnit}</span>
+          <span className="mx-1.5 font-normal text-muted-foreground">&rarr;</span>
+          {formatDecimal(goal.target_weight)}
+          <span className="text-sm font-normal text-muted-foreground"> {weightUnit}</span>
         </div>
 
         {progressPct != null && (
           <div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-              <span>{t('plan.percentToGoal', { percent: progressPct.toFixed(0) })}</span>
+            <div className="mb-1 text-sm text-muted-foreground">
+              {t('plan.percentToGoal', { percent: progressPct.toFixed(0) })}
             </div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-              <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-foreground transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
             </div>
           </div>
         )}
@@ -91,7 +88,7 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
           healthyRange={data.healthyRange}
           weightUnit={weightUnit}
         />
-      </div>
+      </section>
     </Link>
   );
 }

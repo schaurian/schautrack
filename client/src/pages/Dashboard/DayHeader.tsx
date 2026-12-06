@@ -1,0 +1,113 @@
+import { useState } from 'react';
+import type * as React from 'react';
+import { useTranslation } from 'react-i18next';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { PageHeader } from '@/components/app/PageHeader';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { localDateStr, parseLocalDate } from '@/lib/date';
+import { formatDay } from '@/lib/format';
+import { addDays } from './useDashboardParams';
+
+interface Props {
+  date: string;
+  todayStr: string;
+  setDate: (d: string) => void;
+  /** Rendered only for your own day; a friend's day is read-only. */
+  onAddFood?: () => void;
+  /** The view switcher row, if any. */
+  children?: React.ReactNode;
+}
+
+/**
+ * "Today" title with ‹ date › on the right. The date opens a calendar; days
+ * after the server's today are disabled there and on ›. At lg the header also
+ * carries the one visible "Add food" button (the FAB is hidden at lg).
+ */
+export default function DayHeader({ date, todayStr, setDate, onAddFood, children }: Props) {
+  const { t } = useTranslation('dashboard');
+  const [open, setOpen] = useState(false);
+  const isToday = date === todayStr;
+  const label = isToday ? t('dashboard.todayLabel') : formatDay(date, 'short');
+  const selected = parseLocalDate(date);
+  const today = parseLocalDate(todayStr);
+
+  const backToToday = !isToday ? (
+    <Button variant="ghost" size="sm" onClick={() => setDate(todayStr)} className="-ml-3 lg:ml-0">
+      {t('dayHeader.backToToday')}
+    </Button>
+  ) : null;
+
+  return (
+    <PageHeader
+      title={t('nav.today', { ns: 'common' })}
+      actions={
+        <>
+          <div className="flex items-center">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('dayHeader.previousDay')}
+              onClick={() => setDate(addDays(date, -1))}
+            >
+              <ChevronLeft />
+            </Button>
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="px-2 tabular-nums"
+                  aria-label={t('dayHeader.pickDate', { date: label })}
+                  data-testid="day-picker-trigger"
+                  data-date={date}
+                >
+                  <CalendarDays className="text-muted-foreground" aria-hidden="true" />
+                  <span>{label}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={selected}
+                  defaultMonth={selected}
+                  today={today}
+                  disabled={{ after: today }}
+                  endMonth={today}
+                  onSelect={(d) => {
+                    if (!d) return;
+                    setDate(localDateStr(d));
+                    setOpen(false);
+                  }}
+                  className="[--cell-size:--spacing(11)] lg:[--cell-size:--spacing(8)]"
+                />
+              </PopoverContent>
+            </Popover>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('dayHeader.nextDay')}
+              disabled={date >= todayStr}
+              onClick={() => setDate(addDays(date, 1))}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+          {onAddFood && (
+            <Button className="hidden lg:inline-flex" onClick={onAddFood}>
+              <Plus aria-hidden="true" />
+              {t('entries.addFood')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {(children || backToToday) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {children}
+          {backToToday}
+        </div>
+      )}
+    </PageHeader>
+  );
+}

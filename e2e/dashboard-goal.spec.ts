@@ -61,7 +61,7 @@ test.describe('Dashboard goal feedback', () => {
 
     await expect(page.getByTestId('calorie-delta')).toHaveText('480 left', { timeout: 10000 });
     await expect(page.getByTestId('macro-delta-protein')).toHaveText('24 left');
-    await expect(page.getByTestId('macro-goal-marker-protein')).toHaveCount(0);
+    await expect(page.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'success');
     await expect(page.getByTestId('goal-prompt')).toHaveCount(0);
 
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, protein_g)
@@ -69,7 +69,8 @@ test.describe('Dashboard goal feedback', () => {
     await page.reload();
     await expect(page.getByTestId('calorie-delta')).toHaveText('+300 over', { timeout: 10000 });
     await expect(page.getByTestId('macro-delta-protein')).toHaveText('+24 over');
-    await expect(page.getByTestId('macro-goal-marker-protein')).toBeVisible();
+    // Past the goal the bar is no longer solid: 134/110 is 22% over, beyond the threshold.
+    await expect(page.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'danger');
     await context.close();
   });
 });

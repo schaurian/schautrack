@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { WeightEntry } from '@/types';
 import WeightRow from './WeightRow';
 
 vi.mock('@/api/weight', () => ({ upsertWeight: vi.fn(), deleteWeight: vi.fn() }));
+
+import { deleteWeight, upsertWeight } from '@/api/weight';
 
 // A linked user's read-only row, carried over from an earlier day: the weight
 // and body fat print with the locale's decimal separator and the reading's day
@@ -36,8 +39,7 @@ describe('WeightRow read-only formatting', () => {
 
   it('uses English separators and the long day style', () => {
     renderRow();
-    expect(screen.getByText('87.5')).toBeInTheDocument();
-    expect(screen.getByText(/^Oct 22, 2026 · /)).toBeInTheDocument();
+    expect(screen.getByTestId('weight-last')).toHaveTextContent('Last: 87.5 kg on Oct 22, 2026');
   });
 
   describe('in German', () => {
@@ -47,14 +49,65 @@ describe('WeightRow read-only formatting', () => {
 
     it('uses a decimal comma and the German day', () => {
       renderRow();
-      expect(screen.getByText('87,5')).toBeInTheDocument();
-      expect(screen.getByText(/^22\. Okt\. 2026 · /)).toBeInTheDocument();
-      expect(screen.queryByText(/2026-10-22/)).not.toBeInTheDocument();
+      const last = screen.getByTestId('weight-last');
+      expect(last).toHaveTextContent('87,5 kg');
+      expect(last).toHaveTextContent('22. Okt. 2026');
+      expect(last).not.toHaveTextContent('2026-10-22');
     });
 
     it('prints body fat with a decimal comma', () => {
       renderRow(true);
-      expect(screen.getByText('21,0')).toBeInTheDocument();
+      expect(screen.getByTestId('weight-value')).toHaveTextContent('87,5');
+      expect(screen.getByTestId('body-fat-value')).toHaveTextContent('21,0');
     });
+  });
+});
+
+describe('WeightRow dialog', () => {
+  beforeEach(() => {
+    vi.mocked(upsertWeight).mockReset().mockResolvedValue({ ok: true });
+    vi.mocked(deleteWeight).mockReset().mockResolvedValue({ ok: true });
+  });
+
+  function renderOwn(entry: WeightEntry | null = null) {
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WeightRow weightEntry={entry} lastWeightEntry={last} weightUnit="kg" canEdit selectedDate="2026-10-24" />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('saves the typed weight once, on Save', async () => {
+    const user = userEvent.setup();
+    renderOwn();
+    await user.click(screen.getByRole('button', { name: 'Add weight' }));
+    const input = screen.getByLabelText('Weight in kg');
+    // The last weigh-in is a hint only; the field starts empty.
+    expect(input).toHaveValue('');
+    await user.type(input, '72.4');
+    expect(upsertWeight).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(upsertWeight).toHaveBeenCalledTimes(1));
+    expect(upsertWeight).toHaveBeenCalledWith({ date: '2026-10-24', weight: 72.4 });
+  });
+
+  it('saves nothing on Cancel', async () => {
+    const user = userEvent.setup();
+    renderOwn();
+    await user.click(screen.getByRole('button', { name: 'Add weight' }));
+    await user.type(screen.getByLabelText('Weight in kg'), '72.4');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(upsertWeight).not.toHaveBeenCalled();
+    expect(deleteWeight).not.toHaveBeenCalled();
+  });
+
+  it('deletes only after the confirm', async () => {
+    const user = userEvent.setup();
+    renderOwn({ id: 9, entry_date: '2026-10-24', weight: 80, body_fat: null });
+    await user.click(screen.getByRole('button', { name: 'Edit weight' }));
+    await user.click(screen.getByRole('button', { name: 'Delete weight entry' }));
+    expect(deleteWeight).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(deleteWeight).toHaveBeenCalledWith(9));
   });
 });

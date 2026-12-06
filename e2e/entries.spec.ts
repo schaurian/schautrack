@@ -3,6 +3,12 @@ import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/hel
 
 let user: { email: string; password: string; id: string };
 
+/** Delete the first entry through its row menu ("Entry actions" → "Delete entry"). */
+async function deleteFirstEntry(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Entry actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Delete entry' }).click();
+}
+
 test.describe('Entry Tracking', () => {
   test.beforeAll(() => {
     user = createIsolatedUser('entries');
@@ -22,7 +28,7 @@ test.describe('Entry Tracking', () => {
 
     await expect(page.getByRole('button', { name: 'Test meal' })).toBeVisible({ timeout: 5000 });
 
-    await page.locator('button[title="Delete"]').first().click();
+    await deleteFirstEntry(page);
     await expect(page.getByRole('button', { name: 'Test meal' })).not.toBeVisible({ timeout: 5000 });
     await ctx.close();
   });
@@ -43,7 +49,7 @@ test.describe('Entry Tracking', () => {
     await expect(page.getByText('Entry tracked')).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole('button', { name: 'Math test meal' })).toBeVisible({ timeout: 5000 });
 
-    await page.locator('button[title="Delete"]').first().click();
+    await deleteFirstEntry(page);
     await ctx.close();
   });
 
@@ -61,7 +67,7 @@ test.describe('Entry Tracking', () => {
     await expect(page.getByText('Entry tracked')).toBeVisible({ timeout: 5000 });
     await expect(page.getByText('500').first()).toBeVisible({ timeout: 5000 });
 
-    await page.locator('button[title="Delete"]').first().click();
+    await deleteFirstEntry(page);
     await ctx.close();
   });
 

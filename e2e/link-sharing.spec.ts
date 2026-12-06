@@ -74,7 +74,9 @@ test.describe('Granular link sharing', () => {
     // Switch to the owner: click the card (its today dot, or the card itself).
     const cardRoot = page.getByTestId('share-card').filter({ hasText: new RegExp(owner.email.split('@')[0], 'i') });
     const dot = cardRoot.locator(`button[aria-label^="${TODAY}:"]`);
-    if (await dot.count()) { await dot.click(); } else { await cardRoot.click(); }
+    // Without shared nutrition the card has no dots, and its centre is the label
+    // edit button, which keeps the click to itself: select the card by keyboard.
+    if (await dot.count()) { await dot.click(); } else { await cardRoot.press('Enter'); }
     await page.waitForTimeout(500);
     await expect(page.getByText(TODO_NAME).first()).toBeVisible({ timeout: 8000 });
     await expect(page.getByText(NOTE)).toHaveCount(0, { timeout: 3000 });

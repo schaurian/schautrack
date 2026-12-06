@@ -2,10 +2,13 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { savePreferences } from '@/api/settings';
-import { Card } from '@/components/ui/Card';
 import { useAutosave } from '@/hooks/useAutosave';
 import i18n, { SUPPORTED_LANGUAGES } from '@/i18n';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ThemeToggle } from '@/components/app/ThemeToggle';
+import { SettingsCard } from './SettingsSection';
 
 /** Radix Select disallows an item with value="" — map this sentinel back to ''. */
 const AUTO = '__auto__';
@@ -16,8 +19,19 @@ interface Props {
   onSave: () => void;
 }
 
+function Field({ id, label, children }: { id?: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[10rem_1fr] sm:items-center sm:gap-4">
+      {/* A ToggleGroup is not labelable; it names itself with aria-label. */}
+      {id ? <Label htmlFor={id} className="text-base lg:text-sm">{label}</Label> : <span aria-hidden="true" className="text-base font-medium lg:text-sm">{label}</span>}
+      {children}
+    </div>
+  );
+}
+
 export default function PreferencesSettings({ user, timezones, onSave }: Props) {
   const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
   const [timezone, setTimezone] = useState(user.timezone);
   const [weightUnit, setWeightUnit] = useState(user.weightUnit);
   // '' = Automatic (browser language); a code = explicit override.
@@ -44,39 +58,47 @@ export default function PreferencesSettings({ user, timezones, onSave }: Props) 
   };
 
   return (
-    <Card>
-      <h3 className="text-sm font-semibold mb-3">{t('preferences.heading')}</h3>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pref-language" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('i18n.language')}</label>
-          <Select value={language || AUTO} onValueChange={(v) => onLanguageChange(v === AUTO ? '' : v)}>
-            <SelectTrigger id="pref-language" data-testid="pref-language"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={AUTO}>{t('i18n.automatic')}</SelectItem>
-              {SUPPORTED_LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.endonym}</SelectItem>)}
-            </SelectContent>
-          </Select>
+    <>
+      <SettingsCard data-testid="theme-settings-card">
+        <Field label={tc('theme.label')}>
+          {/* Stored per device, not on the server: the Android app and a desktop
+              browser often want different themes. */}
+          <ThemeToggle id="pref-theme" />
+        </Field>
+      </SettingsCard>
+
+      <SettingsCard title={t('sections.languageRegion')}>
+        <div className="flex flex-col gap-4">
+          <Field id="pref-language" label={t('i18n.language')}>
+            <Select value={language || AUTO} onValueChange={(v) => onLanguageChange(v === AUTO ? '' : v)}>
+              <SelectTrigger id="pref-language" data-testid="pref-language" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={AUTO}>{t('i18n.automatic')}</SelectItem>
+                {SUPPORTED_LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.endonym}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Separator className="sm:hidden" />
+          <Field id="pref-weight-unit" label={t('preferences.weightUnit.label')}>
+            <Select value={weightUnit} onValueChange={(v) => setWeightUnit(v as 'kg' | 'lb')}>
+              <SelectTrigger id="pref-weight-unit" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="kg">{t('preferences.weightUnit.kg')}</SelectItem>
+                <SelectItem value="lb">{t('preferences.weightUnit.lb')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Separator className="sm:hidden" />
+          <Field id="pref-timezone" label={t('preferences.timezone.label')}>
+            <Select value={timezone} onValueChange={setTimezone}>
+              <SelectTrigger id="pref-timezone" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {timezones.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pref-weight-unit" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('preferences.weightUnit.label')}</label>
-          <Select value={weightUnit} onValueChange={(v) => setWeightUnit(v as 'kg' | 'lb')}>
-            <SelectTrigger id="pref-weight-unit"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="kg">{t('preferences.weightUnit.kg')}</SelectItem>
-              <SelectItem value="lb">{t('preferences.weightUnit.lb')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pref-timezone" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('preferences.timezone.label')}</label>
-          <Select value={timezone} onValueChange={setTimezone}>
-            <SelectTrigger id="pref-timezone"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {timezones.map((tz) => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-    </Card>
+      </SettingsCard>
+    </>
   );
 }

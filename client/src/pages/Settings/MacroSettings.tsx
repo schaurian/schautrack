@@ -1,35 +1,39 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { saveMacros } from '@/api/settings';
 import { MACRO_LABELS } from '@/lib/macros';
-import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/utils';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useAutosave } from '@/hooks/useAutosave';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { SettingsCard } from './SettingsSection';
 
 const MACRO_KEYS = ['protein', 'carbs', 'fat', 'fiber', 'sugar'];
-
-const inputClass = 'w-24 rounded-md border border-input bg-muted/50 px-2.5 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring';
-
-const MACRO_STYLES: Record<string, { label: string; border: string; bg: string }> = {
-  calories: { label: 'text-macro-kcal', border: 'border-l-macro-kcal', bg: 'bg-macro-kcal/[0.04]' },
-  protein:  { label: 'text-macro-protein', border: 'border-l-macro-protein', bg: 'bg-macro-protein/[0.04]' },
-  carbs:    { label: 'text-macro-carbs', border: 'border-l-macro-carbs', bg: 'bg-macro-carbs/[0.04]' },
-  fat:      { label: 'text-macro-fat', border: 'border-l-macro-fat', bg: 'bg-macro-fat/[0.04]' },
-  fiber:    { label: 'text-macro-fiber', border: 'border-l-macro-fiber', bg: 'bg-macro-fiber/[0.04]' },
-  sugar:    { label: 'text-macro-sugar', border: 'border-l-macro-sugar', bg: 'bg-macro-sugar/[0.04]' },
-};
 
 interface Props {
   user: User;
   onSave: () => void;
 }
 
+/** A number input with its unit printed inside the right edge. */
+function UnitInput({ unit, className, ...props }: React.ComponentProps<typeof Input> & { unit: string }) {
+  return (
+    <span className={cn('relative flex items-center', className)}>
+      <Input type="number" inputMode="decimal" className="w-28 pr-11 tabular-nums" {...props} />
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 text-sm text-muted-foreground">{unit}</span>
+    </span>
+  );
+}
+
 export default function MacroSettings({ user, onSave }: Props) {
   const { t } = useTranslation('settings');
   const macrosEnabled = user.macrosEnabled || {};
   const macroGoals = user.macroGoals || {};
+  const idBase = useId();
 
   const [enabled, setEnabled] = useState<Record<string, boolean>>({
     calories: macrosEnabled.calories !== false,
@@ -48,7 +52,6 @@ export default function MacroSettings({ user, onSave }: Props) {
 
   const canAutoCalc = enabled.calories && enabled.protein && enabled.carbs && enabled.fat;
 
-  // Build the save payload from current state
   const data = useMemo(() => ({ enabled, goals, modes, threshold, canAutoCalc }), [enabled, goals, modes, threshold, canAutoCalc]);
 
   const saveFn = useCallback(async (d: typeof data) => {
@@ -71,105 +74,92 @@ export default function MacroSettings({ user, onSave }: Props) {
   useAutosave(data, saveFn, { delay: 1000 });
 
   const allKeys = ['calories', ...MACRO_KEYS];
+  const helpId = `${idBase}-threshold-help`;
 
   return (
-    <Card>
-      <h3 className="text-sm font-semibold mb-3">{t('macro.heading')}</h3>
-      <div className="flex flex-col gap-px">
+    <SettingsCard title={t('macro.heading')} data-testid="macro-settings-card">
+      <div className="flex flex-col divide-y">
         {allKeys.map((key) => {
           const label = key === 'calories' ? t('macro.calories') : (MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key);
           const unit = key === 'calories' ? t('macro.unitKcal') : t('macro.unitGram');
-          const isChecked = enabled[key] || false;
-          const style = MACRO_STYLES[key];
+          const isOn = enabled[key] || false;
+          const switchId = `${idBase}-${key}`;
 
           return (
-            <div
-              key={key}
-              className={cn(
-                'flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 transition-opacity',
-                !isChecked && 'opacity-50',
-              )}
-            >
-              <label className="flex items-center gap-2.5 cursor-pointer shrink-0 sm:min-w-[110px]">
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  onChange={(e) => setEnabled({ ...enabled, [key]: e.target.checked })}
-                />
-                <span className={cn('text-sm font-medium', style?.label)}>{label}</span>
-              </label>
-              <div className={cn('flex items-center gap-2 ml-auto', !isChecked && 'pointer-events-none')}>
-                <span className="relative flex items-center">
-                  <input
-                    className={`${inputClass} pr-9`}
-                    type="number"
-                    value={goals[key]}
-                    onChange={(e) => setGoals({ ...goals, [key]: e.target.value })}
-                    placeholder={t('macro.goalPlaceholder')}
-                    tabIndex={isChecked ? 0 : -1}
-                  />
-                  <span className={cn('absolute right-2.5 text-[10px] tracking-wide opacity-60 pointer-events-none', style?.label)}>{unit}</span>
-                </span>
-                <SegmentedControl
-                  name={`macro-mode-${key}`}
+            <div key={key} data-testid={`macro-row-${key}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 first:pt-0">
+              <div className="flex min-h-11 flex-1 items-center gap-3">
+                <Switch
+                  id={switchId}
+                  checked={isOn}
+                  onCheckedChange={(v) => setEnabled({ ...enabled, [key]: v })}
                   aria-label={label}
-                  value={modes[key]}
-                  onChange={(v) => setModes({ ...modes, [key]: v })}
-                  disabled={!isChecked}
-                  options={[
-                    { value: 'limit', label: t('macro.modeLimit') },
-                    { value: 'target', label: t('macro.modeTarget') },
-                  ]}
                 />
+                <Label htmlFor={switchId} className={cn('min-h-11 flex-1 cursor-pointer text-base lg:text-sm', !isOn && 'text-muted-foreground')}>
+                  {label}
+                </Label>
+              </div>
+              <div className={cn('flex items-center gap-2', !isOn && 'opacity-50')}>
+                <UnitInput
+                  unit={unit}
+                  value={goals[key]}
+                  onChange={(e) => setGoals({ ...goals, [key]: e.target.value })}
+                  placeholder={t('macro.goalPlaceholder')}
+                  aria-label={`${label} — ${t('macro.goalPlaceholder')}`}
+                  disabled={!isOn}
+                />
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={modes[key]}
+                  // Radix emits '' when the pressed item is pressed again; a mode, once set, stays set.
+                  onValueChange={(v) => v && setModes({ ...modes, [key]: v })}
+                  disabled={!isOn}
+                  aria-label={label}
+                  data-testid={`segmented-macro-mode-${key}`}
+                >
+                  <ToggleGroupItem value="limit" className="h-11 px-3 lg:h-9">{t('macro.modeLimit')}</ToggleGroupItem>
+                  <ToggleGroupItem value="target" className="h-11 px-3 lg:h-9">{t('macro.modeTarget')}</ToggleGroupItem>
+                </ToggleGroup>
               </div>
             </div>
           );
         })}
-
-        {canAutoCalc && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-            <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={enabled.auto_calc_calories}
-                onChange={(e) => setEnabled({ ...enabled, auto_calc_calories: e.target.checked })}
-              />
-              <span className="text-primary font-medium">{t('macro.autoCalculate')}</span>
-            </label>
-            <span className="text-xs text-muted-foreground ml-auto">{t('macro.autoCalcFormula')}</span>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-          <div className="flex items-center gap-2.5 shrink-0 sm:min-w-[110px]">
-            <div className="size-4 shrink-0" />
-            <span className="text-sm font-medium text-warning">{t('macro.threshold')}</span>
-          </div>
-          <div className="flex items-center gap-2 ml-auto">
-            <span className="relative flex items-center">
-              <input aria-label={t('macro.threshold')} className={`${inputClass} pr-9`} type="number" min="0" max="99" value={threshold} onChange={(e) => setThreshold(e.target.value)} aria-describedby="macro-threshold-help" />
-              <span className="absolute right-2.5 text-[10px] tracking-wide text-warning opacity-60 pointer-events-none">%</span>
-            </span>
-            {/* Spacer matching the segmented control's width above, so the
-                threshold input lines up with the goal inputs. Was a real
-                <select> with opacity:0 — a focusable, screen-reader-visible
-                control existing purely for alignment. */}
-            <div aria-hidden="true" className="invisible">
-              <SegmentedControl
-                value="limit"
-                onChange={() => {}}
-                options={[
-                  { value: 'limit', label: t('macro.modeLimit') },
-                  { value: 'target', label: t('macro.modeTarget') },
-                ]}
-              />
-            </div>
-          </div>
-          <p id="macro-threshold-help" className="basis-full text-xs text-muted-foreground">
-            {t('macro.thresholdHelp')}
-          </p>
-        </div>
       </div>
-    </Card>
+
+      {canAutoCalc && (
+        <>
+          <Separator />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <Label htmlFor={`${idBase}-autocalc`} className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-base lg:text-sm">
+              <Switch
+                id={`${idBase}-autocalc`}
+                checked={enabled.auto_calc_calories}
+                onCheckedChange={(v) => setEnabled({ ...enabled, auto_calc_calories: v })}
+                aria-label={t('macro.autoCalculate')}
+              />
+              {t('macro.autoCalculate')}
+            </Label>
+            <span className="font-mono text-sm text-muted-foreground">{t('macro.autoCalcFormula')}</span>
+          </div>
+        </>
+      )}
+
+      <Separator />
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Label htmlFor={`${idBase}-threshold`} className="min-h-11 text-base lg:text-sm">{t('macro.threshold')}</Label>
+          <UnitInput
+            id={`${idBase}-threshold`}
+            unit="%"
+            min="0"
+            max="99"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+            aria-describedby={helpId}
+          />
+        </div>
+        <p id={helpId} className="text-sm text-muted-foreground">{t('macro.thresholdHelp')}</p>
+      </div>
+    </SettingsCard>
   );
 }

@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WeightGoal, PlanComputed, PlanWarning } from '@/types';
 import { upsertGoal } from '@/api/plan';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { TriangleAlert } from 'lucide-react';
 import { useAutosave } from '@/hooks/useAutosave';
-import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatDay } from '@/lib/format';
-
-const inputClass = 'w-full rounded-md border border-input bg-muted/50 px-2.5 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring';
 
 interface Props {
   goal: WeightGoal | null;
@@ -50,78 +51,80 @@ export default function GoalForm({ goal, computed, warnings, weightUnit, metrics
   useAutosave(data, saveFn, { delay: 1000, enabled: complete });
 
   return (
-    <Card>
-      <h3 className="text-sm font-semibold mb-3">{t('plan.goalForm.title')}</h3>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5 max-w-xs">
-          <label htmlFor="goal-target-weight" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('plan.goalForm.targetWeightLabel')}</label>
-          <span className="relative flex items-center">
-            <input id="goal-target-weight" className={cn(inputClass, 'pr-10')} type="number" step="0.1" min="0" value={targetWeight} onChange={(e) => setTargetWeight(e.target.value)} placeholder="0.0" />
-            <span className="absolute right-2.5 text-[10px] tracking-wide text-muted-foreground opacity-60 pointer-events-none">{weightUnit}</span>
-          </span>
-        </div>
+    <Card className="gap-4 py-4 lg:py-6" data-testid="plan-goal">
+      <CardHeader className="px-4 lg:px-6">
+        <h2 className="text-base font-semibold">{t('plan.goalForm.title')}</h2>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 px-4 lg:px-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="goal-target-weight">{t('plan.goalForm.targetWeightLabel')}</Label>
+            <span className="relative flex items-center">
+              <Input id="goal-target-weight" className="pr-12" type="number" inputMode="decimal" step="0.1" min="0" value={targetWeight} onChange={(e) => setTargetWeight(e.target.value)} placeholder="0.0" />
+              <span className="pointer-events-none absolute right-3 text-sm text-muted-foreground">{weightUnit}</span>
+            </span>
+          </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('plan.goalForm.paceLabel')}</label>
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant={paceMode === 'rate' ? 'default' : 'ghost'} onClick={() => setPaceMode('rate')}>
-              {t('plan.goalForm.byRateButton')}
-            </Button>
-            <Button type="button" size="sm" variant={paceMode === 'date' ? 'default' : 'ghost'} onClick={() => setPaceMode('date')}>
-              {t('plan.goalForm.byDateButton')}
-            </Button>
+          <div className="flex flex-col gap-2">
+            <Label id="goal-pace-label">{t('plan.goalForm.paceLabel')}</Label>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={paceMode}
+              // A single ToggleGroup can be toggled off; pace always has a mode.
+              onValueChange={(v) => { if (v === 'rate' || v === 'date') setPaceMode(v); }}
+              aria-labelledby="goal-pace-label"
+              className="w-full"
+            >
+              <ToggleGroupItem value="rate" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('plan.goalForm.byRateButton')}</ToggleGroupItem>
+              <ToggleGroupItem value="date" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('plan.goalForm.byDateButton')}</ToggleGroupItem>
+            </ToggleGroup>
           </div>
-        </div>
 
-        {paceMode === 'rate' ? (
-          <div className="flex flex-col gap-1.5 max-w-xs">
-            <label htmlFor="goal-rate" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('plan.goalForm.rateUnitLabel', { unit: weightUnit })}</label>
-            <input id="goal-rate" className={inputClass} type="number" step="0.05" min="0" value={rate} onChange={(e) => setRate(e.target.value)} placeholder={t('plan.goalForm.ratePlaceholder')} />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5 max-w-xs">
-            <label htmlFor="goal-target-date" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('plan.goalForm.targetDateLabel')}</label>
-            <input id="goal-target-date" className={inputClass} type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-          </div>
-        )}
+          {paceMode === 'rate' ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="goal-rate">{t('plan.goalForm.rateUnitLabel', { unit: weightUnit })}</Label>
+              <Input id="goal-rate" type="number" inputMode="decimal" step="0.05" min="0" value={rate} onChange={(e) => setRate(e.target.value)} placeholder={t('plan.goalForm.ratePlaceholder')} />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="goal-target-date">{t('plan.goalForm.targetDateLabel')}</Label>
+              <Input id="goal-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+            </div>
+          )}
+        </div>
 
         {!metricsComplete && (
-          <p className="text-xs text-muted-foreground">{t('plan.goalForm.completeDetailsHint')}</p>
+          <p className="text-sm text-muted-foreground">{t('plan.goalForm.completeDetailsHint')}</p>
         )}
 
-        {warnings.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            {warnings.map((w, i) => (
-              <p key={`${w.code}-${i}`} className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs text-yellow-300">
-                {/* Named by the stable `code`; the server's English `message`
-                    covers a code this client does not know yet. */}
-                {t(`plan.warnings.${w.code}`, { defaultValue: w.message })}
-              </p>
-            ))}
-          </div>
-        )}
+        {warnings.map((w, i) => (
+          <Alert key={`${w.code}-${i}`} data-status="warning">
+            <TriangleAlert aria-hidden="true" />
+            {/* Named by the stable `code`; the server's English `message`
+                covers a code this client does not know yet. */}
+            <AlertDescription className="text-foreground">{t(`plan.warnings.${w.code}`, { defaultValue: w.message })}</AlertDescription>
+          </Alert>
+        ))}
 
         {computed && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-sm">
-            <div>
-              <span className="text-muted-foreground">{t('plan.goalForm.budgetLabel')}</span>
-              <span className="font-semibold">{Math.round(computed.budgetKcal)} {t('plan.kcalPerDayUnit')}</span>
+          <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted px-4 py-3 text-sm">
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground">{t('plan.goalForm.budgetLabel')}</dt>
+              <dd className="font-semibold tabular-nums">{Math.round(computed.budgetKcal)} {t('plan.kcalPerDayUnit')}</dd>
             </div>
-            {computed.etaDate && (
-              <div>
-                <span className="text-muted-foreground">{t('plan.goalForm.etaLabel')}</span>
-                <span className="font-semibold">{formatDay(computed.etaDate)}</span>
-              </div>
-            )}
-            <div>
-              <span className="text-muted-foreground">~</span>
-              <span className="font-semibold">{Math.round(computed.etaWeeks)}</span>
-              <span className="text-muted-foreground">{t('plan.goalForm.weeksLabel', { count: Math.round(computed.etaWeeks) })}</span>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground">{t('plan.goalForm.etaLabel')}</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-2">
+                {computed.etaDate && <span className="font-semibold">{formatDay(computed.etaDate)}</span>}
+                <span className="tabular-nums text-muted-foreground">
+                  ~{Math.round(computed.etaWeeks)}{t('plan.goalForm.weeksLabel', { count: Math.round(computed.etaWeeks) })}
+                </span>
+              </dd>
             </div>
-          </div>
+          </dl>
         )}
-
-      </div>
+      </CardContent>
     </Card>
   );
 }

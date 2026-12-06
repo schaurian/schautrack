@@ -124,14 +124,6 @@ config:
   adminEmail: ""
   # Support email shown on support pages
   supportEmail: ""
-  # Enable legal pages (/imprint, /privacy, /terms)
-  enableLegal: false
-  # Imprint page URL
-  imprintUrl: "/imprint"
-  # Imprint address (rendered as SVG, use \n for line breaks)
-  imprintAddress: ""
-  # Imprint email (rendered as SVG)
-  imprintEmail: ""
   # Enable barcode scanning via OpenFoodFacts (default: true)
   enableBarcode: ""
   # Registration mode: "open" (default) or "false"/"invite" (requires invite code)

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { psql, bcryptHash, expireStepUpGrace } from './fixtures/helpers';
+import { psql, bcryptHash, expireStepUpGrace, createIsolatedUser, loginUser } from './fixtures/helpers';
 import { completeStepUp } from './fixtures/stepup';
 
 const DELETE_EMAIL = 'delete-e2e@test.com';
@@ -46,12 +46,21 @@ test.describe('Delete Account', () => {
     // Expire the step-up grace server-side (deterministic) so the modal triggers.
     expireStepUpGrace(deleteUserId);
 
+    // Disabled, with a hint saying why, until the box is ticked.
+    const deleteBtn = page.getByRole('button', { name: 'Delete My Account' });
+    await expect(deleteBtn).toBeDisabled();
+    await expect(page.getByText('Tick the box to confirm.')).toBeVisible();
+
     await page.getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Delete My Account' }).click();
+    await expect(deleteBtn).toBeEnabled();
+    await expect(page.getByText('Tick the box to confirm.')).toHaveCount(0);
+    await deleteBtn.click();
     await completeStepUp(page, DELETE_PASSWORD);
 
-    // Should redirect to landing page
-    await page.waitForURL('/', { timeout: 10000 });
+    // The session is gone: the app tears down like a logout and lands on the
+    // login page, with a toast saying the account was deleted.
+    await page.waitForURL(/\/login$/, { timeout: 10000 });
+    await expect(page.getByText(/Account deleted/)).toBeVisible({ timeout: 5000 });
 
     await context.close();
 
@@ -69,5 +78,46 @@ test.describe('Delete Account', () => {
     await expect(verifyPage.getByText(/Invalid credentials/i)).toBeVisible({ timeout: 5000 });
 
     await verifyContext.close();
+  });
+
+  test('button disabled until confirmed', async ({ browser }) => {
+    const u = createIsolatedUser('delete-disabled');
+    const { context, page } = await loginUser(browser, u.email, u.password);
+    await page.goto('/delete');
+    const deleteBtn = page.getByRole('button', { name: 'Delete My Account' });
+    await expect(deleteBtn).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('checkbox')).not.toBeChecked();
+    await expect(deleteBtn).toBeDisabled();
+    // A forced click on the disabled button must not reach the server.
+    let posted = false;
+    page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/delete') posted = true; });
+    await deleteBtn.click({ force: true });
+    await page.waitForTimeout(500);
+    expect(posted).toBe(false);
+    expect(psql(`SELECT COUNT(*) FROM users WHERE id = ${u.id}`)).toBe('1');
+    await context.close();
+  });
+
+  test('Cancel returns to /account and the account still logs in', async ({ browser }) => {
+    const u = createIsolatedUser('delete-cancel');
+    const { context, page } = await loginUser(browser, u.email, u.password);
+    await page.goto('/account');
+    // The Danger zone row is a router Link to /delete.
+    await page.getByRole('link', { name: 'Delete Account' }).click();
+    await expect(page).toHaveURL(/\/delete$/, { timeout: 10000 });
+    await page.getByRole('checkbox').check();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(/\/account$/, { timeout: 10000 });
+    await expect(page.getByTestId('account-page')).toBeVisible();
+    await context.close();
+
+    const again = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const p2 = await again.newPage();
+    await p2.goto('/login');
+    await p2.getByLabel('Email').fill(u.email);
+    await p2.getByLabel('Password').fill(u.password);
+    await p2.getByRole('button', { name: 'Log In' }).click();
+    await p2.waitForURL('/dashboard', { timeout: 15000 });
+    await again.close();
   });
 });

@@ -4,9 +4,17 @@ import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getTodos, getTodosDay, toggleTodo, createTodo, updateTodo, deleteTodo } from '@/api/todos';
 import { useToastStore } from '@/stores/toastStore';
-import { SectionLabel } from '@/components/ui/SectionLabel';
-import { Button } from '@/components/ui/Button';
+import { Check, ListChecks, Plus } from 'lucide-react';
+import { Checkbox as CheckboxPrimitive } from 'radix-ui';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { TimePicker } from '@/components/ui/TimePicker';
+import { cn } from '@/lib/utils';
 import type { Todo, TodoDay } from '@/types';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
@@ -30,7 +38,6 @@ function TimeInput({ value, onChange, onClear }: { value: string; onChange: (v: 
     </span>
   );
 }
-const inputClass = 'w-full rounded-md border border-input bg-muted/50 px-2.5 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring';
 
 interface Props {
   date: string;
@@ -75,36 +82,39 @@ function ScheduleEditor({ schedule, onChange }: { schedule: Todo['schedule']; on
   const days = schedule.type === 'weekdays' ? schedule.days : [];
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
-          <input type="radio" checked={isDaily} onChange={() => onChange({ type: 'daily' })} className="accent-primary" />
-          {t('todos.dailyOption')}
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
-          <input type="radio" checked={!isDaily} onChange={() => onChange({ type: 'weekdays', days: days.length > 0 ? days : [1, 2, 3, 4, 5] })} className="accent-primary" />
-          {t('todos.specificDaysOption')}
-        </label>
-      </div>
+    <div className="flex flex-col gap-3">
+      <RadioGroup
+        value={isDaily ? 'daily' : 'weekdays'}
+        onValueChange={(v) => onChange(v === 'daily' ? { type: 'daily' } : { type: 'weekdays', days: days.length > 0 ? days : [1, 2, 3, 4, 5] })}
+        className="flex flex-wrap gap-x-5 gap-y-1"
+      >
+        {(['daily', 'weekdays'] as const).map((v) => (
+          <Label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 font-normal lg:min-h-8">
+            <RadioGroupItem value={v} />
+            {v === 'daily' ? t('todos.dailyOption') : t('todos.specificDaysOption')}
+          </Label>
+        ))}
+      </RadioGroup>
       {!isDaily && (
-        <div className="flex gap-1 flex-wrap">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t('todos.specificDaysOption')}>
           {dayLabels.map((label, i) => {
             const day = i + 1;
             const active = days.includes(day);
             return (
-              <button
+              <Button
                 key={day}
                 type="button"
+                size="sm"
+                variant={active ? 'default' : 'outline'}
+                aria-pressed={active}
+                className="min-w-11"
                 onClick={() => {
                   const next = active ? days.filter((d) => d !== day) : [...days, day].sort();
                   if (next.length > 0) onChange({ type: 'weekdays', days: next });
                 }}
-                className={`px-2 py-1 text-xs rounded-md border transition-colors ${
-                  active ? 'border-primary bg-primary/10 text-primary' : 'border-input bg-muted/50 text-muted-foreground hover:border-ring'
-                }`}
               >
                 {label}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -171,110 +181,102 @@ export default function TodoList({ date, userId, canEdit, timezone }: Props) {
 
   const completed = data.todos.filter((a) => a.completed).length;
   const total = data.todos.length;
+  const openManager = (add: boolean) => {
+    setAddOnOpen(add);
+    setManaging(true);
+  };
 
   return (
-    <section className="surface p-4">
-      <SectionLabel
-        right={<div className="flex items-center gap-2">
-          {total > 0 && <span className="text-xs text-muted-foreground">{t('todos.progressCount', { completed, total })}</span>}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setManaging(!managing)}
-              className={`rounded-md px-2.5 py-0.5 text-xs font-medium border transition-colors cursor-pointer ${
-                managing
-                  ? 'border-primary/30 bg-primary/10 text-primary'
-                  : 'border-border bg-muted/30 text-muted-foreground hover:border-ring hover:text-foreground'
-              }`}
-            >
-              {managing ? t('todos.doneButton') : t('todos.editButton')}
-            </button>
-          )}
-        </div>}
-      >
-        {t('todos.sectionTitle')}
-      </SectionLabel>
+    <section aria-labelledby="todos-heading" className="rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h2 id="todos-heading" className="text-base font-semibold">{t('todos.sectionTitle')}</h2>
+          {total > 0 && <span className="text-sm text-muted-foreground tabular-nums">{t('todos.progressCount', { completed, total })}</span>}
+        </div>
+        {canEdit && (
+          <Button variant="ghost" size="sm" className="-mr-2" onClick={() => openManager(false)}>
+            <ListChecks aria-hidden="true" />
+            {t('dayCards.manageTodos')}
+          </Button>
+        )}
+      </div>
 
-      {managing ? (
-        <TodoManager onClose={() => setManaging(false)} initialAdd={addOnOpen} onAddShown={() => setAddOnOpen(false)} />
-      ) : (
-        <>
-          {data.todos.length > 0 ? (
-            <ul className="divide-y divide-divider">
-              {data.todos.map((todo) => {
-                const state = getTodoState(todo, date, todayStr, currentTime);
-                const missedLabel = getMissedLabel(todo.missed_since, date, t);
-                const nameClass = {
-                  completed: 'text-green-400 line-through',
-                  overdue: 'text-red-400',
-                  upcoming: 'text-muted-foreground',
-                }[state];
-                const checkboxClass = {
-                  completed: 'border-green-500 bg-green-500 text-white',
-                  overdue: 'border-red-400 bg-muted/50 group-hover/check:border-red-500',
-                  upcoming: 'border-input bg-muted/50 group-hover/check:border-ring',
-                }[state];
+      {data.todos.length > 0 ? (
+        <ul className="mt-2 divide-y">
+          {data.todos.map((todo) => {
+            const state = getTodoState(todo, date, todayStr, currentTime);
+            const missedLabel = getMissedLabel(todo.missed_since, date, t);
+            return (
+              <li key={todo.id} className="flex min-h-11 items-center gap-3 py-1" data-state={state}>
+                <div className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      'text-base',
+                      state === 'completed' && 'text-muted-foreground line-through',
+                      state === 'overdue' && 'font-medium',
+                      state === 'upcoming' && 'text-muted-foreground',
+                    )}
+                  >
+                    {todo.name}
+                  </span>
+                  {missedLabel && (
+                    <Badge variant="outline" className="ml-2 align-middle">{missedLabel}</Badge>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {todo.time_of_day && <span className="text-sm text-muted-foreground tabular-nums">{todo.time_of_day}</span>}
+                  {todo.streak > 1 && <Badge variant="secondary">{t('todos.streakDays', { count: todo.streak })}</Badge>}
+                  {/* 44x44 hit area (36px at lg) around the 20px box; the
+                      negative margins keep the row height unchanged. */}
+                  <CheckboxPrimitive.Root
+                    checked={todo.completed}
+                    onCheckedChange={() => handleToggle(todo)}
+                    disabled={!canEdit}
+                    aria-label={todo.completed ? t('todos.uncheckAriaLabel', { name: todo.name }) : t('todos.checkAriaLabel', { name: todo.name })}
+                    className="group/check -my-1 -mr-3 grid size-11 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default lg:-mr-2 lg:size-9"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid size-5 place-items-center rounded-[4px] border border-input transition-colors group-hover/check:border-foreground group-data-[state=checked]/check:border-primary group-data-[state=checked]/check:bg-primary group-data-[state=checked]/check:text-primary-foreground"
+                    >
+                      <CheckboxPrimitive.Indicator>
+                        <Check className="size-3.5" />
+                      </CheckboxPrimitive.Indicator>
+                    </span>
+                  </CheckboxPrimitive.Root>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : canEdit ? (
+        <div className="mt-2 flex justify-end">
+          <Button variant="outline" onClick={() => openManager(true)}>
+            <Plus aria-hidden="true" />
+            {t('todos.addTodoButton')}
+          </Button>
+        </div>
+      ) : null}
 
-                return (
-                  <li key={todo.id} className="flex items-center gap-3 px-1 py-2.5">
-                    <div className="flex-1 min-w-0">
-                      <span className={`text-sm ${nameClass}`}>
-                        {todo.name}
-                      </span>
-                      {missedLabel && (
-                        <span className="ml-1.5 text-[10px] font-medium text-red-400 bg-red-500/10 rounded px-1 py-0.5">
-                          {missedLabel}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {todo.time_of_day && (
-                        <span className="text-xs text-muted-foreground">{todo.time_of_day}</span>
-                      )}
-                      {todo.streak > 1 && (
-                        <span className="text-xs text-primary font-medium">{t('todos.streakDays', { count: todo.streak })}</span>
-                      )}
-                      {/* 44x44 hit area around the 20px visual box. The negative
-                          margins keep the row height and the box's right edge
-                          where they were, so only the tappable area grows. */}
-                      <button
-                        type="button"
-                        onClick={() => handleToggle(todo)}
-                        disabled={!canEdit}
-                        className={`group/check -my-2.5 -mr-3 flex size-11 shrink-0 items-center justify-center ${!canEdit ? 'cursor-default' : 'cursor-pointer'}`}
-                        aria-label={todo.completed ? t('todos.uncheckAriaLabel', { name: todo.name }) : t('todos.checkAriaLabel', { name: todo.name })}
-                      >
-                        <span aria-hidden="true" className={`flex size-5 items-center justify-center rounded border transition-colors ${checkboxClass}`}>
-                          {todo.completed && (
-                            <svg className="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M2 6l3 3 5-5" />
-                            </svg>
-                          )}
-                        </span>
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="px-1 py-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => { setManaging(true); setAddOnOpen(true); }}
-                className="rounded-md px-4 py-2 text-sm font-semibold text-primary border border-primary/30 bg-primary/10 hover:bg-primary/20 transition-colors cursor-pointer"
-              >
-                {t('todos.addTodoButton')}
-              </button>
-            </div>
-          )}
-        </>
+      {canEdit && (
+        <ResponsiveDialog
+          open={managing}
+          onOpenChange={setManaging}
+          title={t('dayCards.manageTodos')}
+          footer={
+            <Button type="button" variant="outline" onClick={() => setManaging(false)}>
+              {t('todos.doneButton')}
+            </Button>
+          }
+        >
+          {managing && <TodoManager initialAdd={addOnOpen} onAddShown={() => setAddOnOpen(false)} />}
+        </ResponsiveDialog>
       )}
     </section>
   );
 }
 
-function TodoManager({ onClose, initialAdd, onAddShown }: { onClose: () => void; initialAdd?: boolean; onAddShown?: () => void }) {
+function TodoManager({ initialAdd, onAddShown }: { initialAdd?: boolean; onAddShown?: () => void }) {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
@@ -349,35 +351,33 @@ function TodoManager({ onClose, initialAdd, onAddShown }: { onClose: () => void;
   const todos = data?.todos || [];
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-3">
       {todos.length > 0 && (
-        <ul className="divide-y divide-border">
+        <ul className="divide-y rounded-lg border">
           {todos.map((todo) => (
             <li key={todo.id}>
               {editingId === todo.id ? (
-                <div className="flex flex-col gap-2 p-3 bg-muted/20">
-                  <input value={editName} onChange={(e) => setEditName(e.target.value)} className={inputClass} maxLength={100} autoFocus />
+                <div className="flex flex-col gap-3 bg-muted p-3">
+                  <Input value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={100} autoFocus aria-label={t('todos.namePlaceholder')} />
                   <ScheduleEditor schedule={editSchedule} onChange={setEditSchedule} />
-                  <div className="flex items-center gap-2">
-                    <TimeInput value={editTime} onChange={setEditTime} onClear={() => setEditTime('')} />
-                  </div>
-                  <div className="flex gap-2 justify-end">
+                  <TimeInput value={editTime} onChange={setEditTime} onClear={() => setEditTime('')} />
+                  <div className="flex justify-end gap-2">
                     <Button type="button" size="sm" variant="ghost" onClick={() => setEditingId(null)}>{t('todos.cancelButton')}</Button>
-                    <Button type="button" size="sm" onClick={() => handleUpdate(todo.id)} disabled={saving} loading={saving}>{t('todos.saveButton')}</Button>
+                    <LoadingButton type="button" size="sm" onClick={() => handleUpdate(todo.id)} loading={saving}>{t('todos.saveButton')}</LoadingButton>
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/10 transition-colors">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm text-foreground truncate">{todo.name}</div>
-                    <div className="text-xs text-muted-foreground">
+                <div className="flex items-center gap-3 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-base">{todo.name}</div>
+                    <div className="text-sm text-muted-foreground">
                       {todo.time_of_day && <span>{todo.time_of_day} &middot; </span>}
                       {formatSchedule(todo.schedule, t)}
                     </div>
                   </div>
-                  <div className="flex gap-2 shrink-0">
+                  <div className="flex shrink-0 gap-1">
                     <Button type="button" size="sm" variant="outline" onClick={() => startEdit(todo)}>{t('todos.editButton')}</Button>
-                    <Button type="button" size="sm" variant="destructive" onClick={() => handleDelete(todo.id)}>{t('todos.removeButton')}</Button>
+                    <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleDelete(todo.id)}>{t('todos.removeButton')}</Button>
                   </div>
                 </div>
               )}
@@ -386,26 +386,22 @@ function TodoManager({ onClose, initialAdd, onAddShown }: { onClose: () => void;
         </ul>
       )}
 
-      <div className="p-3 border-t border-border">
-        {showAddForm ? (
-          <form onSubmit={handleCreate} className="flex flex-col gap-2">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('todos.namePlaceholder')} className={inputClass} maxLength={100} autoFocus />
-            <ScheduleEditor schedule={newSchedule} onChange={setNewSchedule} />
-            <div className="flex items-center gap-2">
-              <TimeInput value={newTime} onChange={setNewTime} onClear={() => setNewTime('')} />
-            </div>
-            <div className="flex gap-2 justify-end">
-              <Button type="button" size="sm" variant="ghost" onClick={() => { setShowAddForm(false); setNewName(''); setNewTime(''); setNewSchedule({ type: 'daily' }); }}>{t('todos.cancelButton')}</Button>
-              <Button type="submit" size="sm" disabled={!newName.trim() || creating} loading={creating}>{t('todos.addButton')}</Button>
-            </div>
-          </form>
-        ) : (
-          <div className="flex items-center justify-between">
-            <Button type="button" size="sm" variant="ghost" onClick={onClose}>{t('todos.doneButton')}</Button>
-            <Button type="button" size="sm" onClick={() => setShowAddForm(true)}>{t('todos.addTodoManagerButton')}</Button>
+      {showAddForm ? (
+        <form onSubmit={handleCreate} className="flex flex-col gap-3 rounded-lg border p-3">
+          <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('todos.namePlaceholder')} maxLength={100} autoFocus data-autofocus="" />
+          <ScheduleEditor schedule={newSchedule} onChange={setNewSchedule} />
+          <TimeInput value={newTime} onChange={setNewTime} onClear={() => setNewTime('')} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => { setShowAddForm(false); setNewName(''); setNewTime(''); setNewSchedule({ type: 'daily' }); }}>{t('todos.cancelButton')}</Button>
+            <LoadingButton type="submit" size="sm" disabled={!newName.trim()} loading={creating}>{t('todos.addButton')}</LoadingButton>
           </div>
-        )}
-      </div>
+        </form>
+      ) : (
+        <Button type="button" variant="outline" className="self-start" onClick={() => setShowAddForm(true)}>
+          <Plus aria-hidden="true" />
+          {t('todos.addTodoManagerButton')}
+        </Button>
+      )}
     </div>
   );
 }

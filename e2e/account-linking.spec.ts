@@ -61,7 +61,7 @@ test.describe('Account Linking', () => {
     await emailInput.fill(linkUser.email);
     await page.getByRole('button', { name: 'Send Request' }).click();
 
-    await expect(page.getByText('Pending')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Pending', { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(linkUser.email)).toBeVisible();
     await ctx.close();
   });
@@ -72,13 +72,13 @@ test.describe('Account Linking', () => {
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/, { timeout: 10000 });
 
-    const incomingHeading = page.getByText('Incoming');
+    const incomingHeading = page.getByRole('heading', { name: /^Incoming/ });
     await incomingHeading.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(incomingHeading).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(user.email, { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Accept' }).click();
-    await expect(page.getByText('Linked')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Linked', { exact: true })).toBeVisible({ timeout: 5000 });
 
     // Sharing is opt-in and defaults off; grant full sharing in both directions
     // so the subsequent "view linked user data on dashboard" assertion (which
@@ -107,7 +107,7 @@ test.describe('Account Linking', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    const linkedHeading = page.getByText('Linked');
+    const linkedHeading = page.getByText('Linked', { exact: true });
     await linkedHeading.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(linkedHeading).toBeVisible({ timeout: 5000 });
 
@@ -172,7 +172,7 @@ test.describe('Account Linking', () => {
     await emailInput.scrollIntoViewIfNeeded();
     await emailInput.fill(linkUser.email);
     await page.getByRole('button', { name: 'Send Request' }).click();
-    await expect(page.getByText('Pending')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Pending', { exact: true })).toBeVisible({ timeout: 5000 });
 
     // Log in as link user and decline
     const { ctx: linkCtx, page: linkPage } = await loginAsLinkUser(browser);
@@ -180,7 +180,7 @@ test.describe('Account Linking', () => {
     await linkPage.goto(`${baseURL}/settings`);
     await linkPage.waitForURL(/\/settings/, { timeout: 10000 });
 
-    const incomingHeading = linkPage.getByText('Incoming');
+    const incomingHeading = linkPage.getByRole('heading', { name: /^Incoming/ });
     await incomingHeading.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(incomingHeading).toBeVisible({ timeout: 5000 });
     await expect(linkPage.getByText(user.email, { exact: true })).toBeVisible();
@@ -194,7 +194,7 @@ test.describe('Account Linking', () => {
     await page.reload();
     await page.waitForURL(/\/settings/, { timeout: 10000 });
     await page.waitForTimeout(500);
-    const pendingEntry = page.locator('div').filter({ hasText: linkUser.email }).filter({ has: page.getByText('Pending') });
+    const pendingEntry = page.locator('div').filter({ hasText: linkUser.email }).filter({ has: page.getByText('Pending', { exact: true }) });
     await expect(pendingEntry).not.toBeVisible({ timeout: 5000 });
 
     await ctx.close();

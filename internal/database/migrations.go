@@ -878,6 +878,10 @@ func ensureBodyFatSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // time of consent are persisted rather than being a transient checkbox.
 // Nullable: rows predating this migration (and self-hosted instances without
 // ENABLE_LEGAL) simply have no recorded consent.
+//
+// The terms/privacy pages and the registration consent step have since been
+// removed, so nothing writes these columns any more. They are kept (not
+// dropped) so the consent already recorded for existing accounts survives.
 func ensureConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
