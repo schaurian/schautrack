@@ -105,15 +105,16 @@ var oidcAppConfirmTmpl = template.Must(template.New("confirm").Parse(`<!DOCTYPE 
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schautrack</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#fafafa;color:#0a0a0a}
-main{max-width:420px;margin:48px auto;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:24px}
+/* The redesign's tokens (client/src/styles/global.css): sky primary, zinc neutrals, dark grey base. */
+body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#ffffff;color:#18181b}
+main{max-width:420px;margin:48px auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;padding:24px}
 h1{font-size:20px;margin:0 0 12px}p{line-height:1.5;margin:0 0 12px}
-.warn{color:#525252;font-size:14px}
+.warn{color:#52525b;font-size:14px}
 form{display:flex;gap:12px;margin-top:20px}
-button{flex:1;height:44px;border-radius:8px;font-size:16px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a}
-button.primary{background:#171717;color:#fafafa;border-color:#171717}
+button{flex:1;height:44px;border-radius:8px;font-size:16px;border:1px solid #d4d4d8;background:#ffffff;color:#18181b}
+button.primary{background:#0369a1;color:#ffffff;border-color:#0369a1}
 @media (prefers-color-scheme:dark){body{background:#1a1a1a;color:#fafafa}main{background:#252525;border-color:#3a3a3a}
-.warn{color:#a3a3a3}button{background:#252525;color:#fafafa;border-color:#3a3a3a}button.primary{background:#fafafa;color:#171717;border-color:#fafafa}}
+.warn{color:#a3a3a3}button{background:#252525;color:#fafafa;border-color:#3a3a3a}button.primary{background:#38bdf8;color:#082f49;border-color:#38bdf8}}
 </style></head><body><main>
 {{if .Expired}}<h1>This request has expired</h1><p>Start again in the Schautrack app.</p>{{else}}
 <h1>Continue in the Schautrack app?</h1>
