@@ -121,7 +121,7 @@ val GALLERY_SECTIONS = listOf(
 fun DesignGallery(initial: GalleryMode = GalleryMode.Light, section: String? = null) {
     var mode by remember { mutableStateOf(initial) }
     val toasts = remember { StToastState() }
-    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
+    val activity = androidx.activity.compose.LocalActivity.current as? ComponentActivity
     androidx.compose.runtime.LaunchedEffect(mode) {
         val t = android.graphics.Color.TRANSPARENT
         activity?.enableEdgeToEdge(
