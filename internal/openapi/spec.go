@@ -95,6 +95,20 @@ served as ` + "`application/problem+json`" + `:
 
 Branch on ` + "`type`" + `, not on ` + "`detail`" + `: the type URI is stable, the prose is not.
 
+Besides the generic types each status carries (` + "`validation-failed`" + `,
+` + "`not-found`" + `, ` + "`conflict`" + ` and so on), these name a specific cause:
+
+| Type | Status | Meaning |
+| --- | --- | --- |
+| ` + "`auto-calc-requires-macros`" + ` | 422 | ` + "`auto_calc_calories`" + ` needs protein, carbs and fat enabled. |
+| ` + "`no-current-weight`" + ` | 409 | A weight goal starts from the latest reading, and none is logged. |
+| ` + "`no-budget`" + ` | 409 | The plan has no budget to apply: no active goal, or incomplete body metrics. |
+| ` + "`link-limit`" + ` | 409 | You or the other account already has the maximum number of links. |
+| ` + "`already-linked`" + ` | 409 | The accounts are linked already, or a request between them is pending. |
+| ` + "`no-such-account`" + ` | 404 | No account has that email. |
+| ` + "`self-link`" + ` | 422 | An account cannot link to itself. |
+| ` + "`not-implemented`" + ` | 501 | This server version documents the endpoint but does not serve it yet. |
+
 The ` + "`type`" + ` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same ` + "`https://schautrack.com/problems/…`" + `
 URIs on purpose, so a client can recognise a problem type without knowing which
@@ -137,8 +151,10 @@ hours. A request that fails releases its key, so the retry is a fresh attempt
 rather than a replay of the error.
 
 Every endpoint that creates something accepts the header: ` + "`POST /entries`" + `,
-` + "`POST /todos`" + `, ` + "`POST /saved-foods`" + `, and
-` + "`POST /saved-foods/{id}/track`" + `. The operation parameter lists say which,
+` + "`POST /todos`" + `, ` + "`POST /saved-foods`" + `,
+` + "`POST /saved-foods/{id}/track`" + `, ` + "`POST /entries/{id}/save-as-food`" + `,
+` + "`POST /link-requests`" + `, ` + "`POST /link-requests/{id}/accept`" + ` and
+` + "`POST /plan/goal/apply-budget`" + `. The operation parameter lists say which,
 and they are not advisory — the one ` + "`POST`" + ` that does not honour the header
 (` + "`POST /ai/estimate`" + `) rejects it with ` + "`400`" + ` instead of ignoring it.
 An accepted request is therefore always a request whose retry semantics are
@@ -146,12 +162,13 @@ what you asked for.
 
 ## Rate limits
 
-Three limits apply: one per IP address, one per token, and — on the two
-endpoints that cost real resources — one per account. ` + "`POST /ai/estimate`" + `
+Three limits apply: one per IP address, one per token, and — on the
+endpoints that cost real resources or probe other accounts — one per account. ` + "`POST /ai/estimate`" + `
 and ` + "`GET /barcode/{code}`" + ` reach a paid provider and a third-party food
 database respectively, so they are capped at the same rate the app's own UI
 gets rather than at the API-wide ceiling; a token is not a cheaper route to
-them than a browser.
+them than a browser. ` + "`POST /link-requests`" + ` is capped per account too, since
+each request tells the caller whether an email has an account.
 
 Exceeding any of the three returns ` + "`429`" + ` with a ` + "`Retry-After`" + `
 header giving the number of seconds until the window reopens. Honour it rather
@@ -216,8 +233,9 @@ func Build(version, baseURL string) *Document {
 			{Name: "Saved foods", Description: "Reusable quick-add foods."},
 			{Name: "Notes", Description: "One free-text note per day."},
 			{Name: "Plan", Description: "The weight-loss plan and its projections."},
-			{Name: "Links", Description: "Accounts that share data with you."},
+			{Name: "Links", Description: "Accounts that share data with you, and the requests to link."},
 			{Name: "AI", Description: "Nutrition estimation from photos."},
+			{Name: "Realtime", Description: "Server-sent events that tell a client when to refetch."},
 			{Name: "Meta", Description: "The API's own description."},
 		},
 		Components: Components{
@@ -230,6 +248,9 @@ func Build(version, baseURL string) *Document {
 		Security: []SecurityRequirement{{"bearerAuth": {}}},
 	}
 	d.Paths = paths()
+	for p, item := range parityPaths() {
+		d.Paths[p] = item
+	}
 	applyBodyLimitResponses(d)
 	applyIdempotencyReplayedHeader(d)
 	d.Info.Version = APIVersion
@@ -547,9 +568,17 @@ func schemas() map[string]*Schema {
 				"email":       str("Account email."),
 				"timezone":    str("IANA time zone. Determines what `today` and every bare date mean."),
 				"weight_unit": {Type: "string", Enum: []any{"kg", "lb"}, Description: "The unit weight readings are stored in."},
-				"daily_goal":  nullInt("Daily calorie goal, if set — the same goal the web app shows (the calorie entry of the macro goals)."),
+				"daily_goal":  nullInt("Daily calorie goal, if set — the same goal the web app shows. Equals `goals.calories`; kept for older clients."),
 				"language":    nullStr("UI language, if set."),
-			}, "id", "email", "timezone", "weight_unit", "daily_goal", "language"),
+				"goals":       describedRef("MacroGoals", "The goal per metric."),
+				"goal_modes":  describedRef("MacroModes", "How each goal is judged."),
+				"enabled":     describedRef("MacroToggles", "Which metrics are tracked."),
+				"goal_threshold": withRange(integer("How far over a goal, in percent, a day may go before "+
+					"its status turns `over_threshold`."), 0, 99),
+				"onboarding_completed": boolean("The welcome tour has been completed or skipped."),
+				"ai":                   describedRef("AIUsage", "Today's AI-estimate allowance."),
+			}, "id", "email", "timezone", "weight_unit", "daily_goal", "language",
+				"goals", "goal_modes", "enabled", "goal_threshold", "onboarding_completed", "ai"),
 			"token": object("The token that authenticated this request.", map[string]*Schema{
 				"id":         integer("Token identifier."),
 				"name":       str("The label given when it was created."),
@@ -575,7 +604,8 @@ func schemas() map[string]*Schema {
 			}, "version", "today", "features"),
 			"features": object(
 				"Per-account opt-ins that change how the rest of the API behaves. "+
-					"Read-only: they are switched in the app's settings, not through this API. "+
+					"`todos`, `notes` and `body_fat` are switched through `PATCH /me` `features`; "+
+					"`macros` and `auto_calc_calories` follow from `enabled` and `auto_calc_calories` there. "+
 					"Every field is always present.",
 				map[string]*Schema{
 					"body_fat": boolean("Body-fat readings are enabled. When `false` a stored " +
@@ -616,15 +646,27 @@ func schemas() map[string]*Schema {
 			}, "nutrition", "weight", "todos", "notes", "savedfoods"),
 			"timezone": str("Their IANA time zone. Their timestamps are rendered in it, not yours."),
 		}, "user_id", "email", "label", "shares_with_me", "shares_to_them", "timezone"),
-		"LinkList": object("Accounts linked to yours.", map[string]*Schema{
-			"data": array(ref("Link"), "The linked accounts."),
-		}, "data"),
+		"LinkList": object("Accounts linked to yours, the requests waiting for an answer, and the free slots.", map[string]*Schema{
+			"data":            array(ref("Link"), "The linked accounts."),
+			"pending":         describedRef("PendingLinks", "Link requests waiting for an answer."),
+			"max_links":       integer("How many links an account may have."),
+			"available_slots": integer("How many more links this account may make: `max_links` minus the accepted links."),
+		}, "data", "pending", "max_links", "available_slots"),
 
 		"SettingsPatch": object("Account settings to change. Omit a field to leave it alone.", map[string]*Schema{
 			"daily_goal":  withRange(nullInt("Daily calorie goal, the same one the web app edits. `null` clears it."), 1, 9999),
 			"timezone":    str("IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means."),
 			"weight_unit": {Type: "string", Enum: []any{"kg", "lb"}, Description: "Display unit. Changing it does NOT convert stored readings — they are kept as entered."},
 			"language":    nullStr("UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic."),
+			"goals":       describedRef("MacroGoalsPatch", "Goals to change; merged into the stored ones."),
+			"goal_modes":  describedRef("MacroModesPatch", "Modes to change; merged into the stored ones."),
+			"enabled":     describedRef("MacroTogglesPatch", "Metrics to switch on or off; merged into the stored ones."),
+			"goal_threshold": withRange(integer("Percent over a goal before a day turns `over_threshold`. "+
+				"Out of range is rejected with `422`, not clamped."), 0, 99),
+			"auto_calc_calories": boolean("Compute calories from protein, carbs and fat. `true` needs all three " +
+				"enabled after this patch, else `422` `auto-calc-requires-macros`."),
+			"features":             describedRef("FeaturesPatch", "Opt-ins to switch."),
+			"onboarding_completed": boolean("Mark the welcome tour done. Only `true` is accepted."),
 		}),
 
 		"EstimateInput": object("A food photo to estimate.", map[string]*Schema{
@@ -654,7 +696,7 @@ func schemas() map[string]*Schema {
 			}, "name", "reason"), "Present on validation failures."),
 			"required_scope": str("Present on 403s: the scope the token is missing."),
 		}, "type", "title", "status"),
-	}, planSchemas())
+	}, planSchemas(), paritySchemas())
 }
 
 // planSchemas describes GET /plan: one component per Go type behind
@@ -714,7 +756,7 @@ func planSchemas() map[string]*Schema {
 			"unit", "metrics", "currentWeight", "bmi", "bmiCategory", "composition", "healthyRange", "goal",
 			"computed", "trend", "currentCalorieGoal", "series", "warnings", "disclaimer"),
 
-		"PlanMetrics": object("The body metrics the plan is computed from. Each is `null` until the account supplies it; they are set in the app, not over this API.",
+		"PlanMetrics": object("The body metrics the plan is computed from. Each is `null` until the account supplies it; set them with `PUT /plan/metrics`.",
 			map[string]*Schema{
 				"heightCm":      nullable(number("Height in centimetres. Never converted — this is not a weight.")),
 				"birthYear":     nullInt("Year of birth; age is derived from it."),
@@ -741,8 +783,8 @@ func planSchemas() map[string]*Schema {
 				"max": number("Upper bound." + inUnit),
 			}, "min", "max"),
 
-		"WeightGoal": object("The active weight goal, echoed in the account's unit. Read-only here: setting a goal has "+
-			"real health implications, so it stays in the app where the numbers can be explained.",
+		"WeightGoal": object("The active weight goal, echoed in the account's unit. Set it with `PUT /plan/goal` "+
+			"(scope `plan:write`).",
 			map[string]*Schema{
 				"id":            integer("Goal identifier."),
 				"user_id":       integer("The account that owns it."),
@@ -924,8 +966,9 @@ func paths() map[string]*PathItem {
 			Patch: &Operation{
 				OperationID: "updateMe",
 				Summary:     "Change account settings",
-				Description: "Only settings that affect how the rest of the API behaves are writable. " +
-					"Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are " +
+				Description: "Goals, their modes and toggles, the threshold, the feature opt-ins, the time zone, " +
+					"the unit and the language. Each object is merged into what is stored: an absent key is left " +
+					"alone. Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are " +
 					"step-up gated in the app, and step-up is meaningless for a bearer token, so allowing them " +
 					"would turn one leaked token into account takeover.",
 				Tags:        []string{"Account"},
@@ -1308,7 +1351,7 @@ func paths() map[string]*PathItem {
 
 		"/plan": {Get: &Operation{
 			OperationID: "getPlan", Summary: "The weight-loss plan",
-			Description: "Read-only. Unlike the app's own plan endpoint, this one never writes — a " +
+			Description: "Never writes. Unlike the app's own plan endpoint, this one has no side effect — a " +
 				"`plan:read` token cannot change state, so a goal that has been reached is reported " +
 				"but not transitioned.\n\n" +
 				"**Your own plan only, deliberately.** This endpoint does not accept `user`: the plan " +
@@ -1332,4 +1375,325 @@ func merge(primary, fallback map[string]*Response) map[string]*Response {
 		out[k] = v
 	}
 	return out
+}
+
+// --- Parity contract (B1) ------------------------------------------------------
+//
+// Everything below is what the native app needs so that everything the web UI
+// can do is reachable over /api/v1: the goals on /me, the calendar strip, the
+// link and plan writes, save-as-food and the event stream. The Go side of each
+// schema is in internal/handler/v1_parity_types.go; the handler contract tests
+// (v1_parity_spec_test.go) hold the two to each other.
+
+// goalMetrics are the keys of every per-metric object: calories first, then
+// the macros in service.MacroKeys order.
+var goalMetrics = []string{"calories", "protein", "carbs", "fat", "fiber", "sugar"}
+
+// perMetric builds an object with one property per goal metric. required
+// decides whether every key must be present (responses) or none (PATCH).
+func perMetric(desc string, leaf func(metric string) *Schema, required bool) *Schema {
+	props := map[string]*Schema{}
+	for _, m := range goalMetrics {
+		props[m] = leaf(m)
+	}
+	if !required {
+		return object(desc, props)
+	}
+	return object(desc, props, goalMetrics...)
+}
+
+// metricNoun names a metric and its unit for a description.
+func metricNoun(m string) string {
+	if m == "calories" {
+		return "Calories, kcal per day."
+	}
+	return strings.ToUpper(m[:1]) + m[1:] + ", grams per day."
+}
+
+func paritySchemas() map[string]*Schema {
+	shareFlags := func(desc string) *Schema {
+		return object(desc, map[string]*Schema{
+			"nutrition":  boolean("Calorie entries and macros."),
+			"weight":     boolean("Weight readings."),
+			"todos":      boolean("Todos and completions."),
+			"notes":      boolean("Daily notes."),
+			"savedfoods": boolean("Quick-add items."),
+		})
+	}
+
+	return map[string]*Schema{
+		"MacroGoals": perMetric("The account's goal per metric. `null` means no goal. A macro's goal is "+
+			"reported even while that macro is disabled, so a settings form can round-trip it.",
+			func(m string) *Schema { return nullInt(metricNoun(m)) }, true),
+		"MacroModes": perMetric("How each goal is judged: `limit` (stay at or under) or `target` (reach it).",
+			func(m string) *Schema { return enumStr(metricNoun(m), "limit", "target") }, true),
+		"MacroToggles": perMetric("Which metrics are tracked. Calories are on unless switched off; each macro is "+
+			"off unless switched on.",
+			func(m string) *Schema { return boolean(metricNoun(m)) }, true),
+		"AIUsage": object("Today's AI-estimate allowance for this account.", map[string]*Schema{
+			"used_today":  integer("Estimates used today, in the account's time zone."),
+			"daily_limit": nullInt("The account's daily cap. `null` means unlimited."),
+			"remaining":   nullInt("Estimates left today. `null` means unlimited."),
+		}, "used_today", "daily_limit", "remaining"),
+
+		"MacroGoalsPatch": perMetric("Goals to change. `null` clears that goal; an absent key is left alone.",
+			func(m string) *Schema {
+				return withRange(nullInt(metricNoun(m)), 1, 9999)
+			}, false),
+		"MacroModesPatch": perMetric("Modes to change. A mode cannot be cleared, so `null` is rejected with `422`.",
+			func(m string) *Schema { return enumStr(metricNoun(m), "limit", "target") }, false),
+		"MacroTogglesPatch": perMetric("Metrics to switch on or off. `null` is rejected with `422`. "+
+			"Switching protein, carbs or fat off also switches `auto_calc_calories` off.",
+			func(m string) *Schema { return boolean(metricNoun(m)) }, false),
+		"FeaturesPatch": object("Per-account opt-ins to switch. An absent key is left alone.", map[string]*Schema{
+			"todos":    boolean("Todos."),
+			"notes":    boolean("Daily notes."),
+			"body_fat": boolean("Body-fat readings."),
+		}),
+
+		"DotReason": object("The metric that decided an `over` or `over_threshold` status.", map[string]*Schema{
+			"metric": enumStr("Which metric.", goalMetrics...),
+			"total":  integer("The day's total for that metric."),
+			"goal":   integer("The goal it was compared against."),
+			"mode":   enumStr("The goal's mode.", "limit", "target"),
+		}, "metric", "total", "goal", "mode"),
+		"DayStat": object("One day's totals and status.", map[string]*Schema{
+			"date":     dateStr("The day, in the account's time zone."),
+			"calories": integer("Total kilocalories logged."),
+			"macros": object("Total macros logged, grams.", map[string]*Schema{
+				"protein": integer("Protein."), "carbs": integer("Carbohydrates."), "fat": integer("Fat."),
+				"fiber": integer("Fibre."), "sugar": integer("Sugar."),
+			}, "protein", "carbs", "fat", "fiber", "sugar"),
+			"entry_count": integer("How many entries the day has."),
+			"status": enumStr("The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or "+
+				"`over_threshold` (over by more than the threshold).",
+				"none", "zero", "under", "over", "over_threshold"),
+			"reason": nullableRef("DotReason", "Set only when `status` is `over` or `over_threshold`."),
+		}, "date", "calories", "macros", "entry_count", "status", "reason"),
+		"Days": object("Per-day totals for a date range, judged against the goals of the account they belong to.", map[string]*Schema{
+			"data":      array(ref("DayStat"), "One row per day in [`from`, `to`], ascending."),
+			"goal":      nullInt("That account's calorie goal. `null` when none is set."),
+			"threshold": integer("That account's goal threshold, percent."),
+		}, "data", "goal", "threshold"),
+
+		"LinkRequest": object("A pending link request.", map[string]*Schema{
+			"id":         integer("Pass this to the accept and delete endpoints."),
+			"email":      str("The other account's email."),
+			"created_at": dateTime("When the request was sent."),
+		}, "id", "email", "created_at"),
+		"PendingLinks": object("Link requests waiting for an answer.", map[string]*Schema{
+			"incoming": array(ref("LinkRequest"), "Requests sent to you. Accept or decline them."),
+			"outgoing": array(ref("LinkRequest"), "Requests you sent. Delete one to cancel it."),
+		}, "incoming", "outgoing"),
+		"LinkRequestInput": object("Whom to ask.", map[string]*Schema{
+			"email": str("The other account's email."),
+		}, "email"),
+		"LinkPatch": object("Link settings to change. Omit a field to leave it alone.", map[string]*Schema{
+			"label":          {Type: []string{"string", "null"}, Description: "Your name for this link. `null` clears it.", MaxLength: intp(120)},
+			"shares_to_them": shareFlags("What you share with them. An absent category is left alone."),
+		}),
+		"AppliedBudget": object("The plan's budget, now the account's calorie goal.", map[string]*Schema{
+			"budget": integer("The daily calorie goal that was written, kcal."),
+		}, "budget"),
+
+		"PlanMetricsInput": object("The body metrics. PUT replaces all four: an absent field is cleared, like `null`.", map[string]*Schema{
+			"height_cm":      withRange(nullable(number("Height in centimetres.")), 50, 300),
+			"birth_year":     nullInt("Year of birth, from 1900 to ten years ago."),
+			"sex":            nullEnumStr("Used by the BMR formula and the calorie floor.", "male", "female", "other"),
+			"activity_level": nullEnumStr("Decides the multiplier from BMR to TDEE.", "sedentary", "light", "moderate", "active", "very_active"),
+		}),
+		"PlanGoalInput": object("A weight goal. Weights are in the account's unit. The start weight is the latest "+
+			"reading, so one must be logged first.", map[string]*Schema{
+			"target_weight": number("The target, in the account's unit."),
+			"pace_mode":     enumStr("`rate` sets a weekly pace directly; `date` derives one from `target_date`.", "rate", "date"),
+			"rate_per_week": nullable(number("The pace per week, in the account's unit. Required when `pace_mode` is `rate`.")),
+			"target_date":   nullable(dateStr("The finish date. Required when `pace_mode` is `date`.")),
+		}, "target_weight", "pace_mode"),
+	}
+}
+
+func parityPaths() map[string]*PathItem {
+	idParam := Parameter{
+		Name: "id", In: "path", Required: true,
+		Description: "The resource's identifier.",
+		Schema:      integer(""),
+	}
+	linkUserParam := Parameter{
+		Name: "user_id", In: "path", Required: true,
+		Description: "The linked account's `user_id`, as `GET /links` reports it.",
+		Schema:      integer(""),
+	}
+	bearer := func(scopes ...string) []SecurityRequirement {
+		return []SecurityRequirement{{"bearerAuth": scopes}}
+	}
+	planOK := ok200("The plan, recomputed.", ref("Plan"))
+
+	return map[string]*PathItem{
+		"/days": {Get: &Operation{
+			OperationID: "listDays", Summary: "Per-day totals and status",
+			Description: "One row per day in the inclusive range, for the calendar strip. Both dates are " +
+				"required and the range spans at most 400 days. With `user`, the days are judged against " +
+				"THAT account's goals, modes and threshold, in its time zone.",
+			Tags: []string{"Entries"}, Scope: service.ScopeEntriesRead,
+			Security: bearer(service.ScopeEntriesRead),
+			Parameters: []Parameter{
+				{Name: "from", In: "query", Required: true, Description: "First day, inclusive.", Schema: dateStr("")},
+				{Name: "to", In: "query", Required: true, Description: "Last day, inclusive.", Schema: dateStr("")},
+				linkedUserParam,
+			},
+			Responses: merge(map[string]*Response{
+				"200": ok200("The days.", ref("Days")),
+				"400": respRef("BadRequest"), "422": respRef("Unprocessable"),
+			}, errs(nil)),
+		}},
+
+		"/entries/{id}/save-as-food": {Post: &Operation{
+			OperationID: "saveEntryAsFood", Summary: "Save an entry as a saved food",
+			Description: "Creates a saved food from one of your own entries. Needs `foods:write` AND " +
+				"`entries:read`: it reads an entry, so a foods-only token must not see one. Another " +
+				"account's entry id answers `404`.",
+			Tags: []string{"Saved foods"}, Scope: service.ScopeFoodsWrite,
+			Security:   bearer(service.ScopeFoodsWrite, service.ScopeEntriesRead),
+			Parameters: []Parameter{idParam, idempotencyParam},
+			Responses: merge(map[string]*Response{
+				"201": created201("The created food.", ref("SavedFood"), "URL of the created food."),
+				"400": respRef("BadRequest"), "404": respRef("NotFound"), "409": respRef("Conflict"),
+			}, errs(nil)),
+		}},
+
+		"/events": {Get: &Operation{
+			OperationID: "streamEvents", Summary: "Change notifications",
+			Description: "A server-sent event stream that tells a client when to refetch. Needs no particular " +
+				"scope; each event is delivered only when the token could read what changed: " +
+				"`entry-change` needs `entries:read` or `weight:read`, `todo-change` `todos:read`, " +
+				"`note-change` `notes:read`, `saved-food-change` `foods:read`, `link-*` `links:read`; " +
+				"`settings-change`, `ready` and `ping` always arrive. An event caused by another account " +
+				"also needs `links:read`. Payloads are hints, not data: refetch rather than trusting them.",
+			Tags: []string{"Realtime"},
+			Responses: merge(map[string]*Response{
+				"200": {
+					Description: "The event stream. It stays open; reconnect with backoff when it drops.",
+					Content:     map[string]MediaType{"text/event-stream": {Schema: str("Server-sent events.")}},
+				},
+			}, errs(nil)),
+		}},
+
+		"/links/{user_id}": {
+			Patch: &Operation{
+				OperationID: "updateLink", Summary: "Rename a link or change what you share",
+				Tags: []string{"Links"}, Scope: service.ScopeLinksWrite,
+				Security:    bearer(service.ScopeLinksWrite),
+				Parameters:  []Parameter{linkUserParam},
+				RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("LinkPatch"))},
+				Responses: merge(map[string]*Response{
+					"200": ok200("The updated link.", ref("Link")),
+					"400": respRef("BadRequest"), "404": respRef("NotFound"), "422": respRef("Unprocessable"),
+				}, errs(nil)),
+			},
+			Delete: &Operation{
+				OperationID: "deleteLink", Summary: "Remove a link",
+				Description: "Unlinks the two accounts. Neither sees the other's data afterwards.",
+				Tags:        []string{"Links"}, Scope: service.ScopeLinksWrite,
+				Security:   bearer(service.ScopeLinksWrite),
+				Parameters: []Parameter{linkUserParam},
+				Responses: merge(map[string]*Response{
+					"204": noContent204, "400": respRef("BadRequest"), "404": respRef("NotFound"),
+				}, errs(nil)),
+			},
+		},
+
+		"/link-requests": {Post: &Operation{
+			OperationID: "createLinkRequest", Summary: "Ask another account to link",
+			Description: "Rate limited per account. Problem types: `no-such-account` (404), `self-link` (422), " +
+				"`already-linked` (409, also when a request is already pending either way) and `link-limit` " +
+				"(409, either account has no free slot).",
+			Tags: []string{"Links"}, Scope: service.ScopeLinksWrite,
+			Security:    bearer(service.ScopeLinksWrite),
+			Parameters:  []Parameter{idempotencyParam},
+			RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("LinkRequestInput"))},
+			Responses: merge(map[string]*Response{
+				"201": created201("The outgoing request.", ref("LinkRequest"), "URL of the created request."),
+				"400": respRef("BadRequest"), "404": respRef("NotFound"),
+				"409": respRef("Conflict"), "422": respRef("Unprocessable"),
+			}, errs(nil)),
+		}},
+		"/link-requests/{id}/accept": {Post: &Operation{
+			OperationID: "acceptLinkRequest", Summary: "Accept an incoming link request",
+			Description: "Problem type `link-limit` (409) when either account has no free slot.",
+			Tags:        []string{"Links"}, Scope: service.ScopeLinksWrite,
+			Security:   bearer(service.ScopeLinksWrite),
+			Parameters: []Parameter{idParam, idempotencyParam},
+			Responses: merge(map[string]*Response{
+				"200": ok200("The new link.", ref("Link")),
+				"400": respRef("BadRequest"), "404": respRef("NotFound"), "409": respRef("Conflict"),
+			}, errs(nil)),
+		}},
+		"/link-requests/{id}": {Delete: &Operation{
+			OperationID: "deleteLinkRequest", Summary: "Decline or cancel a link request",
+			Description: "Declines an incoming request or cancels an outgoing one.",
+			Tags:        []string{"Links"}, Scope: service.ScopeLinksWrite,
+			Security:   bearer(service.ScopeLinksWrite),
+			Parameters: []Parameter{idParam},
+			Responses: merge(map[string]*Response{
+				"204": noContent204, "400": respRef("BadRequest"), "404": respRef("NotFound"),
+			}, errs(nil)),
+		}},
+
+		"/plan/metrics": {
+			Put: &Operation{
+				OperationID: "putPlanMetrics", Summary: "Set the body metrics",
+				Description: "Replaces all four metrics; an absent field is cleared.",
+				Tags:        []string{"Plan"}, Scope: service.ScopePlanWrite,
+				Security:    bearer(service.ScopePlanWrite),
+				RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("PlanMetricsInput"))},
+				Responses: merge(map[string]*Response{
+					"200": planOK, "400": respRef("BadRequest"), "422": respRef("Unprocessable"),
+				}, errs(nil)),
+			},
+			Delete: &Operation{
+				OperationID: "deletePlanMetrics", Summary: "Erase the body metrics",
+				Description: "Withdraws the body metrics. The plan stops computing a budget until they are set again.",
+				Tags:        []string{"Plan"}, Scope: service.ScopePlanWrite,
+				Security: bearer(service.ScopePlanWrite),
+				Responses: merge(map[string]*Response{
+					"200": planOK, "400": respRef("BadRequest"),
+				}, errs(nil)),
+			},
+		},
+		"/plan/goal": {
+			Put: &Operation{
+				OperationID: "putPlanGoal", Summary: "Set the weight goal",
+				Description: "Creates or replaces the active goal, starting from the latest weight reading. " +
+					"Problem type `no-current-weight` (409) when no weight is logged.",
+				Tags: []string{"Plan"}, Scope: service.ScopePlanWrite,
+				Security:    bearer(service.ScopePlanWrite),
+				RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("PlanGoalInput"))},
+				Responses: merge(map[string]*Response{
+					"200": planOK, "400": respRef("BadRequest"),
+					"409": respRef("Conflict"), "422": respRef("Unprocessable"),
+				}, errs(nil)),
+			},
+			Delete: &Operation{
+				OperationID: "deletePlanGoal", Summary: "Abandon the weight goal",
+				Tags: []string{"Plan"}, Scope: service.ScopePlanWrite,
+				Security: bearer(service.ScopePlanWrite),
+				Responses: merge(map[string]*Response{
+					"200": planOK, "400": respRef("BadRequest"), "404": respRef("NotFound"),
+				}, errs(nil)),
+			},
+		},
+		"/plan/goal/apply-budget": {Post: &Operation{
+			OperationID: "applyPlanBudget", Summary: "Make the plan's budget the calorie goal",
+			Description: "Writes the plan's computed daily budget to the account's calorie goal. Needs " +
+				"`plan:write` AND `settings:write`, because it changes a setting. Problem type `no-budget` " +
+				"(409) when the plan has no budget: no active goal, or incomplete body metrics.",
+			Tags: []string{"Plan"}, Scope: service.ScopePlanWrite,
+			Security:   bearer(service.ScopePlanWrite, service.ScopeSettingsWrite),
+			Parameters: []Parameter{idempotencyParam},
+			Responses: merge(map[string]*Response{
+				"200": ok200("The goal that was written.", ref("AppliedBudget")),
+				"400": respRef("BadRequest"), "409": respRef("Conflict"),
+			}, errs(nil)),
+		}},
+	}
 }
