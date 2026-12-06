@@ -1,0 +1,273 @@
+package to.schauer.schautrack.ui.today
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import to.schauer.schautrack.data.model.Days
+import to.schauer.schautrack.data.model.DayStat
+import to.schauer.schautrack.data.model.DotReason
+import to.schauer.schautrack.data.model.Entry
+import to.schauer.schautrack.data.model.EntryCreate
+import to.schauer.schautrack.data.model.Link
+import to.schauer.schautrack.data.model.Links
+import to.schauer.schautrack.data.model.Macros
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.Optional
+import to.schauer.schautrack.data.model.ServerEvent
+import to.schauer.schautrack.data.model.Shares
+import to.schauer.schautrack.data.model.Weight
+import to.schauer.schautrack.fakes.FakeApis
+import to.schauer.schautrack.fakes.fakeMe
+import to.schauer.schautrack.ui.design.Status
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** Task L1 tests 1, 2, 4, 5 and 6 (ViewModel, fakes). Test 3 is TodayScreenFriendTest. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TodayViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val fake = FakeApis()
+    private var keySeq = 0
+    private val keys = mutableListOf<String>()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    /** The parity /me with a 2000 kcal LIMIT and a 10 % threshold (the fixture's own is target/15). */
+    private fun me(today: String = "2026-12-06"): Me {
+        val m = fakeMe()
+        return m.copy(
+            user = m.user.copy(
+                goals = m.user.goals.copy(calories = 2000),
+                goalModes = m.user.goalModes.copy(calories = "limit"),
+                goalThreshold = 10,
+                onboardingCompleted = true,
+            ),
+            server = m.server.copy(today = today),
+        )
+    }
+
+    private fun vm(me: Me = me(), clock: Clock = Clock.fixed(Instant.parse("${me.server.today}T10:00:00Z"), ZoneOffset.UTC)) =
+        TodayViewModel(fake.apis, me, clock, newKey = { "key-${++keySeq}".also { keys += it } }, rollover = false)
+
+    private fun settle() = dispatcher.scheduler.advanceUntilIdle()
+
+    private fun entry(id: Long, date: String, kcal: Int, name: String? = "Toast", protein: Int? = 10) =
+        Entry(id = id, date = date, calories = kcal, name = name, macros = Macros(protein = protein))
+
+    // 1 — B2 test 6's day: 2100 kcal against a 2000 limit with threshold 10 is over (warning);
+    //     2300 is over_threshold (danger).
+    @Test
+    fun `ring status is warning when over and danger beyond the threshold`() {
+        fake.entries.entries += entry(1, "2026-11-02", 1500)
+        fake.entries.entries += entry(2, "2026-11-02", 600)
+        val vm = vm(me(today = "2026-11-03"))
+        settle()
+        vm.selectDay(LocalDate.parse("2026-11-02"))
+        settle()
+        assertEquals(2100, vm.state.value.totalCalories)
+        assertEquals(Status.Warning, vm.state.value.calorieStatus)
+
+        fake.entries.entries += entry(3, "2026-11-02", 200)
+        vm.refreshDay()
+        settle()
+        assertEquals(2300, vm.state.value.totalCalories)
+        assertEquals(Status.Danger, vm.state.value.calorieStatus)
+
+        // Under the goal is success, and the plain function agrees with the web's computeMacroStatus.
+        assertEquals(Status.Success, macroStatus(1900, 2000, "limit", 10))
+        assertEquals(Status.Warning, macroStatus(2100, 2000, "limit", 10))
+        assertEquals(Status.Danger, macroStatus(2300, 2000, "limit", 10))
+        assertEquals(Status.None, macroStatus(2300, null, "limit", 10))
+        assertEquals(Status.Warning, macroStatus(140, 150, "target", 15))
+        assertEquals(Status.Danger, macroStatus(100, 150, "target", 15))
+    }
+
+    // 2 — Undo re-creates the entry with the same fields and a key of its own each time.
+    @Test
+    fun `delete then undo re-creates the same entry with a fresh key each time`() {
+        val e = entry(1, "2026-12-06", 300, name = "Toast", protein = 10)
+        fake.entries.entries += e
+        val vm = vm()
+        settle()
+
+        vm.deleteEntry(e)
+        settle()
+        assertEquals(listOf(1L), fake.entries.calls("delete").map { it.args[0] })
+        vm.undoDelete()
+        settle()
+        val first = fake.entries.calls("create").single()
+        assertEquals(
+            EntryCreate(
+                calories = Optional.Value(300), name = Optional.Value("Toast"), date = Optional.Value("2026-12-06"),
+                protein = Optional.Value(10),
+            ),
+            first.args[0],
+        )
+
+        // The restored entry (created with the first key) is deleted and undone again.
+        val restored = vm.state.value.entries.single()
+        vm.deleteEntry(restored)
+        settle()
+        vm.undoDelete()
+        settle()
+        val creates = fake.entries.calls("create")
+        assertEquals(2, creates.size)
+        assertEquals(restoreBody(restored), creates[1].args[0])
+        assertNotEquals("each Undo needs its own Idempotency-Key", creates[0].args[1], creates[1].args[1])
+    }
+
+    // 3 lives in TodayScreenFriendTest (Robolectric, composed tree).
+
+    // 4 — body fat: leave sends no key, clear sends null, a new number sets it.
+    @Test
+    fun `body fat is absent when left, null when cleared, a value when set`() {
+        fake.weight.weights += Weight("2026-12-06", 80.0, bodyFat = 20.0)
+        val vm = vm()
+        settle()
+        assertEquals(20.0, vm.state.value.weight?.bodyFat)
+
+        vm.saveWeight("80", "20")
+        settle()
+        assertEquals(Optional.Absent, fake.weight.calls("put").last().args[2])
+
+        vm.saveWeight("80,5", "21.5")
+        settle()
+        assertEquals(80.5, fake.weight.calls("put").last().args[1])
+        assertEquals(Optional.Value(21.5), fake.weight.calls("put").last().args[2])
+
+        vm.saveWeight("80.5", "")
+        settle()
+        assertEquals(Optional.Value(null), fake.weight.calls("put").last().args[2])
+        assertEquals(3, fake.weight.calls("put").size)
+
+        // Out of range is refused before any request.
+        vm.saveWeight("80.5", "90")
+        settle()
+        assertEquals(3, fake.weight.calls("put").size)
+    }
+
+    // 5 — live updates: another user's event does nothing while viewing self; your own refetches once after the debounce.
+    @Test
+    fun `events refetch only for the viewed user, once per debounce`() {
+        val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+        val vm = vm()
+        settle()
+        vm.watch(events)
+        dispatcher.scheduler.runCurrent()
+        val before = fake.entries.calls("list").size
+
+        events.tryEmit(ServerEvent("entry-change", 99))
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+        assertEquals("a friend's change must not refetch your day", before, fake.entries.calls("list").size)
+
+        events.tryEmit(ServerEvent("entry-change", 7))
+        dispatcher.scheduler.advanceTimeBy(100)
+        events.tryEmit(ServerEvent("entry-change", 7))
+        dispatcher.scheduler.advanceTimeBy(200)
+        dispatcher.scheduler.runCurrent()
+        assertEquals("nothing before the debounce ends", before, fake.entries.calls("list").size)
+        dispatcher.scheduler.advanceTimeBy(TodayViewModel.DEBOUNCE_MS + 1)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(before + 1, fake.entries.calls("list").size)
+    }
+
+    @Test
+    fun `viewing a friend refetches on the friend's events, not on yours`() {
+        fake.links.links = Links(listOf(Link(userId = 99, email = "kim@example.org", sharesWithMe = Shares(nutrition = true))))
+        val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+        val vm = vm()
+        settle()
+        vm.selectUser(99)
+        settle()
+        vm.watch(events)
+        dispatcher.scheduler.runCurrent()
+        val before = fake.entries.calls("list").size
+        events.tryEmit(ServerEvent("entry-change", 7))
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(before, fake.entries.calls("list").size)
+        events.tryEmit(ServerEvent("entry-change", 99))
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(before + 1, fake.entries.calls("list").size)
+        assertEquals(99L, fake.entries.calls("list").last().args[1])
+    }
+
+    // 6 — the day comes from the server: a device clock a day ahead does not move it.
+    @Test
+    fun `today is the server's even when the device clock is a day ahead`() {
+        val vm = vm(me(today = "2026-12-06"), clock = Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), ZoneOffset.UTC))
+        settle()
+        assertEquals(LocalDate.parse("2026-12-06"), vm.state.value.today)
+        assertEquals(LocalDate.parse("2026-12-06"), vm.state.value.selected)
+        assertEquals(LocalDate.parse("2026-12-06"), fake.entries.calls("list").last().args[0])
+        vm.nextDay()
+        settle()
+        assertEquals("cannot step past the server's today", LocalDate.parse("2026-12-06"), vm.state.value.selected)
+        assertEquals("the timeline ends on the server's today", LocalDate.parse("2026-12-06"), fake.days.calls("days").first().args[1])
+    }
+
+    @Test
+    fun `friend view cannot write and only asks for what is shared`() {
+        fake.links.links = Links(
+            listOf(Link(userId = 99, email = "kim@example.org", sharesWithMe = Shares(nutrition = true, weight = false))),
+        )
+        fake.days.result = Days(listOf(DayStat("2026-12-06", 1600, status = "over", reason = DotReason("calories", 1600, 1500, "limit"))), goal = 1500, threshold = 10)
+        val e = entry(5, "2026-12-06", 1600)
+        fake.entries.entries += e
+        val vm = vm()
+        settle()
+        vm.selectUser(99)
+        settle()
+        val s = vm.state.value
+        assertFalse(s.canEdit)
+        assertFalse(s.showsWeight)
+        assertEquals("the friend's goal from /days", 1500, s.calorieGoal)
+        assertEquals(Status.Warning, s.calorieStatus)
+        assertTrue(fake.weight.calls("list").none { it.args[0] == 99L })
+        // Timeline asks only for people who share nutrition.
+        assertEquals(setOf(null, 99L), fake.days.calls("days").map { it.args[2] }.toSet())
+
+        vm.deleteEntry(e)
+        vm.saveWeight("80", "")
+        settle()
+        assertTrue(fake.entries.calls("delete").isEmpty())
+        assertTrue(fake.weight.calls("put").isEmpty())
+    }
+
+    @Test
+    fun `finishing the tour records onboarding as done once`() {
+        val m = me().let { it.copy(user = it.user.copy(onboardingCompleted = false)) }
+        fake.me.me = m
+        val vm = vm(m)
+        settle()
+        vm.finishTour()
+        settle()
+        assertTrue(vm.state.value.tourDismissed)
+        val p = fake.me.calls("patch").single().args[0] as to.schauer.schautrack.data.model.MePatch
+        assertEquals(Optional.Value(true), p.onboardingCompleted)
+        assertEquals(to.schauer.schautrack.data.model.MePatch(onboardingCompleted = Optional.Value(true)), p)
+    }
+
+    @Test
+    fun `custom range is clamped to today and to 400 days`() {
+        val today = LocalDate.parse("2026-12-06")
+        assertEquals(today.minusDays(13) to today, rangeDates(today, 14, null, null))
+        assertEquals(today.minusDays(399) to today, rangeDates(today, null, LocalDate.parse("2020-01-01"), LocalDate.parse("2027-01-01")))
+        assertEquals(LocalDate.parse("2026-11-01") to LocalDate.parse("2026-11-03"), rangeDates(today, null, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-03")))
+    }
+}
