@@ -48,9 +48,25 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
 	}
 
+	// The calorie goal lives in macro_goals.calories — the app moved it there
+	// from the legacy daily_goal column (migration in database/migrations.go),
+	// and service.GetCalorieGoal reads macro_goals first. Writing only the
+	// legacy column would be invisible whenever macro_goals.calories is set,
+	// so both writes go to macro_goals and the legacy column is cleared.
+	setGoal := func(v *int) {
+		if v == nil {
+			sets = append(sets, "macro_goals = COALESCE(macro_goals, '{}'::jsonb) - 'calories'")
+		} else {
+			args = append(args, *v)
+			sets = append(sets, fmt.Sprintf(
+				"macro_goals = jsonb_set(COALESCE(macro_goals, '{}'::jsonb), '{calories}', to_jsonb($%d::int))", len(args)))
+		}
+		sets = append(sets, "daily_goal = NULL")
+	}
+
 	if in.DailyGoal.Set {
 		if in.DailyGoal.Value == nil {
-			set("daily_goal", nil)
+			setGoal(nil)
 		} else if v := *in.DailyGoal.Value; v < 1 || v > MaxEntryCalories {
 			apierr.Write(w, r, apierr.Unprocessable("The daily goal is out of range.",
 				apierr.InvalidParam{
@@ -59,7 +75,7 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 				}))
 			return
 		} else {
-			set("daily_goal", v)
+			setGoal(&v)
 		}
 	}
 
@@ -323,7 +339,6 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
 	out.User.Email = user.Email
 	out.User.Timezone = tz
 	out.User.WeightUnit = unit
-	out.User.DailyGoal = user.DailyGoal
 	out.User.Language = user.Language
 
 	// The three stored booleans map straight across. Macros do not: the column
@@ -332,6 +347,10 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
 	// second interpretation here would eventually disagree with the 422 that
 	// UpdateEntryV1 returns, which is exactly the confusion #344 is about.
 	mu := service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold)
+	// The effective goal, as the app shows it: macro_goals.calories, falling
+	// back to the legacy daily_goal column. Reading the legacy column alone
+	// reported null for every account the goal migration had moved.
+	out.User.DailyGoal = service.GetCalorieGoal(mu)
 	// Mirrors the nil checks BarcodeV1 and EstimateV1 make before answering
 	// feature-disabled, so /me and the endpoints cannot disagree.
 	out.Server.Features = v1ServerFeatures{

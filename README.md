@@ -103,9 +103,7 @@ App is available at http://localhost:8080.
 A Helm chart is available for Kubernetes deployments with bundled PostgreSQL.
 
 ```bash
-helm repo add schautrack https://helm.schautrack.com
-helm repo update
-helm install schautrack schautrack/schautrack \
+helm install schautrack oci://ghcr.io/schaurian/charts/schautrack \
   --set postgresql.auth.password="$(openssl rand -base64 16)"
 ```
 
