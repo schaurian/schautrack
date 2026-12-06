@@ -5,7 +5,7 @@ import { completeStepUp } from './fixtures/stepup';
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:3001';
 
 /**
- * The API-token card on /account, driven through the real UI.
+ * The API-token dialog on /account (Developer → API tokens), driven through the real UI.
  *
  * The point of this spec is the seam nothing else covers: a token minted by a
  * human clicking buttons has to actually authenticate a real /api/v1 request.
@@ -58,13 +58,15 @@ test.describe('API tokens', () => {
     psql(`UPDATE users SET onboarding_completed_at = NOW() WHERE id = ${user.id}`);
   });
 
-  /** Open /account and scroll the token card into view. */
+  /** Open /account and the API tokens dialog from its Developer row. */
   async function openTokenCard(page: Page) {
     await page.goto('/account');
     await page.waitForURL('/account');
-    const heading = page.getByRole('heading', { name: 'API tokens' });
-    await heading.scrollIntoViewIfNeeded();
-    await expect(heading).toBeVisible();
+    await page.getByRole('button', { name: 'API tokens' }).click();
+    const dialog = page.getByRole('dialog', { name: 'API tokens' });
+    await expect(dialog).toBeVisible();
+    // The list has loaded once the empty state or the New token button shows.
+    await expect(dialog.getByRole('button', { name: 'New token' })).toBeVisible({ timeout: 10000 });
   }
 
   /**
@@ -151,8 +153,8 @@ test.describe('API tokens', () => {
 
     // A reload must not resurrect it. The list shows the short prefix only.
     await page.reload();
-    await page.getByRole('heading', { name: 'API tokens' }).scrollIntoViewIfNeeded();
-    await expect(page.getByText('Playwright once')).toBeVisible();
+    await page.getByRole('button', { name: 'API tokens' }).click();
+    await expect(page.getByText('Playwright once')).toBeVisible({ timeout: 10000 });
     expect(await page.content()).not.toContain(token);
 
     await context.close();

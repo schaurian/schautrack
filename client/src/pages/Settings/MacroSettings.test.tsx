@@ -43,7 +43,7 @@ describe('MacroSettings grid', () => {
     render(<MacroSettings user={user} onSave={() => {}} />);
     for (const name of ['Calories', 'Protein', 'Carbs', 'Fat', 'Fiber', 'Sugar']) {
       expect(screen.getByRole('switch', { name })).toBeInTheDocument();
-      expect(screen.getByRole('group', { name })).toBeInTheDocument();
+      expect(screen.getByRole('radiogroup', { name })).toBeInTheDocument();
     }
     expect(screen.getByRole('switch', { name: 'Protein' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Fiber' })).not.toBeChecked();
@@ -52,7 +52,7 @@ describe('MacroSettings grid', () => {
 
   it('shows the saved mode as the checked radio and disables a switched-off macro', () => {
     render(<MacroSettings user={user} onSave={() => {}} />);
-    const protein = screen.getByRole('group', { name: 'Protein' });
+    const protein = screen.getByRole('radiogroup', { name: 'Protein' });
     expect(within(protein).getByRole('radio', { name: 'Target' })).toHaveAttribute('aria-checked', 'true');
     expect(within(protein).getByRole('radio', { name: 'Limit' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('spinbutton', { name: /Fiber/ })).toBeDisabled();
