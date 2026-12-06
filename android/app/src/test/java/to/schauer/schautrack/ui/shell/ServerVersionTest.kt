@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import to.schauer.schautrack.data.MIN_SERVER_VERSION
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.fakeMe
 import to.schauer.schautrack.ui.FakeStore
@@ -28,6 +29,18 @@ class ServerVersionTest {
         assertEquals(VersionCheck.Ok, check("3.1.0-rc1"))
         assertEquals(VersionCheck.Ok, check("v3.0.1"))
         assertEquals(VersionCheck.Ok, check("10.0.0"))
+        assertTrue(logged.isEmpty())
+    }
+
+    // Review round 1: the real boundary (MIN_SERVER_VERSION 2.9.2 vs the v2.9.1 tag) differs in the patch only.
+    @Test
+    fun `minor and patch parts count`() {
+        val logged = mutableListOf<String>()
+        assertEquals(VersionCheck.ServerTooOld("2.9.1", "2.9.2"), checkServerVersion("2.9.1", "2.9.2") { logged += it })
+        assertEquals(VersionCheck.Ok, checkServerVersion("2.9.2", "2.9.2") { logged += it })
+        assertEquals(VersionCheck.Ok, checkServerVersion("2.9.10", "2.9.2") { logged += it })
+        assertEquals(VersionCheck.ServerTooOld("2.8.9", "2.9.2"), checkServerVersion("2.8.9", "2.9.2") { logged += it })
+        assertEquals(VersionCheck.ServerTooOld("2.9.1", MIN_SERVER_VERSION), checkServerVersion("2.9.1", MIN_SERVER_VERSION) { logged += it })
         assertTrue(logged.isEmpty())
     }
 

@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ import to.schauer.schautrack.ui.design.LocalStToastState
 import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.today.DayPickerDialog
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.theme.StSize
 import java.io.File
@@ -242,17 +244,41 @@ private fun ColumnScope.ManualView(vm: AddFoodViewModel, s: AddFoodState) {
         }
     }
     s.errors[AddFoodViewModel.COMPUTED]?.let { StHelperText(checkText(it, f.qty, computed = true), isError = true) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StLabel(stringResource(R.string.dashboard__addfood_date))
-        StTextField(
-            vm.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), {}, enabled = false,
-            fieldModifier = Modifier.testTag("entry-date").semantics { contentDescription = vm.date.toString() },
-        )
-    }
+    EntryDateField(vm)
     StCheckboxRow(
         stringResource(R.string.dashboard__entries_saveasquickaddlabel), f.saveAsQuickAdd,
         { vm.onForm(f.copy(saveAsQuickAdd = it)) }, testTag = "entry-save-quickadd",
     )
+}
+
+/**
+ * The web's `<Input type="date">`: shows the entry's day and opens the date
+ * picker (up to the server's today) on tap.
+ */
+@Composable
+private fun EntryDateField(vm: AddFoodViewModel) {
+    val c = LocalStColors.current
+    val date by vm.date.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val label = stringResource(R.string.dashboard__entries_entrydatearialabel)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        StLabel(stringResource(R.string.dashboard__addfood_date))
+        StButton(
+            onClick = { picking = true },
+            variant = StButtonVariant.Outline,
+            modifier = Modifier.testTag("entry-date").semantics { contentDescription = "$label ${date}" },
+        ) {
+            Icon(LucideIcons.CalendarDays, null, tint = c.mutedFg, modifier = Modifier.size(16.dp))
+            Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+        }
+    }
+    if (picking) {
+        DayPickerDialog(
+            initial = date, max = vm.today,
+            onPick = { d -> picking = false; vm.setDate(d) },
+            onDismiss = { picking = false },
+        )
+    }
 }
 
 @Composable

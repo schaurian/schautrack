@@ -21,6 +21,7 @@ class FakeStore(override var serverUrl: String = "https://production.schautrack.
     var cleared = false
     override var themePref: String = "system"
     override var darkBase: String = "#1A1A1A"
+    override var appLanguage: String? = null
     override var lastScopes: List<String> = emptyList()
     override fun load() = saved
     override fun save(session: Session) { saved = session; serverUrl = session.serverUrl }

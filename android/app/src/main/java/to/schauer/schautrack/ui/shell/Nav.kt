@@ -1,10 +1,13 @@
 package to.schauer.schautrack.ui.shell
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import to.schauer.schautrack.data.http.StepUpRequired
 
 /** The four bottom tabs, in the web's order (redesign Decided question 10). Admin is a row in Account. */
@@ -115,3 +118,17 @@ class NavState(initial: Tab = Tab.Today) {
         return false
     }
 }
+
+/**
+ * Keeps the [NavState] across activity recreation: a language change, a
+ * system dark-mode flip under theme System, font scale, a multi-window resize.
+ * The tab, pushed routes and open overlays (with a step-up's pending retry,
+ * whose callbacks reach only ViewModels) survive; process death does not.
+ */
+class NavHolder : ViewModel() {
+    val nav = NavState()
+}
+
+/** The activity-scoped [NavState]; see [NavHolder]. */
+@Composable
+fun rememberNavState(): NavState = viewModel(key = "nav") { NavHolder() }.nav

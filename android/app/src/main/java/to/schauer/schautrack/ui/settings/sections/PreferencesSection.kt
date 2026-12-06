@@ -1,11 +1,6 @@
 package to.schauer.schautrack.ui.settings.sections
 
-import android.app.LocaleManager
-import android.content.Context
-import android.os.Build
-import android.os.LocaleList
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -70,7 +64,10 @@ import to.schauer.schautrack.ui.design.StToggleGroup
 import to.schauer.schautrack.ui.design.stFieldBorder
 import to.schauer.schautrack.ui.design.stFieldFill
 import to.schauer.schautrack.ui.plan.AppText
+import to.schauer.schautrack.data.PrefsSessionStore
+import to.schauer.schautrack.ui.shell.AppLanguage
 import to.schauer.schautrack.ui.shell.NavState
+import to.schauer.schautrack.ui.shell.findActivity
 import to.schauer.schautrack.ui.shell.ThemeController
 import to.schauer.schautrack.ui.theme.DarkBasePresets
 import to.schauer.schautrack.ui.theme.LocalStColors
@@ -190,20 +187,6 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
 }
 
 /**
- * Applies the app language the way the web's i18n.changeLanguage does; null = follow the device.
- * API 33+ goes to the framework LocaleManager directly: AppCompatDelegate only forwards there
- * when an AppCompatActivity is alive, and MainActivity is a ComponentActivity (a silent no-op).
- */
-private fun applyAppLanguage(context: Context, code: String?) {
-    if (Build.VERSION.SDK_INT >= 33) {
-        context.getSystemService(LocaleManager::class.java).applicationLocales =
-            if (code == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(code)
-    } else {
-        AppCompatDelegate.setApplicationLocales(if (code == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code))
-    }
-}
-
-/**
  * Settings → Preferences (L4): weight unit, timezone, language, and the per-device theme and dark background through [theme].
  * Laid out as the web's two cards: Theme (plus the app's Dark background), then Language & region.
  */
@@ -224,7 +207,12 @@ fun PreferencesSection(
     LaunchedEffect(me) { vm.onExternalMe(me) }
     var tzOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    LaunchedEffect(vm) { vm.languageSaved.collect { applyAppLanguage(context, it); vm.languageApplied() } }
+    LaunchedEffect(vm) {
+        vm.languageSaved.collect { code ->
+            context.findActivity()?.let { AppLanguage.apply(it, PrefsSessionStore(context), code) }
+            vm.languageApplied()
+        }
+    }
 
     Column(modifier.fillMaxWidth().testTag("settings-preferences"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StCard(Modifier.testTag("theme-settings-card")) {
@@ -250,7 +238,7 @@ fun PreferencesSection(
             }
         }
         StCard(Modifier.testTag("language-region-card"), title = stringResource(R.string.settings__sections_languageregion)) {
-            val auto = stringResource(R.string.settings__i18n_automatic)
+            val auto = stringResource(R.string.app_language_automatic)
             StSelect(
                 value = s.language,
                 options = listOf<Pair<String?, String>>(null to auto) + SUPPORTED_LANGUAGES,

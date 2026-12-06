@@ -17,4 +17,5 @@
     <string name="login_server_label">Server</string>
     <string name="login_server_help">Your Schautrack server, e.g. https://schautrack.example.org</string>
     <string name="passkey_needs_android14">Passkeys need Android 14 or later on this device.</string>
+    <string name="app_language_automatic">Automatic (device language)</string>
 </resources>

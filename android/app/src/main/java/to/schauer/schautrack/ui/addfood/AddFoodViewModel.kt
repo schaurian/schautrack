@@ -98,7 +98,7 @@ sealed interface AddFoodMessage {
 enum class FailKind { Track, SaveFood, TrackSaved }
 
 /**
- * Add food (L2) for the viewed [date]: the manual form with amount
+ * Add food (L2) for the viewed day ([date] once picked): the manual form with amount
  * expressions, the AI photo estimate (gated by `server.features.ai_estimate`,
  * the `ai:estimate` scope and the daily allowance), the barcode lookup, and
  * saved foods (mine plus friends' shared ones, Decided question 15).
@@ -106,10 +106,25 @@ enum class FailKind { Track, SaveFood, TrackSaved }
 class AddFoodViewModel(
     private val apis: Apis,
     me: Me,
-    val date: LocalDate,
+    viewedDate: LocalDate,
     private val decimalComma: Boolean = AmountExpression.localeUsesDecimalComma(),
     private val newKey: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
+
+    /** The server's today: the latest day the date field offers. */
+    val today: LocalDate = runCatching { LocalDate.parse(me.server.today) }.getOrDefault(viewedDate).let { maxOf(it, viewedDate) }
+
+    private val _date = MutableStateFlow(viewedDate)
+
+    /**
+     * The day the entry goes to: the viewed day until the user picks another
+     * in the form (the web's `dateTouched`); kept with the draft.
+     */
+    val date: StateFlow<LocalDate> = _date.asStateFlow()
+
+    fun setDate(d: LocalDate) {
+        _date.value = if (d.isAfter(today)) today else d
+    }
 
     val caloriesEnabled: Boolean = me.user.enabled.calories
     val enabledMacros: List<Metric> = Metric.macros.filter { me.user.enabled[it] }
@@ -270,7 +285,7 @@ class AddFoodViewModel(
         return EntryCreate(
             calories = cal?.let { Optional.Value(it) } ?: Optional.Absent,
             name = name?.trim()?.takeIf { it.isNotEmpty() }?.let { Optional.Value(it) } ?: Optional.Absent,
-            date = Optional.Value(date.toString()),
+            date = Optional.Value(_date.value.toString()),
             protein = m(Metric.Protein),
             carbs = m(Metric.Carbs),
             fat = m(Metric.Fat),
@@ -484,7 +499,7 @@ class AddFoodViewModel(
         viewModelScope.launch {
             try {
                 val entry = if (ownerId == null) {
-                    apis.foods.track(food.id, date, newKey(), q)
+                    apis.foods.track(food.id, _date.value, newKey(), q)
                 } else {
                     val mac = food.macros
                     val values = mapOf(

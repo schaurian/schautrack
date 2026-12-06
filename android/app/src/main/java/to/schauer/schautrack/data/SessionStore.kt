@@ -26,6 +26,13 @@ interface SessionStore {
     /** The dark theme's base colour, `#RRGGBB`. Survives [clear]. */
     var darkBase: String
 
+    /**
+     * The language the app last applied from the account or Settings (a BCP 47
+     * tag), null = the device's. Survives [clear]. Below API 33 MainActivity
+     * reads it to localise its context.
+     */
+    var appLanguage: String?
+
     /** The scopes the current token was minted with, for the re-scope check. Cleared by [clear]. */
     var lastScopes: List<String>
 
@@ -60,6 +67,10 @@ class PrefsSessionStore(context: Context) : SessionStore {
     override var darkBase: String
         get() = prefs.getString(KEY_DARK_BASE, null) ?: DEFAULT_DARK_BASE
         set(value) = prefs.edit { putString(KEY_DARK_BASE, value) }
+
+    override var appLanguage: String?
+        get() = prefs.getString(KEY_APP_LANGUAGE, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit { if (value == null) remove(KEY_APP_LANGUAGE) else putString(KEY_APP_LANGUAGE, value) }
 
     override var lastScopes: List<String>
         get() = prefs.getString(KEY_LAST_SCOPES, null)?.split(' ')?.filter { it.isNotEmpty() }.orEmpty()
@@ -101,6 +112,7 @@ class PrefsSessionStore(context: Context) : SessionStore {
         private const val KEY_SESSION_COOKIE = "session_cookie"
         const val KEY_THEME = "schautrack.theme"
         const val KEY_DARK_BASE = "schautrack.darkBase"
+        const val KEY_APP_LANGUAGE = "schautrack.language"
         private const val KEY_LAST_SCOPES = "last_scopes"
         const val DEFAULT_THEME = "system"
         const val DEFAULT_DARK_BASE = "#1A1A1A"

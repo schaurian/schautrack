@@ -69,7 +69,7 @@ fun AppRoot(
     var loginGeneration by rememberSaveable { mutableIntStateOf(0) }
     var reauth by remember { mutableStateOf<Reauth?>(null) }
     var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
-    val nav = remember { NavState() }
+    val nav = rememberNavState()
     val invite by invites.invite.collectAsStateWithLifecycle()
     LaunchedEffect(invite) { if (invite != null && session == null) authScreen = AuthScreen.Register }
 
@@ -167,6 +167,9 @@ private fun SignedIn(
         )
         Gate.Ready -> {
             if (me == null) return
+            // The account's language applies on every start and sign-in, as the web's App.tsx does.
+            val activity = remember(context) { context.findActivity() }
+            LaunchedEffect(me.user.language) { activity?.let { AppLanguage.apply(it, store, me.user.language) } }
             val events = remember(apis) { MutableSharedFlow<ServerEvent>(extraBufferCapacity = 64) }
             val lifecycle = LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(apis) {

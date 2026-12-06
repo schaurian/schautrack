@@ -1,5 +1,6 @@
 package to.schauer.schautrack
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -17,6 +18,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import to.schauer.schautrack.data.PrefsSessionStore
 import to.schauer.schautrack.data.SessionStore
+import to.schauer.schautrack.ui.shell.AppLanguage
 import to.schauer.schautrack.ui.shell.AppRoot
 import to.schauer.schautrack.ui.shell.InviteLinkBus
 import to.schauer.schautrack.ui.shell.OidcRedirectBus
@@ -39,6 +41,11 @@ class MainActivity : ComponentActivity() {
     private val tour = TourController()
     private val oidc by lazy { OidcRedirectBus(packageName) }
     private val invites = InviteLinkBus()
+
+    /** Below API 33 the app language is this context's locale (AppLanguage); 33+ leaves it to the framework. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase, PrefsSessionStore(newBase).appLanguage))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

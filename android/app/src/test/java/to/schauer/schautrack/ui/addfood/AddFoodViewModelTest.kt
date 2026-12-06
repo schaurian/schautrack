@@ -47,6 +47,21 @@ class AddFoodViewModelTest {
 
     // ---- manual ----
 
+    // Review round 1 (row 17): the form's date is the viewed day until the user picks another.
+    @Test
+    fun `a picked date is where the entry goes, never past the server's today`() {
+        val f = FakeApis()
+        val vm = vm(f)
+        assertEquals(viewed, vm.date.value)
+        vm.setDate(LocalDate.parse("2026-10-30"))
+        vm.onForm(ManualForm(name = "Late", calories = "100"))
+        vm.track()
+        assertEquals(Optional.Value("2026-10-30"), (f.entries.calls("create").single().args[0] as EntryCreate).date)
+
+        vm.setDate(LocalDate.parse("2027-01-01"))
+        assertEquals(LocalDate.parse("2026-12-06"), vm.date.value)
+    }
+
     @Test
     fun `manual Track sends the evaluated expression on the viewed day`() {
         val f = FakeApis()
