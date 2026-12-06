@@ -72,7 +72,7 @@ test.describe('Account Linking', () => {
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/, { timeout: 10000 });
 
-    const incomingHeading = page.getByText('Incoming', { exact: true });
+    const incomingHeading = page.getByRole('heading', { name: /^Incoming/ });
     await incomingHeading.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(incomingHeading).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(user.email, { exact: true })).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('Account Linking', () => {
     await linkPage.goto(`${baseURL}/settings`);
     await linkPage.waitForURL(/\/settings/, { timeout: 10000 });
 
-    const incomingHeading = linkPage.getByText('Incoming', { exact: true });
+    const incomingHeading = linkPage.getByRole('heading', { name: /^Incoming/ });
     await incomingHeading.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(incomingHeading).toBeVisible({ timeout: 5000 });
     await expect(linkPage.getByText(user.email, { exact: true })).toBeVisible();

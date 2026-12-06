@@ -53,6 +53,8 @@ export default function Account() {
   const doLogout = useLogout();
   const { isLoading: authLoading } = useRequireAuth();
   const isAdmin = useAuthStore((s) => s.isAdmin);
+  // /api/me carries the live passkey count; the settings payload does not.
+  const passkeyCount = useAuthStore((s) => s.user?.passkeyCount ?? 0);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<DialogId | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
@@ -166,7 +168,7 @@ export default function Account() {
                 <AccountRow
                   icon={Fingerprint}
                   label={t('passkey.heading')}
-                  value={t('accountSections.passkeyCount', { count: user.passkeyCount ?? 0 })}
+                  value={t('accountSections.passkeyCount', { count: passkeyCount })}
                   onClick={() => setOpen('passkeys')}
                 />
               )}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '@/api/client';
+import { whenHistorySettled } from '@/hooks/useOverlayHistory';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/utils';
@@ -30,8 +31,13 @@ export default function DeleteAccount() {
     try {
       await api('/delete', { method: 'POST' });
       addToast('success', t('deleteAccount.accountDeletedSuccess'));
-      clearUser();
+      // A step-up dialog that just closed pops its history entry; navigating
+      // before that pop lands would have it undo the navigation. Navigate
+      // before clearing the user, or the protected route would bounce to
+      // /login first.
+      await whenHistorySettled();
       navigate('/', { replace: true });
+      clearUser();
       return;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('deleteAccount.couldNotDelete'));

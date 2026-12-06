@@ -151,12 +151,22 @@ test.describe.serial('Macro Settings', () => {
     const goalInput = proteinRow.locator('input[type="number"][placeholder="Goal"]');
     await expect(goalInput).toBeVisible({ timeout: 5000 });
 
-    // Set goal to 150 and mode to "Target", then wait for autosave.
+    // Start from Limit so choosing Target is a real change (the seeded user
+    // already has protein 150 / Target, and re-pressing the pressed item of a
+    // ToggleGroup changes nothing, so nothing would be saved).
     // Limit/Target is a ToggleGroup (radiogroup of radios), not a <select>.
+    const mode = page.getByTestId('segmented-macro-mode-protein');
+    const originalGoal = await goalInput.inputValue();
+    if ((await mode.getByRole('radio', { name: 'Limit' }).getAttribute('aria-checked')) !== 'true') {
+      await triggerAndWaitForMacroSave(page, () => mode.getByRole('radio', { name: 'Limit' }).click());
+    }
+    await expect(mode.getByRole('radio', { name: 'Limit' })).toHaveAttribute('aria-checked', 'true');
+
+    // Set goal to 160 and mode to "Target", then wait for autosave.
     await triggerAndWaitForMacroSave(page, async () => {
       await goalInput.click({ clickCount: 3 });
-      await goalInput.fill('150');
-      await page.getByTestId('segmented-macro-mode-protein').getByRole('radio', { name: 'Target' }).click();
+      await goalInput.fill('160');
+      await mode.getByRole('radio', { name: 'Target' }).click();
     });
 
     // Reload and verify
@@ -167,17 +177,16 @@ test.describe.serial('Macro Settings', () => {
 
     const reloadedProteinRow = page.getByTestId('macro-row-protein');
     const reloadedGoal = reloadedProteinRow.locator('input[type="number"][placeholder="Goal"]');
-    await expect(reloadedGoal).toHaveValue('150', { timeout: 5000 });
+    await expect(reloadedGoal).toHaveValue('160', { timeout: 5000 });
 
     const reloadedMode = page.getByTestId('segmented-macro-mode-protein');
     await expect(reloadedMode.getByRole('radio', { name: 'Target' }))
       .toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
 
-    // Restore to neutral
+    // Restore the seeded goal (the mode is Target again already).
     await triggerAndWaitForMacroSave(page, async () => {
       await reloadedGoal.click({ clickCount: 3 });
-      await reloadedGoal.fill('0');
-      await reloadedMode.getByRole('radio', { name: 'Limit' }).click();
+      await reloadedGoal.fill(originalGoal === '160' ? '150' : originalGoal || '0');
     });
 
     await ctx.close();
