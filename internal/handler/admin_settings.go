@@ -321,8 +321,12 @@ func validRPID(v string) error {
 	return nil
 }
 
+// apkKeyHashRe is the part of an android:apk-key-hash: origin after the
+// prefix: a 32-byte SHA-256 in base64url without padding.
+var apkKeyHashRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+
 // validOriginList validates passkeys_rp_origins: a comma-separated list of
-// full origins.
+// full http(s) origins or Android android:apk-key-hash: origins.
 //
 // It had no validator at all (#350). WebAuthn compares the browser's origin
 // against this list byte-for-byte, so a missing scheme or a trailing slash
@@ -337,6 +341,15 @@ func validOriginList(v string) error {
 		o := strings.TrimSpace(raw)
 		if o == "" {
 			return fmt.Errorf("contains an empty entry — check for a stray comma")
+		}
+		// An Android app's passkey origin is opaque: the prefix plus the
+		// base64url (no padding) SHA-256 of its signing certificate, which is
+		// always exactly 43 characters. WebAuthn compares it byte-for-byte.
+		if strings.HasPrefix(o, androidAPKKeyHashPrefix) {
+			if !apkKeyHashRe.MatchString(strings.TrimPrefix(o, androidAPKKeyHashPrefix)) {
+				return fmt.Errorf("%q must be %s followed by the 43-character base64url SHA-256 of the signing certificate", o, androidAPKKeyHashPrefix)
+			}
+			continue
 		}
 		u, err := url.Parse(o)
 		if err != nil || u.Host == "" {

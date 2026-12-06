@@ -1,0 +1,695 @@
+package handler
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"math/big"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"schautrack/internal/config"
+	"schautrack/internal/database"
+	"schautrack/internal/middleware"
+	"schautrack/internal/session"
+)
+
+// The OIDC app handoff (oidc_app.go). The unit tests pin the start
+// parameters; TestOIDCAppHandoff drives the whole thing over real HTTP:
+// a browser client runs Login → fake IdP → Callback, and a separate app
+// client (its own cookie jar, as on a phone) redeems the code.
+
+const (
+	testAppPkg      = "to.schauer.schautrack.staging"
+	testAppPkgDebug = "to.schauer.schautrack.staging.debug"
+	// RFC 7636 appendix B.
+	rfcVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	rfcChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+)
+
+func appTestCfg() *config.Config {
+	return &config.Config{AndroidPackageName: testAppPkg + ", " + testAppPkgDebug}
+}
+
+func appLoginQuery(mod func(url.Values)) string {
+	q := url.Values{
+		"client":                {"android"},
+		"purpose":               {"login"},
+		"code_challenge":        {rfcChallenge},
+		"code_challenge_method": {"S256"},
+		"redirect_uri":          {testAppPkg + ":/oidc-done"},
+	}
+	if mod != nil {
+		mod(q)
+	}
+	return "/auth/oidc/login?" + q.Encode()
+}
+
+// Test 4 (and M-B4-5): the only redirect target is <configured pkg>:/oidc-done,
+// matched exactly; every other start parameter is validated too ("wrong
+// client" at the start of the flow).
+func TestOIDCAppLogin_RejectsBadParameters(t *testing.T) {
+	tests := []struct {
+		name string
+		mod  func(url.Values)
+	}{
+		{"foreign scheme", func(q url.Values) { q.Set("redirect_uri", "evil:/oidc-done") }},
+		{"https redirect", func(q url.Values) { q.Set("redirect_uri", "https://evil.example/oidc-done") }},
+		{"other path", func(q url.Values) { q.Set("redirect_uri", testAppPkg+":/other") }},
+		{"path suffix", func(q url.Values) { q.Set("redirect_uri", testAppPkg+":/oidc-done/x") }},
+		{"query on redirect", func(q url.Values) { q.Set("redirect_uri", testAppPkg+":/oidc-done?x=1") }},
+		{"package prefix", func(q url.Values) { q.Set("redirect_uri", "to.schauer.schautrack.stag:/oidc-done") }},
+		{"missing redirect", func(q url.Values) { q.Del("redirect_uri") }},
+		{"unknown client", func(q url.Values) { q.Set("client", "ios") }},
+		{"empty client", func(q url.Values) { q.Set("client", "") }},
+		{"unknown purpose", func(q url.Values) { q.Set("purpose", "admin") }},
+		{"missing purpose", func(q url.Values) { q.Del("purpose") }},
+		{"plain method", func(q url.Values) { q.Set("code_challenge_method", "plain") }},
+		{"short challenge", func(q url.Values) { q.Set("code_challenge", "abc") }},
+		{"challenge with padding", func(q url.Values) { q.Set("code_challenge", rfcChallenge[:42]+"=") }},
+		{"missing challenge", func(q url.Values) { q.Del("code_challenge") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := &OIDCHandler{oauth2Config: testOAuthConfig(), Cfg: appTestCfg()}
+			sess := newTestSession()
+			w := httptest.NewRecorder()
+			h.Login(w, reqWith(http.MethodGet, appLoginQuery(tt.mod), sess, nil))
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400 (Location %q)", w.Code, w.Header().Get("Location"))
+			}
+			if sess.GetString("oidc_state") != "" || sess.GetString(oidcAppSessionKey) != "" {
+				t.Errorf("a rejected start must not store any OIDC state: %v", sess.Data)
+			}
+		})
+	}
+}
+
+func TestOIDCAppLogin_ValidStartStoresAppState(t *testing.T) {
+	for _, pkg := range []string{testAppPkg, testAppPkgDebug} {
+		for _, purpose := range []string{"login", "step-up", "link"} {
+			h := &OIDCHandler{oauth2Config: testOAuthConfig(), Cfg: appTestCfg()}
+			sess := newTestSession()
+			w := httptest.NewRecorder()
+			// A logged-in browser session must not turn an app login into
+			// the web's link flow.
+			h.Login(w, reqWith(http.MethodGet, appLoginQuery(func(q url.Values) {
+				q.Set("redirect_uri", pkg+":/oidc-done")
+				q.Set("purpose", purpose)
+			}), sess, testUser()))
+			if w.Code != http.StatusFound || !strings.HasPrefix(w.Header().Get("Location"), testAuthURL) {
+				t.Fatalf("%s/%s: status %d Location %q, want 302 to the IdP", pkg, purpose, w.Code, w.Header().Get("Location"))
+			}
+			app := loadOIDCAppState(sess)
+			if app == nil || app.Package != pkg || app.Purpose != purpose || app.Challenge != rfcChallenge {
+				t.Fatalf("%s/%s: stored app state = %+v", pkg, purpose, app)
+			}
+			if got := sess.GetString("oidc_intent"); got != "app" {
+				t.Errorf("oidc_intent = %q, want app", got)
+			}
+		}
+	}
+}
+
+// An abandoned app start must never turn the next web sign-in (or web
+// step-up) in the same browser into an app-code redirect.
+func TestOIDCAppLogin_WebFlowsClearAbandonedAppState(t *testing.T) {
+	for _, web := range []string{"login", "step-up"} {
+		h := &OIDCHandler{oauth2Config: testOAuthConfig(), Cfg: appTestCfg()}
+		sess := newTestSession()
+		h.Login(httptest.NewRecorder(), reqWith(http.MethodGet, appLoginQuery(nil), sess, nil))
+		if loadOIDCAppState(sess) == nil {
+			t.Fatal("precondition: app start stored no state")
+		}
+		if web == "login" {
+			h.Login(httptest.NewRecorder(), reqWith(http.MethodGet, "/auth/oidc/login", sess, nil))
+		} else {
+			h.StepUpInit(httptest.NewRecorder(), reqWith(http.MethodGet, "/auth/oidc/step-up", sess, testUser()))
+		}
+		if v := sess.Get(oidcAppSessionKey); v != nil {
+			t.Errorf("web %s left the app state behind: %v", web, v)
+		}
+	}
+}
+
+// --- full handoff over HTTP -------------------------------------------------
+
+type idpIdentity struct {
+	sub      string
+	email    string
+	verified bool
+}
+
+// fakeIdP is a minimal OpenID provider: discovery, an authorize endpoint
+// that approves at once, a token endpoint issuing RS256 ID tokens, and JWKS.
+type fakeIdP struct {
+	srv  *httptest.Server
+	key  *rsa.PrivateKey
+	mu   sync.Mutex
+	next idpIdentity
+	// codes maps an authorization code to the nonce it was issued for.
+	codes map[string]string
+}
+
+func newFakeIdP(t *testing.T) *fakeIdP {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeIdP{key: key, codes: map[string]string{}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		JSON(w, 200, map[string]any{
+			"issuer":                                f.srv.URL,
+			"authorization_endpoint":                f.srv.URL + "/authorize",
+			"token_endpoint":                        f.srv.URL + "/token",
+			"jwks_uri":                              f.srv.URL + "/jwks",
+			"response_types_supported":              []string{"code"},
+			"subject_types_supported":               []string{"public"},
+			"id_token_signing_alg_values_supported": []string{"RS256"},
+		})
+	})
+	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		code, _ := generateRandomString(16)
+		f.mu.Lock()
+		f.codes[code] = q.Get("nonce")
+		f.mu.Unlock()
+		http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusFound)
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		f.mu.Lock()
+		nonce, ok := f.codes[r.Form.Get("code")]
+		delete(f.codes, r.Form.Get("code"))
+		id := f.next
+		f.mu.Unlock()
+		if !ok {
+			JSON(w, 400, map[string]any{"error": "invalid_grant"})
+			return
+		}
+		JSON(w, 200, map[string]any{
+			"access_token": "at", "token_type": "Bearer", "expires_in": 300,
+			"id_token": f.sign(map[string]any{
+				"iss": f.srv.URL, "aud": "test-client", "sub": id.sub, "nonce": nonce,
+				"email": id.email, "email_verified": id.verified,
+				"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
+			}),
+		})
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, r *http.Request) {
+		JSON(w, 200, map[string]any{"keys": []map[string]any{{
+			"kty": "RSA", "kid": "k1", "use": "sig", "alg": "RS256",
+			"n": base64.RawURLEncoding.EncodeToString(f.key.N.Bytes()),
+			"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(f.key.E)).Bytes()),
+		}}})
+	})
+	f.srv = httptest.NewServer(mux)
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeIdP) sign(claims map[string]any) string {
+	enc := func(v any) string {
+		b, _ := json.Marshal(v)
+		return base64.RawURLEncoding.EncodeToString(b)
+	}
+	signing := enc(map[string]string{"alg": "RS256", "kid": "k1", "typ": "JWT"}) + "." + enc(claims)
+	sum := sha256.Sum256([]byte(signing))
+	sig, _ := rsa.SignPKCS1v15(rand.Reader, f.key, crypto.SHA256, sum[:])
+	return signing + "." + base64.RawURLEncoding.EncodeToString(sig)
+}
+
+func (f *fakeIdP) as(id idpIdentity) {
+	f.mu.Lock()
+	f.next = id
+	f.mu.Unlock()
+}
+
+type handoffEnv struct {
+	t    *testing.T
+	ctx  context.Context
+	pool *pgxpool.Pool
+	idp  *fakeIdP
+	srv  *httptest.Server
+}
+
+// newHandoffServer serves the routes the handoff touches, wired as main.go
+// wires them: session + AttachUser outside, MountAPIRoutes inside /api.
+func newHandoffServer(t *testing.T, ctx context.Context, pool *pgxpool.Pool, idp *fakeIdP, limit int) *httptest.Server {
+	t.Helper()
+	var router http.Handler
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { router.ServeHTTP(w, r) }))
+	t.Cleanup(srv.Close)
+
+	settings := database.NewSettingsCache(pool)
+	store := session.NewStore(pool)
+	cfg := &config.Config{
+		BaseURL:            srv.URL,
+		AndroidPackageName: testAppPkg + "," + testAppPkgDebug,
+		OIDC:               &config.OIDCConfig{Issuer: idp.srv.URL, ClientID: "test-client", ClientSecret: "s", Slug: "testidp"},
+	}
+	h, err := NewOIDCHandler(ctx, pool, cfg, settings, store)
+	if err != nil || h == nil {
+		t.Fatalf("NewOIDCHandler: %v", err)
+	}
+
+	r := chi.NewRouter()
+	r.Use(session.Middleware(store))
+	r.Use(middleware.AttachUser(pool))
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/csrf", CsrfToken)
+		r.Get("/me", Me(pool, "", settings, cfg))
+		h.MountAPIRoutes(r, middleware.NewRateLimiter(limit, time.Hour, false))
+	})
+	r.Get("/auth/oidc/login", h.Login)
+	r.Get("/auth/oidc/callback", h.Callback)
+	r.With(middleware.RequireLogin, middleware.RequireStepUp(pool)).Get("/probe/step-up",
+		func(w http.ResponseWriter, r *http.Request) { OkJSON(w) })
+	router = r
+	return srv
+}
+
+// newClient is a cookie-holding client that stops at the redirect to the
+// app's private-use scheme, as the browser hands that one to the OS.
+func newClient(t *testing.T) *http.Client {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &http.Client{Jar: jar, Timeout: 20 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+}
+
+// start runs the browser half: Login → IdP → Callback, and returns the
+// Location the callback sent the browser to.
+func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string) string {
+	e.t.Helper()
+	e.idp.as(id)
+	resp, err := newClient(e.t).Get(e.srv.URL + appLoginQuery(func(q url.Values) {
+		q.Set("purpose", purpose)
+		q.Set("redirect_uri", pkg+":/oidc-done")
+		q.Set("code_challenge", challenge)
+	}))
+	if err != nil {
+		e.t.Fatalf("browser flow: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		e.t.Fatalf("browser flow ended in %d at %s, want a 302 to the app", resp.StatusCode, resp.Request.URL)
+	}
+	return resp.Header.Get("Location")
+}
+
+// mint runs the browser half and returns the code delivered to the app.
+func (e *handoffEnv) mint(id idpIdentity, purpose string) string {
+	e.t.Helper()
+	loc := e.start(id, purpose, testAppPkg, rfcChallenge)
+	prefix := testAppPkg + ":/oidc-done?code="
+	if !strings.HasPrefix(loc, prefix) {
+		e.t.Fatalf("callback Location = %q, want %s<code>", loc, prefix)
+	}
+	return strings.TrimPrefix(loc, prefix)
+}
+
+type appClient struct {
+	e    *handoffEnv
+	c    *http.Client
+	csrf string
+}
+
+func (e *handoffEnv) app() *appClient {
+	a := &appClient{e: e, c: newClient(e.t)}
+	resp, err := a.c.Get(e.srv.URL + "/api/csrf")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body struct{ Token string }
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Token == "" {
+		e.t.Fatalf("csrf: %v %+v", err, body)
+	}
+	a.csrf = body.Token
+	return a
+}
+
+func (a *appClient) exchange(code, verifier string) (int, string) {
+	a.e.t.Helper()
+	b, _ := json.Marshal(map[string]string{"code": code, "code_verifier": verifier})
+	req, _ := http.NewRequest(http.MethodPost, a.e.srv.URL+"/api/auth/oidc/exchange", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", a.csrf)
+	resp, err := a.c.Do(req)
+	if err != nil {
+		a.e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, strings.TrimSpace(string(out))
+}
+
+func (a *appClient) get(path string) (int, string) {
+	a.e.t.Helper()
+	resp, err := a.c.Get(a.e.srv.URL + path)
+	if err != nil {
+		a.e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(out)
+}
+
+// login signs the app client in through the handoff itself.
+func (a *appClient) login(id idpIdentity) {
+	a.e.t.Helper()
+	if st, body := a.exchange(a.e.mint(id, "login"), rfcVerifier); st != 200 {
+		a.e.t.Fatalf("login exchange = %d %s", st, body)
+	}
+	// Regenerate rotated the session; the CSRF token is carried over.
+}
+
+// dropStepUp removes the step-up that signing in grants (SetUserID marks
+// it), so a step-up test starts from a session that genuinely lacks one.
+func (a *appClient) dropStepUp() {
+	a.e.t.Helper()
+	u, _ := url.Parse(a.e.srv.URL)
+	var sid string
+	for _, c := range a.c.Jar.Cookies(u) {
+		if c.Name == session.CookieName {
+			sid = c.Value
+		}
+	}
+	if sid == "" {
+		a.e.t.Fatal("app client has no session cookie")
+	}
+	if _, err := a.e.pool.Exec(a.e.ctx,
+		`UPDATE "session" SET sess = (sess::jsonb - 'step_up_at')::json WHERE sid = $1`, sid); err != nil {
+		a.e.t.Fatal(err)
+	}
+	if st, _ := a.get("/probe/step-up"); st != http.StatusForbidden {
+		a.e.t.Fatalf("precondition: step-up probe = %d after dropping step-up, want 403", st)
+	}
+}
+
+func codeHash(t *testing.T, code string) []byte {
+	raw, err := base64.RawURLEncoding.DecodeString(code)
+	if err != nil {
+		t.Fatalf("code %q is not base64url: %v", code, err)
+	}
+	sum := sha256.Sum256(raw)
+	return sum[:]
+}
+
+const invalidCodeBody = `{"error":"invalid_code","ok":false}`
+
+func TestOIDCAppHandoff(t *testing.T) {
+	dbURL := os.Getenv("TEST_DATABASE_URL")
+	if dbURL == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	pool, err := database.NewPool(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	defer pool.Close()
+	if err := database.InitSchemaWithRetry(ctx, pool, 1); err != nil {
+		t.Fatalf("migrations: %v", err)
+	}
+
+	emails := []string{"a@oidc-app.test", "b@oidc-app.test"}
+	cleanup := func() {
+		pool.Exec(ctx, `DELETE FROM users WHERE email = ANY($1)`, emails)
+		pool.Exec(ctx, `DELETE FROM user_oidc_accounts WHERE provider = 'testidp'`)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	ids := map[string]int{}
+	for _, em := range emails {
+		var id int
+		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, em).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids[em] = id
+	}
+	userA, userB := ids[emails[0]], ids[emails[1]]
+	if _, err := pool.Exec(ctx, `INSERT INTO user_oidc_accounts (user_id, provider, subject, email) VALUES
+		($1, 'testidp', 'sub-a', $2), ($3, 'testidp', 'sub-b', $4)`, userA, emails[0], userB, emails[1]); err != nil {
+		t.Fatal(err)
+	}
+	idA := idpIdentity{"sub-a", emails[0], true}
+	idB := idpIdentity{"sub-b", emails[1], true}
+	idNew := idpIdentity{"sub-new", "new@idp.example", true}
+
+	idp := newFakeIdP(t)
+	e := &handoffEnv{t: t, ctx: ctx, pool: pool, idp: idp, srv: newHandoffServer(t, ctx, pool, idp, 1000)}
+
+	// Test 5: the right verifier signs the APP's session in; /api/me answers.
+	t.Run("login exchange signs the app session in", func(t *testing.T) {
+		e.t = t
+		loc := e.start(idA, "login", testAppPkgDebug, rfcChallenge)
+		prefix := testAppPkgDebug + ":/oidc-done?code="
+		if !strings.HasPrefix(loc, prefix) || len(strings.TrimPrefix(loc, prefix)) != 43 {
+			t.Fatalf("Location = %q, want %s<43-char code>", loc, prefix)
+		}
+		app := e.app()
+		if st, _ := app.get("/api/me"); st != http.StatusUnauthorized {
+			t.Fatalf("precondition: /api/me = %d before the exchange", st)
+		}
+		if st, body := app.exchange(strings.TrimPrefix(loc, prefix), rfcVerifier); st != 200 || body != `{"ok":true}` {
+			t.Fatalf("exchange = %d %s, want 200 {\"ok\":true}", st, body)
+		}
+		st, body := app.get("/api/me")
+		if st != 200 || !strings.Contains(body, emails[0]) {
+			t.Fatalf("/api/me after exchange = %d %s, want 200 as %s", st, body, emails[0])
+		}
+	})
+
+	// Test 6: single use.
+	t.Run("replayed code is rejected", func(t *testing.T) {
+		e.t = t
+		code := e.mint(idA, "login")
+		if st, body := e.app().exchange(code, rfcVerifier); st != 200 {
+			t.Fatalf("first exchange = %d %s", st, body)
+		}
+		app := e.app()
+		if st, body := app.exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("replay = %d %s, want 400 %s", st, body, invalidCodeBody)
+		}
+		if st, _ := app.get("/api/me"); st != http.StatusUnauthorized {
+			t.Fatalf("replaying client is signed in (/api/me = %d)", st)
+		}
+	})
+
+	// Test 7: 60 s, measured by the database.
+	t.Run("code expires after 60 seconds", func(t *testing.T) {
+		e.t = t
+		code := e.mint(idA, "login")
+		var secs float64
+		if err := pool.QueryRow(ctx, `SELECT EXTRACT(EPOCH FROM expires_at - NOW()) FROM oidc_app_codes WHERE code_hash = $1`,
+			codeHash(t, code)).Scan(&secs); err != nil {
+			t.Fatal(err)
+		}
+		if secs > 60 || secs < 45 {
+			t.Fatalf("code lifetime = %.1fs, want 60s", secs)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE oidc_app_codes SET expires_at = NOW() - interval '1 second' WHERE code_hash = $1`,
+			codeHash(t, code)); err != nil {
+			t.Fatal(err)
+		}
+		if st, body := e.app().exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("expired code = %d %s, want 400 %s", st, body, invalidCodeBody)
+		}
+	})
+
+	// Test 8: a wrong verifier fails AND burns the code.
+	t.Run("wrong verifier fails and consumes the code", func(t *testing.T) {
+		e.t = t
+		code := e.mint(idA, "login")
+		app := e.app()
+		wrong := strings.Repeat("x", 43)
+		if st, body := app.exchange(code, wrong); st != 400 || body != invalidCodeBody {
+			t.Fatalf("wrong verifier = %d %s, want 400 %s", st, body, invalidCodeBody)
+		}
+		if st, body := app.exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("retry with the right verifier = %d %s, want 400 (code consumed)", st, body)
+		}
+		if st, _ := app.get("/api/me"); st != http.StatusUnauthorized {
+			t.Fatalf("client is signed in after a failed exchange (/api/me = %d)", st)
+		}
+	})
+
+	t.Run("unknown and malformed codes get the same answer", func(t *testing.T) {
+		e.t = t
+		app := e.app()
+		for _, code := range []string{base64.RawURLEncoding.EncodeToString(make([]byte, 32)), "short", ""} {
+			if st, body := app.exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
+				t.Errorf("code %q = %d %s, want 400 %s", code, st, body, invalidCodeBody)
+			}
+		}
+	})
+
+	// The PKCE binding: a code minted for one challenge is useless with the
+	// verifier of another (an interceptor's own).
+	t.Run("code is bound to its challenge", func(t *testing.T) {
+		e.t = t
+		other := "otherverifier-otherverifier-otherverifier-0"
+		sum := sha256.Sum256([]byte(other))
+		loc := e.start(idA, "login", testAppPkg, base64.RawURLEncoding.EncodeToString(sum[:]))
+		code := strings.TrimPrefix(loc, testAppPkg+":/oidc-done?code=")
+		if st, body := e.app().exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("exchange with another challenge's verifier = %d %s, want 400", st, body)
+		}
+	})
+
+	// Test 9 (wrong user): a step-up code proves A's identity; it must not
+	// elevate B's session.
+	t.Run("step-up code for A does not elevate B", func(t *testing.T) {
+		e.t = t
+		appB := e.app()
+		appB.login(idB)
+		appB.dropStepUp()
+		if st, body := appB.exchange(e.mint(idA, "step-up"), rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("A's step-up code on B's session = %d %s, want 400 %s", st, body, invalidCodeBody)
+		}
+		if st, _ := appB.get("/probe/step-up"); st != http.StatusForbidden {
+			t.Fatalf("B is stepped up after A's code (probe = %d)", st)
+		}
+		// Control: B's own step-up code elevates B.
+		if st, body := appB.exchange(e.mint(idB, "step-up"), rfcVerifier); st != 200 {
+			t.Fatalf("B's own step-up code = %d %s, want 200", st, body)
+		}
+		if st, _ := appB.get("/probe/step-up"); st != http.StatusOK {
+			t.Fatalf("B not stepped up after its own code (probe = %d)", st)
+		}
+	})
+
+	t.Run("step-up code without a session is rejected", func(t *testing.T) {
+		e.t = t
+		if st, body := e.app().exchange(e.mint(idA, "step-up"), rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("step-up without session = %d %s, want 400", st, body)
+		}
+	})
+
+	t.Run("step-up for an unlinked identity is refused at the callback", func(t *testing.T) {
+		e.t = t
+		loc := e.start(idNew, "step-up", testAppPkg, rfcChallenge)
+		if want := testAppPkg + ":/oidc-done?error=oidc_step_up_mismatch"; loc != want {
+			t.Fatalf("Location = %q, want %q", loc, want)
+		}
+	})
+
+	// Test 9b: link.
+	t.Run("link code needs a session", func(t *testing.T) {
+		e.t = t
+		if st, body := e.app().exchange(e.mint(idNew, "link"), rfcVerifier); st != 400 || body != invalidCodeBody {
+			t.Fatalf("link without session = %d %s, want 400", st, body)
+		}
+		var n int
+		pool.QueryRow(ctx, `SELECT COUNT(*) FROM user_oidc_accounts WHERE provider = 'testidp' AND subject = 'sub-new'`).Scan(&n)
+		if n != 0 {
+			t.Fatalf("identity linked without a session (%d rows)", n)
+		}
+	})
+
+	t.Run("link code links the identity to the session user", func(t *testing.T) {
+		e.t = t
+		appA := e.app()
+		appA.login(idA)
+		if st, body := appA.exchange(e.mint(idNew, "link"), rfcVerifier); st != 200 {
+			t.Fatalf("link = %d %s, want 200", st, body)
+		}
+		var owner int
+		if err := pool.QueryRow(ctx, `SELECT user_id FROM user_oidc_accounts WHERE provider = 'testidp' AND subject = 'sub-new'`).Scan(&owner); err != nil || owner != userA {
+			t.Fatalf("sub-new owner = %d (%v), want A (%d)", owner, err, userA)
+		}
+	})
+
+	t.Run("link of an identity linked to someone else is refused", func(t *testing.T) {
+		e.t = t
+		appA := e.app()
+		appA.login(idA)
+		st, body := appA.exchange(e.mint(idB, "link"), rfcVerifier)
+		if st != 400 || body != `{"error":"oidc_already_linked","ok":false}` {
+			t.Fatalf("link of B's identity on A = %d %s, want 400 oidc_already_linked", st, body)
+		}
+		var owner int
+		if err := pool.QueryRow(ctx, `SELECT user_id FROM user_oidc_accounts WHERE provider = 'testidp' AND subject = 'sub-b'`).Scan(&owner); err != nil || owner != userB {
+			t.Fatalf("sub-b owner = %d (%v), want B (%d) unchanged", owner, err, userB)
+		}
+	})
+
+	t.Run("link of an unverified email is refused at the callback", func(t *testing.T) {
+		e.t = t
+		loc := e.start(idpIdentity{"sub-unverified", "u@idp.example", false}, "link", testAppPkg, rfcChallenge)
+		if want := testAppPkg + ":/oidc-done?error=oidc_email_unverified"; loc != want {
+			t.Fatalf("Location = %q, want %q", loc, want)
+		}
+	})
+
+	// The browser that ran the app flow is never signed in itself.
+	t.Run("the browser session stays anonymous", func(t *testing.T) {
+		e.t = t
+		e.idp.as(idA)
+		browser := newClient(t)
+		resp, err := browser.Get(e.srv.URL + appLoginQuery(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		resp, err = browser.Get(e.srv.URL + "/api/me")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("browser /api/me = %d after an app flow, want 401", resp.StatusCode)
+		}
+	})
+
+	// Test 10: the exchange sits behind the login rate limiter.
+	t.Run("exchange is rate limited", func(t *testing.T) {
+		e.t = t
+		limited := &handoffEnv{t: t, ctx: ctx, pool: pool, idp: idp, srv: newHandoffServer(t, ctx, pool, idp, 3)}
+		app := limited.app()
+		for i := 0; i < 3; i++ {
+			if st, _ := app.exchange("nope", rfcVerifier); st != 400 {
+				t.Fatalf("attempt %d = %d, want 400", i+1, st)
+			}
+		}
+		if st, body := app.exchange("nope", rfcVerifier); st != http.StatusTooManyRequests {
+			t.Fatalf("attempt 4 = %d %s, want 429", st, body)
+		}
+	})
+
+	t.Run("exchange requires the CSRF token", func(t *testing.T) {
+		e.t = t
+		app := e.app()
+		app.csrf = strings.Repeat("0", len(app.csrf))
+		if st, _ := app.exchange(e.mint(idA, "login"), rfcVerifier); st != http.StatusForbidden {
+			t.Fatalf("exchange without a valid CSRF token = %d, want 403", st)
+		}
+	})
+}
