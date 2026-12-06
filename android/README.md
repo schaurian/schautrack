@@ -45,9 +45,17 @@ python3 scripts/gen_strings.py    # regenerate strings_web.xml after refreshing 
 ```
 
 End-to-end flows live in `app/src/androidTest/.../e2e/` (one class per area: `ShellFlow`, `TodayFlow`,
-`AddFoodFlow`, `TodosNotesFlow`, `PlanGoalsFlow`, `SharingFlow`, `AuthFlow`, `AccountAdminFlow`).
+`AddFoodFlow`, `TodosNotesFlow`, `PlanGoalsFlow`, `SharingFlow`, `AuthFlow`, `AccountAdminFlow`,
+`IntegrationFlow`, `SsoFlow`).
 They run against a real server (`-e server`, `-e email`, `-e password`, plus per-class arguments
 documented in each class) with `connectedStagingDebugAndroidTest`.
+
+`SsoFlow` needs an OpenID provider: run the stub `go run ./cmd/mock-oidc` (e2e only; it approves
+every sign-in as the identity set through `POST /control/identity`) where both the server and the
+emulator reach it at the same URL, e.g. in the server container's network namespace on
+`localhost:9400` with `adb reverse tcp:9400 tcp:9400`, and start the server with
+`OIDC_ISSUER=http://localhost:9400`, `OIDC_CLIENT_ID=schautrack-e2e`, any `OIDC_CLIENT_SECRET`.
+Passkey sign-in has no e2e: the emulator has no passkey provider without a Google account.
 
 CI runs `assembleProdDebug lintProdDebug testProdDebugUnitTest` in
 [`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml) on

@@ -55,9 +55,10 @@ class OidcHandoff(private val saved: SavedStateHandle) {
         if (code == saved.get<String>(KEY_LAST_CODE)) return null
         val verifier = saved.get<String>(KEY_VERIFIER) ?: return null
         val server = saved.get<String>(KEY_SERVER) ?: return null
+        val sent = saved.get<String>(KEY_STATE) ?: return null
         saved[KEY_LAST_CODE] = code
         saved.remove<String>(KEY_VERIFIER)
-        return Ready(code, verifier, server, state!!)
+        return Ready(code, verifier, server, sent)
     }
 
     /** Drops the pending handoff (an error redirect, or the user gave up). */
