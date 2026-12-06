@@ -1,14 +1,6 @@
 package to.schauer.schautrack.ui.sharing
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import to.schauer.schautrack.data.api.AuthApi
 import to.schauer.schautrack.data.model.Me
-import java.io.IOException
 import java.net.URLEncoder
 
 /** The project's repository: the web's AboutLinks fallback, and where Report issue files. */
@@ -49,24 +41,3 @@ private fun encode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+
 /** The web's `buildNewIssueUrl(template, '', body)`. */
 fun reportIssueUrl(me: Me, device: DeviceInfo, template: String = NEW_ISSUE_TEMPLATE): String =
     template.replace("{title}", encode("")).replace("{body}", encode(reportIssueBody(me, device)))
-
-data class HelpState(
-    /** Privacy, Terms and Imprint exist only when the instance enables its legal pages. */
-    val legalEnabled: Boolean = false,
-)
-
-/** Settings → Help & about: only the legal-pages flag is loaded; versions come from `me` and the build. */
-class HelpViewModel(private val auth: AuthApi) : ViewModel() {
-    private val _state = MutableStateFlow(HelpState())
-    val state: StateFlow<HelpState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            try {
-                _state.value = HelpState(legalEnabled = auth.registrationInfo().legalEnabled)
-            } catch (_: IOException) {
-                // No legal links then; the rest of the section does not depend on it.
-            }
-        }
-    }
-}

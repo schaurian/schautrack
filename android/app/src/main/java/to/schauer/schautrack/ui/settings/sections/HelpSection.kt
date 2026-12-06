@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,8 +22,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import to.schauer.schautrack.BuildConfig
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.api.Apis
@@ -37,7 +34,6 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Tab
 import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.sharing.DeviceInfo
-import to.schauer.schautrack.ui.sharing.HelpViewModel
 import to.schauer.schautrack.ui.sharing.REPO_URL
 import to.schauer.schautrack.ui.sharing.displayVersion
 import to.schauer.schautrack.ui.sharing.reportIssueUrl
@@ -46,9 +42,10 @@ import to.schauer.schautrack.ui.theme.StSize
 
 /**
  * Settings → Help & about (L5): the welcome tour (replay through [tour], then
- * Today), About (the app's version, source code, the API reference, and the
- * legal pages when the instance has them), and Report an Issue with the
- * server version. Every link opens with [openInBrowser] (a Custom Tab).
+ * Today), About (the app's version, source code and the API reference; the
+ * web dropped its imprint, privacy and terms pages, owner decision in
+ * 83ea37d3, so the app has no legal links either), and Report an Issue with
+ * the server version. Every link opens with [openInBrowser] (a Custom Tab).
  */
 @Composable
 fun HelpSection(
@@ -60,8 +57,6 @@ fun HelpSection(
     openInBrowser: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: HelpViewModel = viewModel(key = "help-${System.identityHashCode(apis)}") { HelpViewModel(apis.auth) }
-    val s by vm.state.collectAsStateWithLifecycle()
     val c = LocalStColors.current
     val base = serverUrl.trimEnd('/')
     val device = remember { DeviceInfo(BuildConfig.VERSION_NAME, Build.VERSION.RELEASE.orEmpty(), Build.VERSION.SDK_INT, "${Build.MANUFACTURER} ${Build.MODEL}") }
@@ -80,11 +75,6 @@ fun HelpSection(
             Column {
                 AboutLink(stringResource(R.string.common__about_source), "about-source") { openInBrowser(REPO_URL) }
                 AboutLink(stringResource(R.string.settings__apitokens_speclink), "about-api-docs") { openInBrowser("$base/api/v1/docs") }
-                if (s.legalEnabled) {
-                    AboutLink(stringResource(R.string.common__footer_privacy), "about-privacy") { openInBrowser("$base/privacy") }
-                    AboutLink(stringResource(R.string.common__footer_terms), "about-terms") { openInBrowser("$base/terms") }
-                    AboutLink(stringResource(R.string.common__footer_imprint), "about-imprint") { openInBrowser("$base/imprint") }
-                }
                 Text(
                     stringResource(R.string.common__about_version, aboutVersion(me.server.version, BuildConfig.VERSION_NAME)),
                     Modifier.padding(top = 4.dp).testTag("about-version"),

@@ -1,2 +1,2 @@
-75a37b6d14d6c8cacddd9dbaa82cf5054aa730b0
-client/src/i18n/locales of the redesign Foundation (branch redesign/foundation, formerly schautrack-redesign-foundation). Its locales are unchanged up to 1cc2472d. schautrack-redesign had no Foundation merged at vendoring time (2026-12-06); Task F refreshes this snapshot from main.
+9898f8ba6b53ff0b5f30979c739ed2a6442956a1
+client/src/i18n/locales of the redesign Foundation (branch redesign/foundation, PR #724) at 9898f8ba, refreshed by Task F on 2026-12-06. main does not carry the redesign yet, so the snapshot is taken from the Foundation; refresh it from main once #724 merges.
