@@ -3,114 +3,259 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schautrack: the calorie tracker you host yourself</title>
+<meta name="description" content="Schautrack is a free, open-source calorie and macro tracker you run on your own server. Log meals in a few taps, see the whole day at a glance, plan your weight and share progress with a friend.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1A1A" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/site-66ae44093b.css">
+<link rel="preload" href="/fonts/noto-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>Schautrack: track nutrition, not complexity</title>
-<meta name="description" content="A free, open-source, self-hostable nutrition tracker that stays out of your way. Log calories and macros, set goals, and see how your day is going at a glance.">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="canonical" href="https://schautrack.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Schautrack">
+<meta property="og:title" content="Schautrack: the calorie tracker you host yourself">
+<meta property="og:description" content="Schautrack is a free, open-source calorie and macro tracker you run on your own server. Log meals in a few taps, see the whole day at a glance, plan your weight and share progress with a friend.">
+<meta property="og:url" content="https://schautrack.com/">
+<meta property="og:image" content="https://schautrack.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Schautrack's Today screen on a desktop and a phone, next to the line: track what you eat, on your own server.">
+<meta property="og:locale" content="en">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Schautrack: the calorie tracker you host yourself">
+<meta name="twitter:description" content="Schautrack is a free, open-source calorie and macro tracker you run on your own server. Log meals in a few taps, see the whole day at a glance, plan your weight and share progress with a friend.">
+<meta name="twitter:image" content="https://schautrack.com/og.png">
+<link rel="preload" as="image" type="image/avif" href="/shots/hero-desk-light-1200.avif" imagesrcset="/shots/hero-desk-light-1200.avif 1200w, /shots/hero-desk-light-2000.avif 2000w" imagesizes="(min-width: 1280px) 1100px, 92vw" media="(prefers-color-scheme: light)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="/shots/hero-desk-dark-1200.avif" imagesrcset="/shots/hero-desk-dark-1200.avif 1200w, /shots/hero-desk-dark-2000.avif 2000w" imagesizes="(min-width: 1280px) 1100px, 92vw" media="(prefers-color-scheme: dark)" fetchpriority="high">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="wrap bar">
-  <a class="brand" href="/" aria-label="Schautrack, home"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#7e22ce"/><g transform="translate(5 5) scale(0.6875)" fill="none" stroke="#f3e8ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14"/><path d="M13.8 13.8 22 22"/><ellipse cx="11.5" cy="11.5" rx="3.6" ry="2.3" transform="rotate(45 11.5 11.5)"/><path d="M18.5 13.5 10 22"/><path d="M17.1 12.1 19.9 14.9"/><path d="M17.1 12.1 20.3 8.9 M18.5 13.5 21.7 10.3 M19.9 14.9 23.1 11.7" stroke-width="1.5"/></g></svg><span>Schautrack</span></a>
+  <a class="brand" href="/" aria-label="Schautrack home"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#7e22ce"/><g transform="translate(5 5) scale(0.6875)" fill="none" stroke="#f3e8ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14"/><path d="M13.8 13.8 22 22"/><ellipse cx="11.5" cy="11.5" rx="3.6" ry="2.3" transform="rotate(45 11.5 11.5)"/><path d="M18.5 13.5 10 22"/><path d="M17.1 12.1 19.9 14.9"/><path d="M17.1 12.1 20.3 8.9 M18.5 13.5 21.7 10.3 M19.9 14.9 23.1 11.7" stroke-width="1.5"/></g></svg><span>Schautrack</span></a>
   <nav class="nav" aria-label="Main">
-    <a class="hide-sm" href="/#features">Features</a>
-    <a class="hide-sm" href="/#self-host">Self-host</a>
-    <a href="https://github.com/schaurian/schautrack">GitHub</a>
+    <a class="wide" href="/#features">Features</a>
+    <a class="wide" href="/#self-host">Self-host</a>
+    <a class="wide" href="/#android">Android</a>
+    <a class="gh" href="https://github.com/schaurian/schautrack"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>GitHub</a>
   </nav>
 </header>
-<main class="wrap">
-<section class="hero" aria-labelledby="hero-title">
-  <h1 id="hero-title">Track nutrition, not complexity</h1>
-  <p class="lede">A free, open-source, self-hostable nutrition tracker that stays out of your way. Log calories and macros, set goals, and see how your day is going at a glance. Your data, your server.</p>
-  <ul class="actions">
-    <li><a class="button button-solid" href="https://github.com/schaurian/schautrack#quickstart-docker">Self-host it</a></li>
-    <li><a class="button" href="https://github.com/schaurian/schautrack"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>View source</a></li>
-  </ul>
-  <p class="aside">Free software under the <a href="https://github.com/schaurian/schautrack/blob/main/LICENSE">AGPL-3.0</a>. On Android: <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack">get it on Google Play</a>.</p>
-  <p class="badge"><a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"><img src="/google-play-badge.png" width="646" height="250" alt="Get it on Google Play"></a></p>
+<main id="main">
+<div class="hero-band">
+<section class="wrap hero" aria-labelledby="hero-title">
+  <h1 id="hero-title">Track what you eat, on your own server</h1>
+  <div class="hero-copy">
+    <p class="lede">Schautrack is an open-source calorie and macro tracker. Log a meal in a few taps, see the whole day at a glance, plan your weight and keep a friend in the loop. One Docker Compose file, and your food diary stays with you.</p>
+    <ul class="actions">
+      <li><a class="button button-solid" href="#self-host">Self-host it</a></li>
+      <li><a class="button" href="https://github.com/schaurian/schautrack"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>View on GitHub</a></li>
+    </ul>
+    <div class="play">
+      <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"><img src="/google-play-badge.png" width="646" height="250" alt="Get it on Google Play"></a>
+      <p>The Android app is in closed testing on Google Play.</p>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="desk"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/hero-desk-dark-1200.avif 1200w, /shots/hero-desk-dark-2000.avif 2000w" sizes="(min-width: 1280px) 1100px, 92vw"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/hero-desk-dark-1200.webp 1200w, /shots/hero-desk-dark-2000.webp 2000w" sizes="(min-width: 1280px) 1100px, 92vw"><source type="image/avif" srcset="/shots/hero-desk-light-1200.avif 1200w, /shots/hero-desk-light-2000.avif 2000w" sizes="(min-width: 1280px) 1100px, 92vw"><source type="image/webp" srcset="/shots/hero-desk-light-1200.webp 1200w, /shots/hero-desk-light-2000.webp 2000w" sizes="(min-width: 1280px) 1100px, 92vw"><img src="/shots/hero-desk-light-1200.jpg" width="1200" height="750" alt="Schautrack on a desktop: 1720 of 2200 calories with protein, carbs, fat, fiber and sugar bars, today's four meals, todos, a note and a 14-day timeline for you and a friend." fetchpriority="high" decoding="async"></picture></div>
+    <div class="phone"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/hero-phone-dark-480.avif 480w" sizes="(min-width: 1024px) 250px, 30vw"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/hero-phone-dark-480.webp 480w" sizes="(min-width: 1024px) 250px, 30vw"><source type="image/avif" srcset="/shots/hero-phone-light-480.avif 480w" sizes="(min-width: 1024px) 250px, 30vw"><source type="image/webp" srcset="/shots/hero-phone-light-480.webp 480w" sizes="(min-width: 1024px) 250px, 30vw"><img src="/shots/hero-phone-light-480.jpg" width="480" height="1039" alt="The same day on a phone: the calorie ring and macro bars." fetchpriority="high" decoding="async"></picture></div>
+  </div>
 </section>
-<figure class="shot"><img src="/hero-24ade16c.webp" width="1600" height="900" alt="Schautrack on a phone and on a desktop: the day's calories and macros against their goals, a 14-day timeline for you and a linked friend, and the todo list."></figure>
+</div>
 
-<section id="features" aria-labelledby="features-title">
-  <h2 id="features-title">Stays out of your way</h2>
-  <p class="section-lede">Tracking nutrition is tedious. But it helps you reach your goals. Log calories and macros, set goals, and let AI estimate from photos. Simple as that.</p>
-  <div class="features">
-    <div class="feature">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2v20M2 12h20"/></svg>
-      <h3>Simple Logging</h3>
-      <p>Log calories and macros in seconds. Or scan a barcode to pull nutrition data instantly.</p>
+<section class="band section" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="features-title">Everything a food diary needs, nothing it doesn't</h2>
+      <p>No meal plans to buy, no streak guilt, no ads between you and your lunch. Write down what you ate, see where the day stands, and get on with it.</p>
     </div>
-    <div class="feature">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-      <h3>AI Estimation</h3>
-      <p>Snap a photo and let AI estimate calories and macros for you.</p>
-    </div>
-    <div class="feature">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      <h3>Share with Friends</h3>
-      <p>Link accounts with friends or partners to keep each other accountable.</p>
-    </div>
-    <div class="feature">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      <h3>Self-Hostable</h3>
-      <p>Run your own instance. Your data stays yours.</p>
+    <div class="rows">
+      <div class="row">
+        <div class="row-copy">
+          <h3>Log a meal in a few taps</h3>
+          <p>Your regular foods sit one tap away. For anything new, type it in, scan the barcode or take a photo.</p>
+          <ul>
+            <li>Quick add for the foods you eat every week</li>
+            <li>Barcode lookup from Open Food Facts</li>
+            <li>Photo estimates with OpenAI, Claude, Gemini or a local Ollama model</li>
+          </ul>
+        </div>
+        <div class="plate"><div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/add-dark-640.avif 640w" sizes="300px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/add-dark-640.webp 640w" sizes="300px"><source type="image/avif" srcset="/shots/add-light-640.avif 640w" sizes="300px"><source type="image/webp" srcset="/shots/add-light-640.webp 640w" sizes="300px"><img src="/shots/add-light-640.jpg" width="640" height="1385" alt="The Add food sheet on a phone: scan barcode, saved foods, and quick-add chips for banana, espresso, chicken salad, Greek yoghurt, protein shake and porridge." loading="lazy" decoding="async"></picture></div></div>
+      </div>
+      <div class="row flip">
+        <div class="row-copy">
+          <h3>The whole day on one card</h3>
+          <p>A calorie ring and a bar for protein, carbs, fat, fiber and sugar. Each goal is either a target to reach or a limit to stay under, and the label tells you how much is left.</p>
+          <ul>
+            <li>Goals for calories and five macros</li>
+            <li>Every entry with its time and macros</li>
+            <li>Updates live on every device you're signed in on</li>
+          </ul>
+        </div>
+        <div class="plate"><div class="card"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/macros-dark-1100.avif 1100w" sizes="(min-width: 900px) 520px, 88vw"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/macros-dark-1100.webp 1100w" sizes="(min-width: 900px) 520px, 88vw"><source type="image/avif" srcset="/shots/macros-light-1100.avif 1100w" sizes="(min-width: 900px) 520px, 88vw"><source type="image/webp" srcset="/shots/macros-light-1100.webp 1100w" sizes="(min-width: 900px) 520px, 88vw"><img src="/shots/macros-light-1100.jpg" width="1100" height="949" alt="The day card: 1720 of 2200 calories, 480 left; protein 134 of 110 g, carbs 170 of 250 g, fat 52 of 70 g, fiber 31 of 25 g, sugar 36 of 55 g." loading="lazy" decoding="async"></picture></div></div>
+      </div>
+      <div class="row">
+        <div class="row-copy">
+          <h3>Plan your weight</h3>
+          <p>Set a goal weight and a pace. Schautrack works out a daily calorie budget from your details, projects the date you'll get there and checks the trend against the plan.</p>
+          <ul>
+            <li>Weigh-ins in kg or lbs, with optional body fat</li>
+            <li>Budget from Mifflin-St Jeor, or Katch-McArdle with a body-fat reading</li>
+          </ul>
+        </div>
+        <div class="plate"><div class="card"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/trend-dark-1100.avif 1100w" sizes="(min-width: 900px) 520px, 88vw"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/trend-dark-1100.webp 1100w" sizes="(min-width: 900px) 520px, 88vw"><source type="image/avif" srcset="/shots/trend-light-1100.avif 1100w" sizes="(min-width: 900px) 520px, 88vw"><source type="image/webp" srcset="/shots/trend-light-1100.webp 1100w" sizes="(min-width: 900px) 520px, 88vw"><img src="/shots/trend-light-1100.jpg" width="1100" height="847" alt="The weight trend chart: logged weight falling from 84.6 to 80 kg since September, and the plan line continuing to the 76 kg target in February." loading="lazy" decoding="async"></picture></div></div>
+      </div>
+      <div class="row flip">
+        <div class="row-copy">
+          <h3>Keep each other on track</h3>
+          <p>Link accounts with a partner or a friend and pick what each of you shares: nutrition, weight, todos or notes. Links are read-only, and you can end one at any time.</p>
+          <ul>
+            <li>A dot per day: green on goal, red over</li>
+            <li>Daily todos with streaks, and a note for each day</li>
+          </ul>
+        </div>
+        <div class="plate"><div class="card narrow"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/timeline-dark-1000.avif 1000w" sizes="(min-width: 900px) 440px, 88vw"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/timeline-dark-1000.webp 1000w" sizes="(min-width: 900px) 440px, 88vw"><source type="image/avif" srcset="/shots/timeline-light-1000.avif 1000w" sizes="(min-width: 900px) 440px, 88vw"><source type="image/webp" srcset="/shots/timeline-light-1000.webp 1000w" sizes="(min-width: 900px) 440px, 88vw"><img src="/shots/timeline-light-1000.jpg" width="1000" height="993" alt="The timeline: 14 days of dots for you and for Alex, green on goal and one red day over." loading="lazy" decoding="async"></picture></div></div>
+      </div>
     </div>
   </div>
 </section>
 
-<section aria-labelledby="plan-title">
-  <h2 id="plan-title">Plan your weight, one day at a time</h2>
-  <p class="section-lede">Set a goal weight and get a personal calorie budget, a timeline and progress tracking. On the phone, the whole day fits on one screen.</p>
-  <div class="pair">
-    <figure class="shot"><img src="/plan-e82f117d.webp" width="1280" height="1351" alt="The Plan page: current weight and BMI, a goal of 76 kg at 0.4 kg a week, a recommended budget of 2292 kcal a day, and the weight trend towards the target." loading="lazy"></figure>
-    <figure class="shot"><img src="/today-mobile-8842dff2.webp" width="585" height="1266" alt="The Today screen on a phone: the calorie ring, macro bars, the timeline and todos." loading="lazy"></figure>
+<section class="section" aria-labelledby="open-title">
+  <div class="wrap open">
+    <div>
+      <div class="intro">
+        <h2 id="open-title">Free software, start to finish</h2>
+        <p>Schautrack is licensed under the AGPL-3.0. There is no paid tier and no hosted service to sign up for: you run it, so you decide who has an account and where the database lives.</p>
+      </div>
+      <div class="groups">
+        <div>
+          <h3>Sign-in and security</h3>
+          <ul>
+            <li>Passwords with TOTP two-factor and backup codes</li>
+            <li>Passkeys</li>
+            <li>Single sign-on with any OpenID Connect provider</li>
+            <li>Open or invite-only registration</li>
+          </ul>
+        </div>
+        <div>
+          <h3>For tinkerers</h3>
+          <ul>
+            <li>REST API with scoped personal access tokens</li>
+            <li>A Docker image of about 21 MB</li>
+            <li>Helm chart for Kubernetes</li>
+            <li>Settings by environment variable or admin page</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="facts" role="group" aria-labelledby="facts-title">
+      <p class="facts-title" id="facts-title">Schautrack Facts</p>
+      <p class="facts-serving"><span>Serving size</span><span>1 server</span></p>
+      <dl>
+        <div class="fact big"><dt>Price</dt><dd>0</dd></div>
+        <div class="fact head"><dt>Amount per install</dt><dd></dd></div>
+        <div class="fact"><dt>Ads</dt><dd>0</dd></div>
+        <div class="fact"><dt>Trackers and analytics</dt><dd>0</dd></div>
+        <div class="fact"><dt>Accounts with us</dt><dd>0</dd></div>
+        <div class="fact"><dt>Data sent to us</dt><dd>0 g</dd></div>
+        <div class="fact thick"><dt>Licence</dt><dd>AGPL-3.0</dd></div>
+        <div class="fact"><dt>Runs on</dt><dd>Docker, Kubernetes</dd></div>
+        <div class="fact"><dt>Clients</dt><dd>Web, Android</dd></div>
+        <div class="fact"><dt>Macros tracked</dt><dd>5</dd></div>
+      </dl>
+      <p class="facts-note">Photo estimates are optional. When you turn them on, photos go to the AI provider you choose, or stay on your network with Ollama.</p>
+    </div>
   </div>
-  <ul class="list">
-    <li>Log calories and macros: protein, carbs, fat, fiber, sugar</li>
-    <li>Saved foods for one-tap quick-add of frequent meals</li>
-    <li>Daily goals with progress tracking</li>
-    <li>AI nutrition estimation from food photos: OpenAI, Claude, Gemini or Ollama</li>
-    <li>Barcode scanning via Open Food Facts</li>
-    <li>Weight tracking in kg or lbs, with optional body-fat percentage</li>
-    <li>Weight-loss planner: calorie budget (BMR/TDEE), timeline projection and progress</li>
-    <li>Daily notes and recurring todos with streaks</li>
-    <li>Account linking: granular, opt-in, read-only sharing per category</li>
-    <li>Two-factor authentication (TOTP) with backup codes</li>
-    <li>Real-time updates across devices</li>
-    <li>Public REST API with scoped personal access tokens</li>
-    <li>Android app on <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack">Google Play</a></li>
-  </ul>
 </section>
 
-<section id="self-host" aria-labelledby="self-host-title">
-  <h2 id="self-host-title">Run it yourself</h2>
-  <p class="section-lede">Docker with the compose plugin is all you need. A Helm chart is there for Kubernetes.</p>
+<section class="band section" id="self-host" aria-labelledby="self-host-title">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="self-host-title">Running in five minutes</h2>
+      <p>All you need is a machine with Docker and the Compose plugin. The database comes with it.</p>
+    </div>
+    <div class="install">
+      <ol class="steps">
+        <li>
+          <h3>Download the Compose file and settings</h3>
 <pre><code>mkdir schautrack &amp;&amp; cd schautrack
-curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/compose.yml
-curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/.env.example
-mv .env.example .env
-sed -i "s/please-change-me/$(openssl rand -hex 32)/" .env
-docker compose up -d
-# open http://localhost:8080</code></pre>
-  <ul class="actions">
-    <li><a class="button button-solid" href="https://github.com/schaurian/schautrack#quickstart-docker">Read the self-hosting guide</a></li>
-    <li><a class="button" href="https://github.com/schaurian/schautrack/releases">Releases</a></li>
-  </ul>
+repo=https://raw.githubusercontent.com/schaurian/schautrack/main
+curl -O $repo/compose.yml
+curl -o .env $repo/.env.example</code></pre>
+        </li>
+        <li>
+          <h3>Set a secret</h3>
+<pre><code>sed -i "s/please-change-me/$(openssl rand -hex 32)/" .env</code></pre>
+        </li>
+        <li>
+          <h3>Start it</h3>
+<pre><code>docker compose up -d
+<span class="c"># then open http://localhost:8080</span></code></pre>
+        </li>
+      </ol>
+      <nav class="aside-links" aria-label="Self-hosting">
+        <a href="https://github.com/schaurian/schautrack#quickstart-docker"><strong>Self-hosting guide</strong><span>Configuration, upgrades, AI providers and email</span></a>
+        <a href="https://github.com/schaurian/schautrack/tree/main/helm/schautrack"><strong>Helm chart</strong><span>Kubernetes with bundled PostgreSQL, Ingress and TLS</span></a>
+        <a href="https://github.com/schaurian/schautrack/releases"><strong>Releases</strong><span>Changelog and container images</span></a>
+        <a href="https://github.com/schaurian/schautrack"><strong>Source code</strong><span>Issues and pull requests on GitHub</span></a>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="android" aria-labelledby="android-title">
+  <div class="wrap android">
+    <div>
+      <div class="intro">
+        <h2 id="android-title">On Android, too</h2>
+        <p>The native app talks to your own server: enter its address, sign in, and your day is there. It follows your system's light or dark theme, like the web app.</p>
+      </div>
+      <div class="play">
+        <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"><img src="/google-play-badge.png" width="646" height="250" alt="Get it on Google Play" loading="lazy"></a>
+        <p>In closed testing on Google Play.</p>
+      </div>
+    </div>
+    <div class="handsets">
+      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-today-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-today-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-today-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-today-light-540.webp 540w" sizes="260px"><img src="/shots/android-today-light-540.jpg" width="540" height="1200" alt="The Android app's Today screen: the calorie ring, macro bars and today's entries." loading="lazy" decoding="async"></picture></div>
+      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-add-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-add-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-add-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-add-light-540.webp 540w" sizes="260px"><img src="/shots/android-add-light-540.jpg" width="540" height="1200" alt="The Android app's Add food sheet with quick-add chips." loading="lazy" decoding="async"></picture></div>
+    </div>
+  </div>
 </section>
 </main>
-<footer class="wrap foot">
-  <nav aria-label="Footer">
-    <a href="https://github.com/schaurian/schautrack">GitHub</a>
-    <a href="https://github.com/schaurian/schautrack/releases">Releases</a>
-    <a href="https://github.com/schaurian/schautrack#quickstart-docker">Self-hosting</a>
-    <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack">Google Play</a>
-    <a href="/privacy">Privacy</a>
-  </nav>
-  <p>Schautrack is free software under the <a href="https://github.com/schaurian/schautrack/blob/main/LICENSE">AGPL-3.0</a>.</p>
-  <p class="legal">Google Play and the Google Play logo are trademarks of Google LLC.</p>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="/" aria-label="Schautrack home"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#7e22ce"/><g transform="translate(5 5) scale(0.6875)" fill="none" stroke="#f3e8ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="14"/><path d="M13.8 13.8 22 22"/><ellipse cx="11.5" cy="11.5" rx="3.6" ry="2.3" transform="rotate(45 11.5 11.5)"/><path d="M18.5 13.5 10 22"/><path d="M17.1 12.1 19.9 14.9"/><path d="M17.1 12.1 20.3 8.9 M18.5 13.5 21.7 10.3 M19.9 14.9 23.1 11.7" stroke-width="1.5"/></g></svg><span>Schautrack</span></a>
+        <p>A calorie and macro tracker you host yourself. Free software under the <a href="https://github.com/schaurian/schautrack/blob/main/LICENSE">AGPL-3.0</a>.</p>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/schaurian/schautrack">GitHub</a></li>
+          <li><a href="https://github.com/schaurian/schautrack/releases">Releases</a></li>
+          <li><a href="https://github.com/schaurian/schautrack/issues">Issues</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Run it</h2>
+        <ul>
+          <li><a href="https://github.com/schaurian/schautrack#quickstart-docker">Self-hosting guide</a></li>
+          <li><a href="https://github.com/schaurian/schautrack/tree/main/helm/schautrack">Helm chart</a></li>
+          <li><a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack">Google Play</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>This site</h2>
+        <ul>
+          <li><a href="/privacy">Privacy</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legal">Google Play and the Google Play logo are trademarks of Google LLC.</p>
+  </div>
 </footer>
 </body>
 </html>
