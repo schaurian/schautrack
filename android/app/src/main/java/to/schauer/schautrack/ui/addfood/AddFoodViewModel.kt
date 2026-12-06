@@ -1,0 +1,518 @@
+package to.schauer.schautrack.ui.addfood
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.api.Apis
+import to.schauer.schautrack.data.model.AiUsage
+import to.schauer.schautrack.data.model.BarcodeFood
+import to.schauer.schautrack.data.model.Entry
+import to.schauer.schautrack.data.model.EntryCreate
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.Metric
+import to.schauer.schautrack.data.model.Optional
+import to.schauer.schautrack.data.model.SavedFood
+import to.schauer.schautrack.data.model.SavedFoodInput
+import java.io.IOException
+import java.time.LocalDate
+import java.util.UUID
+import kotlin.math.roundToInt
+
+/** The sheet's bodies; one shows at a time and Back returns to [Manual]. */
+enum class AddFoodView { Manual, Scan, Photo, Saved }
+
+/** The manual form as typed: amounts are expressions, evaluated on Track. */
+data class ManualForm(
+    val name: String = "",
+    val calories: String = "",
+    val macros: Map<Metric, String> = emptyMap(),
+    val quantity: String = "1",
+    val saveAsQuickAdd: Boolean = false,
+) {
+    val qty: Int get() = quantity.toIntOrNull()?.coerceIn(1, 999) ?: 1
+}
+
+/** Saved foods of one owner: null [ownerId] = mine. */
+data class SavedGroup(val ownerId: Long?, val ownerName: String?, val foods: List<SavedFood>)
+
+enum class BarcodeError { Invalid, NotFound, NoCalories, LookupFailed, Camera }
+
+sealed interface BarcodePhase {
+    data object Idle : BarcodePhase
+    data class LookingUp(val code: String) : BarcodePhase
+    data class Found(val code: String, val food: BarcodeFood, val grams: String) : BarcodePhase
+    data class Failed(val error: BarcodeError, val note: String? = null) : BarcodePhase
+}
+
+enum class PhotoError { Process, Estimation }
+
+data class AddFoodState(
+    val view: AddFoodView = AddFoodView.Manual,
+    val form: ManualForm = ManualForm(),
+    /** Field errors by "calories" or a macro's key. */
+    val errors: Map<String, FieldCheck> = emptyMap(),
+    val saving: Boolean = false,
+    val ai: AiUsage = AiUsage(),
+    val photo: String? = null,
+    val photoContext: String = "",
+    val estimating: Boolean = false,
+    val photoError: PhotoError? = null,
+    val confidence: String? = null,
+    val barcode: BarcodePhase = BarcodePhase.Idle,
+    val manualCode: String = "",
+    val savedLoading: Boolean = false,
+    val savedFailed: Boolean = false,
+    val saved: List<SavedGroup> = emptyList(),
+    val search: String = "",
+    val tracking: Long? = null,
+    /** The quick-add chip whose quantity picker is open (long press). */
+    val quantityFor: SavedFood? = null,
+    val chipQuantity: String = "1",
+) {
+    val own: List<SavedFood> get() = saved.firstOrNull { it.ownerId == null }?.foods.orEmpty()
+
+    /** Today's AI allowance is spent (`remaining == 0`; null = unlimited): the estimate is shown but disabled. */
+    val aiBlocked: Boolean get() = ai.remaining == 0
+}
+
+/** One-shot outcomes the sheet turns into toasts (it holds the string resources). */
+sealed interface AddFoodMessage {
+    /** An entry was logged: close the sheet; the toast's Undo deletes [entry]. [viaSaved]: from a saved food. */
+    data class Tracked(val name: String?, val quantity: Int, val viaSaved: Boolean, val entry: Entry) : AddFoodMessage
+    data class SavedQuickAdd(val name: String) : AddFoodMessage
+    data class Failed(val kind: FailKind, val detail: String?) : AddFoodMessage
+    data object SessionExpired : AddFoodMessage
+}
+
+enum class FailKind { Track, SaveFood, TrackSaved }
+
+/**
+ * Add food (L2) for the viewed [date]: the manual form with amount
+ * expressions, the AI photo estimate (gated by `server.features.ai_estimate`,
+ * the `ai:estimate` scope and the daily allowance), the barcode lookup, and
+ * saved foods (mine plus friends' shared ones, Decided question 15).
+ */
+class AddFoodViewModel(
+    private val apis: Apis,
+    me: Me,
+    val date: LocalDate,
+    private val decimalComma: Boolean = AmountExpression.localeUsesDecimalComma(),
+    private val newKey: () -> String = { UUID.randomUUID().toString() },
+) : ViewModel() {
+
+    val caloriesEnabled: Boolean = me.user.enabled.calories
+    val enabledMacros: List<Metric> = Metric.macros.filter { me.user.enabled[it] }
+    val autoCalc: Boolean = me.features.autoCalcCalories
+    val aiAvailable: Boolean = me.server.features.aiEstimate && AI_SCOPE in me.token.scopes
+    val barcodeAvailable: Boolean = me.server.features.barcode
+
+    private val _state = MutableStateFlow(AddFoodState(ai = me.user.ai))
+    val state: StateFlow<AddFoodState> = _state.asStateFlow()
+
+    private val _messages = Channel<AddFoodMessage>(Channel.BUFFERED)
+    val messages: Flow<AddFoodMessage> = _messages.receiveAsFlow()
+
+    /** One key per manual entry, reused on retry so a timed-out POST cannot log the meal twice. */
+    private var entryKey = newKey()
+
+    /** One key per photo: a retried estimate must not spend the AI allowance twice. */
+    private var estimateKey = newKey()
+
+    val debouncer = BarcodeDebouncer()
+
+    private var opened = false
+
+    init {
+        loadSaved()
+    }
+
+    /**
+     * The sheet (re)opened: the ViewModel outlives a closed sheet (it is
+     * keyed by day in the activity's store), so a reopen starts on Manual with
+     * fresh saved foods. Typed form values are kept, like a draft.
+     */
+    fun onOpen() {
+        if (!opened) {
+            opened = true
+            return
+        }
+        debouncer.reset()
+        _state.update {
+            it.copy(
+                view = AddFoodView.Manual, barcode = BarcodePhase.Idle, manualCode = "", photo = null, photoError = null,
+                quantityFor = null, search = "", tracking = null,
+            )
+        }
+        loadSaved()
+    }
+
+    fun show(view: AddFoodView) {
+        _state.update { it.copy(view = view) }
+        if (view == AddFoodView.Saved && _state.value.saved.isEmpty()) loadSaved()
+    }
+
+    /** Back inside the sheet: another view returns to Manual; false when Manual already shows. */
+    fun back(): Boolean {
+        if (_state.value.quantityFor != null) {
+            _state.update { it.copy(quantityFor = null) }
+            return true
+        }
+        if (_state.value.view == AddFoodView.Manual) return false
+        _state.update { it.copy(view = AddFoodView.Manual) }
+        return true
+    }
+
+    // ---- manual ----
+
+    fun onForm(form: ManualForm) {
+        _state.update { s ->
+            val changed = buildSet {
+                if (form.calories != s.form.calories) add("calories")
+                for (m in enabledMacros) if (form.macros[m] != s.form.macros[m]) add(m.key)
+            }
+            // A quantity change re-checks every flagged field (12.5 × 2 may now fit).
+            val kept = if (form.qty != s.form.qty) recheck(s.errors, form) else s.errors - changed - COMPUTED
+            s.copy(form = form, errors = kept)
+        }
+    }
+
+    private fun recheck(errors: Map<String, FieldCheck>, form: ManualForm): Map<String, FieldCheck> =
+        validate(form).filterKeys { it in errors }
+
+    /** Every field's result; only failures are kept. */
+    private fun validate(form: ManualForm): Map<String, FieldCheck> = buildMap {
+        if (caloriesEnabled && !autoCalc) {
+            val r = checkAmount(AmountField.Calories, form.calories, form.qty, decimalComma)
+            if (r !is FieldCheck.Ok) put("calories", r)
+        }
+        for (m in enabledMacros) {
+            val r = checkAmount(AmountField.Macro, form.macros[m].orEmpty(), form.qty, decimalComma)
+            if (r !is FieldCheck.Ok) put(m.key, r)
+        }
+    }
+
+    private fun total(field: AmountField, raw: String?, qty: Int): Int? =
+        (checkAmount(field, raw.orEmpty(), qty, decimalComma) as? FieldCheck.Ok)?.total
+
+    /** Calories from macros under auto-calc (protein×4 + carbs×4 + fat×9), as the web previews them. */
+    fun computedCalories(form: ManualForm = _state.value.form): Int? {
+        if (!autoCalc) return null
+        val p = total(AmountField.Macro, form.macros[Metric.Protein], form.qty) ?: 0
+        val c = total(AmountField.Macro, form.macros[Metric.Carbs], form.qty) ?: 0
+        val f = total(AmountField.Macro, form.macros[Metric.Fat], form.qty) ?: 0
+        return if (p == 0 && c == 0 && f == 0) null else p * 4 + c * 4 + f * 9
+    }
+
+    /** Track is enabled once a value is typed (the web's `hasInput`). */
+    fun hasInput(form: ManualForm = _state.value.form): Boolean =
+        (!autoCalc && form.calories.isNotBlank()) || computedCalories(form) != null ||
+            enabledMacros.any { !form.macros[it].isNullOrBlank() }
+
+    fun track() {
+        val s = _state.value
+        if (s.saving || !hasInput(s.form)) return
+        val errors = validate(s.form)
+        val computed = computedCalories(s.form)
+        if (errors.isEmpty() && computed != null && computed > AmountField.Calories.max) {
+            _state.update { it.copy(errors = mapOf(COMPUTED to FieldCheck.Range(AmountField.Calories.min, AmountField.Calories.max))) }
+            return
+        }
+        if (errors.isNotEmpty()) {
+            _state.update { it.copy(errors = errors) }
+            return
+        }
+        val q = s.form.qty
+        val body = entryBody(
+            name = s.form.name,
+            calories = total(AmountField.Calories, s.form.calories, q),
+            macros = enabledMacros.associateWith { total(AmountField.Macro, s.form.macros[it], q) },
+        )
+        _state.update { it.copy(saving = true, errors = emptyMap()) }
+        viewModelScope.launch {
+            val entry = try {
+                apis.entries.create(body, entryKey)
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false) }
+                fail(e, FailKind.Track)
+                return@launch
+            }
+            entryKey = newKey()
+            if (s.form.saveAsQuickAdd && s.form.name.isNotBlank()) saveFormAsFood(s.form)
+            _state.update { it.copy(saving = false, form = ManualForm(), confidence = null) }
+            _messages.send(AddFoodMessage.Tracked(entry.name, 1, viaSaved = false, entry = entry))
+        }
+    }
+
+    /**
+     * The POST /entries body. Under auto-calc the server computes calories from
+     * the macros, so calories are never sent (plan L2; M-L2-3).
+     */
+    internal fun entryBody(name: String?, calories: Int?, macros: Map<Metric, Int?>): EntryCreate {
+        val cal = if (autoCalc) null else calories
+        fun m(metric: Metric): Optional<Int> = macros[metric]?.let { Optional.Value(it) } ?: Optional.Absent
+        return EntryCreate(
+            calories = cal?.let { Optional.Value(it) } ?: Optional.Absent,
+            name = name?.trim()?.takeIf { it.isNotEmpty() }?.let { Optional.Value(it) } ?: Optional.Absent,
+            date = Optional.Value(date.toString()),
+            protein = m(Metric.Protein),
+            carbs = m(Metric.Carbs),
+            fat = m(Metric.Fat),
+            fiber = m(Metric.Fiber),
+            sugar = m(Metric.Sugar),
+        )
+    }
+
+    private suspend fun saveFormAsFood(form: ManualForm) {
+        val cal = if (autoCalc) computedCalories(form.copy(quantity = "1")) else total(AmountField.Calories, form.calories, 1)
+        fun m(metric: Metric): Optional<Int> =
+            (if (metric in enabledMacros) total(AmountField.Macro, form.macros[metric], 1) else null)?.let { Optional.Value(it) } ?: Optional.Absent
+        val input = SavedFoodInput(
+            name = form.name.trim(),
+            calories = cal?.let { Optional.Value(it) } ?: Optional.Absent,
+            protein = m(Metric.Protein), carbs = m(Metric.Carbs), fat = m(Metric.Fat), fiber = m(Metric.Fiber), sugar = m(Metric.Sugar),
+        )
+        try {
+            apis.foods.create(input, newKey())
+            _messages.send(AddFoodMessage.SavedQuickAdd(input.name))
+        } catch (e: Exception) {
+            fail(e, FailKind.SaveFood)
+        }
+    }
+
+    // ---- photo ----
+
+    fun setPhoto(dataUri: String?) {
+        estimateKey = newKey()
+        _state.update { it.copy(photo = dataUri, photoError = if (dataUri == null) PhotoError.Process else null) }
+    }
+
+    fun setPhotoContext(text: String) = _state.update { it.copy(photoContext = text) }
+
+    /**
+     * Sends the photo for an estimate. Refused without the feature and the
+     * scope, and when today's allowance is spent (`remaining == 0`, plan
+     * M-L2-1): every call costs the operator money and a slot of the cap.
+     */
+    fun estimate() {
+        val s = _state.value
+        val photo = s.photo ?: return
+        if (!aiAvailable || s.aiBlocked || s.estimating) return
+        _state.update { it.copy(estimating = true, photoError = null) }
+        viewModelScope.launch {
+            try {
+                val est = apis.foods.estimate(photo, s.photoContext.takeIf { it.isNotBlank() }, estimateKey)
+                estimateKey = newKey()
+                _state.update { st ->
+                    val macros = st.form.macros.toMutableMap()
+                    for (m in enabledMacros) est.macros[m]?.takeIf { it != 0 }?.let { macros[m] = it.toString() }
+                    st.copy(
+                        estimating = false, view = AddFoodView.Manual, photo = null, photoContext = "",
+                        confidence = est.confidence,
+                        form = st.form.copy(
+                            name = est.food ?: st.form.name,
+                            calories = est.calories?.takeIf { it != 0 }?.toString() ?: st.form.calories,
+                            macros = macros,
+                        ),
+                        errors = emptyMap(),
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                _state.update { it.copy(estimating = false, photoError = PhotoError.Estimation) }
+            }
+            refreshUsage()
+        }
+    }
+
+    /** Re-reads `me.user.ai` so "used / limit" is the server's count after an estimate. */
+    private suspend fun refreshUsage() {
+        try {
+            val me = apis.me.me()
+            _state.update { it.copy(ai = me.user.ai) }
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---- barcode ----
+
+    /** A code read from a camera frame; the debouncer passes the first stable one. */
+    fun onFrameCode(code: String?) {
+        debouncer.offer(code)?.let { lookup(it) }
+    }
+
+    fun setManualCode(code: String) = _state.update { it.copy(manualCode = code.filter { c -> c.isDigit() }.take(13)) }
+
+    fun lookupManual() {
+        val code = _state.value.manualCode.trim()
+        if (!BarcodeDecoding.isValidCode(code)) {
+            _state.update { it.copy(barcode = BarcodePhase.Failed(BarcodeError.Invalid)) }
+            return
+        }
+        lookup(code)
+    }
+
+    /** A code decoded from an uploaded photo (null = none found). */
+    fun onImageCode(code: String?) {
+        if (code == null) _state.update { it.copy(barcode = BarcodePhase.Failed(BarcodeError.NotFound, NO_CODE_IN_IMAGE)) } else lookup(code)
+    }
+
+    fun cameraFailed() = _state.update { it.copy(barcode = BarcodePhase.Failed(BarcodeError.Camera)) }
+
+    fun lookup(code: String) {
+        if (_state.value.barcode is BarcodePhase.LookingUp) return
+        _state.update { it.copy(barcode = BarcodePhase.LookingUp(code)) }
+        viewModelScope.launch {
+            val phase = try {
+                val food = apis.foods.barcode(code)
+                if (food.caloriesPer100g == null) BarcodePhase.Failed(BarcodeError.NoCalories, food.note)
+                else BarcodePhase.Found(code, food, formatGrams(food.servingQuantity ?: 100.0))
+            } catch (e: ApiException) {
+                if (e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                BarcodePhase.Failed(if (e.status == 404) BarcodeError.NotFound else BarcodeError.LookupFailed)
+            } catch (_: IOException) {
+                BarcodePhase.Failed(BarcodeError.LookupFailed)
+            }
+            _state.update { it.copy(barcode = phase) }
+        }
+    }
+
+    fun setGrams(grams: String) = _state.update { s ->
+        val p = s.barcode as? BarcodePhase.Found ?: return@update s
+        s.copy(barcode = p.copy(grams = grams.filter { it.isDigit() || it == '.' || it == ',' }.take(6)))
+    }
+
+    /** Calories and enabled macros for the chosen grams, rounded like the web. */
+    fun scaled(p: BarcodePhase.Found): Pair<Int, Map<Metric, Int>>? {
+        val g = p.grams.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+        val factor = g / 100.0
+        val cal = ((p.food.caloriesPer100g ?: return null) * factor).roundToInt()
+        val macros = enabledMacros.mapNotNull { m -> p.food.macrosPer100g[m]?.let { m to (it * factor).roundToInt() } }.toMap()
+        return cal to macros
+    }
+
+    /** "Add Entry": the product fills the form and Manual shows again. */
+    fun useBarcodeResult() {
+        val p = _state.value.barcode as? BarcodePhase.Found ?: return
+        val (cal, macros) = scaled(p) ?: return
+        _state.update { s ->
+            val m = s.form.macros.toMutableMap()
+            for ((k, v) in macros) if (v != 0) m[k] = v.toString()
+            s.copy(
+                view = AddFoodView.Manual, barcode = BarcodePhase.Idle, manualCode = "", errors = emptyMap(),
+                form = s.form.copy(name = p.food.name ?: s.form.name, calories = if (cal != 0) cal.toString() else s.form.calories, macros = m),
+            )
+        }
+        debouncer.reset()
+    }
+
+    fun scanAnother() {
+        debouncer.reset()
+        _state.update { it.copy(barcode = BarcodePhase.Idle, manualCode = "") }
+    }
+
+    // ---- saved foods ----
+
+    fun setSearch(q: String) = _state.update { it.copy(search = q) }
+
+    /**
+     * Mine plus each linked account that shares `savedfoods` with me, fetched
+     * concurrently. Accounts that do not share are never asked (M-L2-2): the
+     * server would 403, and the request alone tells it whom I tried to read.
+     */
+    fun loadSaved() {
+        _state.update { it.copy(savedLoading = true, savedFailed = false) }
+        viewModelScope.launch {
+            val groups = try {
+                coroutineScope {
+                    val mine = async { apis.foods.saved(null) }
+                    val sharing = try {
+                        apis.links.links().data.filter { it.sharesWithMe.savedfoods }
+                    } catch (e: ApiException) {
+                        if (e.status == 403) emptyList() else throw e
+                    }
+                    val friends = sharing.map { link ->
+                        async {
+                            val foods = try {
+                                apis.foods.saved(link.userId)
+                            } catch (_: ApiException) {
+                                emptyList()
+                            }
+                            SavedGroup(link.userId, link.displayName, foods)
+                        }
+                    }
+                    listOf(SavedGroup(null, null, mine.await())) + friends.awaitAll().filter { it.foods.isNotEmpty() }
+                }
+            } catch (e: Exception) {
+                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                _state.update { it.copy(savedLoading = false, savedFailed = true) }
+                return@launch
+            }
+            _state.update { it.copy(savedLoading = false, saved = groups) }
+        }
+    }
+
+    fun openQuantity(food: SavedFood?) = _state.update { it.copy(quantityFor = food, chipQuantity = "1") }
+
+    fun setChipQuantity(q: String) = _state.update { it.copy(chipQuantity = q) }
+
+    /**
+     * Logs [food] on the viewed day (not today). Mine go through
+     * `/saved-foods/{id}/track`; a friend's food cannot (the endpoint takes
+     * own ids only), so it is logged as a normal entry with its values.
+     */
+    fun trackSaved(food: SavedFood, ownerId: Long?, quantity: Int = 1) {
+        if (_state.value.tracking != null) return
+        val q = quantity.coerceIn(1, 99)
+        _state.update { it.copy(tracking = food.id, quantityFor = null) }
+        viewModelScope.launch {
+            try {
+                val entry = if (ownerId == null) {
+                    apis.foods.track(food.id, date, newKey(), q)
+                } else {
+                    val mac = food.macros
+                    val values = mapOf(
+                        Metric.Protein to mac.protein, Metric.Carbs to mac.carbs, Metric.Fat to mac.fat,
+                        Metric.Fiber to mac.fiber, Metric.Sugar to mac.sugar,
+                    ).filterKeys { it in enabledMacros }.mapValues { (_, v) -> v?.let { it * q } }
+                    apis.entries.create(entryBody(food.name, food.calories?.let { it * q }, values), newKey())
+                }
+                _state.update { it.copy(tracking = null) }
+                _messages.send(AddFoodMessage.Tracked(food.name, q, viaSaved = true, entry = entry))
+            } catch (e: Exception) {
+                _state.update { it.copy(tracking = null) }
+                fail(e, FailKind.TrackSaved)
+            }
+        }
+    }
+
+    private suspend fun fail(e: Exception, kind: FailKind) {
+        if (e is ApiException && e.isUnauthorized) {
+            _messages.send(AddFoodMessage.SessionExpired)
+            return
+        }
+        _messages.send(AddFoodMessage.Failed(kind, (e as? ApiException)?.message))
+    }
+
+    companion object {
+        const val AI_SCOPE = "ai:estimate"
+
+        /** The error key for "calories from macros exceed the maximum" under auto-calc. */
+        const val COMPUTED = "computed"
+
+        /** Marks [BarcodePhase.Failed.note] for "no barcode found in image". */
+        const val NO_CODE_IN_IMAGE = "no-code-in-image"
+
+        fun formatGrams(g: Double): String = if (g % 1.0 == 0.0) g.toLong().toString() else g.toString()
+    }
+}
