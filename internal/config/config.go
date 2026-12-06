@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -21,6 +22,9 @@ type Config struct {
 	// Android App Links (Digital Asset Links)
 	AndroidPackageName      string
 	AndroidCertFingerprints []string
+
+	// iOS associated domains (apple-app-site-association): TEAMID.bundle.id
+	IOSAppIDs []string
 
 	// Support
 	SupportEmail string
@@ -128,6 +132,11 @@ func Load() (*Config, error) {
 		rateLimitBarcode = 30
 	}
 
+	iosAppIDs, err := parseIOSAppIDs(os.Getenv("IOS_APP_IDS"))
+	if err != nil {
+		return nil, err
+	}
+
 	smtpPort, _ := strconv.Atoi(os.Getenv("SMTP_PORT"))
 	if smtpPort == 0 {
 		smtpPort = 587
@@ -144,6 +153,7 @@ func Load() (*Config, error) {
 
 		AndroidPackageName:      envOr("ANDROID_PACKAGE_NAME", "to.schauer.schautrack"),
 		AndroidCertFingerprints: parseCSV(os.Getenv("ANDROID_CERT_FINGERPRINTS")),
+		IOSAppIDs:               iosAppIDs,
 
 		SupportEmail: os.Getenv("SUPPORT_EMAIL"),
 
@@ -188,6 +198,22 @@ func Load() (*Config, error) {
 
 func (c *Config) IsSmtpConfigured() bool {
 	return c.SMTPHost != "" && c.SMTPFrom != ""
+}
+
+// iosAppIDPattern is an App ID as Apple writes it: a 10-character team ID, a
+// dot, and a reverse-DNS bundle id of at least two labels.
+var iosAppIDPattern = regexp.MustCompile(`^[A-Z0-9]{10}\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
+
+// parseIOSAppIDs reads IOS_APP_IDS (comma-separated TEAMID.bundle.id). A
+// malformed entry is a startup error, not a silently broken association file.
+func parseIOSAppIDs(s string) ([]string, error) {
+	ids := parseCSV(s)
+	for _, id := range ids {
+		if !iosAppIDPattern.MatchString(id) {
+			return nil, fmt.Errorf("FATAL: IOS_APP_IDS entry %q is not TEAMID.bundle.id", id)
+		}
+	}
+	return ids, nil
 }
 
 func envOr(key, fallback string) string {

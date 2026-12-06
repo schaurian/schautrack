@@ -91,3 +91,41 @@ func TestAssetLinks_ConfiguredServesValidStatement(t *testing.T) {
 		t.Errorf("sha256_cert_fingerprints = %v, want [%s]", s.Target.SHA256CertFingerprints, fp)
 	}
 }
+
+func TestAppleAppSiteAssociation_UnconfiguredReturns404(t *testing.T) {
+	w := httptest.NewRecorder()
+	AppleAppSiteAssociation(&config.Config{})(w, httptest.NewRequest(http.MethodGet, "/.well-known/apple-app-site-association", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestAppleAppSiteAssociation_ConfiguredServesAppsAndInviteLinks(t *testing.T) {
+	ids := []string{"KAZMSNYV43.to.schauer.schautrack", "KAZMSNYV43.to.schauer.schautrack.staging.debug"}
+	w := httptest.NewRecorder()
+	AppleAppSiteAssociation(&config.Config{IOSAppIDs: ids})(w, httptest.NewRequest(http.MethodGet, "/.well-known/apple-app-site-association", nil))
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+	if cc := w.Header().Get("Cache-Control"); cc != "public, max-age=3600" {
+		t.Errorf("Cache-Control = %q", cc)
+	}
+	want := `{"applinks":{"details":[{"appIDs":["KAZMSNYV43.to.schauer.schautrack","KAZMSNYV43.to.schauer.schautrack.staging.debug"],` +
+		`"components":[{"/":"/register","?":{"invite":"?*"},"comment":"invite links open sign-up in the app"}]}]},` +
+		`"webcredentials":{"apps":["KAZMSNYV43.to.schauer.schautrack","KAZMSNYV43.to.schauer.schautrack.staging.debug"]}}`
+	if got := strings.TrimSpace(w.Body.String()); got != want {
+		t.Errorf("body =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestAppleAppSiteAssociation_HeadHasHeadersAndNoBody(t *testing.T) {
+	w := httptest.NewRecorder()
+	AppleAppSiteAssociation(&config.Config{IOSAppIDs: []string{"KAZMSNYV43.to.schauer.schautrack"}})(w, httptest.NewRequest(http.MethodHead, "/.well-known/apple-app-site-association", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" || w.Body.Len() != 0 {
+		t.Fatalf("HEAD: status %d, type %q, body %d bytes", w.Code, w.Header().Get("Content-Type"), w.Body.Len())
+	}
+}

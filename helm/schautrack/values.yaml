@@ -216,6 +216,9 @@ config:
   # DEPLOYMENT-SPECIFIC — from Play Console → App signing (or keytool -list -v).
   # Empty = endpoint disabled. Never commit a placeholder/fake value.
   androidCertFingerprints: ""
+  # iOS associated domains: App IDs (TEAMID.bundle.id), comma-separated, served in
+  # /.well-known/apple-app-site-association (passkeys, invite links). Empty = disabled.
+  iosAppIds: ""
 
 # SMTP configuration (for password reset emails)
 # ⚠️  SECURITY WARNING: SMTP credentials are sensitive! 

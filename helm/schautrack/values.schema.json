@@ -75,6 +75,14 @@
             "null"
           ]
         },
+        "iosAppIds": {
+          "type": [
+            "string",
+            "integer",
+            "boolean",
+            "null"
+          ]
+        },
         "androidPackageName": {
           "type": "string"
         },

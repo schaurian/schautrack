@@ -245,6 +245,7 @@ Earlier releases could serve `/imprint`, `/privacy` and `/terms` pages and ask f
 | `ROBOTS_INDEX` | `false` | Set to `true` to allow search engine indexing (default: noindex for self-hosters) |
 | `ANDROID_PACKAGE_NAME` | `to.schauer.schautrack` | Package name published in `/.well-known/assetlinks.json` for Android App Links. |
 | `ANDROID_CERT_FINGERPRINTS` | *(empty)* | Comma-separated SHA-256 signing-cert fingerprint(s) (UPPER:CO:LON form) for App Links. **Deployment-specific** — see [Android App Links](#android-app-links). Empty disables `/.well-known/assetlinks.json`. |
+| `IOS_APP_IDS` | *(empty)* | Comma-separated iOS App IDs (`TEAMID.bundle.id`) for `/.well-known/apple-app-site-association` (passkeys and invite links in the iOS app). **Deployment-specific**; empty disables the endpoint, a malformed entry stops startup. |
 
 ## Public API
 

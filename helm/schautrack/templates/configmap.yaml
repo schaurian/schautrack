@@ -109,6 +109,9 @@ data:
   {{- if .Values.config.androidCertFingerprints }}
   ANDROID_CERT_FINGERPRINTS: {{ .Values.config.androidCertFingerprints | quote }}
   {{- end }}
+  {{- if .Values.config.iosAppIds }}
+  IOS_APP_IDS: {{ .Values.config.iosAppIds | quote }}
+  {{- end }}
   {{- if .Values.config.stepUpTTL }}
   STEP_UP_TTL: {{ .Values.config.stepUpTTL | quote }}
   {{- end }}
