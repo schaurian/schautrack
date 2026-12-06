@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Register from './Register';
@@ -49,7 +49,8 @@ describe('Register: single sign-on button', () => {
     vi.mocked(getRegistrationInfo).mockReturnValue(new Promise(() => {}));
     renderRegister();
     await waitFor(() => expect(getAuthInfo).toHaveBeenCalled());
-    await Promise.resolve();
+    // Let the auth info (with its OIDC provider) land and render.
+    await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(screen.queryByRole('button', { name: /Sign up with/ })).not.toBeInTheDocument();
   });
 });
