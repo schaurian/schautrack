@@ -46,6 +46,7 @@ open class FakeStoreProbe : to.schauer.schautrack.data.SessionStore {
     override var serverUrl: String by inner::serverUrl
     override var themePref: String by inner::themePref
     override var darkBase: String by inner::darkBase
+    override var appLanguage: String? by inner::appLanguage
     override var lastScopes: List<String> by inner::lastScopes
     override fun load(): Session? = inner.load()
     override fun save(session: Session) = inner.save(session)

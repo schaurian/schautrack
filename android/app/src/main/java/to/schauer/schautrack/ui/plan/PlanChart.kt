@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.Icon
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.model.Plan
+import to.schauer.schautrack.ui.design.AxisTick
+import to.schauer.schautrack.ui.design.ChartScale
 import to.schauer.schautrack.ui.design.ChartSeries
 import to.schauer.schautrack.ui.design.LineChart
 import to.schauer.schautrack.ui.design.LineDash
@@ -42,7 +45,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** x is the epoch day; y the weight in the plan's unit (body fat rescaled into the weight band). */
+/** x is the epoch day; y the weight in the plan's unit (body fat rescaled into the weight band, read off the right-hand axis). */
 typealias Pt = Pair<Float, Float>
 
 /**
@@ -59,6 +62,14 @@ data class PlanChartData(
     val xRange: ClosedFloatingPointRange<Float>,
     val yRange: ClosedFloatingPointRange<Float>,
     val today: Float?,
+    /** Round weight ticks inside [yRange] (the web's niceTicks, about 6). */
+    val yTicks: List<Float> = emptyList(),
+    /** Body-fat % ticks (about 3) placed at their y in the weight band, for the right-hand axis. */
+    val fatTicks: List<Pair<Float, Float>> = emptyList(),
+    /** The healthy weight range clamped to [yRange]; null when it lies outside (no legend entry then). */
+    val band: ClosedFloatingPointRange<Float>? = null,
+    /** The last weigh-in, highlighted. */
+    val last: Pt? = null,
 )
 
 /** The domain padded by [pad] of its span (or ±1 around a flat line), as the web's paddedDomain. */
@@ -83,16 +94,23 @@ fun planChartData(plan: Plan, today: LocalDate, showBodyFat: Boolean = true): Pl
     val xr = xs.min()..maxOf(xs.max(), xs.min() + 1f)
 
     val fat = if (showBodyFat) pts.filter { it.third != null } else emptyList()
-    val bodyFat = if (fat.size >= 2) {
+    val fatRange = if (fat.size >= 2) {
         var lo = fat.minOf { it.third!! }
         var hi = fat.maxOf { it.third!! }
         if (hi - lo < 5f) {
             val mid = (lo + hi) / 2
             lo = mid - 2.5f; hi = mid + 2.5f
         }
-        val fr = padded(lo, hi, 0.08f)
-        fat.map { it.first to yr.start + (it.third!! - fr.start) / (fr.endInclusive - fr.start) * (yr.endInclusive - yr.start) }
+        padded(lo, hi, 0.08f)
+    } else null
+    fun fatY(v: Float) = fatRange!!.let { fr -> yr.start + (v - fr.start) / (fr.endInclusive - fr.start) * (yr.endInclusive - yr.start) }
+    val bodyFat = if (fatRange != null) fat.map { it.first to fatY(it.third!!) } else emptyList()
+    val fatTicks = if (fatRange != null) {
+        ChartScale.niceTicks(fatRange.start.toDouble(), fatRange.endInclusive.toDouble(), 3).map { fatY(it.toFloat()) to it.toFloat() }
     } else emptyList()
+    val band = plan.healthyRange?.let { h ->
+        ChartScale.clampRange(h.min, h.max, yr.start.toDouble(), yr.endInclusive.toDouble())?.let { it.start.toFloat()..it.endInclusive.toFloat() }
+    }
 
     return PlanChartData(
         actual = pts.map { it.first to it.second },
@@ -102,6 +120,10 @@ fun planChartData(plan: Plan, today: LocalDate, showBodyFat: Boolean = true): Pl
         xRange = xr,
         yRange = yr,
         today = t0.takeIf { curve.isNotEmpty() && it >= xr.start && it <= xr.endInclusive },
+        yTicks = ChartScale.niceTicks(yr.start.toDouble(), yr.endInclusive.toDouble(), 6).map { it.toFloat() },
+        fatTicks = fatTicks,
+        band = band,
+        last = pts.last().let { it.first to it.second },
     )
 }
 
@@ -149,12 +171,15 @@ fun PlanChartCard(plan: Plan, today: LocalDate, modifier: Modifier = Modifier) {
             data.target?.let {
                 add(ChartSeries(stringResource(R.string.dashboard__plan_chart_legendtarget), listOf(data.xRange.start to it, data.xRange.endInclusive to it), c.chart[2], LineDash.Dotted, 1.5.dp))
             }
-            if (data.bodyFat.isNotEmpty()) add(ChartSeries(stringResource(R.string.dashboard__plan_chart_legendbodyfat), data.bodyFat, c.chart[4], width = 1.5.dp))
+            if (data.bodyFat.isNotEmpty()) add(ChartSeries(stringResource(R.string.dashboard__plan_chart_legendbodyfat), data.bodyFat, c.chart[4], width = 1.5.dp, dots = true))
         }
+        val plain = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; isGroupingUsed = false }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LineChart(
                 series, Modifier.testTag("plan-chart-canvas"), height = 208.dp, xRange = data.xRange, yRange = data.yRange,
-                yLabel = { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(it.toDouble()) }, markers = listOfNotNull(data.today), legend = false, description = title,
+                yLabel = { plain.format(it.toDouble()) }, markers = listOfNotNull(data.today), legend = false, description = title,
+                yTicks = data.yTicks, band = data.band, highlight = data.last, highlightColor = c.chart[0],
+                rightTicks = data.fatTicks.map { (y, pct) -> AxisTick(y, "${plain.format(pct.toDouble())}%") },
             )
             Row(Modifier.fillMaxWidth().padding(start = 36.dp)) {
                 val mid = (data.xRange.start + data.xRange.endInclusive) / 2
@@ -163,13 +188,13 @@ fun PlanChartCard(plan: Plan, today: LocalDate, modifier: Modifier = Modifier) {
                 Text(fmtEpochDay(data.xRange.endInclusive), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.mutedFg, textAlign = TextAlign.End)
             }
         }
-        Legend(series)
+        Legend(series, healthyRange = if (data.band != null) stringResource(R.string.dashboard__plan_chart_legendhealthyrange) else null)
     }
 }
 
 /** The web's legend: wraps, swatch drawn with the series' own stroke. */
 @Composable
-private fun Legend(series: List<ChartSeries>) {
+private fun Legend(series: List<ChartSeries>, healthyRange: String?) {
     val c = LocalStColors.current
     androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().testTag("plan-chart-legend"),
@@ -186,6 +211,13 @@ private fun Legend(series: List<ChartSeries>) {
                     )
                 }
                 Text(s.name, style = MaterialTheme.typography.bodySmall, color = c.mutedFg)
+            }
+        }
+        if (healthyRange != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("plan-chart-legend-band")) {
+                // The web's band swatch: h-3 w-4 rounded-sm border bg-muted.
+                Box(Modifier.size(16.dp, 12.dp).background(c.muted, RoundedCornerShape(2.dp)).border(1.dp, c.border, RoundedCornerShape(2.dp)))
+                Text(healthyRange, style = MaterialTheme.typography.bodySmall, color = c.mutedFg)
             }
         }
     }

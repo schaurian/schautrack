@@ -37,7 +37,12 @@ data class ChartSeries(
     val color: Color,
     val dash: LineDash = LineDash.Solid,
     val width: Dp = 2.dp,
+    /** Draw a dot on every point (the web's body-fat line). */
+    val dots: Boolean = false,
 )
+
+/** A label on the right-hand axis at [y] (in the chart's y units), e.g. a second scale's tick. */
+data class AxisTick(val y: Float, val label: String)
 
 /** Nice y bounds: the data range padded by 5%, or ±1 around a flat line. */
 fun chartYRange(series: List<ChartSeries>): ClosedFloatingPointRange<Float> {
@@ -67,6 +72,15 @@ fun LineChart(
     markers: List<Float> = emptyList(),
     legend: Boolean = true,
     description: String? = null,
+    /** Grid lines and left labels at these y values (the web's niceTicks) instead of [gridLines] even steps. */
+    yTicks: List<Float>? = null,
+    /** A second scale's labels on the right (the web's body-fat axis); reserves its width. */
+    rightTicks: List<AxisTick> = emptyList(),
+    /** A shaded y band behind the lines (the web's healthy range, `muted`). */
+    band: ClosedFloatingPointRange<Float>? = null,
+    /** A highlighted point (the web's last weigh-in dot). */
+    highlight: Pair<Float, Float>? = null,
+    highlightColor: Color = Color.Unspecified,
 ) {
     val c = LocalStColors.current
     val measurer = rememberTextMeasurer()
@@ -79,24 +93,34 @@ fun LineChart(
             Modifier.fillMaxWidth().height(height).semantics { if (description != null) contentDescription = description },
         ) {
             val labelW = 36.dp.toPx()
+            val rightW = if (rightTicks.isEmpty()) 0f else 34.dp.toPx()
             val top = 6.dp.toPx()
             val bottom = size.height - 6.dp.toPx()
             val left = labelW
-            val right = size.width
+            val right = size.width - rightW
             fun px(x: Float) = left + (x - xr.start) / (xr.endInclusive - xr.start) * (right - left)
             fun py(y: Float) = bottom - (y - yr.start) / (yr.endInclusive - yr.start) * (bottom - top)
-            for (i in 0..gridLines) {
-                val v = yr.start + (yr.endInclusive - yr.start) * i / gridLines
+            band?.let { b ->
+                val y0 = py(b.endInclusive).coerceIn(top, bottom)
+                val y1 = py(b.start).coerceIn(top, bottom)
+                if (y1 > y0) drawRect(c.muted, topLeft = Offset(left, y0), size = androidx.compose.ui.geometry.Size(right - left, y1 - y0))
+            }
+            val ticks = yTicks ?: (0..gridLines).map { i -> yr.start + (yr.endInclusive - yr.start) * i / gridLines }
+            for (v in ticks) {
                 val y = py(v)
                 drawLine(c.border, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
                 val t = measurer.measure(yLabel(v), labelStyle)
-                drawText(t, topLeft = Offset(0f, (y - t.size.height / 2f).coerceIn(0f, size.height - t.size.height)))
+                drawText(t, topLeft = Offset((labelW - t.size.width - 4.dp.toPx()).coerceAtLeast(0f), (y - t.size.height / 2f).coerceIn(0f, size.height - t.size.height)))
+            }
+            for (rt in rightTicks) {
+                val t = measurer.measure(rt.label, labelStyle)
+                drawText(t, topLeft = Offset(right + 4.dp.toPx(), (py(rt.y) - t.size.height / 2f).coerceIn(0f, size.height - t.size.height)))
             }
             for (m in markers) {
                 val x = px(m)
                 drawLine(
-                    c.mutedFg, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+                    c.border, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())),
                 )
             }
             for (s in series) {
@@ -115,6 +139,11 @@ fun LineChart(
                         ),
                     )
                 }
+                if (s.dots) for ((x, y) in s.points) drawCircle(s.color, radius = 2.5.dp.toPx(), center = Offset(px(x), py(y)))
+            }
+            highlight?.let { (x, y) ->
+                drawCircle(c.background, radius = 6.dp.toPx(), center = Offset(px(x), py(y)))
+                drawCircle(highlightColor, radius = 4.dp.toPx(), center = Offset(px(x), py(y)))
             }
         }
         if (legend && series.isNotEmpty()) {

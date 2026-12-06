@@ -20,11 +20,11 @@ import to.schauer.schautrack.data.PrefsSessionStore
 import to.schauer.schautrack.data.SessionStore
 import to.schauer.schautrack.ui.shell.AppLanguage
 import to.schauer.schautrack.ui.shell.AppRoot
+import to.schauer.schautrack.ui.shell.AppTheme
 import to.schauer.schautrack.ui.shell.InviteLinkBus
 import to.schauer.schautrack.ui.shell.OidcRedirectBus
 import to.schauer.schautrack.ui.shell.ThemeController
 import to.schauer.schautrack.ui.shell.TourController
-import to.schauer.schautrack.ui.theme.SchautrackTheme
 import to.schauer.schautrack.ui.theme.isDark
 
 /**
@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            SchautrackTheme(pref = theme.pref, darkBase = theme.darkBase) {
+            AppTheme(theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot(store, theme, tour, oidc, invites)
                 }
