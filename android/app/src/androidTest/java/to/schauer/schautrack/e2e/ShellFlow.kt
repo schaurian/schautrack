@@ -21,6 +21,9 @@ class ShellFlow : E2eBase() {
             compose.onNodeWithTag("tab-$tab").performClick()
             waitForTag(screen)
             compose.onNodeWithTag("tab-$tab").assertIsSelected()
+            if (tab == "settings") {
+                for (g in listOf("goals", "preferences", "sharing", "ai", "help")) waitForTag("settings-group-$g")
+            }
             shot(tab)
         }
     }
@@ -32,7 +35,6 @@ class ShellFlow : E2eBase() {
         waitForTag("today-screen")
 
         visitTabs()
-        for (g in listOf("goals", "preferences", "sharing", "ai", "help")) waitForTag("settings-group-$g")
 
         // System Back from another tab returns to Today.
         compose.onNodeWithTag("tab-plan").performClick()
