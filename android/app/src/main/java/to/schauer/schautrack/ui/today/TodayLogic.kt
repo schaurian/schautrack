@@ -2,7 +2,11 @@ package to.schauer.schautrack.ui.today
 
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.EntryCreate
+import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
+import to.schauer.schautrack.ui.addfood.AmountField
+import to.schauer.schautrack.ui.addfood.FieldCheck
+import to.schauer.schautrack.ui.addfood.checkAmount
 import to.schauer.schautrack.ui.design.DotStatus
 import to.schauer.schautrack.ui.design.Status
 import java.time.Duration
@@ -135,3 +139,38 @@ fun untilNextMidnight(now: Instant, zone: ZoneId): Duration {
     val next = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
     return Duration.between(now, next).plusSeconds(1)
 }
+
+/** What the entry edit sheet saves: calories (null = leave as is) and each macro (null = cleared). */
+data class EntryEditValues(val calories: Int?, val macros: Map<Metric, Int?>)
+
+/**
+ * The web's parseInlineEdit for the edit sheet: calories take ±9999 and an
+ * expression ("2*150", "-300"); a macro takes 0..999. Blank calories leave
+ * the value as is; a blank macro clears it. Returns each field's error, or
+ * the values when every field is valid.
+ */
+fun checkEntryEdit(
+    kcal: String,
+    macros: Map<Metric, String>,
+    editCalories: Boolean,
+    decimalComma: Boolean = false,
+): Pair<EntryEditValues?, Map<String, FieldCheck>> {
+    val errors = mutableMapOf<String, FieldCheck>()
+    var calories: Int? = null
+    if (editCalories) {
+        when (val r = checkAmount(AmountField.Calories, kcal, decimalComma = decimalComma)) {
+            is FieldCheck.Ok -> calories = r.total
+            else -> errors[Metric.Calories.key] = r
+        }
+    }
+    val values = macros.mapValues { (m, raw) ->
+        when (val r = checkAmount(AmountField.Macro, raw, decimalComma = decimalComma)) {
+            is FieldCheck.Ok -> r.total
+            else -> { errors[m.key] = r; null }
+        }
+    }
+    return (if (errors.isEmpty()) EntryEditValues(calories, values) else null) to errors
+}
+
+/** An entry's kcal as the web shows it (`entry.amount || '–'`): negatives too, only zero is a dash. */
+fun entryKcalText(calories: Int): String = if (calories != 0) calories.toString() else "–"

@@ -18,6 +18,8 @@ import to.schauer.schautrack.data.model.DayStat
 import to.schauer.schautrack.data.model.DotReason
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.EntryCreate
+import to.schauer.schautrack.data.model.EntryPatch
+import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Link
 import to.schauer.schautrack.data.model.Links
 import to.schauer.schautrack.data.model.Macros
@@ -269,5 +271,69 @@ class TodayViewModelTest {
         assertEquals(today.minusDays(13) to today, rangeDates(today, 14, null, null))
         assertEquals(today.minusDays(399) to today, rangeDates(today, null, LocalDate.parse("2020-01-01"), LocalDate.parse("2027-01-01")))
         assertEquals(LocalDate.parse("2026-11-01") to LocalDate.parse("2026-11-03"), rangeDates(today, null, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-03")))
+    }
+
+    // Review round 1 (M5): the edit sheet's save sends each changed field under its own key.
+    @Test
+    fun `updateEntry patches only what changed, each macro under its own key`() {
+        val e = Entry(id = 7, date = "2026-12-06", calories = 600, name = "Lunch", macros = Macros(protein = 10, carbs = 20, fat = 5, fiber = 3))
+        fake.entries.entries += e
+        val vm = vm()
+        settle()
+
+        vm.updateEntry(e, "Lunch", -300, mapOf(Metric.Protein to 10, Metric.Carbs to 40, Metric.Fat to null, Metric.Fiber to 3))
+        settle()
+        val (id, patch) = fake.entries.calls("update").single().args
+        assertEquals(7L, id)
+        assertEquals(
+            EntryPatch(calories = Optional.Value(-300), carbs = Optional.Value(40), fat = Optional.Value(null)),
+            patch,
+        )
+
+        // Nothing changed: no request at all.
+        vm.updateEntry(e, " Lunch ", null, mapOf(Metric.Protein to 10, Metric.Carbs to 20))
+        settle()
+        assertEquals(1, fake.entries.calls("update").size)
+    }
+
+    // Review round 1: a day that fails to load never shows the previous day's rows under its date.
+    @Test
+    fun `a failed load of another day shows none of the previous day's entries`() {
+        fake.entries.entries += entry(1, "2026-12-06", 1380)
+        val vm = vm()
+        settle()
+        assertEquals(1380, vm.state.value.totalCalories)
+
+        fake.entries.failNext(java.io.IOException("Failed to connect"))
+        vm.previousDay()
+        settle()
+        val st = vm.state.value
+        assertEquals(LocalDate.parse("2026-12-05"), st.selected)
+        assertEquals(emptyList<Entry>(), st.entries)
+        assertEquals(0, st.totalCalories)
+        assertEquals("Failed to connect", st.error)
+
+        // Retry loads the day and clears the error.
+        vm.retryDay()
+        settle()
+        assertEquals(null, vm.state.value.error)
+    }
+
+    // Review round 1: a delete the server never saw puts the row back, even when the reload fails too.
+    @Test
+    fun `a failed delete puts the row back in its place`() {
+        val a = entry(1, "2026-12-06", 100, name = "A")
+        val b = entry(2, "2026-12-06", 200, name = "B")
+        val c = entry(3, "2026-12-06", 300, name = "C")
+        fake.entries.entries += listOf(a, b, c)
+        val vm = vm()
+        settle()
+
+        fake.entries.failNext(java.io.IOException("offline")) // delete
+        fake.entries.failNext(java.io.IOException("offline")) // the reload after it
+        vm.deleteEntry(b)
+        settle()
+        assertEquals(listOf(1L, 2L, 3L), vm.state.value.entries.map { it.id })
+        assertEquals(TodayNotice.DeleteFailed, vm.state.value.notice)
     }
 }

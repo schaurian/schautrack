@@ -55,6 +55,15 @@ class ServerUrlTest {
         assertNull(ServerUrl.normalizeServerUrlInput("   "))
     }
 
+    @Test
+    fun `normalize returns null for addresses no client can parse`() {
+        // Each of these crashed the login screen (toHttpUrl on the main thread).
+        for (raw in listOf("my server.example.org", "https://example.org:84a3", "https://example.org:39http:", "https://")) {
+            assertNull(raw, ServerUrl.normalizeServerUrlInput(raw))
+        }
+        assertEquals("https://example.org:8443", ServerUrl.normalizeServerUrlInput("example.org:8443/"))
+    }
+
     // -- effectiveServerUrl ---------------------------------------------------
 
     private val prod = "https://production.schautrack.com"

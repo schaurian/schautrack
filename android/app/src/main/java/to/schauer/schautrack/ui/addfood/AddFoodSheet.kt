@@ -301,7 +301,7 @@ private fun AmountInput(
 }
 
 @Composable
-private fun checkText(err: FieldCheck, qty: Int, computed: Boolean): String = when {
+internal fun checkText(err: FieldCheck, qty: Int, computed: Boolean): String = when {
     computed && err is FieldCheck.Range -> if (qty > 1) {
         stringResource(R.string.dashboard__entries_fieldcomputedrangeqty, qty, err.max)
     } else {

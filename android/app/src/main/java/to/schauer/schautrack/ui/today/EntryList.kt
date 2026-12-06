@@ -37,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.Metric
+import to.schauer.schautrack.ui.addfood.AmountExpression
+import to.schauer.schautrack.ui.addfood.FieldCheck
+import to.schauer.schautrack.ui.addfood.amountPreview
+import to.schauer.schautrack.ui.addfood.checkText
 import to.schauer.schautrack.ui.design.EmptyState
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.StButton
@@ -129,7 +133,7 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -
             val nameMod = if (s.canEdit) Modifier.clickable(onClick = onEdit) else Modifier
             Text(
                 e.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.dashboard__entryrow_untitled),
-                nameMod.weight(1f).padding(vertical = 4.dp).testTag("entry-name"),
+                nameMod.weight(1f).padding(vertical = 4.dp).testTag("entry-row-name"),
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = if (e.name.isNullOrBlank()) c.mutedFg else c.cardFg,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -140,7 +144,7 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -
             if (s.caloriesEnabled) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(if (e.calories > 0) e.calories.toString() else "–") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(entryKcalText(e.calories)) }
                         withStyle(SpanStyle(color = c.mutedFg, fontSize = MaterialTheme.typography.bodySmall.fontSize)) { append(" kcal") }
                     },
                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.cardFg,
@@ -215,8 +219,8 @@ private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSav
     var kcal by rememberSaveable(e.id) { mutableStateOf(e.calories.toString()) }
     val macroText = remember(e.id) { s.enabledMacros.associateWith { m -> mutableStateOf(macroValue(e, m)?.toString().orEmpty()) } }
     val editCalories = s.caloriesEnabled && !s.me.features.autoCalcCalories
-    val kcalValid = !editCalories || kcal.trim().toIntOrNull()?.let { it >= 0 } == true
-    val macrosValid = macroText.values.all { it.value.isBlank() || it.value.trim().toIntOrNull()?.let { v -> v >= 0 } == true }
+    val decimalComma = AmountExpression.localeUsesDecimalComma()
+    val (values, errors) = checkEntryEdit(kcal, macroText.mapValues { it.value.value }, editCalories, decimalComma)
     StSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.common__ui_edit),
@@ -227,8 +231,8 @@ private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSav
                 StButton(stringResource(R.string.common__ui_cancel), onDismiss, variant = StButtonVariant.Outline)
                 StButton(
                     stringResource(R.string.common__ui_save),
-                    { onSave(name, if (editCalories) kcal.trim().toInt() else null, macroText.mapValues { it.value.value.trim().toIntOrNull() }) },
-                    enabled = kcalValid && macrosValid, modifier = Modifier.testTag("entry-edit-save"),
+                    { values?.let { v -> onSave(name, v.calories, v.macros) } },
+                    enabled = values != null, modifier = Modifier.testTag("entry-edit-save"),
                 )
             }
         },
@@ -238,18 +242,31 @@ private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSav
             placeholder = stringResource(R.string.dashboard__entries_foodnameplaceholder), fieldModifier = Modifier.testTag("entry-edit-name"),
         )
         if (editCalories) {
-            StTextField(
-                kcal, { kcal = it.filter(Char::isDigit).take(5) }, label = stringResource(R.string.dashboard__entries_calorieslabel),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = !kcalValid,
-                fieldModifier = Modifier.testTag("entry-edit-kcal"),
+            EditAmountField(
+                kcal, { kcal = it }, stringResource(R.string.dashboard__entries_calorieslabel), "kcal",
+                errors[Metric.Calories.key], decimalComma, "entry-edit-kcal",
             )
         }
         for ((m, st) in macroText) {
-            StTextField(
-                st.value, { st.value = it.filter(Char::isDigit).take(4) }, label = "${macroLabel(m)} (g)",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                fieldModifier = Modifier.testTag("entry-edit-${m.key}"),
-            )
+            EditAmountField(st.value, { st.value = it }, "${macroLabel(m)} (g)", "g", errors[m.key], decimalComma, "entry-edit-${m.key}")
         }
     }
+}
+
+/** One amount field of the edit sheet: expression input, "= n" preview, the web's error wording. */
+@Composable
+private fun EditAmountField(value: String, onChange: (String) -> Unit, label: String, unit: String, err: FieldCheck?, decimalComma: Boolean, tag: String) {
+    val preview = if (err == null) amountPreview(value, 1, decimalComma) else null
+    StTextField(
+        value, { onChange(it.take(AmountExpression.MAX_LENGTH)) }, label = label, isError = err != null,
+        helper = err?.let { checkText(it, 1, computed = false) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        trailing = {
+            Text(
+                if (preview != null) "= $preview" else unit, style = MaterialTheme.typography.bodySmall,
+                color = LocalStColors.current.mutedFg, maxLines = 1, modifier = Modifier.testTag("$tag-preview"),
+            )
+        },
+        fieldModifier = Modifier.testTag(tag),
+    )
 }

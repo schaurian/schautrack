@@ -1,13 +1,16 @@
 package to.schauer.schautrack.data
 
 import android.net.Uri
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Rules for the server URL the user types and the one the store keeps. */
 object ServerUrl {
     /**
      * Normalizes what the user typed into the server field: trims
      * whitespace, defaults the scheme to https://, and drops trailing slashes.
-     * Returns null for blank input (nothing to connect to).
+     * Returns null for blank input (nothing to connect to) and for anything
+     * OkHttp cannot parse as a URL (a space in the host, a non-numeric port):
+     * every client builds its base with toHttpUrl(), which would throw.
      */
     fun normalizeServerUrlInput(raw: String): String? {
         var newUrl = raw.trim()
@@ -15,7 +18,8 @@ object ServerUrl {
         if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) {
             newUrl = "https://$newUrl"
         }
-        return newUrl.trimEnd('/')
+        newUrl = newUrl.trimEnd('/')
+        return newUrl.takeIf { it.toHttpUrlOrNull() != null }
     }
 
     /**

@@ -233,7 +233,14 @@ class TodayViewModel(
         val s = _state.value
         val day = if (d.isAfter(s.today)) s.today else d
         if (day == s.selected) return
-        _state.update { it.copy(selected = day, entriesLoaded = false) }
+        // The old day's rows must never show under the new date, even when its load fails.
+        _state.update { it.copy(selected = day, entries = emptyList(), entriesLoaded = false, weight = null, lastWeight = null, error = null) }
+        refreshDay()
+    }
+
+    /** The error state's Retry: shows the spinner until the day has loaded again. */
+    fun retryDay() {
+        _state.update { it.copy(entriesLoaded = false) }
         refreshDay()
     }
 
@@ -262,11 +269,12 @@ class TodayViewModel(
             val s = _state.value
             val user = s.viewUserId
             val day = s.selected
+            var failure: String? = null
             val entries = if (s.showsNutrition) {
                 try {
                     apis.entries.list(day, user)
                 } catch (e: IOException) {
-                    _state.update { it.copy(error = e.message ?: e.javaClass.simpleName, entriesLoaded = true) }
+                    failure = e.message ?: e.javaClass.simpleName
                     null
                 }
             } else emptyList()
@@ -284,7 +292,7 @@ class TodayViewModel(
                 it.copy(
                     entries = entries ?: it.entries,
                     entriesLoaded = true,
-                    error = if (entries != null) null else it.error,
+                    error = if (entries != null) null else failure,
                     weight = weights?.firstOrNull { w -> w.date == key } ?: if (weights != null) null else it.weight,
                     lastWeight = weights?.filter { w -> w.date < key }?.maxByOrNull { w -> w.date }
                         ?: if (weights != null) null else it.lastWeight,
@@ -333,6 +341,7 @@ class TodayViewModel(
     /** Deletes [e] at once (no confirm, as on the web) and offers Undo. */
     fun deleteEntry(e: Entry) {
         if (!_state.value.canEdit) return
+        val index = _state.value.entries.indexOfFirst { it.id == e.id }
         _state.update { it.copy(entries = it.entries.filterNot { x -> x.id == e.id }) }
         viewModelScope.launch {
             try {
@@ -342,6 +351,11 @@ class TodayViewModel(
                 notice(TodayNotice.EntryDeleted)
                 refreshTimeline()
             } catch (_: IOException) {
+                // Still on the server: put the row back where it was, then reload (which may fail too).
+                _state.update { st ->
+                    if (st.selected.toString() != e.date || st.entries.any { it.id == e.id }) st
+                    else st.copy(entries = st.entries.toMutableList().apply { add(index.coerceIn(0, size), e) })
+                }
                 notice(TodayNotice.DeleteFailed)
                 refreshDay()
             }

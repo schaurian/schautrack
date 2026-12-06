@@ -45,6 +45,7 @@ import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.ui.addfood.rememberSaveEntryAsFood
+import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.design.LocalStToastState
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.PageHeader
@@ -121,6 +122,13 @@ fun TodayScreen(
             DayHeader(s, vm)
             if (!s.loaded) {
                 PageSkeleton(PageSkeletonVariant.Dashboard)
+                return@Column
+            }
+            // The web's Dashboard (`isError && !dashboard`): a day that failed to load and has nothing to show is the error state.
+            if (s.error != null && s.entries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+                    ErrorState(onRetry = vm::retryDay, detail = s.error, retrying = !s.entriesLoaded)
+                }
                 return@Column
             }
             Column(

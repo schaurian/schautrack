@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -70,11 +71,15 @@ class TodayFlow : E2eBase() {
         // Edit the seeded entry's name in the sheet.
         waitFor(hasText("Seeded oats"))
         shot("today")
-        compose.onAllNodesWithTag("entry-name").onFirst().performClick()
+        compose.onAllNodesWithTag("entry-row-name").onFirst().performClick()
         waitForTag("entry-edit-name")
         compose.onNodeWithTag("entry-edit-name").performTextReplacement("Edited oats")
+        // Calories take an expression and a negative value, as the web's inline edit does.
+        compose.onNodeWithTag("entry-edit-kcal").performTextReplacement("-2*150")
+        waitFor(hasText("= -300", substring = true))
         compose.onNodeWithTag("entry-edit-save").performClick()
         waitFor(hasText("Edited oats"))
+        waitFor(hasTestTag("entry-kcal") and hasText("-300 kcal", substring = true))
 
         // Delete from the row menu, then Undo from the toast.
         compose.onAllNodes(tagPrefix("entry-actions-")).onFirst().performClick()
