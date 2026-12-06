@@ -80,14 +80,18 @@ fun darkColors(base: Color = DarkBase): ColorScheme {
         onBackground = White,
         surface = p.surface,
         onSurface = White,
-        surfaceVariant = p.container,
+        // Not equal to surfaceContainer, or the entry sheet's text turns secondary grey.
+        surfaceVariant = p.containerHighest,
         onSurfaceVariant = DarkSecondaryText,
         surfaceTint = Color.Transparent,
         inverseSurface = White,
         inverseOnSurface = base,
         error = ErrorRedDark,
         onError = base,
-        errorContainer = p.surface,
+        // Must not equal surface: contentColorFor() checks errorContainer before
+        // surface, so cards would get red text. Equal to background is safe
+        // (background is checked first).
+        errorContainer = base,
         onErrorContainer = ErrorRedDark,
         outline = p.outline,
         outlineVariant = p.border,

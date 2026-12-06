@@ -1,6 +1,7 @@
 package to.schauer.schautrack.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.contentColorFor
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +53,15 @@ class DarkThemeTest {
             assertFalse("dark $role ignores the base", c == DarkColors.backgrounds()[role])
             assertTrue("dark $role is darker than the base", c.red >= other.red)
         }
+    }
+
+    @Test
+    fun `text on dark screens and cards is white, never the error red`() {
+        // Cards, the bottom bar and Scaffold take their text colour from contentColorFor(container).
+        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.background))
+        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.surface))
+        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.surfaceContainer)) // entry sheet
+        assertEquals(DarkBase, DarkColors.contentColorFor(DarkColors.primary))
     }
 
     @Test
