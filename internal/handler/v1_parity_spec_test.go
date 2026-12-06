@@ -321,3 +321,58 @@ func TestFillMeGoals(t *testing.T) {
 	}
 	checkSchema(t, "MacroModes", fresh.User.GoalModes)
 }
+
+// v1ParityStubs are the parity-contract routes whose handlers answer 501 until
+// B2/B3 implement them. The DB-backed authentication and scope tables still run
+// on them — the route, its scopes and its limiter are real — but the tables
+// that assert handler behaviour (bad input is a 4xx, a fresh account reads
+// fine, a retried POST replays) skip them, because a 501 stub has none yet.
+// Whoever implements a route deletes its entry here, which puts it back under
+// those tables. TestParityStubsAreRealRoutes keeps the list honest.
+var v1ParityStubs = map[string]bool{
+	"GET /days":                       true, // B2
+	"POST /entries/{id}/save-as-food": true, // B2
+	"GET /events":                     true, // B2
+	"POST /link-requests":             true, // B3
+	"POST /link-requests/{id}/accept": true, // B3
+	"DELETE /link-requests/{id}":      true, // B3
+	"PATCH /links/{user_id}":          true, // B3
+	"DELETE /links/{user_id}":         true, // B3
+	"PUT /plan/metrics":               true, // B3
+	"DELETE /plan/metrics":            true, // B3
+	"PUT /plan/goal":                  true, // B3
+	"DELETE /plan/goal":               true, // B3
+	"POST /plan/goal/apply-budget":    true, // B3
+}
+
+// Every stub names a served route, and every stub still answers 501: an entry
+// left behind after its route was implemented would silently exempt real
+// behaviour from the input tables.
+func TestParityStubsAreRealRoutes(t *testing.T) {
+	served := map[string]bool{}
+	for _, r := range walkV1Routes(t) {
+		served[r] = true
+	}
+	concrete := map[string]string{}
+	for _, rt := range parityRoutes {
+		path, _, _ := strings.Cut(rt.path, "?")
+		concrete[rt.method+" "+path] = rt.path
+	}
+	for route := range v1ParityStubs {
+		if !served[route] {
+			t.Errorf("v1ParityStubs names %s, which is not a served route", route)
+			continue
+		}
+		method, pattern, _ := strings.Cut(route, " ")
+		path := strings.NewReplacer("{id}", "1", "{user_id}", "2").Replace(pattern)
+		target, ok := concrete[method+" "+path]
+		if !ok {
+			t.Errorf("%s has no entry in parityRoutes", route)
+			continue
+		}
+		rec := serveParity(t, method, target, "", service.AllScopes()...)
+		if rec.Code != http.StatusNotImplemented {
+			t.Errorf("%s answers %d, not 501 — it is implemented, so delete it from v1ParityStubs", route, rec.Code)
+		}
+	}
+}
