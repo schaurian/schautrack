@@ -61,6 +61,7 @@ type OIDCAppCode struct {
 	UserID    *int // set for login and step-up; nil for link
 	Identity  *OIDCAppIdentity
 	Challenge string
+	State     string // the app's state the code was minted for
 	Purpose   string
 }
 
@@ -69,6 +70,24 @@ var pkceS256Pattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 // pkceVerifierPattern is RFC 7636 §4.1: 43–128 unreserved characters.
 var pkceVerifierPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
+
+// oidcAppStatePattern is the app's state: 22–128 base64url characters (at
+// least 128 bits from a 16-byte random value).
+var oidcAppStatePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{22,128}$`)
+
+// ValidOIDCAppState reports whether s has the shape of an app state.
+func ValidOIDCAppState(s string) bool {
+	return oidcAppStatePattern.MatchString(s)
+}
+
+// OIDCAppStateMatches reports whether got is the state a code was minted for,
+// in constant time. An invalid stored state never matches.
+func OIDCAppStateMatches(got, want string) bool {
+	if !ValidOIDCAppState(want) || len(got) != len(want) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
 
 // ValidPKCEChallenge reports whether s has the shape of an S256 challenge.
 func ValidPKCEChallenge(s string) bool {
@@ -97,14 +116,18 @@ func hashOIDCAppCode(code string) ([]byte, bool) {
 	return sum[:], true
 }
 
-// CreateOIDCAppCode mints a code for purpose and stores its hash. It returns
-// the code to hand to the app (base64url, no padding).
-func CreateOIDCAppCode(ctx context.Context, pool *pgxpool.Pool, userID *int, identity *OIDCAppIdentity, challenge, purpose string) (string, error) {
+// CreateOIDCAppCode mints a code for purpose, bound to the PKCE challenge and
+// the app's state, and stores its hash. It returns the code to hand to the
+// app (base64url, no padding).
+func CreateOIDCAppCode(ctx context.Context, pool *pgxpool.Pool, userID *int, identity *OIDCAppIdentity, challenge, state, purpose string) (string, error) {
 	if !ValidOIDCAppPurpose(purpose) {
 		return "", errors.New("invalid oidc app purpose")
 	}
 	if !ValidPKCEChallenge(challenge) {
 		return "", errors.New("invalid pkce challenge")
+	}
+	if !ValidOIDCAppState(state) {
+		return "", errors.New("invalid oidc app state")
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -122,9 +145,9 @@ func CreateOIDCAppCode(ctx context.Context, pool *pgxpool.Pool, userID *int, ide
 	}
 
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO oidc_app_codes (code_hash, user_id, identity, challenge, purpose, expires_at)
-		VALUES ($1, $2, $3, $4, $5, NOW() + $6::int * interval '1 second')`,
-		sum[:], userID, identityJSON, challenge, purpose, OIDCAppCodeTTLSeconds); err != nil {
+		INSERT INTO oidc_app_codes (code_hash, user_id, identity, challenge, app_state, purpose, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, NOW() + $7::int * interval '1 second')`,
+		sum[:], userID, identityJSON, challenge, state, purpose, OIDCAppCodeTTLSeconds); err != nil {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
@@ -144,8 +167,8 @@ func ConsumeOIDCAppCode(ctx context.Context, pool *pgxpool.Pool, code string) (*
 	err := pool.QueryRow(ctx, `
 		UPDATE oidc_app_codes SET used_at = NOW()
 		WHERE code_hash = $1 AND used_at IS NULL AND expires_at > NOW()
-		RETURNING user_id, identity, challenge, purpose`, hash,
-	).Scan(&c.UserID, &identityJSON, &c.Challenge, &c.Purpose)
+		RETURNING user_id, identity, challenge, app_state, purpose`, hash,
+	).Scan(&c.UserID, &identityJSON, &c.Challenge, &c.State, &c.Purpose)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

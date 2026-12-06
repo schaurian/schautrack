@@ -955,10 +955,17 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
 				identity JSONB,
 				challenge TEXT NOT NULL,
+				app_state TEXT NOT NULL DEFAULT '',
 				purpose TEXT NOT NULL CHECK (purpose IN ('login', 'step-up', 'link')),
 				expires_at TIMESTAMPTZ NOT NULL,
 				used_at TIMESTAMPTZ
 			)`); err != nil {
+			return err
+		}
+		// The app's state (OIDC app handoff, review finding 22), for a
+		// table created before it existed.
+		if _, err := tx.Exec(ctx, `
+			ALTER TABLE oidc_app_codes ADD COLUMN IF NOT EXISTS app_state TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `

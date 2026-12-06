@@ -42,6 +42,8 @@ const (
 	// RFC 7636 appendix B.
 	rfcVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	rfcChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	// The app's state (finding 22): 16 random bytes, base64url.
+	testAppState = "q9Xb2Ww1kZt0cP3m8LrN4A"
 )
 
 func appTestCfg() *config.Config {
@@ -55,6 +57,7 @@ func appLoginQuery(mod func(url.Values)) string {
 		"code_challenge":        {rfcChallenge},
 		"code_challenge_method": {"S256"},
 		"redirect_uri":          {testAppPkg + ":/oidc-done"},
+		"state":                 {testAppState},
 	}
 	if mod != nil {
 		mod(q)
@@ -85,6 +88,15 @@ func TestOIDCAppLogin_RejectsBadParameters(t *testing.T) {
 		{"short challenge", func(q url.Values) { q.Set("code_challenge", "abc") }},
 		{"challenge with padding", func(q url.Values) { q.Set("code_challenge", rfcChallenge[:42]+"=") }},
 		{"missing challenge", func(q url.Values) { q.Del("code_challenge") }},
+		// Finding 22: the app's state is required and has a fixed shape.
+		{"missing state", func(q url.Values) { q.Del("state") }},
+		{"short state", func(q url.Values) { q.Set("state", "abc") }},
+		{"state with a space", func(q url.Values) { q.Set("state", "q9Xb2Ww1kZt0cP3m 8LrN4A") }},
+		{"overlong state", func(q url.Values) { q.Set("state", strings.Repeat("a", 129)) }},
+		// Finding 23: expect_email binds a login only.
+		{"expect_email on step-up", func(q url.Values) { q.Set("purpose", "step-up"); q.Set("expect_email", "a@b.test") }},
+		{"expect_email on link", func(q url.Values) { q.Set("purpose", "link"); q.Set("expect_email", "a@b.test") }},
+		{"expect_email not an email", func(q url.Values) { q.Set("expect_email", "nobody") }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -118,7 +130,7 @@ func TestOIDCAppLogin_ValidStartStoresAppState(t *testing.T) {
 				t.Fatalf("%s/%s: status %d Location %q, want 302 to the IdP", pkg, purpose, w.Code, w.Header().Get("Location"))
 			}
 			app := loadOIDCAppState(sess)
-			if app == nil || app.Package != pkg || app.Purpose != purpose || app.Challenge != rfcChallenge {
+			if app == nil || app.Package != pkg || app.Purpose != purpose || app.Challenge != rfcChallenge || app.State != testAppState {
 				t.Fatalf("%s/%s: stored app state = %+v", pkg, purpose, app)
 			}
 			if got := sess.GetString("oidc_intent"); got != "app" {
@@ -307,13 +319,16 @@ func newClient(t *testing.T) *http.Client {
 
 // begin runs the browser half up to where the server stops: the confirm page
 // (login, link) or the redirect to the app (step-up, refusals).
-func (e *handoffEnv) begin(c *http.Client, id idpIdentity, purpose, pkg, challenge string) (*http.Response, string) {
+func (e *handoffEnv) begin(c *http.Client, id idpIdentity, purpose, pkg, challenge string, mods ...func(url.Values)) (*http.Response, string) {
 	e.t.Helper()
 	e.idp.as(id)
 	resp, err := c.Get(e.srv.URL + appLoginQuery(func(q url.Values) {
 		q.Set("purpose", purpose)
 		q.Set("redirect_uri", pkg+":/oidc-done")
 		q.Set("code_challenge", challenge)
+		for _, m := range mods {
+			m(q)
+		}
 	}))
 	if err != nil {
 		e.t.Fatalf("browser flow: %v", err)
@@ -348,10 +363,10 @@ func (e *handoffEnv) confirm(c *http.Client, token, action string) *http.Respons
 
 // start runs the browser half, pressing Continue when the confirm page
 // shows, and returns the Location the browser was sent to.
-func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string) string {
+func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string, mods ...func(url.Values)) string {
 	e.t.Helper()
 	c := newClient(e.t)
-	resp, body := e.begin(c, id, purpose, pkg, challenge)
+	resp, body := e.begin(c, id, purpose, pkg, challenge, mods...)
 	if resp.StatusCode == http.StatusOK && resp.Request.URL.Path == OIDCAppConfirmPath {
 		resp = e.confirm(c, confirmToken(e.t, body), "continue")
 	}
@@ -373,12 +388,30 @@ func (e *handoffEnv) codeCount() int {
 // mint runs the browser half and returns the code delivered to the app.
 func (e *handoffEnv) mint(id idpIdentity, purpose string) string {
 	e.t.Helper()
-	loc := e.start(id, purpose, testAppPkg, rfcChallenge)
-	prefix := testAppPkg + ":/oidc-done?code="
+	return codeFrom(e.t, e.start(id, purpose, testAppPkg, rfcChallenge), testAppPkg)
+}
+
+// codeFrom reads the code out of a redirect to pkg, which must echo the
+// app's state (finding 22).
+func codeFrom(t *testing.T, loc, pkg string) string {
+	t.Helper()
+	prefix := pkg + ":/oidc-done?"
 	if !strings.HasPrefix(loc, prefix) {
-		e.t.Fatalf("callback Location = %q, want %s<code>", loc, prefix)
+		t.Fatalf("callback Location = %q, want %s…", loc, prefix)
 	}
-	return strings.TrimPrefix(loc, prefix)
+	q, err := url.ParseQuery(strings.TrimPrefix(loc, prefix))
+	if err != nil || q.Get("code") == "" {
+		t.Fatalf("callback Location = %q has no code", loc)
+	}
+	if q.Get("state") != testAppState {
+		t.Fatalf("callback Location = %q, want state=%s echoed", loc, testAppState)
+	}
+	return q.Get("code")
+}
+
+// errorRedirect is the Location of an error redirect to the app.
+func errorRedirect(key string) string {
+	return testAppPkg + ":/oidc-done?" + url.Values{"error": {key}, "state": {testAppState}}.Encode()
 }
 
 type appClient struct {
@@ -404,7 +437,12 @@ func (e *handoffEnv) app() *appClient {
 
 func (a *appClient) exchange(code, verifier string) (int, string) {
 	a.e.t.Helper()
-	b, _ := json.Marshal(map[string]string{"code": code, "code_verifier": verifier})
+	return a.exchangeState(code, verifier, testAppState)
+}
+
+func (a *appClient) exchangeState(code, verifier, state string) (int, string) {
+	a.e.t.Helper()
+	b, _ := json.Marshal(map[string]string{"code": code, "code_verifier": verifier, "state": state})
 	req, _ := http.NewRequest(http.MethodPost, a.e.srv.URL+"/api/auth/oidc/exchange", bytes.NewReader(b))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", a.csrf)
@@ -521,15 +559,15 @@ func TestOIDCAppHandoff(t *testing.T) {
 	t.Run("login exchange signs the app session in", func(t *testing.T) {
 		e.t = t
 		loc := e.start(idA, "login", testAppPkgDebug, rfcChallenge)
-		prefix := testAppPkgDebug + ":/oidc-done?code="
-		if !strings.HasPrefix(loc, prefix) || len(strings.TrimPrefix(loc, prefix)) != 43 {
-			t.Fatalf("Location = %q, want %s<43-char code>", loc, prefix)
+		code := codeFrom(t, loc, testAppPkgDebug)
+		if len(code) != 43 {
+			t.Fatalf("Location = %q, want a 43-char code", loc)
 		}
 		app := e.app()
 		if st, _ := app.get("/api/me"); st != http.StatusUnauthorized {
 			t.Fatalf("precondition: /api/me = %d before the exchange", st)
 		}
-		if st, body := app.exchange(strings.TrimPrefix(loc, prefix), rfcVerifier); st != 200 || body != `{"ok":true}` {
+		if st, body := app.exchange(code, rfcVerifier); st != 200 || body != `{"ok":true}` {
 			t.Fatalf("exchange = %d %s, want 200 {\"ok\":true}", st, body)
 		}
 		st, body := app.get("/api/me")
@@ -609,9 +647,50 @@ func TestOIDCAppHandoff(t *testing.T) {
 		other := "otherverifier-otherverifier-otherverifier-0"
 		sum := sha256.Sum256([]byte(other))
 		loc := e.start(idA, "login", testAppPkg, base64.RawURLEncoding.EncodeToString(sum[:]))
-		code := strings.TrimPrefix(loc, testAppPkg+":/oidc-done?code=")
+		code := codeFrom(t, loc, testAppPkg)
 		if st, body := e.app().exchange(code, rfcVerifier); st != 400 || body != invalidCodeBody {
 			t.Fatalf("exchange with another challenge's verifier = %d %s, want 400", st, body)
+		}
+	})
+
+	// Finding 22: a code is bound to the app's state. Presented with another
+	// state (a forged or crossed redirect), it is refused and burned.
+	t.Run("code is bound to the app's state", func(t *testing.T) {
+		e.t = t
+		for _, st := range []string{"", "r9Xb2Ww1kZt0cP3m8LrN4A", testAppState + "x"} {
+			code := e.mint(idA, "login")
+			app := e.app()
+			if status, body := app.exchangeState(code, rfcVerifier, st); status != 400 || body != invalidCodeBody {
+				t.Fatalf("exchange with state %q = %d %s, want 400 %s", st, status, body, invalidCodeBody)
+			}
+			if status, body := app.exchange(code, rfcVerifier); status != 400 || body != invalidCodeBody {
+				t.Fatalf("the right state after a wrong one = %d %s, want 400 (burned)", status, body)
+			}
+			if status, _ := app.get("/api/me"); status != http.StatusUnauthorized {
+				t.Fatalf("signed in after a wrong state (/api/me = %d)", status)
+			}
+		}
+	})
+
+	// Finding 23: a re-auth login bound to A (expect_email) never mints a
+	// code for B; bound to A, A still signs in.
+	t.Run("re-auth login bound to an account refuses another account", func(t *testing.T) {
+		e.t = t
+		before := e.codeCount()
+		loc := e.start(idB, "login", testAppPkg, rfcChallenge, func(q url.Values) { q.Set("expect_email", strings.ToUpper(emails[0])) })
+		if want := errorRedirect("oidc_account_mismatch"); loc != want {
+			t.Fatalf("Location = %q, want %q", loc, want)
+		}
+		if e.codeCount() != before {
+			t.Fatal("a code was minted for the other account")
+		}
+		code := codeFrom(t, e.start(idA, "login", testAppPkg, rfcChallenge, func(q url.Values) { q.Set("expect_email", " "+emails[0]+" ") }), testAppPkg)
+		app := e.app()
+		if st, body := app.exchange(code, rfcVerifier); st != 200 {
+			t.Fatalf("bound re-auth as the right account = %d %s", st, body)
+		}
+		if st, body := app.get("/api/me"); st != 200 || !strings.Contains(body, emails[0]) {
+			t.Fatalf("/api/me = %d %s, want %s", st, body, emails[0])
 		}
 	})
 
@@ -647,7 +726,7 @@ func TestOIDCAppHandoff(t *testing.T) {
 	t.Run("step-up for an unlinked identity is refused at the callback", func(t *testing.T) {
 		e.t = t
 		loc := e.start(idNew, "step-up", testAppPkg, rfcChallenge)
-		if want := testAppPkg + ":/oidc-done?error=oidc_step_up_mismatch"; loc != want {
+		if want := errorRedirect("oidc_step_up_mismatch"); loc != want {
 			t.Fatalf("Location = %q, want %q", loc, want)
 		}
 	})
@@ -695,7 +774,7 @@ func TestOIDCAppHandoff(t *testing.T) {
 	t.Run("link of an unverified email is refused at the callback", func(t *testing.T) {
 		e.t = t
 		loc := e.start(idpIdentity{"sub-unverified", "u@idp.example", false}, "link", testAppPkg, rfcChallenge)
-		if want := testAppPkg + ":/oidc-done?error=oidc_email_unverified"; loc != want {
+		if want := errorRedirect("oidc_email_unverified"); loc != want {
 			t.Fatalf("Location = %q, want %q", loc, want)
 		}
 	})
@@ -730,7 +809,7 @@ func TestOIDCAppHandoff(t *testing.T) {
 		c := newClient(t)
 		_, page := e.begin(c, idA, "login", testAppPkg, rfcChallenge)
 		resp := e.confirm(c, confirmToken(t, page), "cancel")
-		if want := testAppPkg + ":/oidc-done?error=access_denied"; resp.Header.Get("Location") != want {
+		if want := errorRedirect("access_denied"); resp.Header.Get("Location") != want {
 			t.Fatalf("Cancel: %d Location %q, want %q", resp.StatusCode, resp.Header.Get("Location"), want)
 		}
 		if e.codeCount() != before {
