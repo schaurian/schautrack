@@ -55,7 +55,15 @@ abstract class E2eBase {
 
     @After
     fun closeApp() {
-        if (::scenario.isInitialized) scenario.close()
+        if (!::scenario.isInitialized) return
+        // After a round trip through another app (SsoFlow's Custom Tab), the redirect can land in a
+        // new MainActivity and ActivityScenario loses the one it launched: close() then throws
+        // "Current state was null". The test body has passed by then; only that case is tolerated.
+        try {
+            scenario.close()
+        } catch (e: NullPointerException) {
+            if (e.message?.contains("Current state was null") != true) throw e
+        }
     }
 
     fun launch() {
