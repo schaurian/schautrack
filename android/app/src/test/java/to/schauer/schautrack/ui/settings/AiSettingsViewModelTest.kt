@@ -76,6 +76,18 @@ class AiSettingsViewModelTest {
     }
 
     @Test
+    fun `the refresh after a save never overwrites what the user is typing`() {
+        val a = account()
+        val vm = vm(a)
+        vm.setModel("typed-but-not-committed")
+        a.settings = a.settings.copy(user = a.settings.user.copy(aiModel = "something-else", hasAiKey = false, aiKeyLast4 = ""))
+        vm.setProvider("claude")
+        assertEquals("typed-but-not-committed", vm.state.value.model)
+        assertEquals("claude", vm.state.value.provider)
+        assertEquals("the key hint follows the server (a provider switch drops the key)", false, vm.state.value.hasKey)
+    }
+
+    @Test
     fun `an unchanged model is not saved again`() {
         val a = account()
         val vm = vm(a)

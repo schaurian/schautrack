@@ -106,7 +106,9 @@ class SharingViewModelTest {
         vm.startEdit(bo)
         vm.setLabelDraft(" Bo ")
         vm.saveLabel()
-        vm.startEdit(vm.state.value.links.data.single().copy(label = "Bo"))
+        api.links = links().copy(data = listOf(bo.copy(label = "Bo")))
+        vm.retry() // the refetch an event would trigger
+        vm.startEdit(vm.state.value.links.data.single())
         vm.setLabelDraft("   ")
         vm.saveLabel()
         assertEquals(
