@@ -111,7 +111,7 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
 
   const applyResult = (result: ScanResult) => {
     formRef.current?.applyResult(result);
-    lastMethodRef.current = null;
+    // Focus goes back to the method that opened the view, as with Back.
     setView('log');
   };
 

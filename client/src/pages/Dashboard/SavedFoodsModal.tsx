@@ -438,7 +438,7 @@ function SavedFoodRow({
         ) : food.emoji ? (
           <button
             type="button"
-            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-lg leading-none hover:border-border hover:bg-accent"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-lg leading-none hover:border-border hover:bg-accent lg:size-9"
             onClick={() => beginEdit('emoji', food.emoji)}
             title={t('savedFoods.changeEmojiTitle')}
             aria-label={t('savedFoods.changeEmojiTitle')}
@@ -452,7 +452,8 @@ function SavedFoodRow({
           {editing === 'name' ? (
             <InlineEditInput
               {...{ [ESCAPE_LOCAL_ATTR]: '' }}
-              className="w-full px-2 py-0.5"
+              // Same box as the name button below, so editing moves nothing.
+              className="min-h-11 w-full px-2 py-0.5 lg:min-h-0"
               value={editValue}
               onChange={(e) => setEditValue(e.target.value)}
               onBlur={handleSave}
@@ -465,7 +466,7 @@ function SavedFoodRow({
             <button
               type="button"
               className={cn(
-                'w-full cursor-pointer truncate rounded-md border border-transparent bg-transparent px-2 py-0.5 text-left transition-colors hover:underline hover:underline-offset-2',
+                'min-h-11 w-full cursor-pointer truncate rounded-md border border-transparent bg-transparent px-2 py-0.5 text-left transition-colors hover:underline hover:underline-offset-2 lg:min-h-0',
                 food.name ? 'text-foreground' : 'font-normal text-muted-foreground italic',
               )}
               onClick={() => beginEdit('name', food.name)}
@@ -580,7 +581,7 @@ function ValuePill({ label, value, unit, onClick }: { label: string; value: numb
         // returns here, and each repeat would reopen the editor and save again.
         if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
       }}
-      className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-sm tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-sm tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8"
     >
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="font-semibold text-foreground">{value != null ? value : '-'}</span>
@@ -602,7 +603,7 @@ function ValuePillEditing({ label, unit, editValue, onChange, onSave, onKeyDown,
   describedBy: string;
 }) {
   return (
-    <span className={cn('inline-flex min-h-8 items-center gap-1 rounded-md border px-1.5 py-0.5 text-sm tabular-nums', invalid ? 'border-destructive' : 'border-ring')}>
+    <span className={cn('inline-flex min-h-11 items-center gap-1 rounded-md border px-1.5 py-0.5 text-sm tabular-nums lg:min-h-8', invalid ? 'border-destructive' : 'border-ring')}>
       <span className="text-xs text-muted-foreground">{label}</span>
       <input
         {...{ [ESCAPE_LOCAL_ATTR]: '' }}

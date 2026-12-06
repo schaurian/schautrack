@@ -181,6 +181,8 @@ describe.each([
     expect(screen.getByTestId('entry-macro-protein')).toHaveValue('3');
     expect(screen.queryByRole('button', { name: 'Fake scan' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Track' })).toBeEnabled();
+    // Focus does not drop to <body> when the panel hides: it returns to Scan.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan barcode' })).toHaveFocus());
   });
 
   it('(d) a disabled Track says what is missing', () => {

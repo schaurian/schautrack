@@ -108,6 +108,10 @@ test.describe('Barcode Extended', () => {
     // Use the result: back to the form, pre-filled
     await modal.getByRole('button', { name: 'Add Entry' }).click();
     await expect(modal).toBeHidden();
+    // Focus stays inside Add food (back on the Scan button), not on <body>.
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim()))
+      .toBe('Scan barcode');
 
     // The entry form should be pre-filled
     const nameInput = page.locator('input[placeholder="Breakfast, snack..."]');
