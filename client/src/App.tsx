@@ -50,12 +50,16 @@ export default function App() {
       {user && <SSEProvider />}
       <Toaster
         position="bottom-center"
-        // Above the bottom tab bar on phones; the desktop shell has none.
-        mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
-        offset={{ bottom: '1.5rem' }}
+        // Clear of the Add food FAB, which sits above the tab bar below lg
+        // (4.5rem + 3.5rem) and in the corner at lg: an Undo toast must never
+        // land on top of it (desktop-shell / mobile-shell specs).
+        mobileOffset={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' }}
+        offset={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' }}
         toastOptions={{
           classNames: {
-            toast: 'bg-popover text-popover-foreground border',
+            // pointer-events: an open Radix dialog sets none on <body>, and the
+            // Undo must stay clickable over it (saved-food-undo spec).
+            toast: 'pointer-events-auto bg-popover text-popover-foreground border',
             error: 'text-destructive',
           },
         }}

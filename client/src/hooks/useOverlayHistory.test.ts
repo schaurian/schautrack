@@ -43,14 +43,29 @@ describe('useOverlayHistory', () => {
     const a = overlay();
     a.setOpen(false);
     let settled = false;
-    void whenHistorySettled().then(() => { settled = true; });
+    let poppedWhenSettled: boolean | null = null;
+    void whenHistorySettled().then(() => { settled = true; poppedWhenSettled = overlayState() === undefined; });
     await Promise.resolve();
     expect(settled).toBe(false); // the navigate-after-close race window
     await settle();
     await Promise.resolve();
     expect(settled).toBe(true);
+    // Not merely "later": only once our own back() has actually landed.
+    expect(poppedWhenSettled).toBe(true);
     expect(a.onClose).not.toHaveBeenCalled();
     expect(overlayState()).toBeUndefined();
+  });
+
+  it('(g) awaiting right after a close React has not committed yet still waits for the pop', async () => {
+    // The real call site: close(); await whenHistorySettled(); navigate(…) in
+    // one handler, where the back() is only issued once React commits the close.
+    const a = overlay();
+    let poppedWhenSettled: boolean | null = null;
+    const done = whenHistorySettled().then(() => { poppedWhenSettled = overlayState() === undefined; });
+    a.setOpen(false);
+    await settle();
+    await done;
+    expect(poppedWhenSettled).toBe(true);
   });
 
   it('(d) nested: one Back closes only the top overlay, a second closes the one below', async () => {

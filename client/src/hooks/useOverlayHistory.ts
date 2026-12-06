@@ -26,9 +26,21 @@ function onPop(e: PopStateEvent) {
   }
 }
 
-/** Resolves once every history.back() issued by a UI close has landed. Await it before navigate(). */
+/**
+ * Resolves once every history.back() issued by a UI close has landed. Await it
+ * before navigate().
+ *
+ * Callers close and then await in one handler (`close(); await
+ * whenHistorySettled(); navigate(…)`), and the close only reaches this module
+ * when React commits it and runs the effect cleanup that issues the back().
+ * So with nothing pending yet, wait one task for that commit and look again;
+ * resolving at once would let navigate() race the back() and be undone by it.
+ */
 export function whenHistorySettled(): Promise<void> {
-  return selfPops === 0 ? Promise.resolve() : new Promise((r) => settleWaiters.push(r));
+  return new Promise((resolve) => {
+    if (selfPops > 0) { settleWaiters.push(resolve); return; }
+    setTimeout(() => (selfPops === 0 ? resolve() : settleWaiters.push(resolve)), 0);
+  });
 }
 
 export function useOverlayHistory(open: boolean, onClose: () => void): void {
