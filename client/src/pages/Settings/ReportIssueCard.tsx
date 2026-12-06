@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Card } from '@/components/legacy/Card';
-import { Button } from '@/components/legacy/Button';
+import { ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useVersionInfo } from '@/hooks/useVersionInfo';
 import { buildNewIssueUrl, canReportIssue } from '@/lib/version';
 
@@ -45,18 +46,13 @@ export default function ReportIssueCard() {
   };
 
   return (
-    <Card>
-      <h3 className="text-sm font-semibold mb-2">{t('reportIssue.title')}</h3>
-      <p className="text-xs text-muted-foreground mb-3">
-        {t('reportIssue.description')}
-      </p>
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{t('reportIssue.description')}</p>
 
       {displayVersion && (
-        <p className="text-xs mb-3">
+        <p className="text-sm">
           <span className="text-muted-foreground">{t('reportIssue.yourVersion')}</span>
-          <span className={outdated ? 'font-medium text-destructive' : 'text-foreground'}>
-            {displayVersion}
-          </span>
+          <span className={outdated ? 'font-medium text-destructive' : 'font-medium'}>{displayVersion}</span>
           {outdated && latest && (
             <span className="text-muted-foreground">{t('reportIssue.latestAvailable', { latest })}</span>
           )}
@@ -64,32 +60,23 @@ export default function ReportIssueCard() {
       )}
 
       {outdated && (
-        <div className="mb-3 rounded-[10px] border border-destructive/30 bg-destructive/5 p-3">
-          <p className="text-xs text-muted-foreground mb-2">
+        <div className="flex flex-col gap-3 rounded-lg border border-destructive p-3">
+          <p className="text-sm text-muted-foreground">
             <Trans
               t={t}
               i18nKey="reportIssue.olderVersion"
               components={{
                 issues: issuesUrl ? (
-                  <a
-                    href={issuesUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline"
-                  />
+                  // The project's GitHub issues, outside the app.
+                  <a href={issuesUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4" />
                 ) : (
                   <span />
                 ),
               }}
             />
           </p>
-          <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-primary"
-              checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
-            />
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <Checkbox className="mt-0.5" checked={acknowledged} onCheckedChange={(v) => setAcknowledged(v === true)} />
             <span>
               <Trans t={t} i18nKey="reportIssue.acknowledgement" values={{ version: displayVersion }} />
             </span>
@@ -97,9 +84,10 @@ export default function ReportIssueCard() {
         </div>
       )}
 
-      <Button variant="outline" className="w-full" onClick={handleReport} disabled={!allowed}>
+      <Button className="w-full" onClick={handleReport} disabled={!allowed}>
+        <ExternalLink />
         {t('reportIssue.submit')}
       </Button>
-    </Card>
+    </div>
   );
 }

@@ -2,12 +2,13 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { saveAiSettings } from '@/api/settings';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Card } from '@/components/legacy/Card';
 import { useToastStore } from '@/stores/toastStore';
 import { useAutosave } from '@/hooks/useAutosave';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { SettingsCard } from './SettingsSection';
 
 /** Radix Select disallows an item with value="" — map this sentinel back to ''. */
 const NONE = '__none__';
@@ -70,13 +71,12 @@ export default function AISettings({ user, onSave }: Props) {
   };
 
   return (
-    <Card data-testid="ai-settings-card">
-      <h3 className="text-sm font-semibold mb-3">{t('ai.heading')}</h3>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="ai-provider" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{t('ai.provider')}</label>
+    <SettingsCard title={t('ai.heading')} data-testid="ai-settings-card">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ai-provider">{t('ai.provider')}</Label>
           <Select value={provider || NONE} onValueChange={(v) => setProvider(v === NONE ? '' : v)}>
-            <SelectTrigger id="ai-provider" data-testid="ai-provider"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="ai-provider" data-testid="ai-provider" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>{t('ai.providerDefault')}</SelectItem>
               <SelectItem value="openai">OpenAI</SelectItem>
@@ -86,17 +86,33 @@ export default function AISettings({ user, onSave }: Props) {
             </SelectContent>
           </Select>
         </div>
-        <Input label={t('ai.modelLabel')} value={model} onChange={(e) => setModel(e.target.value)} placeholder={t('ai.modelPlaceholder')} />
-        <Input label={t('ai.apiKeyLabel')} type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)}
-          onBlur={handleKeyBlur} disabled={keySaving}
-          placeholder={user.hasAiKey ? t('ai.apiKeyMaskedPlaceholder', { last4: user.aiKeyLast4 }) : t('ai.apiKeyPlaceholder')} />
-        {!user.hasAiKey && user.hasGlobalAiKey && (
-          <p className="text-xs text-muted-foreground">{t('ai.globalKeyNotice')}</p>
-        )}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ai-model">{t('ai.modelLabel')}</Label>
+          <Input id="ai-model" value={model} onChange={(e) => setModel(e.target.value)} placeholder={t('ai.modelPlaceholder')} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ai-key">{t('ai.apiKeyLabel')}</Label>
+          <Input
+            id="ai-key"
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            onBlur={handleKeyBlur}
+            disabled={keySaving}
+            placeholder={user.hasAiKey ? t('ai.apiKeyMaskedPlaceholder', { last4: user.aiKeyLast4 }) : t('ai.apiKeyPlaceholder')}
+            aria-describedby={!user.hasAiKey && user.hasGlobalAiKey ? 'ai-key-global' : undefined}
+          />
+          {!user.hasAiKey && user.hasGlobalAiKey && (
+            <p id="ai-key-global" className="text-sm text-muted-foreground">{t('ai.globalKeyNotice')}</p>
+          )}
+        </div>
       </div>
-      <div className="border-t border-border pt-3 mt-3 flex flex-col gap-2">
-        <Button type="button" variant="destructive" className="w-full" onClick={handleClear} loading={loading}>{t('ai.clearAll')}</Button>
+      <div className="flex justify-end border-t pt-4">
+        <LoadingButton type="button" variant="outline" className="w-full text-destructive sm:w-auto" onClick={handleClear} loading={loading}>
+          {t('ai.clearAll')}
+        </LoadingButton>
       </div>
-    </Card>
+    </SettingsCard>
   );
 }

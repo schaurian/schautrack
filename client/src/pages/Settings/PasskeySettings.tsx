@@ -1,45 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listPasskeys, deletePasskey, renamePasskey, passkeyRegisterBegin, passkeyRegisterFinish, getAuthInfo, type Passkey, type AuthInfo } from '@/api/passkeys';
-import { Button } from '@/components/legacy/Button';
+import { KeyRound, Pencil } from 'lucide-react';
+import { startRegistration } from '@simplewebauthn/browser';
+import { listPasskeys, deletePasskey, renamePasskey, passkeyRegisterBegin, passkeyRegisterFinish, type Passkey } from '@/api/passkeys';
 import { formatDate } from '@/lib/format';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { LoadingButton } from '@/components/app/LoadingButton';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
-import { startRegistration } from '@simplewebauthn/browser';
 
 interface Props {
   onUpdate: () => void;
 }
 
+/** Passkey list, rename and add. Rendered only when the server has passkeys enabled. */
 export default function PasskeySettings({ onUpdate }: Props) {
   const { t } = useTranslation('settings');
-  const [passkeys, setPasskeys] = useState<Passkey[]>([]);
+  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [newName, setNewName] = useState('');
   const [registering, setRegistering] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState('');
-  const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
   const addToast = useToastStore((s) => s.addToast);
   const fetchUser = useAuthStore((s) => s.fetchUser);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       const data = await listPasskeys();
       setPasskeys(data.passkeys || []);
-    } catch { /* ignore */ }
-  };
-
-  useEffect(() => {
-    getAuthInfo().then(setAuthInfo).catch(() => {});
+    } catch {
+      setPasskeys((prev) => prev ?? []);
+    }
   }, []);
 
   useEffect(() => {
-    if (authInfo?.passkeysEnabled) refresh();
-  }, [authInfo?.passkeysEnabled]);
-
-  if (!authInfo) return null;
-  if (!authInfo.passkeysEnabled) return null;
+    refresh();
+  }, [refresh]);
 
   const handleRegister = async () => {
     const name = newName.trim() || t('passkey.defaultName');
@@ -62,7 +63,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
   const handleDelete = async (id: number) => {
     try {
       await deletePasskey(id);
-      setPasskeys((prev) => prev.filter((p) => p.id !== id));
+      setPasskeys((prev) => (prev ?? []).filter((p) => p.id !== id));
       addToast('success', t('passkey.removed'));
       onUpdate();
     } catch (err) {
@@ -82,70 +83,83 @@ export default function PasskeySettings({ onUpdate }: Props) {
     }
   };
 
-  return (
-    <div className="surface overflow-hidden">
-      <div className="px-4 pt-4 pb-1">
-        <h3 className="font-display text-[13px] font-bold tracking-wide text-[#c3ccdd]">{t('passkey.heading')}</h3>
+  if (!passkeys) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
       </div>
-      <div className="p-4 pt-1 flex flex-col divide-y divide-divider">
-        {passkeys.length === 0 && (
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {passkeys.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center">
+          <KeyRound className="size-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">{t('passkey.empty')}</p>
-        )}
+        </div>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-lg border">
+          {passkeys.map((pk) => (
+            <li key={pk.id}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+                {editingId === pk.id ? (
+                  <InlineEditInput
+                    className="min-h-11 min-w-0 flex-1 rounded-md px-2 lg:min-h-9"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleRename(pk.id)}
+                    onBlur={() => handleRename(pk.id)}
+                    autoFocus
+                    maxLength={50}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
+                    onClick={() => { setEditingId(pk.id); setEditName(pk.name); }}
+                    title={t('passkey.renameTitle')}
+                  >
+                    <span className="truncate">{pk.name}</span>
+                    <Pencil aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />
+                  </button>
+                )}
+                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                  {pk.lastUsedAt ? t('passkey.usedOn', { date: formatDate(pk.lastUsedAt) }) : t('passkey.neverUsed')}
+                </span>
+                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(pk.id)}>
+                  {t('passkey.remove')}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
-        {passkeys.map((pk) => (
-          <div key={pk.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5 text-sm">
-            {editingId === pk.id ? (
-              <InlineEditInput
-                className="flex-1 -ml-[9px] -my-[5px] px-2 py-1"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleRename(pk.id)}
-                onBlur={() => handleRename(pk.id)}
-                autoFocus
-                maxLength={50}
-              />
-            ) : (
-              <button
-                className="flex-1 min-w-0 -ml-[9px] -my-[5px] truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-foreground cursor-pointer hover:text-primary transition-colors"
-                onClick={() => { setEditingId(pk.id); setEditName(pk.name); }}
-                title={t('passkey.renameTitle')}
-              >
-                {pk.name}
-              </button>
-            )}
-            <span className="text-xs text-muted-foreground whitespace-nowrap ml-auto">
-              {pk.lastUsedAt ? t('passkey.usedOn', { date: formatDate(pk.lastUsedAt) }) : t('passkey.neverUsed')}
-            </span>
-            <button
-              className="text-xs text-destructive hover:text-destructive/80 cursor-pointer bg-transparent border-0 p-1 transition-colors"
-              onClick={() => handleDelete(pk.id)}
-            >
-              {t('passkey.remove')}
-            </button>
-          </div>
-        ))}
+      {passkeys.length > 0 && (
+        <p className="text-sm text-muted-foreground">{t('passkey.countUsed', { count: passkeys.length })}</p>
+      )}
 
-        {passkeys.length < 10 && (
-          <div className="flex flex-col gap-2 mt-1">
-            <input
-              className="w-full rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-foreground outline-none focus:border-ring placeholder:text-muted-foreground/50"
+      {passkeys.length < 10 && (
+        <>
+          <Separator />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="passkey-name" className="sr-only">{t('passkey.namePlaceholder')}</Label>
+            <Input
+              id="passkey-name"
               placeholder={t('passkey.namePlaceholder')}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               maxLength={50}
+              data-autofocus
             />
-            <Button size="default" loading={registering} disabled={!newName.trim()} onClick={handleRegister} className="w-full">
+            <LoadingButton loading={registering} disabled={!newName.trim()} onClick={handleRegister} className="w-full">
               {t('passkey.add')}
-            </Button>
+            </LoadingButton>
           </div>
-        )}
-
-        {passkeys.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {t('passkey.countUsed', { count: passkeys.length })}
-          </p>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

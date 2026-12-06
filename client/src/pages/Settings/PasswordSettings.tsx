@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { savePassword } from '@/api/settings';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
 import { useToastStore } from '@/stores/toastStore';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { LoadingButton } from '@/components/app/LoadingButton';
 
 export default function PasswordSettings() {
   const { t } = useTranslation('settings');
@@ -41,23 +42,34 @@ export default function PasswordSettings() {
   };
 
   return (
-    <Card>
-      <h3 className="text-base font-semibold mb-4">{t('password.heading')}</h3>
-      {error && <Alert type="error" message={error} />}
-      {success && <Alert type="success" message={success} />}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        {/*
-          autoComplete="new-password" tells password managers these aren't
-          login fields — without the hint they may try to autofill a stored
-          credential (especially when the step-up modal opens on top of this
-          form, with its own current-password field).
-        */}
-        <Input label={t('password.newLabel')} type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required minLength={10} autoComplete="new-password" />
-        <Input label={t('password.confirmLabel')} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
-        <div className="border-t border-border pt-3 mt-1">
-          <Button type="submit" className="w-full" loading={loading}>{t('password.submit')}</Button>
-        </div>
-      </form>
-    </Card>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {success && (
+        <Alert>
+          <CheckCircle2 />
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
+      )}
+      {/*
+        autoComplete="new-password" tells password managers these aren't
+        login fields — without the hint they may try to autofill a stored
+        credential (especially when the step-up modal opens on top of this
+        form, with its own current-password field).
+      */}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="new-password">{t('password.newLabel')}</Label>
+        <Input id="new-password" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required minLength={10} autoComplete="new-password" data-autofocus />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="confirm-new-password">{t('password.confirmLabel')}</Label>
+        <Input id="confirm-new-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
+      </div>
+      <LoadingButton type="submit" className="w-full" loading={loading}>{t('password.submit')}</LoadingButton>
+    </form>
   );
 }

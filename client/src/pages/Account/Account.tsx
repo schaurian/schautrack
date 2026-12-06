@@ -1,18 +1,32 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
-import { useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  Bug,
+  Code,
+  Download,
+  Fingerprint,
+  KeyRound,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Shield,
+  Upload,
+  LogIn,
+} from 'lucide-react';
 import { useRequireAuth } from '@/hooks/useAuth';
 import { useLogout } from '@/hooks/useLogout';
 import { useAuthStore } from '@/stores/authStore';
-import { getSettings, importData, exportData } from '@/api/settings';
-import { ApiError } from '@/api/client';
 import { useToastStore } from '@/stores/toastStore';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
-import { Button } from '@/components/legacy/Button';
-import { QueryError } from '@/components/legacy/QueryError';
+import { getSettings, exportData } from '@/api/settings';
+import { getAuthInfo } from '@/api/passkeys';
+import { cn } from '@/lib/utils';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { PageHeader } from '@/components/app/PageHeader';
+import { PageSkeleton } from '@/components/app/PageSkeleton';
+import { ErrorState } from '@/components/app/ErrorState';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 import EmailSettings from '../Settings/EmailSettings';
 import PasswordSettings from '../Settings/PasswordSettings';
 import TwoFactorSettings from '../Settings/TwoFactorSettings';
@@ -20,30 +34,32 @@ import PasskeySettings from '../Settings/PasskeySettings';
 import OIDCSettings from '../Settings/OIDCSettings';
 import ApiTokenSettings from '../Settings/ApiTokenSettings';
 import ReportIssueCard from '../Settings/ReportIssueCard';
+import { SettingsSection } from '../Settings/SettingsSection';
+import { AccountRow, RowGroup } from './AccountRow';
+import ImportData from './ImportData';
+
+type DialogId = 'email' | 'password' | 'twofa' | 'passkeys' | 'sso' | 'tokens' | 'import' | 'report';
 
 /**
- * Identity, credentials and data ownership. Split out of Settings so that page
- * can stay about tracking (goals, macros, units) — the things tuned while using
- * the app — instead of mixing them with things set once at signup.
+ * Identity, credentials and data ownership, as grouped rows. Each row opens
+ * its form in a ResponsiveDialog. Split from Settings so that page stays about
+ * tracking — the things tuned while using the app.
  *
- * This is also the app's single logout. It previously existed twice: a sidebar
- * button on desktop and an `lg:hidden` row in Settings on mobile.
+ * This is also the app's single logout.
  */
 export default function Account() {
   const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
   const doLogout = useLogout();
   const { isLoading: authLoading } = useRequireAuth();
+  const isAdmin = useAuthStore((s) => s.isAdmin);
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [importLoading, setImportLoading] = useState(false);
-  const [importMessage, setImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
-  const [confirmImportOpen, setConfirmImportOpen] = useState(false);
+  const [open, setOpen] = useState<DialogId | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const addToast = useToastStore((s) => s.addToast);
 
-  // The OIDC link flow redirects back here with ?error=/?success=; surface them
+  // The OIDC link flow redirects back here with ?error=/?success=; show them
   // as toasts then strip the params so a refresh doesn't replay them.
   useEffect(() => {
     const errorCode = searchParams.get('error');
@@ -63,55 +79,46 @@ export default function Account() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, addToast, t]);
 
-  const handleFileChange = useCallback(() => {
-    const file = fileInputRef.current?.files?.[0];
-    setSelectedFileName(file ? file.name : null);
-    setImportMessage(null);
-  }, []);
-
   // Same query key as Settings — the cache is shared, so moving between the two
   // pages costs no extra fetch.
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
   });
+  const { data: authInfo } = useQuery({ queryKey: ['authInfo'], queryFn: getAuthInfo, staleTime: 5 * 60_000 });
+
+  // Server feedback from a form-post redirect becomes a toast, once per message.
+  const shownFeedback = useRef(new Set<string>());
+  useEffect(() => {
+    for (const fb of [data?.passwordFeedback, data?.emailFeedback, data?.importFeedback]) {
+      if (!fb || shownFeedback.current.has(fb.message)) continue;
+      shownFeedback.current.add(fb.message);
+      addToast(fb.type === 'error' ? 'error' : 'success', fb.message);
+    }
+  }, [data?.passwordFeedback, data?.emailFeedback, data?.importFeedback, addToast]);
+
+  const header = <PageHeader title={tc('nav.account')} description={t('accountSections.description')} />;
 
   if (isError && !data) {
-    return <QueryError error={error} onRetry={() => refetch()} retrying={isFetching} />;
+    return (
+      <div className="mx-auto w-full max-w-3xl" data-testid="account-page">
+        {header}
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      </div>
+    );
   }
 
   if (authLoading || isLoading || !data) {
-    return <div className="flex items-center justify-center p-12"><div className="size-6 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>;
+    return (
+      <div className="mx-auto w-full max-w-3xl">
+        <PageSkeleton variant="list" />
+      </div>
+    );
   }
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['settings'] });
     useAuthStore.getState().fetchUser();
-  };
-
-  const handleImport = async () => {
-    setConfirmImportOpen(false);
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) return;
-    setImportLoading(true);
-    setImportMessage(null);
-    try {
-      const result = await importData(file);
-      if (result.ok) {
-        setImportMessage({ type: 'success', text: result.message || t('data.importSuccess') });
-        refresh();
-      } else {
-        setImportMessage({ type: 'error', text: result.error || t('data.importFailed') });
-      }
-    } catch (err) {
-      setImportMessage({
-        type: 'error',
-        text: err instanceof ApiError ? err.message : t('data.importFailed'),
-      });
-    }
-    setImportLoading(false);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    setSelectedFileName(null);
   };
 
   const handleExport = async () => {
@@ -124,138 +131,145 @@ export default function Account() {
     setExportLoading(false);
   };
 
-  // No identity header here: the first card (EmailSettings) already states
-  // "Current: <email>", and rendering the address twice on one page is the same
-  // redundancy the sidebar user block had. If a profile picture lands later,
-  // that is the point to add a header — with the avatar only.
-  return (
-    <div className="flex flex-col gap-4" data-testid="account-page">
-      {data.passwordFeedback && <Alert type={data.passwordFeedback.type as 'success' | 'error'} message={data.passwordFeedback.message} />}
-      {data.emailFeedback && <Alert type={data.emailFeedback.type as 'success' | 'error'} message={data.emailFeedback.message} />}
-      {data.importFeedback && <Alert type={data.importFeedback.type as 'success' | 'error'} message={data.importFeedback.message} />}
+  const user = data.user;
+  // An SSO-only account has no local credentials to manage here.
+  const localAuth = user.authMethod !== 'oidc';
+  const close = () => setOpen(null);
+  const dialog = (id: DialogId) => ({ open: open === id, onOpenChange: (o: boolean) => setOpen(o ? id : null) });
 
-      <div className="flex flex-col gap-3">
-        {data.user.authMethod !== 'oidc' && (
-          <>
-            <div className="break-inside-avoid">
-              <EmailSettings currentEmail={data.user.email} />
-            </div>
-            <div className="break-inside-avoid">
-              <PasswordSettings />
-            </div>
-            <div className="break-inside-avoid">
-              <TwoFactorSettings totpEnabled={data.user.totpEnabled} onUpdate={refresh} />
-            </div>
-            <div className="break-inside-avoid">
-              <PasskeySettings onUpdate={refresh} />
-            </div>
-            <div className="break-inside-avoid">
-              <OIDCSettings linked={data.user.oidcLinked || false} onUpdate={refresh} />
-            </div>
-          </>
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col" data-testid="account-page">
+      {header}
+
+      <div className="flex flex-col gap-8 pt-4 pb-8 lg:pt-0">
+        <SettingsSection id="profile" title={t('accountSections.profile')}>
+          <RowGroup>
+            {localAuth ? (
+              <AccountRow icon={Mail} label={t('email.heading')} value={user.email} onClick={() => setOpen('email')} />
+            ) : (
+              <AccountRow icon={Mail} label={user.email} />
+            )}
+          </RowGroup>
+        </SettingsSection>
+
+        {localAuth && (
+          <SettingsSection id="security" title={t('accountSections.security')}>
+            <RowGroup>
+              <AccountRow icon={KeyRound} label={t('password.heading')} onClick={() => setOpen('password')} />
+              <AccountRow
+                icon={ShieldCheck}
+                label={t('twofa.heading')}
+                value={user.totpEnabled ? tc('ui.on') : tc('ui.off')}
+                onClick={() => setOpen('twofa')}
+              />
+              {authInfo?.passkeysEnabled && (
+                <AccountRow
+                  icon={Fingerprint}
+                  label={t('passkey.heading')}
+                  value={t('accountSections.passkeyCount', { count: user.passkeyCount ?? 0 })}
+                  onClick={() => setOpen('passkeys')}
+                />
+              )}
+              {authInfo?.oidc && (
+                <AccountRow
+                  icon={LogIn}
+                  label={t('oidc.heading')}
+                  value={user.oidcLinked ? t('link.linked') : t('accountSections.notLinked')}
+                  onClick={() => setOpen('sso')}
+                />
+              )}
+            </RowGroup>
+          </SettingsSection>
         )}
 
         {/* API tokens sit outside the local-auth block: they are credentials
             for the public API, and an OIDC-only account needs them just as
             much as a password account does. */}
-        <div className="break-inside-avoid">
-          <ApiTokenSettings />
-        </div>
+        <SettingsSection id="developer" title={t('accountSections.developer')}>
+          <RowGroup>
+            <AccountRow icon={Code} label={t('apiTokens.heading')} onClick={() => setOpen('tokens')} />
+          </RowGroup>
+        </SettingsSection>
 
-        <div className="break-inside-avoid">
-          <Card>
-            <h3 className="text-sm font-semibold mb-4">{t('data.heading')}</h3>
-            <div className="flex flex-col gap-4">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">{t('data.exportLabel')}</p>
-                <p className="text-xs text-muted-foreground mb-3">{t('data.exportDescription')}</p>
-                <Button variant="outline" className="w-full" onClick={handleExport} loading={exportLoading}>
-                  {t('data.exportButton')}
-                </Button>
-              </div>
-              <div className="border-t border-border pt-4">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">{t('data.importLabel')}</p>
-                <p className="text-xs text-muted-foreground mb-3">{t('data.importDescription')}</p>
-                {importMessage && <Alert type={importMessage.type} message={importMessage.text} className="mb-3" />}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full rounded-[10px] border border-dashed border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground hover:border-ring hover:text-foreground transition-colors cursor-pointer mb-3 text-left truncate"
-                >
-                  {selectedFileName ?? t('data.chooseFile')}
-                </button>
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={() => setConfirmImportOpen(true)}
-                  loading={importLoading}
-                  disabled={!selectedFileName}
-                >
-                  {t('data.importButton')}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </div>
+        <SettingsSection id="data" title={t('accountSections.data')}>
+          <RowGroup>
+            <AccountRow
+              icon={Download}
+              label={t('data.exportButton')}
+              description={t('data.exportDescription')}
+              loading={exportLoading}
+              onClick={handleExport}
+            />
+            <AccountRow
+              icon={Upload}
+              label={t('data.importLabel')}
+              description={t('data.importDescription')}
+              onClick={() => setOpen('import')}
+              data-testid="import-row"
+            />
+          </RowGroup>
+        </SettingsSection>
 
-        {/* Import wipes every existing entry. Step-up has a grace window, so
-            re-auth alone would let someone who just authenticated for an
-            unrelated setting replace their history with one mis-click. Require
-            an explicit confirmation independent of step-up state. */}
-        <Dialog.Root open={confirmImportOpen} onOpenChange={setConfirmImportOpen}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-            <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card p-6 text-card-foreground shadow-lg focus:outline-none">
-              <Dialog.Title className="text-base font-semibold mb-1 text-destructive">{t('confirmImport.title')}</Dialog.Title>
-              <Dialog.Description className="text-sm text-muted-foreground mb-4">
-                {t('confirmImport.descriptionPrefix')}{selectedFileName ? <> <span className="font-medium text-foreground">{selectedFileName}</span></> : ''} {t('confirmImport.descriptionSuffix')}
-              </Dialog.Description>
-              <div className="flex flex-col gap-2">
-                <Button variant="destructive" className="w-full" onClick={handleImport} loading={importLoading}>
-                  {t('confirmImport.replaceAll')}
-                </Button>
-                <Dialog.Close asChild>
-                  <Button type="button" variant="ghost" size="sm" className="w-full border border-border hover:border-foreground/40">
-                    {t('confirmImport.cancel')}
-                  </Button>
-                </Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <SettingsSection id="support" title={t('accountSections.support')}>
+          <RowGroup>
+            <AccountRow icon={Bug} label={t('reportIssue.title')} onClick={() => setOpen('report')} />
+          </RowGroup>
+        </SettingsSection>
 
-        <div className="break-inside-avoid">
-          <Card>
-            <h3 className="text-sm font-semibold mb-2 text-destructive">{t('danger.heading')}</h3>
-            <p className="text-xs text-muted-foreground mb-3">{t('danger.description')}</p>
-            <div className="border-t border-border pt-3 mt-1">
-              <a href="/delete"><Button variant="destructive" className="w-full">{t('danger.deleteAccount')}</Button></a>
-            </div>
-          </Card>
-        </div>
+        {isAdmin && (
+          <SettingsSection id="admin" title={t('accountSections.admin')}>
+            <RowGroup>
+              <AccountRow icon={Shield} label={t('accountSections.adminLink')} to="/admin" data-testid="admin-panel-link" />
+            </RowGroup>
+          </SettingsSection>
+        )}
 
-        <div className="break-inside-avoid">
-          <ReportIssueCard />
-        </div>
+        <SettingsSection id="danger" title={t('accountSections.danger')}>
+          <div className="flex flex-col gap-3 rounded-xl border border-destructive/50 p-4 lg:p-6">
+            <p className="text-sm text-muted-foreground">{t('danger.description')}</p>
+            <Link
+              to="/delete"
+              className={cn(buttonVariants({ variant: 'outline' }), 'w-full border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground sm:w-auto sm:self-start')}
+            >
+              {t('danger.deleteAccount')}
+            </Link>
+          </div>
+        </SettingsSection>
 
-        {/* The app's only logout. Ghost inside a surface card like every other
-            row here — logging out is routine, so it shouldn't carry a button
-            border that competes with Delete account right above it. */}
-        <div className="break-inside-avoid">
-          <Card>
-            <Button variant="default" className="w-full" onClick={doLogout}>
-              {t('account.logout')}
-            </Button>
-          </Card>
-        </div>
+        <Button variant="outline" size="lg" className="w-full" onClick={doLogout}>
+          <LogOut />
+          {t('account.logout')}
+        </Button>
       </div>
+
+      <ResponsiveDialog {...dialog('email')} title={t('email.heading')}>
+        <EmailSettings currentEmail={user.email} onClose={close} />
+      </ResponsiveDialog>
+      <ResponsiveDialog {...dialog('password')} title={t('password.heading')}>
+        <PasswordSettings />
+      </ResponsiveDialog>
+      <ResponsiveDialog {...dialog('twofa')} title={t('twofa.heading')}>
+        <TwoFactorSettings totpEnabled={user.totpEnabled} onUpdate={refresh} />
+      </ResponsiveDialog>
+      {authInfo?.passkeysEnabled && (
+        <ResponsiveDialog {...dialog('passkeys')} title={t('passkey.heading')}>
+          <PasskeySettings onUpdate={refresh} />
+        </ResponsiveDialog>
+      )}
+      {authInfo?.oidc && (
+        <ResponsiveDialog {...dialog('sso')} title={t('oidc.heading')}>
+          <OIDCSettings provider={authInfo.oidc} linked={user.oidcLinked || false} onUpdate={refresh} />
+        </ResponsiveDialog>
+      )}
+      <ResponsiveDialog {...dialog('tokens')} title={t('apiTokens.heading')}>
+        <ApiTokenSettings />
+      </ResponsiveDialog>
+      <ResponsiveDialog {...dialog('import')} title={t('data.importLabel')}>
+        <ImportData onImported={refresh} />
+      </ResponsiveDialog>
+      <ResponsiveDialog {...dialog('report')} title={t('reportIssue.title')}>
+        <ReportIssueCard />
+      </ResponsiveDialog>
     </div>
   );
 }

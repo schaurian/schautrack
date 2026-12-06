@@ -1,29 +1,38 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '@/api/client';
 import { useAuthStore } from '@/stores/authStore';
-import { Button } from '@/components/legacy/Button';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
+import { useToastStore } from '@/stores/toastStore';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { LoadingButton } from '@/components/app/LoadingButton';
 
 export default function DeleteAccount() {
   const { t } = useTranslation('auth');
-  const [confirm, setConfirm] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { clearUser } = useAuthStore();
+  const addToast = useToastStore((s) => s.addToast);
+  const checkboxId = useId();
+  const hintId = useId();
 
   const handleDelete = async () => {
     setError('');
     setLoading(true);
     try {
       await api('/delete', { method: 'POST' });
-      setSuccess(t('deleteAccount.accountDeletedSuccess'));
+      addToast('success', t('deleteAccount.accountDeletedSuccess'));
       clearUser();
-      setTimeout(() => navigate('/'), 2000);
+      navigate('/', { replace: true });
+      return;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('deleteAccount.couldNotDelete'));
     }
@@ -31,36 +40,45 @@ export default function DeleteAccount() {
   };
 
   return (
-    <div className="flex justify-center py-12">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-2 text-xl font-semibold text-destructive">{t('deleteAccount.title')}</h1>
-        <p className="mb-6 text-sm text-muted-foreground">
-          {t('deleteAccount.description')}
-        </p>
-        {error && <Alert type="error" message={error} className="mb-4" />}
-        {success && <Alert type="success" message={success} className="mb-4" />}
-        {!success && (
-          <div className="flex flex-col gap-4">
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={confirm}
-                onChange={(e) => setConfirm(e.target.checked)}
-                className="mt-1"
-              />
-              <span>{t('deleteAccount.confirmCheckboxLabel')}</span>
-            </label>
-            <Button
-              type="button"
-              variant="destructive"
-              loading={loading}
-              disabled={!confirm}
-              onClick={handleDelete}
-            >
-              {t('deleteAccount.submit')}
-            </Button>
+    <div className="flex justify-center px-0 py-8 lg:py-16">
+      <Card className="w-full max-w-sm gap-4 shadow-none">
+        <CardHeader className="gap-2">
+          <div className="mb-1 grid size-10 place-items-center rounded-full border border-destructive">
+            <TriangleAlert className="size-5 text-destructive" aria-hidden="true" />
           </div>
-        )}
+          <CardTitle>
+            <h1 className="text-2xl font-semibold tracking-tight">{t('deleteAccount.title')}</h1>
+          </CardTitle>
+          <CardDescription>{t('deleteAccount.description')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex items-start gap-3">
+            <Checkbox id={checkboxId} className="mt-0.5" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
+            <Label htmlFor={checkboxId} className="cursor-pointer leading-snug font-normal">{t('deleteAccount.confirmCheckboxLabel')}</Label>
+          </div>
+        </CardContent>
+        <CardFooter className="flex flex-col items-stretch gap-2">
+          <LoadingButton
+            type="button"
+            variant="destructive"
+            loading={loading}
+            disabled={!confirmed}
+            onClick={handleDelete}
+            aria-describedby={!confirmed ? hintId : undefined}
+          >
+            {t('deleteAccount.submit')}
+          </LoadingButton>
+          {!confirmed && <p id={hintId} className="text-center text-sm text-muted-foreground">{t('deleteFlow.hint')}</p>}
+          <Link to="/account" className={cn(buttonVariants({ variant: 'ghost' }))}>
+            {t('deleteFlow.cancel')}
+          </Link>
+        </CardFooter>
       </Card>
     </div>
   );

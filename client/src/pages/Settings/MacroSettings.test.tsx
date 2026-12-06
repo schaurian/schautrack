@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { User } from '@/types';
@@ -8,7 +9,7 @@ vi.mock('@/api/settings', () => ({ saveMacros: vi.fn() }));
 
 const user = {
   macrosEnabled: { calories: true, protein: true, carbs: true, fat: true, auto_calc_calories: false },
-  macroGoals: { calories: 2000 },
+  macroGoals: { calories: 2000, protein_mode: 'target' },
   goalThreshold: 10,
 } as unknown as User;
 
@@ -19,7 +20,8 @@ describe('MacroSettings threshold', () => {
 
   it('explains what the threshold does and ties it to the input', () => {
     render(<MacroSettings user={user} onSave={() => {}} />);
-    const input = screen.getByDisplayValue('10');
+    const input = screen.getByRole('spinbutton', { name: 'Threshold' });
+    expect(input).toHaveValue(10);
     expect(input).toHaveAccessibleDescription(/before it shows red instead of yellow/);
   });
 
@@ -33,5 +35,40 @@ describe('MacroSettings threshold', () => {
       expect(screen.getByDisplayValue('10')).toHaveAccessibleDescription(/rot statt gelb/);
       expect(screen.getByText('E×4 + K×4 + F×9')).toBeInTheDocument();
     });
+  });
+});
+
+describe('MacroSettings grid', () => {
+  it('renders one switch, goal input and Limit|Target group per macro', () => {
+    render(<MacroSettings user={user} onSave={() => {}} />);
+    for (const name of ['Calories', 'Protein', 'Carbs', 'Fat', 'Fiber', 'Sugar']) {
+      expect(screen.getByRole('switch', { name })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('switch', { name: 'Protein' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Fiber' })).not.toBeChecked();
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toHaveValue(2000);
+  });
+
+  it('shows the saved mode as the checked radio and disables a switched-off macro', () => {
+    render(<MacroSettings user={user} onSave={() => {}} />);
+    const protein = screen.getByRole('group', { name: 'Protein' });
+    expect(within(protein).getByRole('radio', { name: 'Target' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(protein).getByRole('radio', { name: 'Limit' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('spinbutton', { name: /Fiber/ })).toBeDisabled();
+  });
+
+  it('switching a macro on enables its goal input', async () => {
+    render(<MacroSettings user={user} onSave={() => {}} />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Fiber' }));
+    expect(screen.getByRole('switch', { name: 'Fiber' })).toBeChecked();
+    expect(screen.getByRole('spinbutton', { name: /Fiber/ })).toBeEnabled();
+  });
+
+  it('offers auto-calculate only while calories, protein, carbs and fat are on', async () => {
+    render(<MacroSettings user={user} onSave={() => {}} />);
+    expect(screen.getByRole('switch', { name: 'Auto-calculate calories' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Fat' }));
+    expect(screen.queryByRole('switch', { name: 'Auto-calculate calories' })).toBeNull();
   });
 });
