@@ -378,8 +378,8 @@ func main() {
 		// lookup on the session routes. These restore the app's own ceilings,
 		// bucketed per account rather than per token — tokens are free to mint,
 		// so a per-token budget is a per-token budget times MaxTokensPerUser.
-		AILimiter:      middleware.NewUserRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy),
-		BarcodeLimiter: middleware.NewUserRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy),
+		AILimiter:          middleware.NewUserRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy),
+		BarcodeLimiter:     middleware.NewUserRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy),
 		LinkRequestLimiter: middleware.NewUserRateLimiter(10, time.Hour, cfg.TrustProxy),
 	}
 	apiV1IPLimiter := middleware.NewProblemRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
