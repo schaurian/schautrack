@@ -1365,21 +1365,21 @@ One day's totals and status.
 | `calories` | `integer` | yes | Total kilocalories logged. |
 | `date` | `string` (date) | yes | The day, in the account's time zone. |
 | `entry_count` | `integer` | yes | How many entries the day has. |
-| `macros` | `object` | yes | Total macros logged, grams. |
+| `macros` | `object` | yes | Total macros logged, grams. Your own day lists all five; a linked account's (`?user=`) only the macros that account tracks, the others are not shared. |
 | `reason` | [`DotReason`](#dotreason) or `null` | yes | Set only when `status` is `over` or `over_threshold`. |
 | `status` | `none` \| `zero` \| `under` \| `over` \| `over_threshold` | yes | The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or `over_threshold` (over by more than the threshold). |
 
 #### macros
 
-Total macros logged, grams.
+Total macros logged, grams. Your own day lists all five; a linked account's (`?user=`) only the macros that account tracks, the others are not shared.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `carbs` | `integer` | yes | Carbohydrates. |
-| `fat` | `integer` | yes | Fat. |
-| `fiber` | `integer` | yes | Fibre. |
-| `protein` | `integer` | yes | Protein. |
-| `sugar` | `integer` | yes | Sugar. |
+| `carbs` | `integer` |  | Carbohydrates. |
+| `fat` | `integer` |  | Fat. |
+| `fiber` | `integer` |  | Fibre. |
+| `protein` | `integer` |  | Protein. |
+| `sugar` | `integer` |  | Sugar. |
 
 ### Days
 
