@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Night theme inherits from main theme (already dark) -->
+    <!-- Night variant: same roles, dark parent; colours come from values-night/colors.xml -->
     <style name="Theme.Schautrack" parent="Theme.Material3.Dark.NoActionBar">
         <!-- Window -->
         <item name="android:statusBarColor">@android:color/transparent</item>
