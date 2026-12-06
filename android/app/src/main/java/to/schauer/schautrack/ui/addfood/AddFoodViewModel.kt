@@ -485,7 +485,9 @@ class AddFoodViewModel(
                         Metric.Protein to mac.protein, Metric.Carbs to mac.carbs, Metric.Fat to mac.fat,
                         Metric.Fiber to mac.fiber, Metric.Sugar to mac.sugar,
                     ).filterKeys { it in enabledMacros }.mapValues { (_, v) -> v?.let { it * q } }
-                    apis.entries.create(entryBody(food.name, food.calories?.let { it * q }, values), newKey())
+                    // Named as the server names a tracked food: "<emoji> <name>".
+                    val name = listOfNotNull(food.emoji?.takeIf { it.isNotBlank() }, food.name).joinToString(" ").take(120)
+                    apis.entries.create(entryBody(name, food.calories?.let { it * q }, values), newKey())
                 }
                 _state.update { it.copy(tracking = null) }
                 _messages.send(AddFoodMessage.Tracked(food.name, q, viaSaved = true, entry = entry))

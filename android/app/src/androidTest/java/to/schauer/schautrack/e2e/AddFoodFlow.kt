@@ -202,6 +202,8 @@ class AddFoodFlow : E2eBase() {
         val date = me.server.today
         var last: Entry? = null
         fun entries() = runBlocking { apis.entries.list(LocalDate.parse(date)) }
+        // A rerun must not pass on a previous run's entries.
+        entries().forEach { e -> runBlocking { apis.entries.delete(e.id) } }
 
         // 1. Manual with an expression.
         hostSheet(apis, me, date, dark = false) { last }
@@ -224,13 +226,13 @@ class AddFoodFlow : E2eBase() {
         shotAs(Mode.Light, "addfood-saved")
         compose.onNode(hasTestTag("saved-group-me")).assertExists()
         compose.onNode(hasText(OWN_FOOD, substring = true)).performClick()
-        compose.waitUntil(15_000) { entries().any { it.name == OWN_FOOD } }
+        compose.waitUntil(15_000) { entries().any { it.name?.endsWith(OWN_FOOD) == true } } // the server names it "🥣 L2 Oats"
         compose.onNodeWithTag("host-open").performClick()
         waitForTag("add-food-saved")
         compose.onNodeWithTag("add-food-saved").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(FRIEND_FOOD, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText(FRIEND_FOOD, substring = true)).performClick()
-        compose.waitUntil(15_000) { entries().any { it.name == FRIEND_FOOD && it.calories == 420 } }
+        compose.waitUntil(15_000) { entries().any { it.name == "🍰 $FRIEND_FOOD" && it.calories == 420 } }
 
         // 3. Photo: the server has no AI key, so the allowance is 0 and the estimate is disabled.
         compose.onNodeWithTag("host-open").performClick()

@@ -228,13 +228,14 @@ class AddFoodViewModelTest {
     fun `a friend's food is logged as an entry with its values`() {
         val f = FakeApis()
         val vm = vm(f)
-        vm.trackSaved(SavedFood(9, "Cake", calories = 300, macros = Macros(protein = 4, carbs = 40)), ownerId = 7, quantity = 2)
+        vm.trackSaved(SavedFood(9, "Cake", calories = 300, emoji = "🍰", macros = Macros(protein = 4, carbs = 40)), ownerId = 7, quantity = 2)
         assertTrue(f.foods.calls("track").isEmpty())
         val body = f.entries.calls("create").single().args[0] as EntryCreate
         assertEquals(Optional.Value(600), body.calories)
         assertEquals(Optional.Value(8), body.protein)
         assertEquals(Optional.Absent, body.carbs) // carbs are not enabled
         assertEquals(Optional.Value("2026-11-02"), body.date)
+        assertEquals(Optional.Value("🍰 Cake"), body.name)
     }
 
     @Test
