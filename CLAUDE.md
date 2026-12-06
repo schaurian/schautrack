@@ -109,6 +109,9 @@ schautrack/
 - **Overlays:** `components/app/ResponsiveDialog` (drawer below 768px, dialog above; phone
   Back closes it), `AlertDialog` instead of `confirm()`, toasts via `toastStore` (sonner).
 - **Never use a native `<select>`** (see Styling Guidelines).
+- **Guards:** `internal/ui` `TestClientIsMonochrome` (allowlist with reasons in the test) and
+  `TestClientHasNoLegacyImports` fail the Go test run on a colour literal or a revived
+  `components/legacy`.
 
 ### Timezone Handling
 - Each user has their own timezone stored in the database

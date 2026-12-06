@@ -93,29 +93,32 @@ test.describe('Accessibility', () => {
     await ctx.close();
   });
 
-  test('date pill is a named, focus-ringed button; the hidden date input is out of the tab order', async ({ browser }) => {
+  test('day picker is a named, focus-ringed button and Tab never lands on a hidden date input', async ({ browser }) => {
     const { context: ctx, page } = await loginUser(browser, user.email, user.password);
     await page.goto('/dashboard');
-    const pill = page.getByRole('button', { name: 'Change date, currently Today' });
-    await expect(pill).toBeVisible({ timeout: 15000 });
+    const trigger = page.getByRole('button', { name: 'Choose a date, Today selected' });
+    await expect(trigger).toBeVisible({ timeout: 15000 });
 
-    // Tab from the top of the page until the pill or the hidden input takes
-    // focus; it must be the pill.
-    let reached = '';
+    // Tab from the top of the page until the day picker takes focus. On the
+    // way, focus must never sit on a date input that is not a visible field
+    // of a form: the old date pill hid one behind itself.
+    let reached = false;
     for (let i = 0; i < 40 && !reached; i++) {
       await page.keyboard.press('Tab');
-      reached = await page.evaluate(() => {
+      const where = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
-        if (el?.matches('input[type="date"]') && !el.closest('form')) return 'input';
-        if (el?.getAttribute('aria-label')?.startsWith('Change date')) return 'pill';
+        if (el?.matches('input[type="date"]') && !el.closest('form')) return 'hidden-date-input';
+        if (el?.getAttribute('data-testid') === 'day-picker-trigger') return 'trigger';
         return '';
       });
+      expect(where).not.toBe('hidden-date-input');
+      reached = where === 'trigger';
     }
-    expect(reached).toBe('pill');
-    // Our ring (2px solid, ring colour), not the UA's `auto` outline or none.
-    const outline = await pill.evaluate((el) => getComputedStyle(el).outlineStyle);
-    expect(outline).toBe('solid');
-    // And the next Tab must not land on the invisible date input behind it.
+    expect(reached).toBe(true);
+    // The shadcn focus ring is a box-shadow (ring-[3px]), not the UA outline.
+    const shadow = await trigger.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(shadow).not.toBe('none');
+    // The next Tab moves on to "Next day" (disabled on today) or past it, never into a date input.
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.matches('input[type="date"]'))).toBe(false);
     await ctx.close();

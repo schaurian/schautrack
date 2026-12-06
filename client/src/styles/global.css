@@ -62,28 +62,6 @@
   background-image: repeating-linear-gradient(135deg, var(--foreground) 0 3px, transparent 3px 7px);
 }
 
-/* Temporary aliases so pages that are not migrated yet still render. All of
-   them go in the Final task, and TestClientIsMonochrome keeps them gone. */
-@theme inline {
-  --font-display: var(--font-sans);
-  --color-success: var(--foreground);
-  --color-success-foreground: var(--background);
-  --color-warning: var(--foreground);
-  --color-warning-foreground: var(--background);
-  --color-macro-kcal: var(--foreground);
-  --color-macro-protein: var(--foreground);
-  --color-macro-carbs: var(--foreground);
-  --color-macro-fat: var(--foreground);
-  --color-macro-fiber: var(--foreground);
-  --color-macro-sugar: var(--foreground);
-  --color-surface: var(--card);
-  --color-surface-hover: var(--accent);
-  --color-divider: var(--border);
-}
-@layer components {
-  .surface { @apply bg-card text-card-foreground border rounded-xl; }
-}
-
 @layer base {
   html {
     height: 100%;
@@ -98,10 +76,6 @@
   input, select, textarea, button {
     font-family: inherit;
   }
-  /* Native checkboxes left on un-migrated pages: monochrome tick. */
-  input[type="checkbox"] {
-    accent-color: var(--foreground);
-  }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -110,11 +84,6 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
-}
-
-@keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
 }
 
 /* Respect the OS "reduce motion" preference: neutralize persistent animations
