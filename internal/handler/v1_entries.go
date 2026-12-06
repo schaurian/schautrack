@@ -60,6 +60,22 @@ func scanEntry(row pgx.Row, tz string) (*v1Entry, error) {
 	return &e, nil
 }
 
+// maskMacros drops the macros a read may not show (target.sharedMacros): a
+// linked account's untracked macro reads as null, "not recorded", the same as
+// the session dashboard leaves it out. nil shows everything.
+func maskMacros(m *v1Macros, shown map[string]bool) {
+	if shown == nil {
+		return
+	}
+	for key, field := range map[string]**int{
+		"protein": &m.ProteinG, "carbs": &m.CarbsG, "fat": &m.FatG, "fiber": &m.FiberG, "sugar": &m.SugarG,
+	} {
+		if !shown[key] {
+			*field = nil
+		}
+	}
+}
+
 // ListEntries handles GET /api/v1/entries.
 //
 // Filters: date (exact day), from/to (inclusive range), limit, cursor.
@@ -142,6 +158,7 @@ func (h *V1Handler) ListEntries(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 
 	tz := tgt.tz()
+	shown := tgt.sharedMacros()
 	entries := []v1Entry{}
 	for rows.Next() {
 		e, err := scanEntry(rows, tz)
@@ -149,6 +166,7 @@ func (h *V1Handler) ListEntries(w http.ResponseWriter, r *http.Request) {
 			apierr.Write(w, r, dbFail("scan entry", err))
 			return
 		}
+		maskMacros(&e.Macros, shown)
 		entries = append(entries, *e)
 	}
 	if err := rows.Err(); err != nil {
@@ -202,6 +220,7 @@ func (h *V1Handler) GetEntryV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, dbFail("get entry", err))
 		return
 	}
+	maskMacros(&e.Macros, tgt.sharedMacros())
 	writeV1(w, http.StatusOK, e)
 }
 

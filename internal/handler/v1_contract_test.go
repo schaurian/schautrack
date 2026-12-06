@@ -634,12 +634,14 @@ func TestLinkMatchesSchema(t *testing.T) {
 	checkSchema(t, "Link", v1Link{
 		UserID: 7, Email: "friend@example.com", Label: ptr("Alex"),
 		SharesWithMe: all, SharesToThem: none, Timezone: "Europe/Berlin",
+		MacrosEnabled: enabledMacroFlags([]byte(`{"protein":true}`)),
 	})
 	// An unlabelled link sharing nothing — the shape a pending-but-accepted
 	// link with all categories off takes.
 	checkSchema(t, "Link", v1Link{
 		UserID: 8, Email: "other@example.com", Label: nil,
 		SharesWithMe: none, SharesToThem: none, Timezone: "UTC",
+		MacrosEnabled: enabledMacroFlags(nil),
 	})
 }
 
@@ -652,6 +654,7 @@ func TestLinkListMatchesSchema(t *testing.T) {
 		Data: []v1Link{{
 			UserID: 7, Email: "friend@example.com", Label: ptr("Alex"),
 			SharesWithMe: all, SharesToThem: all, Timezone: "Europe/Berlin",
+			MacrosEnabled: enabledMacroFlags(nil),
 		}},
 		Pending: v1PendingLinks{
 			Incoming: []v1LinkRequest{{ID: 3, Email: "new@example.com", CreatedAt: fixedTime}},

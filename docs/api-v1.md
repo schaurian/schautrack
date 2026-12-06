@@ -1498,10 +1498,23 @@ A linked account, from your point of view.
 | --- | --- | --- | --- |
 | `email` | `string` | yes | The linked account's email. |
 | `label` | `string` or `null` | yes | The name you gave this link, if any. |
+| `macros_enabled` | `object` | yes | Which macros this account tracks. Only those come with its shared entries (`GET /entries?user=`: the others are `null`) and day totals (`GET /days?user=`); show the rest as not shared. |
 | `shares_to_them` | `object` | yes | What you share back with them. |
 | `shares_with_me` | `object` | yes | What this account shares WITH you — the only categories `?user=` will serve. |
 | `timezone` | `string` | yes | Their IANA time zone. Their timestamps are rendered in it, not yours. |
 | `user_id` | `integer` | yes | Pass this as the `user` query parameter on a read endpoint. |
+
+#### macros_enabled
+
+Which macros this account tracks. Only those come with its shared entries (`GET /entries?user=`: the others are `null`) and day totals (`GET /days?user=`); show the rest as not shared.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `carbs` | `boolean` | yes | Tracks carbs. |
+| `fat` | `boolean` | yes | Tracks fat. |
+| `fiber` | `boolean` | yes | Tracks fiber. |
+| `protein` | `boolean` | yes | Tracks protein. |
+| `sugar` | `boolean` | yes | Tracks sugar. |
 
 #### shares_to_them
 
