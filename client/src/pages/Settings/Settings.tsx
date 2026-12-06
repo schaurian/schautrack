@@ -213,7 +213,7 @@ function SectionNav({ variant, pending }: { variant: 'chips' | 'list'; pending: 
               aria-current={active === id ? 'true' : undefined}
               className={cn(
                 buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-foreground',
+                'text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground',
                 variant === 'list' && 'w-full justify-start',
               )}
             >

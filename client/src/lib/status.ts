@@ -66,6 +66,16 @@ export const MACRO_SWATCH: Record<string, string> = {
   sugar: 'bg-macro-sugar',
 };
 
+/** A macro's short label in its own colour (entry rows); all pass 4.5:1 on card. */
+export const MACRO_TEXT: Record<string, string> = {
+  kcal: 'text-macro-kcal',
+  protein: 'text-macro-protein',
+  carbs: 'text-macro-carbs',
+  fat: 'text-macro-fat',
+  fiber: 'text-macro-fiber',
+  sugar: 'text-macro-sugar',
+};
+
 export const MACRO_STROKE: Record<string, string> = {
   kcal: 'var(--macro-kcal)',
   protein: 'var(--macro-protein)',

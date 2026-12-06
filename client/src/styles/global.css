@@ -42,7 +42,7 @@
   --secondary-foreground: #ededed;
   --muted: color-mix(in srgb, var(--dark-base), #ffffff 10%);
   --muted-foreground: #a3a3a3;
-  --accent: color-mix(in srgb, var(--dark-base), #38bdf8 14%);
+  --accent: color-mix(in srgb, var(--dark-base), #38bdf8 20%);
   --accent-foreground: #ededed;
   --destructive: #f87171; --destructive-foreground: #450a0a;
   --success: #4ade80;     --success-foreground: #052e16;
@@ -57,7 +57,7 @@
   --sidebar: color-mix(in srgb, var(--dark-base), #ffffff 3%);
   --sidebar-foreground: #ededed;
   --sidebar-border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
-  --sidebar-accent: color-mix(in srgb, var(--dark-base), #38bdf8 14%);
+  --sidebar-accent: color-mix(in srgb, var(--dark-base), #38bdf8 20%);
   --sidebar-accent-foreground: #ededed;
   color-scheme: dark;
 }

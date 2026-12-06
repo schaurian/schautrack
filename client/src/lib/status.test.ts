@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_CLASS, MACRO_STROKE, MACRO_SWATCH, STATUS_BAR, STATUS_STROKE, STATUS_TEXT, toStatus, type Status } from './status';
+import { DOT_CLASS, MACRO_STROKE, MACRO_SWATCH, MACRO_TEXT, STATUS_BAR, STATUS_STROKE, STATUS_TEXT, toStatus, type Status } from './status';
 
 const ALL: Status[] = ['success', 'warning', 'danger', 'none'];
 
@@ -43,6 +43,7 @@ describe('status encoding', () => {
     for (const k of keys) {
       expect(MACRO_SWATCH[k]).toBe(`bg-macro-${k}`);
       expect(MACRO_STROKE[k]).toBe(`var(--macro-${k})`);
+      expect(MACRO_TEXT[k]).toBe(`text-macro-${k}`);
     }
   });
 });

@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { MACRO_LABELS } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
+import { MACRO_TEXT } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
 import { Check, MoreHorizontal, Pencil, Bookmark, Trash2 } from 'lucide-react';
@@ -512,7 +513,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 {i > 0 && <span aria-hidden="true">·</span>}
                 {editing === key ? (
                   <span className="inline-flex items-center gap-1">
-                    <span aria-hidden="true">{short}</span>
+                    <span aria-hidden="true" className={cn('font-medium', MACRO_TEXT[key])}>{short}</span>
                     <InlineEditInput
                       className="w-[5ch] px-1 py-0 aria-invalid:border-destructive"
                       value={editValue}
@@ -541,7 +542,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                   >
                     {/* The short label is visual only; the name is "Protein 30", so it
                         contains every word a voice user reads off the screen but "P". */}
-                    <span aria-hidden="true">{short}</span>
+                    <span aria-hidden="true" className={cn('font-medium', MACRO_TEXT[key])}>{short}</span>
                     <span className="sr-only">{label}</span>
                     {' '}{val != null ? val : '–'}
                   </button>
