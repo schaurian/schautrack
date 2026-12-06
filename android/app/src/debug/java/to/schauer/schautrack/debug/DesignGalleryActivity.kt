@@ -106,7 +106,6 @@ enum class GalleryMode(val pref: ThemePref, val base: Color) {
 class DesignGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val mode = GalleryMode.entries.firstOrNull { it.name.equals(intent.getStringExtra("mode"), ignoreCase = true) } ?: GalleryMode.Light
         val section = intent.getStringExtra("section")
         setContent { DesignGallery(mode, section) }
@@ -122,6 +121,14 @@ val GALLERY_SECTIONS = listOf(
 fun DesignGallery(initial: GalleryMode = GalleryMode.Light, section: String? = null) {
     var mode by remember { mutableStateOf(initial) }
     val toasts = remember { StToastState() }
+    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
+    androidx.compose.runtime.LaunchedEffect(mode) {
+        val t = android.graphics.Color.TRANSPARENT
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (mode.pref == ThemePref.Light) androidx.activity.SystemBarStyle.light(t, t) else androidx.activity.SystemBarStyle.dark(t),
+            navigationBarStyle = if (mode.pref == ThemePref.Light) androidx.activity.SystemBarStyle.light(t, t) else androidx.activity.SystemBarStyle.dark(t),
+        )
+    }
     SchautrackTheme(pref = mode.pref, darkBase = mode.base) {
         CompositionLocalProvider(LocalStToastState provides toasts) {
             val c = LocalStColors.current
@@ -346,13 +353,16 @@ private fun GallerySection(name: String) {
         "login" -> Group("Login card (web /login)") {
             var email by remember { mutableStateOf("") }
             var pw by remember { mutableStateOf("") }
-            StCard {
-                Text(stringResource(R.string.auth__login_title), style = MaterialTheme.typography.titleLarge)
+            StCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp)) {
+                Text(stringResource(R.string.auth__login_title), style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified))
                 StTextField(email, { email = it }, label = stringResource(R.string.auth__login_emaillabel), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 StTextField(pw, { pw = it }, label = stringResource(R.string.auth__login_passwordlabel), visualTransformation = PasswordVisualTransformation())
                 StButton(stringResource(R.string.auth__login_submit), {}, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.auth__login_forgotpassword), style = MaterialTheme.typography.bodyMedium, color = c.foreground)
+                StSeparator()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.auth__login_forgotpassword), style = MaterialTheme.typography.bodyMedium, color = c.foreground)
+                    Text(stringResource(R.string.auth__login_createaccount), style = MaterialTheme.typography.bodyMedium, color = c.foreground)
+                }
             }
         }
     }

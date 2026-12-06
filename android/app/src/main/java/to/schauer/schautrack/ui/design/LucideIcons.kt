@@ -10,7 +10,8 @@ import to.schauer.schautrack.ui.theme.VectorInk
 
 /**
  * Lucide icons (https://lucide.dev, ISC licence), the set the web uses: the SVG
- * path data copied verbatim, circles and rects rewritten as paths. 24×24, 2px
+ * path data transcribed by hand, circles and rects rewritten as paths, and
+ * checked visually in the design gallery (not diffed against lucide-static). 24×24, 2px
  * round stroke; tint at the call site (Icon's tint / LocalContentColor). No icon
  * dependency. A lane that needs another icon asks the coordinator to add it here.
  */
