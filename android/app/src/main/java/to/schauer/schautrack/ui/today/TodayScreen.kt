@@ -44,7 +44,7 @@ import to.schauer.schautrack.R
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.ServerEvent
-import to.schauer.schautrack.ui.addfood.saveEntryAsFood
+import to.schauer.schautrack.ui.addfood.rememberSaveEntryAsFood
 import to.schauer.schautrack.ui.design.LocalStToastState
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.PageHeader
@@ -108,8 +108,8 @@ fun TodayScreen(
     }
 
     val s by vm.state.collectAsStateWithLifecycle()
-    val toasts = LocalStToastState.current
     val scope = rememberCoroutineScope()
+    val saveAsFood = rememberSaveEntryAsFood(apis) { nav.select(Tab.Settings) }
 
     NoticeToasts(s, vm)
 
@@ -137,7 +137,7 @@ fun TodayScreen(
                         onAdd = openAdd,
                         onDelete = vm::deleteEntry,
                         onUpdate = vm::updateEntry,
-                        onSaveAsFood = { e -> scope.launch { saveEntryAsFood(apis, e, toasts) { nav.select(Tab.Settings) } } },
+                        onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
                     )
                 } else {
                     NotSharedCard(stringResource(R.string.dashboard__dashboard_entriessectiontitle), "entries")
