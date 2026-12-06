@@ -114,7 +114,13 @@ class AddFoodViewModel(
     val caloriesEnabled: Boolean = me.user.enabled.calories
     val enabledMacros: List<Metric> = Metric.macros.filter { me.user.enabled[it] }
     val autoCalc: Boolean = me.features.autoCalcCalories
-    val aiAvailable: Boolean = me.server.features.aiEstimate && AI_SCOPE in me.token.scopes
+    /**
+     * The Photo method shows with the feature and the scope, and when the
+     * account has a key to estimate with: the server reports a cap of 0 for an
+     * account without one (the web hides its AI button then too). A spent
+     * positive cap still shows Photo, disabled with the limit text.
+     */
+    val aiAvailable: Boolean = me.server.features.aiEstimate && AI_SCOPE in me.token.scopes && me.user.ai.dailyLimit != 0
     val barcodeAvailable: Boolean = me.server.features.barcode
 
     private val _state = MutableStateFlow(AddFoodState(ai = me.user.ai))

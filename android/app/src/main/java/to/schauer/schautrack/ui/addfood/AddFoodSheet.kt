@@ -359,7 +359,8 @@ private fun MethodsRow(vm: AddFoodViewModel) {
 @Composable
 private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
     val own = s.own.take(8)
-    if (own.isEmpty()) return
+    val shared = s.saved.filter { it.ownerId != null }
+    if (own.isEmpty() && shared.isEmpty()) return
     val c = LocalStColors.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StLabel(stringResource(R.string.dashboard__savedfoods_sectiontitle))
@@ -384,6 +385,28 @@ private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
                     food.emoji?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     Text(food.name, style = MaterialTheme.typography.labelLarge, color = c.foreground, maxLines = 1)
                     food.calories?.let { Text("$it", style = MaterialTheme.typography.bodySmall, color = c.mutedFg) }
+                }
+            }
+        }
+        if (shared.isNotEmpty()) {
+            StHelperText(stringResource(R.string.dashboard__savedfoods_sharedheading))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (g in shared) for (food in g.foods) {
+                    val shape = RoundedCornerShape(StRadius.fab)
+                    val label = stringResource(R.string.dashboard__savedfoods_chipsharedarialabel, food.name, g.ownerName.orEmpty())
+                    Row(
+                        Modifier.heightIn(min = StSize.control).clip(shape).border(1.dp, c.border, shape)
+                            .combinedClickable(enabled = s.tracking == null, onClick = { vm.trackSaved(food, g.ownerId) })
+                            .semantics { contentDescription = label }
+                            .testTag("quickadd-shared-${food.id}")
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        food.emoji?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        Text(food.name, style = MaterialTheme.typography.labelLarge, color = c.foreground, maxLines = 1)
+                        Text(g.ownerName.orEmpty().substringBefore('@'), style = MaterialTheme.typography.bodySmall, color = c.mutedFg, maxLines = 1)
+                    }
                 }
             }
         }
@@ -429,7 +452,8 @@ private fun ColumnScope.PhotoView(vm: AddFoodViewModel, s: AddFoodState) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::send) }
 
     val usage = s.ai
-    if (usage.dailyLimit != null) {
+    // "used / limit"; a limit of 0 means this account has no key to estimate with, which the alert below says.
+    if (usage.dailyLimit != null && usage.dailyLimit > 0) {
         Text(
             "${usage.usedToday} / ${usage.dailyLimit}",
             style = MaterialTheme.typography.bodySmall, color = c.mutedFg, modifier = Modifier.testTag("ai-usage"),

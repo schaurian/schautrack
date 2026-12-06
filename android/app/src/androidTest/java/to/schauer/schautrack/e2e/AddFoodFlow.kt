@@ -113,7 +113,16 @@ class AddFoodFlow : E2eBase() {
         device.executeShellCommand("pm grant ${context.packageName} android.permission.CAMERA")
     }
 
+    /** Back closes only the keyboard when it is up; the screenshots compare layouts without it. */
+    private fun hideKeyboard() {
+        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
+            device.pressBack()
+            compose.waitForIdle()
+        }
+    }
+
     private fun shotAs(m: Mode, name: String) {
+        hideKeyboard()
         compose.waitForIdle()
         Thread.sleep(700)
         device.executeShellCommand("mkdir -p $SHOTS")
@@ -234,10 +243,12 @@ class AddFoodFlow : E2eBase() {
         compose.onNode(hasText(FRIEND_FOOD, substring = true)).performClick()
         compose.waitUntil(15_000) { entries().any { it.name == "🍰 $FRIEND_FOOD" && it.calories == 420 } }
 
-        // 3. Photo: the server has no AI key, so the allowance is 0 and the estimate is disabled.
+        // 3. Photo: without a key the server reports a cap of 0 and Photo is hidden, as the web hides its AI button.
         compose.onNodeWithTag("host-open").performClick()
         waitForTag("add-food-sheet")
-        if (me.server.features.aiEstimate && "ai:estimate" in me.token.scopes) {
+        if (me.user.ai.dailyLimit == 0) {
+            compose.onNodeWithTag("add-food-photo").assertDoesNotExist()
+        } else if (me.server.features.aiEstimate && "ai:estimate" in me.token.scopes) {
             compose.onNodeWithTag("add-food-photo").performClick()
             waitForTag("photo-estimate")
             if (me.user.ai.remaining == 0) {
