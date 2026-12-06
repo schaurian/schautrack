@@ -154,11 +154,16 @@ class PlanGoalsFlow : E2eBase() {
         pickOption("pref-language", "Deutsch")
         val de = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.GERMAN) })
         waitText(de.getString(R.string.common__nav_settings), 30_000)
+        // The locale change recreates the activity; land on Settings → Preferences again.
+        waitForTag("app-shell", 60_000)
+        tab("settings", "settings-screen")
         compose.onNodeWithTag("settings-chip-preferences").performClick()
+        waitForTag("pref-language")
         pickOption("pref-language", de.getString(R.string.settings__i18n_automatic))
         compose.waitUntil(30_000) {
             compose.onAllNodes(hasText(de.getString(R.string.settings__i18n_automatic))).fetchSemanticsNodes().isEmpty()
         }
+        waitForTag("app-shell", 60_000)
 
         // ---- Dark: the same screens.
         setTheme(Mode.Dark)
