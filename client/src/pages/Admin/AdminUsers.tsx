@@ -166,9 +166,9 @@ export default function AdminUsers({
           }}
           className="w-full sm:w-fit"
         >
-          <ToggleGroupItem value="created" className="h-11 flex-1 lg:h-9">{t('admin.sortNewest')}</ToggleGroupItem>
-          <ToggleGroupItem value="last_login_desc" className="h-11 flex-1 lg:h-9">{t('admin.sortRecentLogin')}</ToggleGroupItem>
-          <ToggleGroupItem value="last_login_asc" className="h-11 flex-1 lg:h-9">{t('admin.sortOldestLogin')}</ToggleGroupItem>
+          <ToggleGroupItem value="created" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('admin.sortNewest')}</ToggleGroupItem>
+          <ToggleGroupItem value="last_login_desc" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('admin.sortRecentLogin')}</ToggleGroupItem>
+          <ToggleGroupItem value="last_login_asc" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('admin.sortOldestLogin')}</ToggleGroupItem>
         </ToggleGroup>
       </div>
 

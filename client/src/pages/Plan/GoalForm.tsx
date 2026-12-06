@@ -76,8 +76,8 @@ export default function GoalForm({ goal, computed, warnings, weightUnit, metrics
               aria-labelledby="goal-pace-label"
               className="w-full"
             >
-              <ToggleGroupItem value="rate" className="h-11 flex-1 lg:h-9">{t('plan.goalForm.byRateButton')}</ToggleGroupItem>
-              <ToggleGroupItem value="date" className="h-11 flex-1 lg:h-9">{t('plan.goalForm.byDateButton')}</ToggleGroupItem>
+              <ToggleGroupItem value="rate" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('plan.goalForm.byRateButton')}</ToggleGroupItem>
+              <ToggleGroupItem value="date" className="h-11 flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground lg:h-9">{t('plan.goalForm.byDateButton')}</ToggleGroupItem>
             </ToggleGroup>
           </div>
 
