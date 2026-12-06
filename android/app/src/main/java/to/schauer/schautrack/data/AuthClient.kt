@@ -55,14 +55,40 @@ interface AuthApi {
 
 private val JSON_TYPE = "application/json".toMediaType()
 
-/** Scopes the native app uses. Intersected with what the server offers before minting. */
+/**
+ * Scopes the native app uses: every data scope (a `:write` implies its `:read`).
+ * Intersected with what the server offers before minting. Credentials, tokens,
+ * export/import, account deletion and admin stay on the session surface and
+ * have no scope on purpose.
+ */
 val APP_SCOPES = listOf(
     "entries:write",
     "weight:write",
+    "todos:write",
+    "foods:write",
+    "notes:write",
+    "plan:write",
+    "links:write",
     "settings:write",
-    "links:read",
     "ai:estimate",
 )
+
+/**
+ * The scopes to request from a server that offers [offered] (null = unknown,
+ * ask for all). A `:write` the server does not know yet falls back to its
+ * `:read` when that is offered, so a server older than the parity contract
+ * (no `links:write`) still grants `links:read` to today's Friends tab.
+ */
+fun scopesToRequest(offered: Set<String>?): List<String> {
+    if (offered == null) return APP_SCOPES
+    return APP_SCOPES.mapNotNull { s ->
+        when {
+            s in offered -> s
+            s.endsWith(":write") && s.replace(":write", ":read") in offered -> s.replace(":write", ":read")
+            else -> null
+        }
+    }
+}
 
 const val TOKEN_EXPIRY_DAYS = 365
 
@@ -106,7 +132,7 @@ class AuthClient(baseUrl: String, http: OkHttpClient) : AuthApi {
         val offered = (list.json?.get("scopes") as? JsonArray)
             ?.mapNotNull { (it as? JsonObject)?.get("scope")?.let { s -> (s as? JsonPrimitive)?.contentOrNull } }
             ?.toSet()
-        val scopes = if (offered == null) APP_SCOPES else APP_SCOPES.filter { it in offered }
+        val scopes = scopesToRequest(offered)
         val body = buildJsonObject {
             put("name", JsonPrimitive(name.take(60)))
             put("scopes", JsonArray(scopes.map { JsonPrimitive(it) }))

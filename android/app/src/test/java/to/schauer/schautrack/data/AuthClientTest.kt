@@ -65,8 +65,9 @@ class AuthClientTest {
         assertEquals("csrf-abc", mint.headers["X-CSRF-Token"])
         val body = ApiJson.parseToJsonElement(mint.text()).jsonObject
         // ai:estimate is not offered by this server, so it must not be requested (400 otherwise).
+        // links:write is not offered either (a pre-parity server), so links:read stands in for it.
         assertEquals(
-            JsonArray(listOf("entries:write", "weight:write", "settings:write", "links:read").map { JsonPrimitive(it) }),
+            JsonArray(listOf("entries:write", "weight:write", "links:read", "settings:write").map { JsonPrimitive(it) }),
             body["scopes"],
         )
         assertEquals(JsonPrimitive(TOKEN_EXPIRY_DAYS), body["expires_in_days"])
