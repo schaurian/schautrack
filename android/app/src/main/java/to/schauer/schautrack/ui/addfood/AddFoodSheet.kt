@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -203,24 +204,25 @@ private fun ColumnScope.ManualView(vm: AddFoodViewModel, s: AddFoodState) {
     val f = s.form
     MethodsRow(vm)
     QuickAddChips(vm, s)
-    StTextField(
-        f.name, { vm.onForm(f.copy(name = it.take(120))) },
-        label = stringResource(R.string.dashboard__entries_namefieldlabel),
-        placeholder = stringResource(R.string.dashboard__entries_foodnameplaceholder),
-        fieldModifier = Modifier.testTag("entry-name"),
-    )
+    // The web's form: Name and Qty side by side, Calories on its own row.
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+        StTextField(
+            f.name, { vm.onForm(f.copy(name = it.take(120))) }, Modifier.weight(1f),
+            label = stringResource(R.string.dashboard__entries_namefieldlabel),
+            placeholder = stringResource(R.string.dashboard__entries_foodnameplaceholder),
+            fieldModifier = Modifier.testTag("entry-name"),
+        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StLabel(stringResource(R.string.dashboard__entries_qtylabel))
             QuantityStepper(f.quantity, { vm.onForm(f.copy(quantity = it)) }, max = 999)
         }
-        if (vm.caloriesEnabled) {
-            AmountInput(
-                vm, s, key = "calories", label = stringResource(R.string.dashboard__entries_calorieslabel), unit = "kcal",
-                value = if (vm.autoCalc) vm.computedCalories(f)?.toString().orEmpty() else f.calories,
-                readOnly = vm.autoCalc, tag = "entry-calories", modifier = Modifier.weight(1f),
-            ) { vm.onForm(f.copy(calories = it)) }
-        }
+    }
+    if (vm.caloriesEnabled) {
+        AmountInput(
+            vm, s, key = "calories", label = stringResource(R.string.dashboard__entries_calorieslabel), unit = "kcal",
+            value = if (vm.autoCalc) vm.computedCalories(f)?.toString().orEmpty() else f.calories,
+            readOnly = vm.autoCalc, tag = "entry-calories", modifier = Modifier.fillMaxWidth(),
+        ) { vm.onForm(f.copy(calories = it)) }
     }
     if (vm.enabledMacros.isNotEmpty()) {
         val perRow = if (vm.enabledMacros.size <= 3) vm.enabledMacros.size else 3
@@ -327,30 +329,36 @@ fun macroLabel(m: Metric): Int = when (m) {
     Metric.Calories -> R.string.dashboard__entries_calorieslabel
 }
 
-/** The redesign's methods row ("Ways to add"): Scan barcode, Photo, Saved foods. */
+/** The web's methods row: equal tiles, icon over label (Scan barcode, Photo, Saved foods). */
 @Composable
 private fun MethodsRow(vm: AddFoodViewModel) {
     val label = stringResource(R.string.dashboard__addfood_methods)
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = label },
+        Modifier.fillMaxWidth().semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (vm.barcodeAvailable) {
-            StButton(
-                stringResource(R.string.dashboard__addfood_scan), { vm.show(AddFoodView.Scan) },
-                Modifier.testTag("add-food-scan"), variant = StButtonVariant.Outline, size = StButtonSize.Sm, icon = LucideIcons.ScanBarcode,
-            )
+            MethodTile(stringResource(R.string.dashboard__addfood_scan), LucideIcons.ScanBarcode, "add-food-scan") { vm.show(AddFoodView.Scan) }
         }
         if (vm.aiAvailable) {
-            StButton(
-                stringResource(R.string.dashboard__addfood_photo), { vm.show(AddFoodView.Photo) },
-                Modifier.testTag("add-food-photo"), variant = StButtonVariant.Outline, size = StButtonSize.Sm, icon = LucideIcons.Camera,
-            )
+            MethodTile(stringResource(R.string.dashboard__addfood_photo), LucideIcons.Camera, "add-food-photo") { vm.show(AddFoodView.Photo) }
         }
-        StButton(
-            stringResource(R.string.dashboard__addfood_saved), { vm.show(AddFoodView.Saved) },
-            Modifier.testTag("add-food-saved"), variant = StButtonVariant.Outline, size = StButtonSize.Sm, icon = LucideIcons.Star,
-        )
+        MethodTile(stringResource(R.string.dashboard__addfood_saved), LucideIcons.Star, "add-food-saved") { vm.show(AddFoodView.Saved) }
+    }
+}
+
+@Composable
+private fun RowScope.MethodTile(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
+    val c = LocalStColors.current
+    val shape = RoundedCornerShape(StRadius.md)
+    Column(
+        Modifier.weight(1f).heightIn(min = 64.dp).clip(shape).border(1.dp, c.border, shape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(8.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Icon(icon, null, tint = c.foreground, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = c.foreground, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

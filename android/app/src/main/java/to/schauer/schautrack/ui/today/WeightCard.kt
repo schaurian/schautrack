@@ -36,11 +36,12 @@ import to.schauer.schautrack.ui.theme.LocalStColors
 import java.time.LocalDate
 import java.util.Locale
 
-/** "72.5", "72" — the web's formatDecimal (at most one decimal, no trailing zero). */
-internal fun formatDecimal(v: Double): String {
-    val r = Math.round(v * 10) / 10.0
-    return if (r == Math.floor(r)) r.toLong().toString() else String.format(Locale.ROOT, "%.1f", r)
-}
+/** "72.5", "72.0" — the web's formatDecimal. */
+internal fun formatDecimal(v: Double): String =
+    // The web's formatDecimal: always one fraction digit, in the user's locale, no grouping.
+    java.text.NumberFormat.getNumberInstance(Locale.getDefault()).apply {
+        minimumFractionDigits = 1; maximumFractionDigits = 1; isGroupingUsed = false
+    }.format(v)
 
 /**
  * The weight row (web WeightRow): the day's reading with body fat, or "No

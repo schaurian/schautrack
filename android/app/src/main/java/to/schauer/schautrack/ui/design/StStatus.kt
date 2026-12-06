@@ -1,5 +1,8 @@
 package to.schauer.schautrack.ui.design
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -182,10 +185,14 @@ fun MacroBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (swatch != null) Box(Modifier.padding(end = 6.dp).size(8.dp).clip(CircleShape).background(swatch))
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.foreground)
+            // The web's row: the value in semibold foreground, "/ goal unit" muted.
             Text(
-                trailing ?: if (goal != null) "$value / $goal $unit" else "$value $unit",
+                trailing?.let { androidx.compose.ui.text.AnnotatedString(it) } ?: buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.foreground, fontWeight = FontWeight.SemiBold)) { append(value.toString()) }
+                    withStyle(SpanStyle(color = c.mutedFg)) { append(if (goal != null) " / $goal $unit" else " $unit") }
+                },
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                color = statusTextColor(status, c),
+                color = c.foreground,
             )
         }
         Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.muted)) {
