@@ -104,6 +104,9 @@ func TestV1LinkRequestIsAcceptedByItsTargetOnly(t *testing.T) {
 	// The requester cannot accept their own request: to them it does not exist.
 	accept := fmt.Sprintf("/api/v1/link-requests/%d/accept", sent.ID)
 	requireProblem(t, e.post(accept, tokA, ""), http.StatusNotFound)
+	if a := e.links(tokA); len(a.Data) != 0 || len(a.Pending.Outgoing) != 1 {
+		t.Fatalf("the requester's refused accept changed state: links %+v, pending %+v", a.Data, a.Pending)
+	}
 
 	rec = e.post(accept, tokB, "")
 	if rec.Code != http.StatusOK {
