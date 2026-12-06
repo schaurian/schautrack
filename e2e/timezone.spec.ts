@@ -30,7 +30,6 @@ test.describe('Timezone Handling', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Internationalization')).toBeVisible({ timeout: 10000 });
 
     const tzSelect = page.locator('#pref-timezone');
     await expect(tzSelect).toBeVisible({ timeout: 5000 });
@@ -43,7 +42,6 @@ test.describe('Timezone Handling', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('Internationalization')).toBeVisible({ timeout: 10000 });
 
     const reloaded = page.locator('#pref-timezone');
     await expectSelectValue(reloaded, newTz);

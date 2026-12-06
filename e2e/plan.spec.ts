@@ -39,11 +39,12 @@ test.describe.serial('Weight Planner', () => {
     await login(page);
 
     // 1. Log today's weight — a goal needs a latest weight entry as its start.
-    const weightInput = page.locator('input[aria-label="Weight in kg"], input[aria-label="Weight in lb"]');
-    await weightInput.scrollIntoViewIfNeeded({ timeout: 5000 });
-    await weightInput.fill('130');
-    await weightInput.blur();
+    await page.getByRole('button', { name: 'Add weight' }).click({ timeout: 15000 });
+    const weightDialog = page.getByRole('dialog', { name: 'Add weight' });
+    await weightDialog.getByLabel(/^Weight in (kg|lb)$/).fill('130');
+    await weightDialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 10000 });
+    await expect(weightDialog).toBeHidden();
 
     // 2. Complete body metrics on the planner. Fresh user => "Your Details" is
     //    expanded; wait for the height field before filling.

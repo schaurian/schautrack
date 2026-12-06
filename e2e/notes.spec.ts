@@ -6,12 +6,10 @@ let user: { email: string; password: string; id: string };
 
 /** Find the Daily Notes settings card and its toggle button. */
 async function getNotesToggle(page: import('@playwright/test').Page) {
-  // The h3 "Daily Notes" is inside a Card. Go up to the card, then find the toggle sibling.
-  const heading = page.getByRole('heading', { name: 'Daily Notes' });
-  // The Daily Notes settings card carries data-testid="note-settings-card";
-  // its only button is the enable/disable toggle.
-  const card = page.getByTestId('note-settings-card');
-  const toggle = card.locator('button').first();
+  // Settings -> Goals & tracking: a switch row (data-testid="note-settings-card")
+  // with no heading of its own; scroll to the row, toggle the switch.
+  const heading = page.getByTestId('note-settings-card');
+  const toggle = page.getByRole('switch', { name: 'Daily Notes' });
   return { heading, toggle };
 }
 
@@ -74,12 +72,11 @@ test.describe.serial('Daily Notes', () => {
     await heading.scrollIntoViewIfNeeded();
 
     // Ensure notes are enabled
-    const description = page.getByText('Write a daily note');
-    const isEnabled = await description.isVisible({ timeout: 2000 }).catch(() => false);
-    if (!isEnabled) {
+    // The switch's own state says whether notes are on; its description is always shown.
+    await expect(toggle).toBeVisible({ timeout: 10000 });
+    if ((await toggle.getAttribute('aria-checked')) !== 'true') {
       await toggle.click();
-      await page.waitForTimeout(500);
-      await expect(description).toBeVisible();
+      await expect(toggle).toBeChecked();
     }
 
     // Go to dashboard
@@ -154,16 +151,15 @@ test.describe.serial('Daily Notes', () => {
     await heading.scrollIntoViewIfNeeded();
 
     // Ensure notes are enabled first
-    const description = page.getByText('Write a daily note');
-    const isEnabled = await description.isVisible({ timeout: 2000 }).catch(() => false);
-    if (!isEnabled) {
+    await expect(toggle).toBeVisible({ timeout: 10000 });
+    if ((await toggle.getAttribute('aria-checked')) !== 'true') {
       await toggle.click();
-      await page.waitForTimeout(500);
+      await expect(toggle).toBeChecked();
     }
 
     // Disable notes
     await toggle.click();
-    await page.waitForTimeout(500);
+    await expect(toggle).not.toBeChecked();
 
     // Go to dashboard — note editor should not be visible
     await page.goto(`${baseURL}/dashboard`);
@@ -178,7 +174,7 @@ test.describe.serial('Daily Notes', () => {
     const { heading: h2, toggle: t2 } = await getNotesToggle(page);
     await h2.scrollIntoViewIfNeeded();
     await t2.click();
-    await page.waitForTimeout(500);
+    await expect(t2).toBeChecked();
 
     await ctx.close();
   });

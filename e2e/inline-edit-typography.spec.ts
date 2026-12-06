@@ -195,7 +195,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     test('passkey name in account', async ({ page }) => {
       await login(page);
       await page.goto(`${baseURL}/account`);
-      const display = page.getByRole('button', { name: PASSKEY, exact: true });
+      // Account -> Security -> Passkeys opens the list in a dialog.
+      await page.getByRole('button', { name: 'Passkeys' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Passkeys' });
+      await expect(dialog).toBeVisible({ timeout: 10000 });
+      const display = dialog.getByRole('button', { name: PASSKEY, exact: true });
       await expect(display).toBeVisible({ timeout: 10000 });
       expect((await metrics(display)).textX).toBe(await parentContentLeft(display));
       await expectSeamlessEdit(page, display, PASSKEY);
