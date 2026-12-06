@@ -127,35 +127,31 @@ fun TodosCard(
     val title = stringResource(R.string.dashboard__todos_sectiontitle)
 
     if (s.notShared) {
-        StCard(modifier.testTag("todos-card"), title = title) {
+        StCard(modifier.testTag("todos-card")) {
+            DayCardHeader(title) {}
             Text(stringResource(R.string.common__ui_notshared), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
         }
         return
     }
 
-    StCard(
-        modifier.testTag("todos-card"),
-        title = title,
-        action = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (s.items.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.dashboard__todos_progresscount, s.completed, s.items.size),
-                        Modifier.testTag("todos-progress"),
-                        style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
-                    )
-                }
-                if (canEdit) {
-                    StButton(
-                        stringResource(R.string.dashboard__daycards_managetodos),
-                        onClick = { managing = true },
-                        modifier = Modifier.testTag("todos-manage"),
-                        variant = StButtonVariant.Outline, size = StButtonSize.Sm,
-                    )
-                }
+    StCard(modifier.testTag("todos-card")) {
+        DayCardHeader(title) {
+            if (s.items.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.dashboard__todos_progresscount, s.completed, s.items.size),
+                    Modifier.testTag("todos-progress"),
+                    style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
+                )
             }
-        },
-    ) {
+            if (canEdit) {
+                StButton(
+                    stringResource(R.string.dashboard__daycards_managetodos),
+                    onClick = { managing = true },
+                    modifier = Modifier.testTag("todos-manage"),
+                    variant = StButtonVariant.Outline, size = StButtonSize.Sm,
+                )
+            }
+        }
         when {
             s.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { StSkeleton(Modifier.fillMaxWidth().height(20.dp), RoundedCornerShape(4.dp)) }
@@ -247,5 +243,21 @@ private fun TodoRows(
                 )
             }
         }
+    }
+}
+
+/**
+ * The day cards' header, as the web's SectionLabel: the title on the left and
+ * small items (count, action) on the right, on one centred line.
+ */
+@Composable
+internal fun DayCardHeader(title: String, right: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = StSize.control),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = LocalStColors.current.cardFg)
+        right()
     }
 }
