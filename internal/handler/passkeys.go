@@ -1,8 +1,11 @@
 package handler
 
 import (
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -21,6 +24,57 @@ type PasskeyHandler struct {
 	WebAuthn     *webauthn.WebAuthn
 	SessionStore *session.Store
 	TrustProxy   bool // for audit log IP extraction
+}
+
+// androidAPKKeyHashPrefix is the WebAuthn origin prefix an Android app's
+// Credential Manager reports in clientDataJSON instead of an https origin.
+const androidAPKKeyHashPrefix = "android:apk-key-hash:"
+
+// AndroidAPKKeyHashOrigin derives the WebAuthn origin Android reports for an
+// app signed with the certificate whose SHA-256 fingerprint is fp: the prefix
+// followed by the 32 raw digest bytes, base64url without padding. fp is the
+// colon-separated hex form ANDROID_CERT_FINGERPRINTS and assetlinks use
+// (e.g. "AB:CD:…"); case does not matter.
+func AndroidAPKKeyHashOrigin(fp string) (string, error) {
+	raw, err := hex.DecodeString(strings.ReplaceAll(strings.TrimSpace(fp), ":", ""))
+	if err != nil {
+		return "", fmt.Errorf("fingerprint %q is not hex: %w", fp, err)
+	}
+	if len(raw) != 32 {
+		return "", fmt.Errorf("fingerprint %q is %d bytes, want a 32-byte SHA-256", fp, len(raw))
+	}
+	return androidAPKKeyHashPrefix + base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// AndroidAPKKeyHashOrigins derives one passkey origin per configured signing
+// fingerprint, so the app's passkey ceremonies verify against this server.
+// A malformed fingerprint is logged and skipped rather than failing startup:
+// assetlinks would be just as broken for it, and the web origins still work.
+func AndroidAPKKeyHashOrigins(fingerprints []string) []string {
+	var out []string
+	for _, fp := range fingerprints {
+		o, err := AndroidAPKKeyHashOrigin(fp)
+		if err != nil {
+			slog.Warn("ignoring ANDROID_CERT_FINGERPRINTS entry for passkey origins", "error", err)
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// PasskeyRPOrigins is the WebAuthn RPOrigins list: the configured web origins
+// (https://<rpID> when none are configured) followed by the Android app's
+// android:apk-key-hash: origins, one per signing fingerprint that
+// assetlinks.json vouches for. All go into RPOrigins — go-webauthn matches a
+// host-less origin there by exact string — and none into RPOpaqueOrigins,
+// whose validation would reject an admin-entered android origin in RPOrigins.
+func PasskeyRPOrigins(configured []string, rpID string, fingerprints []string) []string {
+	origins := append([]string(nil), configured...)
+	if len(origins) == 0 {
+		origins = []string{"https://" + rpID}
+	}
+	return append(origins, AndroidAPKKeyHashOrigins(fingerprints)...)
 }
 
 // webauthnUser adapts our user model to go-webauthn's User interface.
