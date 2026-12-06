@@ -39,11 +39,11 @@ The integration branch `parity-app` does not exist yet. This plan therefore take
 
 **Preconditions (the coordinator checks each before the task that needs it)**
 - **P0 (start, before K1 and B5): the parity work has landed.**
-  - Parity F is merged into the parity integration branch, and its whole gate (AND, GO, E for all seven flow classes, S) is green.
+  - Parity F is merged into the parity integration branch `parity-app` (the brief's name; if the parity coordinator kept `native-android-monorepo`, read that name everywhere this plan says `parity-app`), and its whole gate (AND, GO, E for all seven flow classes, S) is green.
   - B1–B4 are merged into `staging`, and B4 had its adversary pass.
   - Nobody writes to the parity branches any more.
-  - Check: `git log origin/<parity branch> --oneline | grep -c 'remove the WebView fallback'` = 1, and `WebAppActivity.kt` is absent.
-- **P1 (before K1): `ios-app` exists.** The coordinator creates it from the parity tip: `git push origin origin/<parity tip>:refs/heads/ios-app`. It is the integration branch for every app task here.
+  - Check: `git log origin/parity-app --oneline | grep -c 'remove the WebView fallback'` = 1, and `WebAppActivity.kt` is absent.
+- **P1 (before K1): `ios-app` exists.** The coordinator creates it from the parity tip: `git push origin origin/parity-app:refs/heads/ios-app`. It is the integration branch for every app task here.
 - **P2 (before any iOS or Android e2e against staging): staging runs the parity server.** `https://staging.schautrack.com/api/health` answers with a version that contains B1–B4, and `GET /api/v1/openapi.json` lists `/days`. CLAUDE.md on `main` says the hosted staging was shut down on 2026-11-22, while the owner's brief says it runs. Until P2 holds, e2e runs against the w0 compose stack (recipe E-local).
 - **P3 (before I3's passkey and SSO e2e): B5 is merged and deployed to staging**, with `IOS_APP_IDS=KAZMSNYV43.to.schauer.schautrack.staging.debug,KAZMSNYV43.to.schauer.schautrack` set. Also, `PASSKEYS_RP_ID` on staging and production equals the instance host (`staging.schautrack.com`, `production.schautrack.com`). If it is the apex `schautrack.com`, iOS fetches the association file from the apex (the GitHub Pages site), not from the API host. The coordinator then rules where that file goes, and I3 runs SSO only.
 - **P4 (before R's upload): the App Store Connect app record exists** for bundle id `to.schauer.schautrack`, named "Schautrack", SKU `schautrack-ios`. Creating an app record is not possible with an API key; it needs the owner's Apple ID session. That is a one-time owner action, and the coordinator asks for it as soon as INF has registered the bundle id.
@@ -234,13 +234,13 @@ Every row of the parity plan's Parity matrix (1–55) reaches iOS through the sh
 |---|---|
 | INF | `docs/ios/w7-runner.md` (new), `docs/ios/apple-signing.md` (new). Outside this repo: w7 `~/actions-runner-schautrack/`, `~/.ci-locks/`; the k8s repo's `clusters/main-ha/apps/ci-runners/{scale-set-schautrack,scale-set-taldro}.yaml` (only if the measurement needs it); Bitwarden items; GitHub repo secrets |
 | B5 | `internal/config/config.go` (`IOSAppIDs`), `internal/handler/apple_app_site.go` (new), `internal/handler/apple_app_site_test.go` (new), `internal/handler/oidc_app.go`, `internal/handler/oidc_app_test.go`, `internal/config/config_test.go`, `cmd/server/main.go` (one route line), `helm/schautrack/values.yaml` + `helm/schautrack/templates/deployment.yaml` (env `IOS_APP_IDS`), `README.md` and `CLAUDE.md` (env tables only) |
-| K1 | every path under `android/**` → `app/**` (moves); `app/{settings.gradle.kts,build.gradle.kts,gradle.properties,gradle/libs.versions.toml}`, `app/androidApp/build.gradle.kts`, `app/shared/build.gradle.kts` (all new, replacing the Groovy files), `C/AppConfig.kt` (new), `A/**` (moved parity code; content edits limited to `BuildConfig` → `AppConfig`), `app/androidApp/src/main/kotlin/to/schauer/schautrack/MainActivity.kt` (moved), `app/androidApp/src/main/AndroidManifest.xml`, `.github/workflows/android-ci.yml` → `.github/workflows/app-ci.yml`, `.github/workflows/android-release.yml`, `.github/workflows/build.yml` (git-cliff exclude lines only), `.gitignore` (android lines), `CLAUDE.md` / `README.md` / `CONTRIBUTING.md` (the android paragraphs), `app/CLAUDE.md`, `app/README.md`, `app/docs/fdroid-izzyondroid.md`, `AT/NoRawColorTest.kt` |
-| K2 (after K1) | `C/data/**` (moved from `A/data/**`), `C/data/sys/**` (new), `A/data/sys/**` (new), `I/data/sys/**` (new), `CT/data/**`, `CT/fakes/**` (moved from `AT/`), `IT/data/**` (new), `AT/data/sys/LegacyPrefsTest.kt` (new), `app/gradle/libs.versions.toml`, `app/shared/build.gradle.kts` |
-| K3 (after K2) | `C/ui/theme/**`, `C/ui/design/**` (moved), `C/platform/**` (new), `A/platform/**` (new; the Android code extracted from `A/ui/{addfood,login,auth,account}/**`), `I/platform/**` (new; stubs), `RES/**` (new), `app/scripts/gen_strings.py`, `app/scripts/test_gen_strings.py`, `app/androidApp/src/debug/**`, `CT/ui/theme/**`, `AT/ui/design/**`, `AT/NoRawColorTest.kt` (after K1), `AT/platform/**` (new), deletions of `app/shared/src/androidMain/res/values*/strings_{web,app}.xml` and `res/font/**` (moved to `RES/font/`), `app/gradle/libs.versions.toml` and `app/shared/build.gradle.kts` (after K2) |
+| K1 | every path under `android/**` → `app/**` (moves); `app/{settings.gradle.kts,build.gradle.kts,gradle.properties,gradle/libs.versions.toml}`, `app/androidApp/build.gradle.kts`, `app/shared/build.gradle.kts` (all new, replacing the Groovy files), `C/AppConfig.kt` (new), `C/Probe.kt` (new; K3 deletes it), `A/**` (moved parity code; content edits limited to `BuildConfig` → `AppConfig`), `app/androidApp/src/main/kotlin/to/schauer/schautrack/MainActivity.kt` (moved), `app/androidApp/src/main/AndroidManifest.xml`, `.github/workflows/android-ci.yml` → `.github/workflows/app-ci.yml`, `.github/workflows/android-release.yml`, `.github/workflows/build.yml` (git-cliff exclude lines only), `.gitignore` (android lines), `CLAUDE.md` / `README.md` / `CONTRIBUTING.md` (the android paragraphs), `app/CLAUDE.md`, `app/README.md`, `app/docs/fdroid-izzyondroid.md`, `AT/NoRawColorTest.kt` |
+| K2 (after K1) | `C/data/**` (moved from `A/data/**`), the bounded call-site exception in K2's Behaviour (`A/ui/**`, `MainActivity.kt`), `C/data/sys/**` (new), `A/data/sys/**` (new), `I/data/sys/**` (new), `CT/data/**`, `CT/fakes/**` (moved from `AT/`), `IT/data/**` (new), `AT/data/sys/LegacyPrefsTest.kt` (new), `app/gradle/libs.versions.toml`, `app/shared/build.gradle.kts` |
+| K3 (after K2) | `C/ui/theme/**`, `C/ui/design/**` (moved), `C/platform/**` (new), `A/platform/**` (new; the Android code extracted from `A/ui/{addfood,login,auth,account}/**`), `I/platform/**` (new; stubs), `RES/**` (new), `app/scripts/gen_strings.py`, `app/scripts/test_gen_strings.py`, `app/androidApp/src/debug/**`, `CT/ui/theme/**`, `AT/ui/design/**`, `AT/NoRawColorTest.kt` (after K1), `AT/platform/**` (new), `res/font/**` (moved to `RES/font/`; the Android `strings_{web,app}.xml` stay until K5), `C/Probe.kt` (delete), the Android `strings_app.xml` (new keys only, until K5), the bounded call-site exception in K3's Strings section, `app/gradle/libs.versions.toml` and `app/shared/build.gradle.kts` (after K2) |
 | K4a (after K3) | `C/ui/{today,addfood,todos,notes,plan,weight}/**`, `C/ui/settings/sections/{GoalsSection,PreferencesSection,SavedFoodsSection,TodosNotesSection}.kt` (moved), `CT/ui/{today,addfood,todos,notes,plan,weight}/**`, `CT/ui/settings/{Goals,Preferences}*` (moved), `AT/ui/{today,addfood}/**` (Compose UI tests, stay) |
 | K4b (after K3) | `C/ui/{login,auth,account,admin,sharing}/**`, `C/ui/settings/sections/{SharingSection,AiSection,HelpSection}.kt` (moved), `CT/ui/{auth,account,admin,sharing}/**`, `CT/ui/LoginViewModelTest.kt`, `CT/ui/settings/{Ai,Help}*` (moved) |
 | I1 (after K3) | `app/iosApp/**` except the files that I2, I3 and R own; `I/MainViewController.kt`, `I/IosHost.kt` (new), `I/platform/{IosPlatform,LocaleAndTheme,Clipboard}.ios.kt` (replacing K3's stubs), `IT/platform/ContentSizeTest.kt`, `C/ui/gallery/DesignGallery.kt` (moved from `app/androidApp/src/debug/`; the debug activity keeps calling it), `.github/workflows/ios.yml` (new), `.github/workflows/app-ci.yml` (the `ios` job only, after K1), `app/e2e/ios/{run-e2e.sh,lib.sh,seed.sh,check-a11y.py}` (new), `app/e2e/ios/flows/gallery.yaml` |
-| K5 (after K4a, K4b, I1) | `C/ui/shell/**`, `C/ui/settings/{SettingsScreen,HomeViewModel}.kt`, `C/AppRoot.kt` (new), `C/AppGraph.kt` (new), `CT/ui/shell/**` (moved), `app/androidApp/src/main/kotlin/to/schauer/schautrack/MainActivity.kt`, `I/MainViewController.kt` (after I1), `app/e2e/ios/flows/{shell,today,todos-notes,plan-goals,sharing,account-admin}.yaml` |
+| K5 (after K4a, K4b, I1) | deletion of `app/shared/src/androidMain/res/values*/strings_{web,app}.xml` and of the generator's Android output, `app/scripts/gen_strings.py` (after K3), `C/ui/shell/**`, `C/ui/settings/{SettingsScreen,HomeViewModel}.kt`, `C/AppRoot.kt` (new), `C/AppGraph.kt` (new), `CT/ui/shell/**` (moved), `app/androidApp/src/main/kotlin/to/schauer/schautrack/MainActivity.kt`, `I/MainViewController.kt` (after I1), `app/e2e/ios/flows/{shell,today,todos-notes,plan-goals,sharing,account-admin}.yaml` |
 | I2 (after K5) | `I/platform/{PhotoPicker,ImageEncode,BarcodeScanner,Files,ShareSheet}.ios.kt`, `IT/platform/{ImageEncodeTest,BarcodeNormalizeTest}.kt`, `C/ui/addfood/AiConsent.kt` (new) and the photo call site in `C/ui/addfood/AddFoodSheet.kt` (after K4a), `CT/ui/addfood/AiConsentTest.kt`, `RES/values/strings_app.xml` (consent keys only, after K3), `app/iosApp/Debug/fixture-meal.jpg`, `app/e2e/ios/flows/{addfood,account-data}.yaml` |
 | I3 (after K5; e2e after P3) | `I/platform/{PasskeyClient,AuthBrowser,ExternalOpener}.ios.kt`, `C/platform/WebAuthnJson.kt` (new), `C/platform/OidcCallback.kt` (new), `CT/platform/{WebAuthnJsonTest,OidcCallbackTest}.kt`, `app/e2e/ios/flows/{auth,account-security}.yaml` |
 | R (after INF, I1; upload after I2, I3, P4, P5) | `app/iosApp/schautrack/PrivacyInfo.xcprivacy`, `app/iosApp/schautrack/Assets.xcassets/AppIcon.appiconset/**`, `app/iosApp/ExportOptions.plist`, `app/iosApp/scripts/check-privacy-manifest.sh`, `app/iosApp/fastlane/**`, `.github/workflows/ios-release.yml`, `docs/ios/app-review.md` |
@@ -284,7 +284,7 @@ At most three app lanes at once: (K4a, K4b, I1), then (I2, I3, R). INF and B5 ar
 
   The registration token comes from `gh api -X POST repos/schaurian/schautrack/actions/runners/registration-token` on w5. It is passed once and never written to a file.
 - [ ] 2. **Fork guard.** Write `~/actions-runner-schautrack/job-started.sh`, a copy of the main-ha guard (`k8s` repo `clusters/main-ha/apps/ci-runners/manifests/job-guard.yaml`, the `job-started.sh` body) with `expected=schaurian/schautrack` hard-coded. In `~/actions-runner-schautrack/.env` set `ACTIONS_RUNNER_HOOK_JOB_STARTED=/Users/<user>/actions-runner-schautrack/job-started.sh`, then restart the service.
-- [ ] 3. **Capacity.** One runner process means one job at a time. `brew install flock` (discoteq flock) and `mkdir -p ~/.ci-locks`. Every Apple job in `ios.yml` / `ios-release.yml` and every agent SSH session takes `~/.ci-locks/apple.lock`. Workflows also set `concurrency: group: w7-apple, cancel-in-progress: false`.
+- [ ] 3. **Capacity.** One runner process means one job at a time. `brew install flock fastlane` (discoteq flock; fastlane for R's `deliver`) and `mkdir -p ~/.ci-locks`. Every Apple job in `ios.yml` / `ios-release.yml` and every agent SSH session takes `~/.ci-locks/apple.lock`. Workflows also set `concurrency: group: w7-apple, cancel-in-progress: false`.
 - [ ] 4. **Simulator device.** Create an iPhone 16e on the newest available iOS runtime as `schautrack-e2e` (`xcrun simctl create`, after looking it up by name first, as taldro's `run-sim.sh` does). Record its udid in `docs/ios/w7-runner.md`.
 - [ ] 5. **Apple identifiers, through the App Store Connect API**, with the "taldro-ci" key from Bitwarden. Use a short Python script run on w5 with PyJWT, kept in the scratchpad and never committed:
   - register bundle id `to.schauer.schautrack` (platform IOS) with capability `ASSOCIATED_DOMAINS`;
@@ -297,7 +297,7 @@ At most three app lanes at once: (K4a, K4b, I1), then (I2, I3, R). INF and B5 ar
   - Bitwarden (org Lobster `071cde17-…`, collection AI Access `13b623e2-…`), created with `organizationId` and `collectionIds` in the payload: "schautrack iOS App Store profile" (base64 profile, UUID, expiry).
   - Find the existing certificate and API key items with `bw list items --search`, and record their item NAMES (never the values) in `docs/ios/apple-signing.md`.
   - Set the seven GitHub secrets on `schaurian/schautrack` (Decided question 30) with `bw get … | gh secret set NAME`, piped and never echoed.
-- [ ] 7. **CI budget.** After K1 merges, run `app-ci.yml` once on `main-ha-schautrack` by dispatch on `ios-app`. Read the peak memory from the job log (`/usr/bin/time -v` around each Gradle invocation, a step K1 adds) and record it in `docs/ios/w7-runner.md`. If any invocation was OOM-killed, open the k8s PR of Decided question 34 (scale-set limits 6 Gi; taldro `maxRunners: 1`), and update `manifests/budget.yaml`'s arithmetic comment in the same PR.
+- [ ] 7. **CI budget.** Read the peak memory of the `app-ci.yml` runs of the K1, K3 and K5 PRs (K1 alone says little: its `commonMain` is two files; K5 compiles everything in common). Read the peak memory from the job log (`/usr/bin/time -v` around each Gradle invocation, a step K1 adds) and record it in `docs/ios/w7-runner.md`. If any invocation was OOM-killed, open the k8s PR of Decided question 34 (scale-set limits 6 Gi; taldro `maxRunners: 1`), and update `manifests/budget.yaml`'s arithmetic comment in the same PR.
 - [ ] 8. **Docs.**
   - `docs/ios/w7-runner.md`: what was installed, the guard, the lock, the device, and how to remove each.
   - `docs/ios/apple-signing.md`: the identifiers, profile name, expiry dates, the Bitwarden item names, and how to renew the profile.
@@ -427,9 +427,10 @@ OIDC handoff (B4's `oidc_app.go`):
 **Tests:**
 - The parity unit tests run unchanged under `:shared:testAndroidHostTest` and `:androidApp:testProdDebugUnitTest`. The count of executed tests equals the parity F count: compare the `tests="N"` sums of the JUnit XML before and after, and give both numbers in the PR body.
 - `NoRawColorTest` passes and reports ≥ 40 files.
-- `compileKotlinIosArm64` passes with an empty `commonMain`, apart from `AppConfig`.
+- `compileKotlinIosArm64` passes with a `commonMain` of `AppConfig` plus one trivial `@Composable fun Probe() { Text("ok") }` (`C/Probe.kt`, deleted in K3).
+- On w7, `:shared:linkDebugFrameworkIosSimulatorArm64` links that framework, which proves skiko and the Compose runtime link with these versions four tasks before I1.
 
-**Gates:** KMP; MAC (only `:shared:iosSimulatorArm64Test`, which proves the toolchain links on w7); AND-E for `TodayFlow` and `AuthFlow` (smoke: the app still starts and signs in).
+**Gates:** KMP; MAC (`:shared:iosSimulatorArm64Test` and `:shared:linkDebugFrameworkIosSimulatorArm64`, which prove the toolchain links on w7); AND-E for `TodayFlow` and `AuthFlow` (smoke: the app still starts and signs in).
 
 **Mutations:**
 - Not run M-K1-1: point `NoRawColorTest` at `app/shared/src/commonMain/kotlin/**` only; the ≥ 40 assertion fails, because commonMain holds one file.
@@ -488,6 +489,13 @@ Keychain items: `kSecClassGenericPassword`, `kSecAttrService = "to.schauer.schau
 - PKCE (`Pkce.kt`): the verifier is 32 bytes from `secureRandomBytes`, base64url without padding; the challenge is `b64url(sha256(verifier))`.
 - `UUID`s for idempotency keys come from `kotlin.uuid.Uuid.random()`.
 - The whole `data/**` package moves to `commonMain`. Fakes and tests move to `commonTest`, rewritten from MockWebServer to `MockEngine` with the same cases.
+- **Bounded call-site exception.** K2 changes types that code it does not own still uses: the ViewModels and screens in `A/ui/**` until K4a/K4b, and `MainActivity` until K5. K2 may edit those files ONLY to keep them compiling, with no behaviour change:
+  - `java.time.LocalDate` ↔ `kotlinx.datetime.LocalDate` at the call (`toKotlinLocalDate()` / `toJavaLocalDate()`);
+  - `oidcStartUrl(…)` now returns a `String` (`Uri.parse` at the Custom Tab call);
+  - the export/import call sites wrap the SAF streams into `ExportSink` / `readBytes()`;
+  - `MainActivity` builds `SessionStore` over `AndroidStores(this)`.
+  
+  The PR body lists every such file with a one-line reason, as parity A1 did. The coordinator's diff check accepts `A/ui/**` and `MainActivity.kt` for K2 on that list only.
 
 **Tests** (commonTest unless marked; the parity A2 tests 1–10 keep their numbers and inputs):
 - A2-1 … A2-10, ported.
@@ -495,7 +503,7 @@ Keychain items: `kSecClassGenericPassword`, `kSecAttrService = "to.schauer.schau
 - K2-12: `parseSse` over `"event: entry-change\ndata: {\"sourceUserId\":7}\n\n: c\n\nevent: ping\ndata: {}\n\n"` → exactly `[ServerEvent("entry-change", 7)]`.
 - K2-13 (AT, `LegacyPrefsTest`): write the legacy keys into `schautrack_prefs` exactly as parity `PrefsSessionStore.save` did (token `stk_x`, token_id `42L`, email, session_cookie, server_url). Then a `SessionStore` over `AndroidStores` reads the same session.
 - K2-14 (IT): `configureDarwinSession(NSURLSessionConfiguration.defaultSessionConfiguration)` → `HTTPCookieStorage == null`, `!HTTPShouldSetCookies`, the accept policy is Never, `URLCache == null`.
-- K2-15 (IT): `IosStores().secure.write("token", "stk_secret")`, then `SecItemCopyMatching` with `kSecReturnAttributes` → `pdmn == "cku"`; and `NSUserDefaults.standardUserDefaults.dictionaryRepresentation()` contains no value equal to `"stk_secret"`.
+- K2-15 (IT): the test binary has no Keychain (`errSecNotAvailable`, taldro's `KeychainTokenStoreTest` records this on w7), so the rule is tested as pure functions, as taldro does. `keychainAddQuery("token", "stk_secret")` (the dictionary `SecItemAdd` receives) has `kSecAttrAccessible == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and `kSecAttrService == "to.schauer.schautrack.session"`. `IosSecureStore(fakeKeychain).write("token", "stk_secret")` lands in the fake, and `NSUserDefaults.standardUserDefaults.dictionaryRepresentation()` contains no value equal to `"stk_secret"`. That the real Keychain persists is proven by K5's SIM relaunch step.
 - K2-16 (CT): the RFC 7636 appendix B vector through the common `sha256` → `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM` (runs on JVM AND the iOS simulator, so both actuals are checked).
 
 **Gates:** KMP; MAC (`:shared:iosSimulatorArm64Test`); AND-E for all seven parity flow classes in one emulator run (the data layer touches every flow).
@@ -504,7 +512,7 @@ Keychain items: `kSecClassGenericPassword`, `kSecAttrService = "to.schauer.schau
 - MUST-RUN, re-run under the new harness: M-A2-1, M-A2-2, M-A2-3, M-A2-4, with the breaks and reasons the parity plan gives.
 - MUST-RUN M-K2-1 (data): `AndroidStores` uses the prefs file `schautrack_session`. K2-13 reads `null`, and every existing install would be signed out. Nothing else reads the old file.
 - MUST-RUN M-K2-2 (privacy): delete `c.HTTPCookieStorage = null` and `c.HTTPShouldSetCookies = false`. K2-14 fails on both assertions. Nothing else configures the Darwin session. The real effect would be a second, system-managed copy of `schautrack.sid` that logout does not clear.
-- MUST-RUN M-K2-3 (security): `kSecAttrAccessibleAfterFirstUnlock` (without ThisDeviceOnly). K2-15 reads `pdmn == "ck"`, and the session would migrate into backups.
+- MUST-RUN M-K2-3 (security): put `kSecAttrAccessibleAfterFirstUnlock` (without ThisDeviceOnly) into `keychainAddQuery`. K2-15's accessibility assertion fails. `keychainAddQuery` is the only place an item's attributes are built (updates are delete plus add), and the session would otherwise migrate into backups.
 - Not run M-K2-4: drop the `text/html` rule; K2-11 fails.
 
 That is seven MUST-RUNs, above the usual five, because the migration rule re-runs A2's four. They go in one JVM call and one w7 call.
@@ -575,7 +583,8 @@ interface AuthBrowser { suspend fun authenticate(url: String, callbackScheme: St
 - CMP escaping: an apostrophe and a double quote are written literally (XML does not require escaping them; CMP does not unescape `\'`). `<` and `&` are entity-escaped. A `@` or `?` at the start of a value needs no escape. `%` that is not part of a placeholder becomes `%%`.
 - `--check` asserts that it compared exactly 8 `strings_web.xml` files.
 - Code changes: `stringResource(R.string.x)` becomes `stringResource(Res.string.x)`, and `pluralStringResource` likewise. `Res` lives in package `to.schauer.schautrack.resources` (`compose.resources { packageOfResClass = … }`).
-- New app-only strings (English):
+- **Two outputs until K5.** `gen_strings.py` ALSO keeps writing the Android `strings_web.xml` into `app/shared/src/androidMain/res`, because the feature and shell code in `androidMain` still reads `R.string` until K4a, K4b and K5 move it. `--check` checks both sets (8 + 8 files). K5 deletes the Android output and its XML. Code K3 itself moves (theme, design) uses `Res.string`. The Android extraction into `A/platform/` edits `A/ui/{addfood,login,auth,account}/**` call sites to use the seams; those edits are K3's bounded call-site exception, listed in the PR body as in K2.
+- New app-only strings (English), written to `RES/values/strings_app.xml` AND the Android `strings_app.xml` until K5:
   - `language_change_in_settings` "Change in iOS Settings"
   - `camera_unavailable` "No camera on this device"
   - `passkeys_unavailable_server` "Passkeys work with schautrack.com servers only in this app."
@@ -584,7 +593,7 @@ interface AuthBrowser { suspend fun authenticate(url: String, callbackScheme: St
 **Tests:**
 1. The parity A1 theme tests 1–5 are ported to `CT/ui/theme`.
 2. `test_gen_strings.py` keeps its cases with the CMP escaping: `"Don't"` → `Don't`; `"50%"` → `50%%`; `"{{n}} left of {{goal}}"` → `%1$s left of %2$s`; the `--check` file count.
-3. (AT) A generated key with an apostrophe and a `%1$s` resolves through `getString(Res.string.…, "3")` to the exact web text with `3` substituted.
+3. (AT) A generated key with an apostrophe and a `%1$s` resolves through `getString(Res.string.…, "3")` to the exact web text with `3` substituted, and a test-only key `50%` (from the fixture catalogue in `test_gen_strings.py`'s fixtures) resolves to exactly `50%`. This test decides the `%` rule: if CMP prints `50%%`, the generator writes a bare `%` instead, and the PR records it.
 4. (AT) `copyText("stk_x", sensitive = true)` puts a `ClipData` whose description extras contain `EXTRA_IS_SENSITIVE = true`; `sensitive = false` does not.
 5. (CT) `normalizeBarcode("0012345678905", Ean13)` with UpcA requested → `"012345678905"`; `"4006381333931"` stays; an EAN-8 stays.
 6. (AT) The Robolectric `StButton(destructiveOutline)` test (parity A1 test 8) passes from `AT/ui/design`.
@@ -748,6 +757,7 @@ There are seven, by the migration rule. They go in one JVM call and one w7 call 
 - `MainViewController` switches to `AppRoot(IosHost.graph)`.
 - The events collection runs while `LocalLifecycleOwner` is at least `STARTED` (CMP's iOS lifecycle follows the scene).
 - The re-scope, version-check and Nav tests (parity A3) move to `CT/ui/shell`.
+- With no `R.string` user left in `androidMain`, K5 deletes `app/shared/src/androidMain/res/values*/strings_{web,app}.xml`, removes the generator's Android output, and `--check` checks the 8 Compose files only. `grep -rn "R\.string" app/shared/src` is empty.
 
 **Flows** (Maestro, mirroring the parity Android classes step for step, minus what needs I2/I3):
 - `shell` (login, the four tabs, theme switch);
@@ -757,7 +767,7 @@ There are seven, by the migration rule. They go in one JVM call and one w7 call 
 - `sharing` (L5 E with two accounts; the Report-issue step asserts that a Safari view opened);
 - `account-admin` (L7 E steps 1, 3, 6: password with step-up, tokens, admin invite; 2FA and the export are I2/I3).
 
-Each flow shoots the screens the parity lane named. One flow verifies session expiry: delete the server session (`seed.sh expire-session`), trigger a session call, and expect the login screen in re-auth mode. That is the real-NSURLSession check behind Decided question 6.
+Each flow shoots the screens the parity lane named. The `shell` flow also terminates and relaunches the app after login and expects Today without a sign-in screen. That proves the real Keychain persists the session, which the iOS test binary cannot (K2-15). One flow verifies session expiry: delete the server session (`seed.sh expire-session`), trigger a session call, and expect the login screen in re-auth mode. That is the real-NSURLSession check behind Decided question 6.
 
 **Tests:** the parity A3 tests 1–5, ported (`CT/ui/shell`).
 
@@ -960,7 +970,7 @@ fun passkeyHostSupported(host: String): Boolean = host == "production.schautrack
 - [ ] 4. **Mutation recap.** List every MUST-RUN from K2–I3 with its PR and red-output link. None is re-run.
 - [ ] 5. **Adversary pass** on the iOS session handling: Keychain, cookie jar, the OIDC callback, passkey JSON, the clipboard and the injection seams being dead in Release. The adversary checks the last point on the Release `.app` with `strings`/`nm` for `inject_` and finds the guard.
 - [ ] 6. **Binary size.** Record the App Store "estimated download size" for the TestFlight build, from App Store Connect's build details or the App Thinning report from `xcodebuild -exportArchive` with `thinning = <thin-for-all-variants>`. Expect roughly 25–40 MB. More than 60 MB is a finding for the coordinator.
-- [ ] 7. **PR `ios-app` → `main`** (the coordinator merges). Checklist:
+- [ ] 7. **PR `ios-app` → `main`** (the coordinator merges it with `gh pr merge --merge`, never `--squash`: a squash would collapse every pure-move commit and void Decided question 3's history argument). Checklist:
   - [ ] `gh pr diff --name-only` contains only `app/**`, `.github/workflows/{app-ci,android-release,ios,ios-release,build}.yml`, `.gitignore`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `docs/ios/**`, and this plan;
   - [ ] no `android/` path remains (`git ls-tree -r --name-only HEAD | grep -c '^android/'` = 0);
   - [ ] `grep -rn "import java\.\|import android\.\|import platform\." app/shared/src/commonMain` is empty;
@@ -996,7 +1006,7 @@ fun passkeyHostSupported(host: String): Boolean = host == "production.schautrack
 
 ## Coordinator must rule (collected)
 
-- The parity integration branch name that P0/P1 check (`parity-app` versus `native-android-monorepo`), and whether PR #722 merges to `main` before or after `ios-app`.
+- Whether PR #722 merges to `main` before or after `ios-app` (P0/P1 assume `parity-app`, the brief's name).
 - P2: is staging up, and which server version?
 - P3: is `PASSKEYS_RP_ID` the host or the apex on staging and production?
 - P4: the owner creates the App Store Connect app record (it cannot be done with an API key).
