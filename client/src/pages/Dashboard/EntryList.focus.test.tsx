@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/types';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import { useToastStore } from '@/stores/toastStore';
 import EntryList, { DELETE_REPEAT_GUARD_MS } from './EntryList';
 

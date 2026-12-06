@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedFood } from '@/types';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import { useToastStore } from '@/stores/toastStore';
 import SavedFoodsModal from './SavedFoodsModal';
 
@@ -59,7 +59,7 @@ describe('SavedFoodsModal delete toast', () => {
     await waitFor(() => expect(screen.getByText('Deleted Food 2')).toBeInTheDocument());
     expect(screen.queryByText('Deleted Food 1')).toBeNull();
     // The modal aria-hides everything outside it, so find the Undo by its hook.
-    const undo = document.querySelectorAll<HTMLButtonElement>('[data-toast-control="action"]');
+    const undo = document.querySelectorAll<HTMLButtonElement>('[data-sonner-toast] [data-action]');
     expect(undo).toHaveLength(1);
 
     await user.click(undo[0]);
@@ -83,7 +83,7 @@ describe('SavedFoodsModal delete toast', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete saved food' }));
     await waitFor(() => expect(screen.getByText('Deleted Food 1')).toBeInTheDocument());
-    await user.click(document.querySelector<HTMLButtonElement>('[data-toast-control="action"]')!);
+    await user.click(document.querySelector<HTMLButtonElement>('[data-sonner-toast] [data-action]')!);
 
     await waitFor(() => expect(createSavedFood).toHaveBeenCalledTimes(1));
     expect(vi.mocked(createSavedFood).mock.calls[0][0]).toMatchObject({

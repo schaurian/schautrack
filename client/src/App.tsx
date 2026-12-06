@@ -6,7 +6,7 @@ import { useDashboardStore } from '@/stores/dashboardStore';
 import { useSSE } from '@/hooks/useSSE';
 import { setOn401 } from '@/api/client';
 import { queryClient } from './main';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import StepUpModal from '@/components/StepUpModal';
 import AppRouter from './router';
 import i18n, { isSupportedLanguage } from '@/i18n';
@@ -48,7 +48,18 @@ export default function App() {
   return (
     <>
       {user && <SSEProvider />}
-      <Toaster />
+      <Toaster
+        position="bottom-center"
+        // Above the bottom tab bar on phones; the desktop shell has none.
+        mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
+        offset={{ bottom: '1.5rem' }}
+        toastOptions={{
+          classNames: {
+            toast: 'bg-popover text-popover-foreground border',
+            error: 'text-destructive',
+          },
+        }}
+      />
       <StepUpModal />
       {isInitialized ? <AppRouter /> : <LoadingScreen />}
     </>

@@ -225,7 +225,7 @@ test.describe('Mobile shell (redesign)', () => {
     // because handleDelete() shows the toast before the invalidated entry
     // query has refetched the row away. That is a strict-mode violation, not a
     // wait: the locator resolves to 2 elements.
-    const toast = page.locator('[role="status"] > div').first();
+    const toast = page.locator('[data-sonner-toast]').first();
     const undo = toast.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeVisible({ timeout: 10000 });
 

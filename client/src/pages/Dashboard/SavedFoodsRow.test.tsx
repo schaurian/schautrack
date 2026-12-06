@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedFood } from '@/types';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import SavedFoodsRow from './SavedFoodsRow';
 
 // The quick-add row shows the first 8 foods on desktop / 6 on mobile and folds

@@ -52,7 +52,7 @@ test.describe('Saved food delete Undo', () => {
     // A real, hit-tested click: Playwright refuses (and the test times out) if
     // another element would receive it.
     // By text, not role: the open modal aria-hides everything outside it.
-    await page.locator('[role="status"] button', { hasText: 'Undo' }).click({ timeout: 5000 });
+    await page.locator('[data-sonner-toast] button', { hasText: 'Undo' }).click({ timeout: 5000 });
 
     await expect
       .poll(() => psql(`SELECT count(*) FROM saved_foods WHERE user_id = ${user.id} AND name = 'Undo Oats'`))

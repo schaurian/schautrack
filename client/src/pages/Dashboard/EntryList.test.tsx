@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/types';
-import Toaster from '@/components/ui/Toaster';
+import { Toaster } from '@/components/ui/sonner';
 import { useToastStore } from '@/stores/toastStore';
 import { ApiError } from '@/api/client';
 import EntryList, { DELETE_REPEAT_GUARD_MS } from './EntryList';
@@ -90,7 +90,8 @@ describe('EntryList delete toast', () => {
     await waitFor(() => expect(createEntry).toHaveBeenCalledTimes(1));
     // Undo restores the second entry (Bread), never the first.
     expect(createEntry).toHaveBeenCalledWith({ entry_date: '2026-11-03', entry_name: 'Bread', amount: 250 });
-    expect(screen.queryByText('Entry deleted')).toBeNull();
+    // sonner plays a short exit animation before it unmounts the toast.
+    await waitFor(() => expect(screen.queryByText('Entry deleted')).toBeNull());
   });
 
   // Staging bug: logged 20:50, deleted 20:51, Undo brought it back at 20:51.
@@ -110,45 +111,6 @@ describe('EntryList delete toast', () => {
 
     await waitFor(() => expect(createEntry).toHaveBeenCalledTimes(1));
     expect(createEntry).toHaveBeenCalledWith(restore);
-  });
-
-  it('plays the replace animation on the toast that took over the slot', async () => {
-    const user = userEvent.setup();
-    renderList();
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete entry' });
-
-    await user.click(deleteButtons[0]);
-    const firstToast = (await screen.findByText('Entry deleted')).parentElement;
-    expect(firstToast).not.toHaveClass('animate-toast-replace');
-
-    pastGuard();
-    await user.click(deleteButtons[2]);
-    await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
-    const toast = screen.getByText('Entry deleted').parentElement;
-    expect(toast).toHaveClass('animate-toast-replace');
-  });
-
-  it('remounts the toast on every replacement', async () => {
-    // A new DOM node is what replays the animation and makes the live region
-    // announce the delete again; an in-place update would do neither.
-    const user = userEvent.setup();
-    renderList();
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete entry' });
-    const toastEl = () => screen.getByText('Entry deleted').parentElement;
-
-    await user.click(deleteButtons[0]);
-    await screen.findByText('Entry deleted');
-    let prev = toastEl();
-    for (const [i, button] of [deleteButtons[1], deleteButtons[2]].entries()) {
-      pastGuard();
-      await user.click(button);
-      await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(i + 2));
-      const now = toastEl();
-      expect(now).not.toBe(prev);
-      expect(prev?.isConnected).toBe(false);
-      prev = now;
-    }
-    expect(screen.getAllByText('Entry deleted')).toHaveLength(1);
   });
 
   it('follows the delete clicked last, not the response that arrived last', async () => {

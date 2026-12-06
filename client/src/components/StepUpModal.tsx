@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Dialog from '@radix-ui/react-dialog';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { useStepUpStore } from '@/stores/stepUpStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -10,13 +9,14 @@ import { ApiError } from '@/api/client';
 import { Button } from '@/components/legacy/Button';
 import { Input } from '@/components/legacy/Input';
 import { Alert } from '@/components/legacy/Alert';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 
 // StepUpModal is mounted globally and listens to the step-up store. When a
 // gated API call returns 403/requireStepUp, the API client enqueues here and
 // suspends the original request; the modal re-authenticates the session and
 // then calls pending.retry(), which resolves the original promise.
 //
-// Built on Radix Dialog because it sets aria-hidden on every sibling of the
+// Built on ResponsiveDialog (Radix Dialog / vaul) because it sets aria-hidden on every sibling of the
 // portal'd content while open. That's what makes password managers (Bitwarden,
 // 1Password, browser autofill) ignore the page underneath and target the
 // modal's password field instead — a hand-rolled overlay with z-index alone
@@ -100,17 +100,13 @@ export default function StepUpModal() {
   const noMethods = !!pending && !hasPassword && !hasPasskey && !hasOIDC;
 
   return (
-    <Dialog.Root open={!!pending} onOpenChange={(open) => { if (!open) cancel(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card p-6 text-card-foreground shadow-lg focus:outline-none"
-        >
-          <Dialog.Title className="text-base font-semibold mb-1">{t('stepUp.title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground mb-4">
-            {t('stepUp.description')}
-          </Dialog.Description>
-
+    <ResponsiveDialog
+      open={!!pending}
+      onOpenChange={(open) => { if (!open) cancel(); }}
+      title={t('stepUp.title')}
+      description={t('stepUp.description')}
+      className="md:max-w-sm"
+    >
           {error && <Alert type="error" message={error} className="mb-4" />}
 
           {noMethods && (
@@ -181,7 +177,7 @@ export default function StepUpModal() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                autoFocus
+                data-autofocus
               />
               {pending?.totpRequired && (
                 <Input
@@ -201,18 +197,15 @@ export default function StepUpModal() {
             </form>
           )}
 
-          <Dialog.Close asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-3 w-full border border-border hover:border-foreground/40"
-            >
-              {t('stepUp.cancel')}
-            </Button>
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-3 w-full border border-border"
+            onClick={cancel}
+          >
+            {t('stepUp.cancel')}
+          </Button>
+    </ResponsiveDialog>
   );
 }

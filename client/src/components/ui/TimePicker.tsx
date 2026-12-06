@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sheet } from '@/components/legacy/Sheet';
-import { Button } from '@/components/legacy/Button';
+import { Clock } from 'lucide-react';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
@@ -19,7 +20,7 @@ function split(value: string): [string, string] {
  * A text field (and a native `<input type="time">`, which is a text field with
  * a picker bolted on) makes you type digits on a keyboard — on a phone that
  * means the numeric keypad covering half the screen to enter four characters.
- * Here the trigger opens a Sheet of hour and minute chips: two taps, no
+ * Here the trigger opens a ResponsiveDialog of hour and minute chips: two taps, no
  * keyboard, and every option is visible at once.
  *
  * Minutes step by 5 because that is the granularity a recurring reminder
@@ -45,11 +46,11 @@ export function TimePicker({ value, onChange, onClear, label }: {
 
   const chip = (active: boolean) =>
     cn(
-      'flex min-h-11 items-center justify-center rounded-[10px] border text-sm font-semibold tabular-nums transition-colors cursor-pointer',
+      'flex min-h-11 items-center justify-center rounded-md border text-sm font-medium tabular-nums transition-colors cursor-pointer lg:min-h-9',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
       active
-        ? 'border-primary/60 bg-primary/15 text-primary'
-        : 'border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground hover:border-white/20',
+        ? 'border-primary bg-primary text-primary-foreground'
+        : 'border-border bg-background text-foreground hover:bg-accent',
     );
 
   return (
@@ -60,22 +61,19 @@ export function TimePicker({ value, onChange, onClear, label }: {
         aria-label={label}
         data-testid="time-picker-trigger"
         className={cn(
-          'flex min-h-11 items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-sm transition-colors cursor-pointer',
+          'flex min-h-11 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-sm transition-colors cursor-pointer lg:min-h-9 dark:bg-input/30',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 hover:border-ring',
           value ? 'text-foreground font-semibold tabular-nums' : 'text-muted-foreground',
         )}
       >
-        <svg className="size-4 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" />
-        </svg>
+        <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         {value || t('todos.setTimeButton')}
       </button>
 
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title={label}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('todos.hourLabel')}</span>
+            <span className="text-sm font-medium">{t('todos.hourLabel')}</span>
             <div role="group" aria-label={t('todos.hourLabel')} className="grid grid-cols-6 gap-1.5">
               {HOURS.map((h) => (
                 <button key={h} type="button" aria-pressed={h === hour} onClick={() => pickHour(h)} className={chip(h === hour)}>
@@ -86,7 +84,7 @@ export function TimePicker({ value, onChange, onClear, label }: {
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('todos.minuteLabel')}</span>
+            <span className="text-sm font-medium">{t('todos.minuteLabel')}</span>
             <div role="group" aria-label={t('todos.minuteLabel')} className="grid grid-cols-6 gap-1.5">
               {minutes.map((m) => (
                 <button key={m} type="button" aria-pressed={m === minute} onClick={() => pickMinute(m)} className={chip(m === minute)}>
@@ -99,17 +97,16 @@ export function TimePicker({ value, onChange, onClear, label }: {
           <div className="flex items-center justify-between gap-2">
             <Button
               type="button"
-              size="sm"
               variant="ghost"
               disabled={!value}
               onClick={() => { onClear(); setOpen(false); }}
             >
               {t('todos.clearButton')}
             </Button>
-            <Button type="button" size="sm" onClick={() => setOpen(false)}>{t('todos.doneButton')}</Button>
+            <Button type="button" onClick={() => setOpen(false)}>{t('todos.doneButton')}</Button>
           </div>
         </div>
-      </Sheet>
+      </ResponsiveDialog>
     </>
   );
 }
