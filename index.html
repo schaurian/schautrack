@@ -69,7 +69,7 @@
   <div class="wrap">
     <div class="intro">
       <h2 id="features-title">Everything a food diary needs, nothing it doesn't</h2>
-      <p>No meal plans to buy, no streak guilt, no ads between you and your lunch. Write down what you ate, see where the day stands, and get on with it.</p>
+      <p>No meal plans to buy and no ads between you and your lunch. Write down what you ate, see where the day stands, and get on with it.</p>
     </div>
     <div class="rows">
       <div class="row">
@@ -186,8 +186,9 @@ curl -O $repo/compose.yml
 curl -o .env $repo/.env.example</code></pre>
         </li>
         <li>
-          <h3>Set a secret</h3>
-<pre><code>sed -i "s/please-change-me/$(openssl rand -hex 32)/" .env</code></pre>
+          <h3>Choose a database password</h3>
+<pre><code>pw=$(openssl rand -hex 16)
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$pw/; s/schautrack:schautrack@/schautrack:$pw@/" .env</code></pre>
         </li>
         <li>
           <h3>Start it</h3>
@@ -218,8 +219,8 @@ curl -o .env $repo/.env.example</code></pre>
       </div>
     </div>
     <div class="handsets">
-      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-today-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-today-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-today-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-today-light-540.webp 540w" sizes="260px"><img src="/shots/android-today-light-540.jpg" width="540" height="1200" alt="The Android app's Today screen: the calorie ring, macro bars and today's entries." loading="lazy" decoding="async"></picture></div>
-      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-add-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-add-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-add-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-add-light-540.webp 540w" sizes="260px"><img src="/shots/android-add-light-540.jpg" width="540" height="1200" alt="The Android app's Add food sheet with quick-add chips." loading="lazy" decoding="async"></picture></div>
+      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-today-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-today-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-today-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-today-light-540.webp 540w" sizes="260px"><img src="/shots/android-today-light-540.jpg" width="540" height="1140" alt="The Android app's Today screen: the calorie ring, macro bars and today's entries." loading="lazy" decoding="async"></picture></div>
+      <div class="handset"><picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/shots/android-add-dark-540.avif 540w" sizes="260px"><source media="(prefers-color-scheme: dark)" type="image/webp" srcset="/shots/android-add-dark-540.webp 540w" sizes="260px"><source type="image/avif" srcset="/shots/android-add-light-540.avif 540w" sizes="260px"><source type="image/webp" srcset="/shots/android-add-light-540.webp 540w" sizes="260px"><img src="/shots/android-add-light-540.jpg" width="540" height="1140" alt="The Android app's Add food sheet with quick-add chips." loading="lazy" decoding="async"></picture></div>
     </div>
   </div>
 </section>
