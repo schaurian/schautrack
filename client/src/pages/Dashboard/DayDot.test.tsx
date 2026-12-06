@@ -46,4 +46,20 @@ describe('DayDot', () => {
     expect(dot.children).toHaveLength(1);
     expect(dot).toHaveAttribute('title', 'Mon, Oct 5 — no entries');
   });
+
+  it('encodes well over goal as danger in the destructive fill', () => {
+    render(<DayDot date="2026-10-27" status="over_threshold" isToday={false} isSelected={false} onClick={vi.fn()} />);
+    const dot = screen.getByRole('button');
+    expect(dot).toHaveAttribute('data-status', 'danger');
+    expect(dot.firstElementChild).toHaveClass('bg-destructive');
+  });
+
+  it('hatches an over-goal day and fills an on-goal day', () => {
+    const { rerender } = render(<DayDot date="2026-10-27" status="over" isToday={false} isSelected={false} onClick={vi.fn()} />);
+    expect(screen.getByRole('button')).toHaveAttribute('data-status', 'warning');
+    expect(screen.getByRole('button').firstElementChild).toHaveClass('bg-hatch');
+    rerender(<DayDot date="2026-10-27" status="under" isToday={false} isSelected onClick={vi.fn()} />);
+    expect(screen.getByRole('button')).toHaveAttribute('data-status', 'success');
+    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  });
 });

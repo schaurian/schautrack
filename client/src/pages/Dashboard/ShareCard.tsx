@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { SharedView } from '@/types';
-import { useDashboardStore } from '@/stores/dashboardStore';
 import { updateLinkLabel } from '@/api/links';
 import { useToastStore } from '@/stores/toastStore';
 import DayDot from './DayDot';
@@ -13,15 +12,16 @@ import { InlineEditInput } from '@/components/ui/InlineEditInput';
 interface Props {
   view: SharedView;
   todayStr: string;
+  /** The dashboard's selected day and whether this card's person is the one shown. */
+  selectedDate: string;
+  isActive: boolean;
   onDotClick: (date: string) => void;
   onSelect: () => void;
 }
 
-export default function ShareCard({ view, todayStr, onDotClick, onSelect }: Props) {
+export default function ShareCard({ view, todayStr, selectedDate, isActive, onDotClick, onSelect }: Props) {
   const { t } = useTranslation('dashboard');
-  const { selectedDate, currentUserId } = useDashboardStore();
   const queryClient = useQueryClient();
-  const isActive = currentUserId === view.userId;
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(view.label);
 
@@ -64,11 +64,11 @@ export default function ShareCard({ view, todayStr, onDotClick, onSelect }: Prop
           onSelect();
         }
       }}
-      className="group cursor-pointer px-1 py-1.5"
+      className="group cursor-pointer rounded-md px-1 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div className={cn(
         'mb-1 inline-flex items-center gap-1.5 border-b-2 pb-0.5 text-sm font-medium transition-colors',
-        isActive ? 'border-primary' : 'border-transparent group-hover:border-white/15'
+        isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'
       )}>
         {editing && canEditLabel ? (
           <InlineEditInput
@@ -84,7 +84,7 @@ export default function ShareCard({ view, todayStr, onDotClick, onSelect }: Prop
         ) : canEditLabel ? (
           <button
             type="button"
-            className="-ml-1.5 -my-0.5 bg-transparent border border-transparent px-1.5 py-0.5 text-foreground text-left cursor-pointer hover:text-primary transition-colors"
+            className="-ml-1.5 -my-0.5 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 hover:underline"
             onClick={(e) => { e.stopPropagation(); setEditing(true); }}
             aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
             title={t('dashboard.clickToEditLabelTitle')}

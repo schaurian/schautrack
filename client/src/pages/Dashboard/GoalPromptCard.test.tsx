@@ -16,7 +16,7 @@ describe('GoalPromptCard', () => {
 
   it('links to the goal setting', () => {
     renderCard();
-    expect(screen.getByRole('link', { name: 'Set goal' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Set goal' })).toHaveAttribute('href', '/settings#goals');
   });
 
   it('stays dismissed for that account after a remount', async () => {

@@ -3,6 +3,7 @@ import type { DailyStat } from '@/types';
 import { cn } from '@/lib/utils';
 import { formatDay } from '@/lib/format';
 import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
+import { DOT_CLASS, type DotStatus, type Status } from '@/lib/status';
 
 interface Props {
   date: string;
@@ -13,16 +14,17 @@ interface Props {
   onClick: () => void;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  under: 'bg-success',
-  over: 'bg-warning',
-  over_threshold: 'bg-destructive',
-  zero: 'bg-white/[0.06]',
-  none: 'bg-white/[0.03]',
+const DOT_STATUS: Record<DotStatus, Status> = {
+  under: 'success',
+  over: 'warning',
+  over_threshold: 'danger',
+  zero: 'none',
+  none: 'none',
 };
 
 // A dot takes the worst status across calories and every macro, so it can be
-// red while the calorie ring is only amber. The tooltip and label name the
+// destructive while the calorie ring is only dashed (see lib/status.ts for the
+// fill / hatch / destructive encoding). The tooltip and label name the
 // date and the metric that decided the colour.
 export default function DayDot({ date, status, reason, isToday, isSelected, onClick }: Props) {
   const { t } = useTranslation('dashboard');
@@ -51,14 +53,21 @@ export default function DayDot({ date, status, reason, isToday, isSelected, onCl
       : t('dayDot.reason.under', { metric, pct: reason.pct });
   }
 
-  // The button is the 44x44 hit area with the 22px coloured square centred in
-  // it. ShareCard lays the buttons out edge to edge, so neighbouring hit areas
-  // touch without overlapping.
+  const known = status in DOT_CLASS ? (status as DotStatus) : 'none';
+
+  // The button is the 44x44 hit area with the 22px square centred in it.
+  // ShareCard lays the buttons out edge to edge, so neighbouring hit areas
+  // touch without overlapping. Today is a 2px bar under the square (drawn as a
+  // pseudo-element, so the square stays the only child); the selected day gets
+  // an offset ring.
   return (
     <button
       type="button"
-      className="group/dot flex size-11 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+      className="group/dot flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onClick={onClick}
+      data-status={DOT_STATUS[known]}
+      data-today={isToday || undefined}
+      aria-pressed={isSelected}
       title={`${dateLabel} — ${statusLabel}${reasonText ? `: ${reasonText}` : ''}`}
       // The ISO date leads so the label stays unique and machine-findable.
       aria-label={`${date}: ${statusLabel}${reasonText ? `, ${reasonText}` : ''}, ${dateLabel}`}
@@ -66,11 +75,12 @@ export default function DayDot({ date, status, reason, isToday, isSelected, onCl
       <span
         aria-hidden="true"
         className={cn(
-          'size-[22px] shrink-0 rounded-md transition-shadow',
-          STATUS_COLORS[status] || 'bg-white/[0.03]',
-          isToday && 'ring-2 ring-primary',
-          isSelected && 'ring-2 ring-foreground',
-          !isToday && !isSelected && 'group-hover/dot:ring-1 group-hover/dot:ring-muted-foreground/40'
+          'relative size-[22px] shrink-0 rounded-md transition-shadow',
+          DOT_CLASS[known],
+          isToday && "after:absolute after:inset-x-0.5 after:-bottom-1.5 after:h-0.5 after:rounded-full after:bg-foreground after:content-['']",
+          isSelected
+            ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
+            : 'group-hover/dot:ring-1 group-hover/dot:ring-muted-foreground',
         )}
       />
     </button>

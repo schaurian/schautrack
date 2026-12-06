@@ -51,7 +51,19 @@ function renderList(entries: Entry[], { withToaster = false } = {}) {
   );
 }
 
-const deleteButtons = () => screen.getAllByRole('button', { name: 'Delete entry' });
+// Delete lives in each row's actions menu; focus moves between the rows' menu
+// triggers.
+const deleteButtons = () => screen.getAllByRole('button', { name: 'Entry actions' });
+async function userDelete(user: ReturnType<typeof userEvent.setup>, row: number) {
+  await user.click(deleteButtons()[row]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete entry' }));
+}
+/** Keyboard path: Enter opens the menu, End reaches Delete (the last item), Enter selects it. */
+async function keyboardOpenToDelete(user: ReturnType<typeof userEvent.setup>) {
+  await user.keyboard('{Enter}');
+  await screen.findByRole('menuitem', { name: 'Delete entry' });
+  await user.keyboard('{End}');
+}
 
 describe('EntryList focus after delete', () => {
   beforeEach(() => {
@@ -61,14 +73,14 @@ describe('EntryList focus after delete', () => {
   it('moves focus to the next row’s delete button', async () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')]);
-    await user.click(deleteButtons()[1]);
+    await userDelete(user, 1);
     await waitFor(() => expect(deleteButtons()[2]).toHaveFocus());
   });
 
   it('falls back to the previous row when the last row is deleted', async () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal')]);
-    await user.click(deleteButtons()[1]);
+    await userDelete(user, 1);
     await waitFor(() => expect(deleteButtons()[0]).toHaveFocus());
   });
 
@@ -76,14 +88,14 @@ describe('EntryList focus after delete', () => {
     vi.mocked(deleteEntry).mockRejectedValueOnce(new ApiError(404, 'Entry not found'));
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal')]);
-    await user.click(deleteButtons()[0]);
+    await userDelete(user, 0);
     await waitFor(() => expect(deleteButtons()[1]).toHaveFocus());
   });
 
   it('falls back to the list heading when the only row is deleted', async () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple')]);
-    await user.click(deleteButtons()[0]);
+    await userDelete(user, 0);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Entries' })).toHaveFocus());
   });
 
@@ -92,7 +104,7 @@ describe('EntryList focus after delete', () => {
     vi.mocked(deleteEntry).mockReturnValue(new Promise((r) => { resolve = r; }) as never);
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal')]);
-    await user.click(deleteButtons()[0]);
+    await userDelete(user, 0);
     const elsewhere = screen.getByRole('button', { name: 'Oatmeal' });
     elsewhere.focus();
     resolve({ ok: true });
@@ -122,10 +134,11 @@ describe('EntryList focus after delete, with the delete toast mounted', () => {
   it('keeps focus in the list while consecutive deletes replace the toast', async () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')], { withToaster: true });
-    await user.click(deleteButtons()[0]);
+    await userDelete(user, 0);
     await waitFor(() => expect(deleteButtons()[1]).toHaveFocus());
     await screen.findByText('Entry deleted');
     now += DELETE_REPEAT_GUARD_MS + 100;
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     await waitFor(() => expect(deleteButtons()[2]).toHaveFocus());
     expect(screen.getAllByText('Entry deleted')).toHaveLength(1);
@@ -135,11 +148,11 @@ describe('EntryList focus after delete, with the delete toast mounted', () => {
     let resolve: (v: unknown) => void = () => {};
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')], { withToaster: true });
-    await user.click(deleteButtons()[0]);
+    await userDelete(user, 0);
     const undo = await screen.findByRole('button', { name: 'Undo' });
     vi.mocked(deleteEntry).mockReturnValue(new Promise((r) => { resolve = r; }) as never);
     now += DELETE_REPEAT_GUARD_MS + 100;
-    await user.click(deleteButtons()[1]);
+    await userDelete(user, 1);
     undo.focus();
     resolve({ ok: true });
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
@@ -168,6 +181,7 @@ describe('EntryList keyboard delete guard', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')]);
     deleteButtons()[0].focus();
+    await keyboardOpenToDelete(user);
     // Each repeat arrives after the double-tap window (a real key repeat
     // starts after ~500ms), so only the e.repeat check can stop it.
     const tick = () => { now += DELETE_REPEAT_GUARD_MS + 200; };
@@ -183,9 +197,11 @@ describe('EntryList keyboard delete guard', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')]);
     deleteButtons()[0].focus();
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     await waitFor(() => expect(deleteButtons()[1]).toHaveFocus());
     now += DELETE_REPEAT_GUARD_MS / 2;
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     expect(deleteEntry).toHaveBeenCalledTimes(1);
   });
@@ -194,9 +210,11 @@ describe('EntryList keyboard delete guard', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')]);
     deleteButtons()[0].focus();
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     await waitFor(() => expect(deleteButtons()[1]).toHaveFocus());
     now += DELETE_REPEAT_GUARD_MS + 100;
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenLastCalledWith(2);
@@ -224,11 +242,13 @@ describe('EntryList keyboard delete guard on a slow server', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple'), entry(2, 'Oatmeal'), entry(3, 'Pasta')]);
     deleteButtons()[0].focus();
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     now += 1000; // slow server
     resolve({ ok: true });
     await waitFor(() => expect(deleteButtons()[1]).toHaveFocus());
     now += 50;
+    await keyboardOpenToDelete(user);
     await user.keyboard('{Enter}');
     expect(vi.mocked(deleteEntry).mock.calls.map((c) => c[0])).toEqual([1]);
   });

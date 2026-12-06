@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { DashboardData, SharedView } from '@/types';
-import { useDashboardStore } from '@/stores/dashboardStore';
 import Dashboard from './Dashboard';
 
 vi.mock('@/hooks/useAuth', () => ({
@@ -26,6 +26,7 @@ vi.mock('@/api/weight', () => ({
 vi.mock('@/api/plan', () => ({ getPlan: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/todos', () => ({ getTodosDay: vi.fn(() => new Promise(() => {})), getTodos: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/notes', () => ({ getNote: vi.fn(() => new Promise(() => {})) }));
+vi.mock('@/api/settings', () => ({ getSettings: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/savedFoods', () => ({
   listSavedFoods: vi.fn(() => new Promise(() => {})),
   listSavedFoodsWithShared: vi.fn(() => new Promise(() => {})),
@@ -35,9 +36,8 @@ import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
 
 // The entries header names the viewed user. For the self view that name has
-// to come from the catalog at render time: the store keeps whatever label was
-// current when the card was selected, so switching language afterwards must
-// not leave the header saying "You" while the timeline says "Du".
+// to come from the catalog at render time, so switching language afterwards
+// must not leave the header saying "You" while the timeline says "Du".
 
 const self: SharedView = {
   userId: 1,
@@ -84,8 +84,6 @@ describe('Dashboard entries header', () => {
     vi.mocked(getDayEntries).mockResolvedValue({ entries: [] } as never);
     vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
     await i18n.changeLanguage('en');
-    // Self already selected while the UI was English.
-    useDashboardStore.setState({ selectedDate: '2026-11-03', currentUserId: 1, currentLabel: 'You', canEdit: true });
   });
   afterEach(async () => {
     await i18n.changeLanguage('en');
@@ -104,5 +102,69 @@ describe('Dashboard entries header', () => {
       await i18n.changeLanguage('de');
     });
     expect(await screen.findByText('Di., 3. Nov. — Du')).toBeInTheDocument();
+  });
+});
+
+const anna: SharedView = { ...self, userId: 2, email: 'anna@example.com', label: 'Anna', isSelf: false, linkId: 9 };
+
+function renderAt(url: string, data: DashboardData = { ...DASHBOARD, sharedViews: [self, anna] }) {
+  vi.mocked(getDashboard).mockResolvedValue(data);
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Dashboard />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('Dashboard URL state and view switcher', () => {
+  beforeEach(async () => {
+    vi.mocked(getDayEntries).mockReset().mockResolvedValue({ entries: [] } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    await i18n.changeLanguage('en');
+  });
+
+  it('offers Add food on your own day', async () => {
+    renderAt('/dashboard');
+    await screen.findByText('Tue, Nov 3 — You');
+    // FAB and header button (CSS shows one per width; jsdom applies none).
+    expect(screen.getAllByRole('button', { name: 'Add food' }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Read-only')).toBeNull();
+  });
+
+  it("is read-only on a linked user's day, with a way back", async () => {
+    const user = userEvent.setup();
+    renderAt('/dashboard?user=2');
+    await screen.findByText('Tue, Nov 3 — Anna');
+    expect(screen.queryAllByRole('button', { name: 'Add food' })).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Add your first food' })).toBeNull();
+    expect(screen.getByText('Read-only')).toBeInTheDocument();
+    await waitFor(() => expect(getDayEntries).toHaveBeenCalledWith(2, '2026-11-03'));
+
+    await user.click(screen.getByRole('button', { name: 'Back to me' }));
+    await screen.findByText('Tue, Nov 3 — You');
+    expect(screen.queryByText('Read-only')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Add food' }).length).toBeGreaterThan(0);
+  });
+
+  it('ignores ?user for someone who is not linked', async () => {
+    renderAt('/dashboard?user=999');
+    await screen.findByText('Tue, Nov 3 — You');
+    expect(getDayEntries).not.toHaveBeenCalledWith(999, expect.anything());
+    expect(screen.queryByText('Read-only')).toBeNull();
+  });
+
+  it('loads the day named in the URL (a reload keeps it)', async () => {
+    renderAt('/dashboard?date=2026-11-01');
+    await waitFor(() => expect(getDayEntries).toHaveBeenCalledWith(1, '2026-11-01'));
+    expect(getDayEntries).not.toHaveBeenCalledWith(1, '2026-11-03');
+    expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument();
+  });
+
+  it('shows the empty state with its own Add action on an empty own day', async () => {
+    renderAt('/dashboard');
+    expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add your first food' })).toBeInTheDocument();
   });
 });
