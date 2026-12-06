@@ -54,6 +54,20 @@ served as `application/problem+json`:
 
 Branch on `type`, not on `detail`: the type URI is stable, the prose is not.
 
+Besides the generic types each status carries (`validation-failed`,
+`not-found`, `conflict` and so on), these name a specific cause:
+
+| Type | Status | Meaning |
+| --- | --- | --- |
+| `auto-calc-requires-macros` | 422 | `auto_calc_calories` needs protein, carbs and fat enabled. |
+| `no-current-weight` | 409 | A weight goal starts from the latest reading, and none is logged. |
+| `no-budget` | 409 | The plan has no budget to apply: no active goal, or incomplete body metrics. |
+| `link-limit` | 409 | You or the other account already has the maximum number of links. |
+| `already-linked` | 409 | The accounts are linked already, or a request between them is pending. |
+| `no-such-account` | 404 | No account has that email. |
+| `self-link` | 422 | An account cannot link to itself. |
+| `not-implemented` | 501 | This server version documents the endpoint but does not serve it yet. |
+
 The `type` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same `https://schautrack.com/problems/…`
 URIs on purpose, so a client can recognise a problem type without knowing which
@@ -96,8 +110,10 @@ hours. A request that fails releases its key, so the retry is a fresh attempt
 rather than a replay of the error.
 
 Every endpoint that creates something accepts the header: `POST /entries`,
-`POST /todos`, `POST /saved-foods`, and
-`POST /saved-foods/{id}/track`. The operation parameter lists say which,
+`POST /todos`, `POST /saved-foods`,
+`POST /saved-foods/{id}/track`, `POST /entries/{id}/save-as-food`,
+`POST /link-requests`, `POST /link-requests/{id}/accept` and
+`POST /plan/goal/apply-budget`. The operation parameter lists say which,
 and they are not advisory — the one `POST` that does not honour the header
 (`POST /ai/estimate`) rejects it with `400` instead of ignoring it.
 An accepted request is therefore always a request whose retry semantics are
@@ -105,12 +121,13 @@ what you asked for.
 
 ## Rate limits
 
-Three limits apply: one per IP address, one per token, and — on the two
-endpoints that cost real resources — one per account. `POST /ai/estimate`
+Three limits apply: one per IP address, one per token, and — on the
+endpoints that cost real resources or probe other accounts — one per account. `POST /ai/estimate`
 and `GET /barcode/{code}` reach a paid provider and a third-party food
 database respectively, so they are capped at the same rate the app's own UI
 gets rather than at the API-wide ceiling; a token is not a cheaper route to
-them than a browser.
+them than a browser. `POST /link-requests` is capped per account too, since
+each request tells the caller whether an email has an account.
 
 Exceeding any of the three returns `429` with a `Retry-After`
 header giving the number of seconds until the window reopens. Honour it rather
@@ -129,9 +146,11 @@ than retrying blindly.
 | `notes:read` | Read daily notes. |
 | `notes:write` | Write daily notes. |
 | `plan:read` | Read the weight-loss plan, its goal, and its projections. |
+| `plan:write` | Set body metrics and the weight goal. |
 | `links:read` | Read data that linked accounts have shared with you. |
-| `settings:read` | Read account settings (goal, timezone, units, language). |
-| `settings:write` | Change account settings (goal, timezone, units, language). |
+| `links:write` | Send, accept and remove links, and choose what you share. |
+| `settings:read` | Read account settings (goals, timezone, units, language, features). |
+| `settings:write` | Change account settings (goals, timezone, units, language, features). |
 | `ai:estimate` | Estimate nutrition from a food photo. Costs money per call — grant sparingly. |
 
 
@@ -147,6 +166,7 @@ than retrying blindly.
 | --- | --- | --- |
 | [`GET /me`](#getme) | — | The authenticated account and token |
 | [`PATCH /me`](#updateme) | `settings:write` | Change account settings |
+| [`GET /days`](#listdays) | `entries:read` | Per-day totals and status |
 | [`GET /entries`](#listentries) | `entries:read` | List calorie entries |
 | [`POST /entries`](#createentry) | `entries:write` | Create a calorie entry |
 | [`GET /entries/{id}`](#getentry) | `entries:read` | Fetch one calorie entry |
@@ -163,6 +183,7 @@ than retrying blindly.
 | [`DELETE /todos/{id}`](#deletetodo) | `todos:write` | Delete a todo |
 | [`PUT /todos/{id}/completions/{date}`](#settodocompletion) | `todos:write` | Mark a todo done or not done |
 | [`GET /barcode/{code}`](#lookupbarcode) | `foods:read` | Look up a product by barcode |
+| [`POST /entries/{id}/save-as-food`](#saveentryasfood) | `foods:write` | Save an entry as a saved food |
 | [`GET /saved-foods`](#listsavedfoods) | `foods:read` | List saved foods |
 | [`POST /saved-foods`](#createsavedfood) | `foods:write` | Create a saved food |
 | [`PATCH /saved-foods/{id}`](#updatesavedfood) | `foods:write` | Change a saved food |
@@ -171,8 +192,19 @@ than retrying blindly.
 | [`GET /notes/{date}`](#getnote) | `notes:read` | Fetch a day's note |
 | [`PUT /notes/{date}`](#putnote) | `notes:write` | Write a day's note |
 | [`GET /plan`](#getplan) | `plan:read` | The weight-loss plan |
+| [`PUT /plan/goal`](#putplangoal) | `plan:write` | Set the weight goal |
+| [`DELETE /plan/goal`](#deleteplangoal) | `plan:write` | Abandon the weight goal |
+| [`POST /plan/goal/apply-budget`](#applyplanbudget) | `plan:write` | Make the plan's budget the calorie goal |
+| [`PUT /plan/metrics`](#putplanmetrics) | `plan:write` | Set the body metrics |
+| [`DELETE /plan/metrics`](#deleteplanmetrics) | `plan:write` | Erase the body metrics |
+| [`POST /link-requests`](#createlinkrequest) | `links:write` | Ask another account to link |
+| [`DELETE /link-requests/{id}`](#deletelinkrequest) | `links:write` | Decline or cancel a link request |
+| [`POST /link-requests/{id}/accept`](#acceptlinkrequest) | `links:write` | Accept an incoming link request |
 | [`GET /links`](#listlinks) | `links:read` | List linked accounts |
+| [`PATCH /links/{user_id}`](#updatelink) | `links:write` | Rename a link or change what you share |
+| [`DELETE /links/{user_id}`](#deletelink) | `links:write` | Remove a link |
 | [`POST /ai/estimate`](#estimatefromphoto) | `ai:estimate` | Estimate nutrition from a food photo |
+| [`GET /events`](#streamevents) | — | Change notifications |
 | [`GET /docs`](#getdocs) | — | This document, rendered for humans |
 | [`GET /openapi.json`](#getopenapi) | — | This document |
 
@@ -206,7 +238,7 @@ PATCH /api/v1/me
 
 **Scope:** `settings:write`
 
-Only settings that affect how the rest of the API behaves are writable. Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are step-up gated in the app, and step-up is meaningless for a bearer token, so allowing them would turn one leaked token into account takeover.
+Goals, their modes and toggles, the threshold, the feature opt-ins, the time zone, the unit and the language. Each object is merged into what is stored: an absent key is left alone. Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are step-up gated in the app, and step-up is meaningless for a bearer token, so allowing them would turn one leaked token into account takeover.
 
 **Request body** (required): [`SettingsPatch`](#settingspatch)
 
@@ -224,6 +256,32 @@ Only settings that affect how the rest of the API behaves are writable. Authenti
 ## Entries
 
 Calorie entries and their macros.
+
+### Per-day totals and status
+
+```http
+GET /api/v1/days
+```
+
+**Scope:** `entries:read`
+
+One row per day in the inclusive range, for the calendar strip. Both dates are required and the range spans at most 400 days. With `user`, the days are judged against THAT account's goals, modes and threshold, in its time zone.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `from` | query | yes | First day, inclusive. |
+| `to` | query | yes | Last day, inclusive. |
+| `user` | query |  | Read a linked account's data instead of your own. Pass the `user_id` from `GET /links`. Requires the `links:read` scope AND that the account shares this category with you; otherwise 403. Shared data is read-only — no write endpoint accepts this. |
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Days`](#days) — The days. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
 ### List calorie entries
 
@@ -649,6 +707,32 @@ Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per 
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 | `504` | [`Problem`](#problem) — The food database did not answer in time. |
 
+### Save an entry as a saved food
+
+```http
+POST /api/v1/entries/{id}/save-as-food
+```
+
+**Scope:** `foods:write`
+
+Creates a saved food from one of your own entries. Needs `foods:write` AND `entries:read`: it reads an entry, so a foods-only token must not see one. Another account's entry id answers `404`.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `id` | path | yes | The resource's identifier. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+
+| Status | Response |
+| --- | --- |
+| `201` | [`SavedFood`](#savedfood) — The created food. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
 ### List saved foods
 
 ```http
@@ -849,7 +933,7 @@ GET /api/v1/plan
 
 **Scope:** `plan:read`
 
-Read-only. Unlike the app's own plan endpoint, this one never writes — a `plan:read` token cannot change state, so a goal that has been reached is reported but not transitioned.
+Never writes. Unlike the app's own plan endpoint, this one has no side effect — a `plan:read` token cannot change state, so a goal that has been reached is reported but not transitioned.
 
 **Your own plan only, deliberately.** This endpoint does not accept `user`: the plan is a projection over body metrics and a weight goal, and account linking has no share category covering either. A linked account's weight readings are readable via `GET /weight?user=`; the plan built from them is not.
 
@@ -861,9 +945,196 @@ Read-only. Unlike the app's own plan endpoint, this one never writes — a `plan
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
+### Set the weight goal
+
+```http
+PUT /api/v1/plan/goal
+```
+
+**Scope:** `plan:write`
+
+Creates or replaces the active goal, starting from the latest weight reading. Problem type `no-current-weight` (409) when no weight is logged.
+
+**Request body** (required): [`PlanGoalInput`](#plangoalinput)
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Plan`](#plan) — The plan, recomputed. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Abandon the weight goal
+
+```http
+DELETE /api/v1/plan/goal
+```
+
+**Scope:** `plan:write`
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Plan`](#plan) — The plan, recomputed. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Make the plan's budget the calorie goal
+
+```http
+POST /api/v1/plan/goal/apply-budget
+```
+
+**Scope:** `plan:write`
+
+Writes the plan's computed daily budget to the account's calorie goal. Needs `plan:write` AND `settings:write`, because it changes a setting. Problem type `no-budget` (409) when the plan has no budget: no active goal, or incomplete body metrics.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+
+| Status | Response |
+| --- | --- |
+| `200` | [`AppliedBudget`](#appliedbudget) — The goal that was written. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Set the body metrics
+
+```http
+PUT /api/v1/plan/metrics
+```
+
+**Scope:** `plan:write`
+
+Replaces all four metrics; an absent field is cleared.
+
+**Request body** (required): [`PlanMetricsInput`](#planmetricsinput)
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Plan`](#plan) — The plan, recomputed. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Erase the body metrics
+
+```http
+DELETE /api/v1/plan/metrics
+```
+
+**Scope:** `plan:write`
+
+Withdraws the body metrics. The plan stops computing a budget until they are set again.
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Plan`](#plan) — The plan, recomputed. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
 ## Links
 
-Accounts that share data with you.
+Accounts that share data with you, and the requests to link.
+
+### Ask another account to link
+
+```http
+POST /api/v1/link-requests
+```
+
+**Scope:** `links:write`
+
+Rate limited per account. Problem types: `no-such-account` (404), `self-link` (422), `already-linked` (409, also when a request is already pending either way) and `link-limit` (409, either account has no free slot).
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+
+**Request body** (required): [`LinkRequestInput`](#linkrequestinput)
+
+| Status | Response |
+| --- | --- |
+| `201` | [`LinkRequest`](#linkrequest) — The outgoing request. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Decline or cancel a link request
+
+```http
+DELETE /api/v1/link-requests/{id}
+```
+
+**Scope:** `links:write`
+
+Declines an incoming request or cancels an outgoing one.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `id` | path | yes | The resource's identifier. |
+
+| Status | Response |
+| --- | --- |
+| `204` | Deleted. No body. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Accept an incoming link request
+
+```http
+POST /api/v1/link-requests/{id}/accept
+```
+
+**Scope:** `links:write`
+
+Problem type `link-limit` (409) when either account has no free slot.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `id` | path | yes | The resource's identifier. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Link`](#link) — The new link. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
 ### List linked accounts
 
@@ -880,6 +1151,56 @@ The accounts linked to yours, what each shares with you, and what you share back
 | `200` | [`LinkList`](#linklist) — The linked accounts. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Rename a link or change what you share
+
+```http
+PATCH /api/v1/links/{user_id}
+```
+
+**Scope:** `links:write`
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `user_id` | path | yes | The linked account's `user_id`, as `GET /links` reports it. |
+
+**Request body** (required): [`LinkPatch`](#linkpatch)
+
+| Status | Response |
+| --- | --- |
+| `200` | [`Link`](#link) — The updated link. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Remove a link
+
+```http
+DELETE /api/v1/links/{user_id}
+```
+
+**Scope:** `links:write`
+
+Unlinks the two accounts. Neither sees the other's data afterwards.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `user_id` | path | yes | The linked account's `user_id`, as `GET /links` reports it. |
+
+| Status | Response |
+| --- | --- |
+| `204` | Deleted. No body. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
@@ -912,6 +1233,28 @@ Requires the `ai:estimate` scope, which no other scope implies — every call sp
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
 | `413` | [`Problem`](#problem) — The image exceeds the 10 MB limit. |
 | `429` | [`Problem`](#problem) — Rate limited, or the account's daily AI allowance is used up (type `.../problems/ai-daily-limit`). |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+## Realtime
+
+Server-sent events that tell a client when to refetch.
+
+### Change notifications
+
+```http
+GET /api/v1/events
+```
+
+**Scope:** none beyond a valid token.
+
+A server-sent event stream that tells a client when to refetch. Needs no particular scope; each event is delivered only when the token could read what changed: `entry-change` needs `entries:read` or `weight:read`, `todo-change` `todos:read`, `note-change` `notes:read`, `saved-food-change` `foods:read`, `link-*` `links:read`; `settings-change`, `ready` and `ping` always arrive. An event caused by another account also needs `links:read`. Payloads are hints, not data: refetch rather than trusting them.
+
+| Status | Response |
+| --- | --- |
+| `200` | The event stream. It stays open; reconnect with backoff when it drops. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
 ## Meta
@@ -947,6 +1290,24 @@ Returns this OpenAPI description. Needs no token.
 | `200` | The OpenAPI 3.1 document. |
 
 ## Schemas
+
+### AIUsage
+
+Today's AI-estimate allowance for this account.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `daily_limit` | `integer` or `null` | yes | The account's daily cap. `null` means unlimited. |
+| `remaining` | `integer` or `null` | yes | Estimates left today. `null` means unlimited. |
+| `used_today` | `integer` | yes | Estimates used today, in the account's time zone. |
+
+### AppliedBudget
+
+The plan's budget, now the account's calorie goal.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `budget` | `integer` | yes | The daily calorie goal that was written, kcal. |
 
 ### BarcodeProduct
 
@@ -994,6 +1355,52 @@ One week of the projected curve.
 | --- | --- | --- | --- |
 | `week` | `integer` | yes | Weeks from now. Week 0 is the starting weight. |
 | `weight` | `number` | yes | Projected weight that week. In the unit given by the plan's `unit` field. |
+
+### DayStat
+
+One day's totals and status.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `integer` | yes | Total kilocalories logged. |
+| `date` | `string` (date) | yes | The day, in the account's time zone. |
+| `entry_count` | `integer` | yes | How many entries the day has. |
+| `macros` | `object` | yes | Total macros logged, grams. |
+| `reason` | [`DotReason`](#dotreason) or `null` | yes | Set only when `status` is `over` or `over_threshold`. |
+| `status` | `none` \| `zero` \| `under` \| `over` \| `over_threshold` | yes | The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or `over_threshold` (over by more than the threshold). |
+
+#### macros
+
+Total macros logged, grams.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `carbs` | `integer` | yes | Carbohydrates. |
+| `fat` | `integer` | yes | Fat. |
+| `fiber` | `integer` | yes | Fibre. |
+| `protein` | `integer` | yes | Protein. |
+| `sugar` | `integer` | yes | Sugar. |
+
+### Days
+
+Per-day totals for a date range, judged against the goals of the account they belong to.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | array of [`DayStat`](#daystat) | yes | One row per day in [`from`, `to`], ascending. |
+| `goal` | `integer` or `null` | yes | That account's calorie goal. `null` when none is set. |
+| `threshold` | `integer` | yes | That account's goal threshold, percent. |
+
+### DotReason
+
+The metric that decided an `over` or `over_threshold` status.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `goal` | `integer` | yes | The goal it was compared against. |
+| `metric` | `calories` \| `protein` \| `carbs` \| `fat` \| `fiber` \| `sugar` | yes | Which metric. |
+| `mode` | `limit` \| `target` | yes | The goal's mode. |
+| `total` | `integer` | yes | The day's total for that metric. |
 
 ### Entry
 
@@ -1064,6 +1471,16 @@ A food photo to estimate.
 | `context` | `string` |  | Optional hint, e.g. "a large bowl". Up to 200 characters. |
 | `image` | `string` | yes | The photo as a `data:image/...;base64,...` URI. Maximum 10 MB. |
 
+### FeaturesPatch
+
+Per-account opt-ins to switch. An absent key is left alone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body_fat` | `boolean` |  | Body-fat readings. |
+| `notes` | `boolean` |  | Daily notes. |
+| `todos` | `boolean` |  | Todos. |
+
 ### HealthyRange
 
 The weight range corresponding to a BMI of 18.5 to 24.9 at the account's height.
@@ -1112,11 +1529,131 @@ What this account shares WITH you — the only categories `?user=` will serve.
 
 ### LinkList
 
-Accounts linked to yours.
+Accounts linked to yours, the requests waiting for an answer, and the free slots.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `available_slots` | `integer` | yes | How many more links this account may make: `max_links` minus the accepted links. |
 | `data` | array of [`Link`](#link) | yes | The linked accounts. |
+| `max_links` | `integer` | yes | How many links an account may have. |
+| `pending` | [`PendingLinks`](#pendinglinks) | yes | Link requests waiting for an answer. |
+
+### LinkPatch
+
+Link settings to change. Omit a field to leave it alone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` or `null` |  | Your name for this link. `null` clears it. |
+| `shares_to_them` | `object` |  | What you share with them. An absent category is left alone. |
+
+#### shares_to_them
+
+What you share with them. An absent category is left alone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `notes` | `boolean` |  | Daily notes. |
+| `nutrition` | `boolean` |  | Calorie entries and macros. |
+| `savedfoods` | `boolean` |  | Quick-add items. |
+| `todos` | `boolean` |  | Todos and completions. |
+| `weight` | `boolean` |  | Weight readings. |
+
+### LinkRequest
+
+A pending link request.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `created_at` | `string` (date-time) | yes | When the request was sent. |
+| `email` | `string` | yes | The other account's email. |
+| `id` | `integer` | yes | Pass this to the accept and delete endpoints. |
+
+### LinkRequestInput
+
+Whom to ask.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | `string` | yes | The other account's email. |
+
+### MacroGoals
+
+The account's goal per metric. `null` means no goal. A macro's goal is reported even while that macro is disabled, so a settings form can round-trip it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `integer` or `null` | yes | Calories, kcal per day. |
+| `carbs` | `integer` or `null` | yes | Carbs, grams per day. |
+| `fat` | `integer` or `null` | yes | Fat, grams per day. |
+| `fiber` | `integer` or `null` | yes | Fiber, grams per day. |
+| `protein` | `integer` or `null` | yes | Protein, grams per day. |
+| `sugar` | `integer` or `null` | yes | Sugar, grams per day. |
+
+### MacroGoalsPatch
+
+Goals to change. `null` clears that goal; an absent key is left alone.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `integer` or `null` |  | Calories, kcal per day. |
+| `carbs` | `integer` or `null` |  | Carbs, grams per day. |
+| `fat` | `integer` or `null` |  | Fat, grams per day. |
+| `fiber` | `integer` or `null` |  | Fiber, grams per day. |
+| `protein` | `integer` or `null` |  | Protein, grams per day. |
+| `sugar` | `integer` or `null` |  | Sugar, grams per day. |
+
+### MacroModes
+
+How each goal is judged: `limit` (stay at or under) or `target` (reach it).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `limit` \| `target` | yes | Calories, kcal per day. |
+| `carbs` | `limit` \| `target` | yes | Carbs, grams per day. |
+| `fat` | `limit` \| `target` | yes | Fat, grams per day. |
+| `fiber` | `limit` \| `target` | yes | Fiber, grams per day. |
+| `protein` | `limit` \| `target` | yes | Protein, grams per day. |
+| `sugar` | `limit` \| `target` | yes | Sugar, grams per day. |
+
+### MacroModesPatch
+
+Modes to change. A mode cannot be cleared, so `null` is rejected with `422`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `limit` \| `target` |  | Calories, kcal per day. |
+| `carbs` | `limit` \| `target` |  | Carbs, grams per day. |
+| `fat` | `limit` \| `target` |  | Fat, grams per day. |
+| `fiber` | `limit` \| `target` |  | Fiber, grams per day. |
+| `protein` | `limit` \| `target` |  | Protein, grams per day. |
+| `sugar` | `limit` \| `target` |  | Sugar, grams per day. |
+
+### MacroToggles
+
+Which metrics are tracked. Calories are on unless switched off; each macro is off unless switched on.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `boolean` | yes | Calories, kcal per day. |
+| `carbs` | `boolean` | yes | Carbs, grams per day. |
+| `fat` | `boolean` | yes | Fat, grams per day. |
+| `fiber` | `boolean` | yes | Fiber, grams per day. |
+| `protein` | `boolean` | yes | Protein, grams per day. |
+| `sugar` | `boolean` | yes | Sugar, grams per day. |
+
+### MacroTogglesPatch
+
+Metrics to switch on or off. `null` is rejected with `422`. Switching protein, carbs or fat off also switches `auto_calc_calories` off.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `boolean` |  | Calories, kcal per day. |
+| `carbs` | `boolean` |  | Carbs, grams per day. |
+| `fat` | `boolean` |  | Fat, grams per day. |
+| `fiber` | `boolean` |  | Fiber, grams per day. |
+| `protein` | `boolean` |  | Protein, grams per day. |
+| `sugar` | `boolean` |  | Sugar, grams per day. |
 
 ### Macros
 
@@ -1136,14 +1673,14 @@ The authenticated account, the token, and the account's enabled features.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `features` | `object` | yes | Per-account opt-ins that change how the rest of the API behaves. Read-only: they are switched in the app's settings, not through this API. Every field is always present. |
+| `features` | `object` | yes | Per-account opt-ins that change how the rest of the API behaves. `todos`, `notes` and `body_fat` are switched through `PATCH /me` `features`; `macros` and `auto_calc_calories` follow from `enabled` and `auto_calc_calories` there. Every field is always present. |
 | `server` | `object` | yes | The server answering. |
 | `token` | `object` | yes | The token that authenticated this request. |
 | `user` | `object` | yes | The account this token belongs to. |
 
 #### features
 
-Per-account opt-ins that change how the rest of the API behaves. Read-only: they are switched in the app's settings, not through this API. Every field is always present.
+Per-account opt-ins that change how the rest of the API behaves. `todos`, `notes` and `body_fat` are switched through `PATCH /me` `features`; `macros` and `auto_calc_calories` follow from `enabled` and `auto_calc_calories` there. Every field is always present.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1190,10 +1727,16 @@ The account this token belongs to.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set. |
+| `ai` | [`AIUsage`](#aiusage) | yes | Today's AI-estimate allowance. |
+| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set. Equals `goals.calories`; kept for older clients. |
 | `email` | `string` | yes | Account email. |
+| `enabled` | [`MacroToggles`](#macrotoggles) | yes | Which metrics are tracked. |
+| `goal_modes` | [`MacroModes`](#macromodes) | yes | How each goal is judged. |
+| `goal_threshold` | `integer` | yes | How far over a goal, in percent, a day may go before its status turns `over_threshold`. |
+| `goals` | [`MacroGoals`](#macrogoals) | yes | The goal per metric. |
 | `id` | `integer` | yes | Account identifier. |
 | `language` | `string` or `null` | yes | UI language, if set. |
+| `onboarding_completed` | `boolean` | yes | The welcome tour has been completed or skipped. |
 | `timezone` | `string` | yes | IANA time zone. Determines what `today` and every bare date mean. |
 | `weight_unit` | `kg` \| `lb` | yes | The unit weight readings are stored in. |
 
@@ -1214,6 +1757,15 @@ The note's full content. Writing an empty string deletes it.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `string` | yes | Up to 10000 characters. |
+
+### PendingLinks
+
+Link requests waiting for an answer.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `incoming` | array of [`LinkRequest`](#linkrequest) | yes | Requests sent to you. Accept or decline them. |
+| `outgoing` | array of [`LinkRequest`](#linkrequest) | yes | Requests you sent. Delete one to cancel it. |
 
 ### Plan
 
@@ -1252,9 +1804,20 @@ The energy budget and the projection it produces.
 | `ratePerWeek` | `number` | yes | The goal's pace per week. In the unit given by the plan's `unit` field. |
 | `tdee` | `number` | yes | Total daily energy expenditure: BMR times the activity factor, kcal/day. |
 
+### PlanGoalInput
+
+A weight goal. Weights are in the account's unit. The start weight is the latest reading, so one must be logged first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pace_mode` | `rate` \| `date` | yes | `rate` sets a weekly pace directly; `date` derives one from `target_date`. |
+| `rate_per_week` | `number` or `null` |  | The pace per week, in the account's unit. Required when `pace_mode` is `rate`. |
+| `target_date` | `string` or `null` |  | The finish date. Required when `pace_mode` is `date`. |
+| `target_weight` | `number` | yes | The target, in the account's unit. |
+
 ### PlanMetrics
 
-The body metrics the plan is computed from. Each is `null` until the account supplies it; they are set in the app, not over this API.
+The body metrics the plan is computed from. Each is `null` until the account supplies it; set them with `PUT /plan/metrics`.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1263,6 +1826,17 @@ The body metrics the plan is computed from. Each is `null` until the account sup
 | `complete` | `boolean` | yes | Whether all four are set. `computed` stays `null` while this is `false`. |
 | `heightCm` | `number` or `null` | yes | Height in centimetres. Never converted — this is not a weight. |
 | `sex` | `male` \| `female` \| `other` \| `null` | yes | `male`, `female` or `other`. Used by the Mifflin–St Jeor formula and the calorie floor. |
+
+### PlanMetricsInput
+
+The body metrics. PUT replaces all four: an absent field is cleared, like `null`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `activity_level` | `sedentary` \| `light` \| `moderate` \| `active` \| `very_active` \| `null` |  | Decides the multiplier from BMR to TDEE. |
+| `birth_year` | `integer` or `null` |  | Year of birth, from 1900 to ten years ago. |
+| `height_cm` | `number` or `null` |  | Height in centimetres. |
+| `sex` | `male` \| `female` \| `other` \| `null` |  | Used by the BMR formula and the calorie floor. |
 
 ### PlanTrend
 
@@ -1378,8 +1952,15 @@ Account settings to change. Omit a field to leave it alone.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `auto_calc_calories` | `boolean` |  | Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`. |
 | `daily_goal` | `integer` or `null` |  | Daily calorie goal. `null` clears it. |
+| `enabled` | [`MacroTogglesPatch`](#macrotogglespatch) |  | Metrics to switch on or off; merged into the stored ones. |
+| `features` | [`FeaturesPatch`](#featurespatch) |  | Opt-ins to switch. |
+| `goal_modes` | [`MacroModesPatch`](#macromodespatch) |  | Modes to change; merged into the stored ones. |
+| `goal_threshold` | `integer` |  | Percent over a goal before a day turns `over_threshold`. Out of range is rejected with `422`, not clamped. |
+| `goals` | [`MacroGoalsPatch`](#macrogoalspatch) |  | Goals to change; merged into the stored ones. |
 | `language` | `string` or `null` |  | UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic. |
+| `onboarding_completed` | `boolean` |  | Mark the welcome tour done. Only `true` is accepted. |
 | `timezone` | `string` |  | IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means. |
 | `weight_unit` | `kg` \| `lb` |  | Display unit. Changing it does NOT convert stored readings — they are kept as entered. |
 
@@ -1469,7 +2050,7 @@ A weight reading. One per account per day.
 
 ### WeightGoal
 
-The active weight goal, echoed in the account's unit. Read-only here: setting a goal has real health implications, so it stays in the app where the numbers can be explained.
+The active weight goal, echoed in the account's unit. Set it with `PUT /plan/goal` (scope `plan:write`).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

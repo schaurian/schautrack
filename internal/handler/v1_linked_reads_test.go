@@ -61,6 +61,8 @@ var linkedReadHandlers = []linkedReadEndpoint{
 		func(h *V1Handler, w http.ResponseWriter, r *http.Request) { h.GetNoteV1(w, r) }},
 	{"GET /saved-foods", nil,
 		func(h *V1Handler, w http.ResponseWriter, r *http.Request) { h.ListSavedFoodsV1(w, r) }},
+	{"GET /days", nil,
+		func(h *V1Handler, w http.ResponseWriter, r *http.Request) { h.DaysV1(w, r) }},
 }
 
 // v1ReadRequest builds a request as the router would have left it: chi path

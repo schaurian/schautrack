@@ -63,6 +63,12 @@ type V1Handler struct {
 	AILimiter      *middleware.RateLimiter
 	BarcodeLimiter *middleware.RateLimiter
 
+	// LinkRequestLimiter caps POST /link-requests per ACCOUNT. A link request
+	// emails nobody but does reveal whether an address has an account, so it
+	// is metered like the app's own request form rather than at the API-wide
+	// ceiling. Nil disables, as above.
+	LinkRequestLimiter *middleware.RateLimiter
+
 	// Auth guards everything except GET /openapi.json. Nil means
 	// middleware.RequireAPIToken(pool) — the production wiring — so forgetting
 	// to set it cannot leave the surface unauthenticated.
@@ -131,7 +137,25 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		r.Get("/me", h.Me)
 		r.With(middleware.RequireScope(service.ScopeSettingsWrite)).Patch("/me", h.UpdateMeV1)
 
+		// Server-sent events for the app's realtime refresh. Any token may
+		// connect; what it receives is filtered by its scopes (B2).
+		r.Get("/events", h.EventsV1)
+
+		// Per-day totals and status dots for the calendar strip.
+		r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/days", h.DaysV1)
+
 		r.With(middleware.RequireScope(service.ScopeLinksRead)).Get("/links", h.ListLinksV1)
+		r.With(middleware.RequireScope(service.ScopeLinksWrite)).Patch("/links/{user_id}", h.UpdateLinkV1)
+		r.With(middleware.RequireScope(service.ScopeLinksWrite)).Delete("/links/{user_id}", h.DeleteLinkV1)
+
+		r.Route("/link-requests", func(r chi.Router) {
+			// Scope before limiter, as on the AI and barcode routes: a 403
+			// must not spend the account's request budget.
+			r.With(middleware.RequireScope(service.ScopeLinksWrite),
+				optionalLimiter(h.LinkRequestLimiter)).Post("/", h.withIdempotency(h.CreateLinkRequestV1))
+			r.With(middleware.RequireScope(service.ScopeLinksWrite)).Post("/{id}/accept", h.withIdempotency(h.AcceptLinkRequestV1))
+			r.With(middleware.RequireScope(service.ScopeLinksWrite)).Delete("/{id}", h.DeleteLinkRequestV1)
+		})
 
 		// Barcode lookup is food data, so it rides on foods:read rather than
 		// getting a scope of its own.
@@ -160,6 +184,10 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 			r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/{id}", h.GetEntryV1)
 			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Patch("/{id}", h.UpdateEntryV1)
 			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Delete("/{id}", h.DeleteEntryV1)
+			// It READS an entry and WRITES a saved food, so it needs both:
+			// foods:write alone must not reveal an entry's contents.
+			r.With(middleware.RequireScope(service.ScopeFoodsWrite),
+				middleware.RequireScope(service.ScopeEntriesRead)).Post("/{id}/save-as-food", h.withIdempotency(h.SaveEntryAsFoodV1))
 		})
 
 		// Weight is keyed by date, not by surrogate id: there is exactly one
@@ -199,7 +227,17 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 			r.With(middleware.RequireScope(service.ScopeNotesWrite)).Put("/{date}", h.PutNoteV1)
 		})
 
-		r.With(middleware.RequireScope(service.ScopePlanRead)).Get("/plan", h.GetPlanV1)
+		r.Route("/plan", func(r chi.Router) {
+			r.With(middleware.RequireScope(service.ScopePlanRead)).Get("/", h.GetPlanV1)
+			r.With(middleware.RequireScope(service.ScopePlanWrite)).Put("/metrics", h.PutPlanMetricsV1)
+			r.With(middleware.RequireScope(service.ScopePlanWrite)).Delete("/metrics", h.DeletePlanMetricsV1)
+			r.With(middleware.RequireScope(service.ScopePlanWrite)).Put("/goal", h.PutPlanGoalV1)
+			r.With(middleware.RequireScope(service.ScopePlanWrite)).Delete("/goal", h.DeletePlanGoalV1)
+			// Applying the budget rewrites the account's calorie goal, which is
+			// a settings write: plan:write alone must not change it.
+			r.With(middleware.RequireScope(service.ScopePlanWrite),
+				middleware.RequireScope(service.ScopeSettingsWrite)).Post("/goal/apply-budget", h.withIdempotency(h.ApplyPlanBudgetV1))
+		})
 	})
 
 	// chi's own 404/405 render text/plain; override them so that EVERY

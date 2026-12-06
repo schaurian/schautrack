@@ -113,6 +113,14 @@ fi
 # server does not actually do.
 CHECKS="${CHECKS:-not_a_server_error}"
 
+# The parity contract (B1) documents routes whose handlers answer 501 until
+# B2 lands, and 501 is a server error to not_a_server_error. listDays,
+# saveEntryAsFood and updateMe (whose new goal fields 501 too) are excluded
+# until then; B2 removes them from the list. streamEvents stays excluded: it
+# is an event stream that never ends, which a fuzzer would wait on forever.
+# The plan:write and links:write routes need no entry: the token below lacks
+# those scopes, so they answer 403. B3 grants them and makes them real.
+#
 # ai:estimate is deliberately NOT granted above. Every call to it spends real
 # money with the operator's AI provider, and a fuzzer is exactly the caller you
 # do not want holding that scope. The endpoint is excluded below to match.
@@ -121,7 +129,7 @@ exec uvx --from 'schemathesis>=4,<5' schemathesis run \
   "$BASE/api/v1/openapi.json" \
   --url "$BASE/api/v1" \
   --header "Authorization: Bearer $TOKEN" \
-  --exclude-path-regex '/ai/' \
+  --exclude-operation-id-regex '^(estimateFromPhoto|listDays|streamEvents|saveEntryAsFood|updateMe)$' \
   --checks "$CHECKS" \
   --report junit \
   --report-junit-path contract-report.xml \

@@ -17,10 +17,10 @@ import (
 
 // --- Settings -------------------------------------------------------------
 
-// v1SettingsPatch is the PATCH /me body. Only the settings that change how the
-// rest of the API behaves are writable: the goal a client compares totals
+// v1SettingsPatch is the PATCH /me body: the goals a client compares totals
 // against, the timezone that decides what "today" means, the unit weights are
-// stored in, and the UI language.
+// stored in, the UI language and, since the parity contract, the macro goals,
+// their modes and toggles, the threshold and the feature opt-ins.
 //
 // Auth settings (password, 2FA, passkeys, email) are deliberately absent. Those
 // are step-up gated in the app, and step-up has no meaning for a token — a
@@ -31,12 +31,25 @@ type v1SettingsPatch struct {
 	Timezone   *string          `json:"timezone"`
 	WeightUnit *string          `json:"weight_unit"`
 	Language   Optional[string] `json:"language"`
+
+	// The parity contract (B1). Applied by patchMeGoals (v1_me_goals.go).
+	Goals               *v1MacroPatch[int]    `json:"goals"`                // null leaf clears that goal; 1..MaxEntryCalories
+	GoalModes           *v1MacroPatch[string] `json:"goal_modes"`           // null leaf → 422 (modes cannot be unset)
+	Enabled             *v1MacroPatch[bool]   `json:"enabled"`              // null leaf → 422
+	GoalThreshold       *int                  `json:"goal_threshold"`       // 0..99 else 422 (v1 rejects, does not clamp)
+	AutoCalcCalories    *bool                 `json:"auto_calc_calories"`   // true needs protein, carbs, fat enabled AFTER the patch
+	Features            *v1FeaturesPatch      `json:"features"`             // todos, notes, body_fat
+	OnboardingCompleted *bool                 `json:"onboarding_completed"` // only true accepted; false → 422
 }
 
 // UpdateMeV1 handles PATCH /api/v1/me.
 func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 	var in v1SettingsPatch
 	if prob := decodeV1(w, r, &in); prob != nil {
+		apierr.Write(w, r, prob)
+		return
+	}
+	if prob := h.patchMeGoals(r, &in); prob != nil {
 		apierr.Write(w, r, prob)
 		return
 	}
@@ -332,6 +345,7 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
 	// second interpretation here would eventually disagree with the 422 that
 	// UpdateEntryV1 returns, which is exactly the confusion #344 is about.
 	mu := service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold)
+	fillMeGoals(&out, user, mu)
 	// Mirrors the nil checks BarcodeV1 and EstimateV1 make before answering
 	// feature-disabled, so /me and the endpoints cannot disagree.
 	out.Server.Features = v1ServerFeatures{

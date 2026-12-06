@@ -29,6 +29,16 @@ type v1Me struct {
 		WeightUnit string  `json:"weight_unit"`
 		DailyGoal  *int    `json:"daily_goal"`
 		Language   *string `json:"language"`
+
+		// The parity contract (B1): everything the web's Goals and
+		// Preferences settings show. daily_goal above stays for older
+		// clients and equals goals.calories.
+		Goals               v1MacroSet[*int]   `json:"goals"`          // calories kcal, macros grams; null = no goal
+		GoalModes           v1MacroSet[string] `json:"goal_modes"`     // "limit" | "target"
+		Enabled             v1MacroSet[bool]   `json:"enabled"`        // calories true unless explicitly false
+		GoalThreshold       int                `json:"goal_threshold"` // 0..99, percent
+		OnboardingCompleted bool               `json:"onboarding_completed"`
+		AI                  v1AIUsage          `json:"ai"`
 	} `json:"user"`
 	Token struct {
 		ID        int        `json:"id"`
@@ -75,10 +85,9 @@ type v1ServerFeatures struct {
 // send a write and read the rejection: notes answer 409 when the feature is
 // off, and PATCH /entries/{id} answers 422 for `calories` when auto-calc is on.
 //
-// Read-only here, deliberately. Turning these on and off belongs to the app's
-// settings surface, which is session-authed and, for some of it, step-up gated;
-// PATCH /me stays limited to the settings that describe how to interpret data
-// (goal, timezone, unit, language) rather than which features exist. See #344.
+// Written through PATCH /me's `features` object (todos, notes, body_fat) since
+// the parity contract; macros and auto_calc_calories follow from `enabled` and
+// `auto_calc_calories` there. See #344 for why they are reported at all.
 //
 // Every field is a plain bool and always present: a client checking
 // `features.notes` must never have to distinguish "off" from "absent".

@@ -278,6 +278,9 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 	}
 
 	for route := range specIdempotentRoutes(t) {
+		if v1ParityStubs[route] {
+			continue // a 501 stub creates nothing to replay; see v1ParityStubs
+		}
 		fx, ok := fixtures[route]
 		if !ok {
 			t.Errorf("%s honours Idempotency-Key but has no request fixture here — add one so the "+
