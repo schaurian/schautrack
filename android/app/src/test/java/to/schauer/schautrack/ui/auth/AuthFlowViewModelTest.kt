@@ -160,7 +160,7 @@ class AuthFlowViewModelTest {
     }
 
     @Test
-    fun `forgot then reset: code, then the new password, then back to login`() {
+    fun `forgot then reset sends the code, then the new password, then returns to login`() {
         val auth = FakeAuthApi()
         val vm = vm(auth, AuthScreen.ForgotPassword)
         assertEquals("one plus one?", vm.state.value.forgot.captchaQuestion)
