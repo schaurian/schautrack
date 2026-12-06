@@ -64,9 +64,9 @@ fun AppShell(
     linkArrivals: kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
 ) {
     val toasts = remember { StToastState() }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(linkArrivals) {
-        linkArrivals.collect { toasts.show(context.getString(R.string.common__notifications_linkrequestwantstolink, it)) }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    LaunchedEffect(linkArrivals, resources) {
+        linkArrivals.collect { toasts.show(resources.getString(R.string.common__notifications_linkrequestwantstolink, it)) }
     }
     val onStepUp: (StepUpRequired, () -> Unit) -> Unit = { required, retry ->
         nav.open(StepUpOverlay(required) { ok -> if (ok) retry() })

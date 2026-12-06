@@ -31,7 +31,8 @@ object AppLanguage {
         val tag = code?.trim()?.takeIf { it.isNotEmpty() }
         if (store.appLanguage == tag) return false
         store.appLanguage = tag
-        if (sdk >= 33) {
+        // [sdk] lets a test take the old path; the real SDK check keeps lint's NewApi honest.
+        if (sdk >= 33 && Build.VERSION.SDK_INT >= 33) {
             activity.getSystemService(LocaleManager::class.java).applicationLocales =
                 if (tag == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
         } else {
