@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -79,7 +80,8 @@ abstract class E2eBase {
     fun logout() {
         compose.onNodeWithTag("tab-account").performClick()
         waitForTag("sign-out")
-        compose.onNodeWithTag("sign-out").performClick()
+        // Log out sits at the end of the Account page, below the fold on a phone.
+        compose.onNodeWithTag("sign-out").performScrollTo().performClick()
         waitForTag("login-server", 30_000)
     }
 

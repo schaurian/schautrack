@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -87,7 +88,7 @@ class IntegrationFlow : E2eBase() {
         waitForTag("add-food-sheet")
         compose.onNodeWithTag("entry-name").performTextReplacement(ENTRY)
         compose.onNodeWithTag("entry-calories").performTextReplacement("2*150+30")
-        waitForTag("entry-calories-preview")
+        compose.onNodeWithTag("entry-calories-preview", useUnmergedTree = true).assertTextContains("= 330")
         hideKeyboard()
         shot("addfood-manual")
         compose.onNodeWithTag("entry-save").performScrollTo().performClick()
