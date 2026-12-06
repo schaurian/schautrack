@@ -180,16 +180,24 @@ test.describe('Accessibility', () => {
     await page.goto('/dashboard');
     await expect(page.getByRole('button', { name: 'Oatmeal' })).toBeVisible({ timeout: 15000 });
 
-    const deletes = page.getByRole('button', { name: 'Delete entry' });
-    await deletes.first().focus();
-    await page.keyboard.press('Enter');
-    await expect(deletes).toHaveCount(1);
-    await expect(deletes.first()).toBeFocused();
+    // Delete lives in each row's "Entry actions" menu: Enter opens it, End
+    // reaches Delete (the last item), Enter selects it.
+    const actions = page.getByRole('button', { name: 'Entry actions' });
+    const deleteFromMenu = async () => {
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeVisible();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+    };
+    await actions.first().focus();
+    await deleteFromMenu();
+    await expect(actions).toHaveCount(1);
+    await expect(actions.first()).toBeFocused();
 
-    // Past the double-press window, a deliberate second press goes through.
+    // Past the double-press window, a deliberate second delete goes through.
     await page.waitForTimeout(500);
-    await page.keyboard.press('Enter');
-    await expect(deletes).toHaveCount(0);
+    await deleteFromMenu();
+    await expect(actions).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Entries' })).toBeFocused();
     await ctx.close();
   });
@@ -198,12 +206,16 @@ test.describe('Accessibility', () => {
     seedEntries(['Apple', 'Oatmeal', 'Pasta']);
     const { context: ctx, page } = await loginUser(browser, user.email, user.password);
     await page.goto('/dashboard');
-    const deletes = page.getByRole('button', { name: 'Delete entry' });
+    const deletes = page.getByRole('button', { name: 'Entry actions' });
     await expect(deletes).toHaveCount(3, { timeout: 15000 });
 
-    // Held: keyboard.down on a key that is already down sends repeat: true,
-    // spaced like a real key repeat (well past the double-press window).
+    // Open the first row's menu and move to Delete; then hold Enter on it.
+    // keyboard.down on a key that is already down sends repeat: true, spaced
+    // like a real key repeat (well past the double-press window).
     await deletes.first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeVisible();
+    await page.keyboard.press('End');
     await page.keyboard.down('Enter');
     for (let i = 0; i < 3; i++) {
       await page.waitForTimeout(500);
