@@ -94,7 +94,8 @@ fun <T> StToggleGroup(
     ) {
         items.forEachIndexed { i, (value, label) ->
             val on = value == selected
-            val (bg, fg) = stToggleColors(on, c)
+            // A disabled group shows no selected segment, as the web's (review round 1).
+            val (bg, fg) = stToggleColors(on && enabled, c)
             if (i > 0) StSeparator(Modifier.height(StSize.control), vertical = true)
             Box(
                 Modifier.let { if (fill) it.weight(1f) else it }.height(StSize.control).background(bg)

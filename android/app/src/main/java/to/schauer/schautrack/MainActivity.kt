@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import to.schauer.schautrack.data.NetworkMessage
 import to.schauer.schautrack.data.PrefsSessionStore
 import to.schauer.schautrack.data.SessionStore
 import to.schauer.schautrack.ui.shell.AppLanguage
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A request that never reached the server says the web's offline line, in the app's language.
+        NetworkMessage.text = getString(R.string.common__queryerror_offline)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleLink(intent)
         setContent {

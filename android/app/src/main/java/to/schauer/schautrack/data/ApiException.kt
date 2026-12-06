@@ -22,3 +22,14 @@ open class ApiException(
 
 /** One rejected field of a validation problem. */
 data class InvalidParam(val name: String, val reason: String)
+
+/**
+ * What a request that never reached the server says: the web's
+ * `queryError.offline` wording, never OkHttp's own text. MainActivity sets the
+ * localised string on create; the English default is for tests and early calls.
+ */
+object NetworkMessage {
+    @Volatile var text: String = "You appear to be offline. Check your connection and try again."
+
+    fun exception(): ApiException = ApiException(0, null, text)
+}

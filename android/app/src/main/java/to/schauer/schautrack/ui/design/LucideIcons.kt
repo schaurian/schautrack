@@ -96,6 +96,14 @@ object LucideIcons {
     }
     val Clock by lazy { icon("clock", circle(12f, 12f, 10f), "M12 6v6l4 2") }
     val Lock by lazy { icon("lock", rect(3f, 11f, 18f, 11f, 2f), "M7 11V7a5 5 0 0 1 10 0v4") }
+    /** Lucide `key-round` (ISC): the web's passkey sign-in icon. */
+    val KeyRound by lazy {
+        icon(
+            "key-round",
+            "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
+            circle(16.5f, 7.5f, 0.5f),
+        )
+    }
     val Link by lazy {
         icon(
             "link", "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",

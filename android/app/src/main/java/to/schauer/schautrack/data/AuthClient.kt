@@ -221,7 +221,7 @@ class AuthClient(baseUrl: String, http: OkHttpClient) : AuthApi {
         val resp = try {
             client.newCall(req).execute()
         } catch (e: IOException) {
-            throw ApiException(0, null, "Could not reach the server: ${e.message ?: e.javaClass.simpleName}")
+            throw NetworkMessage.exception()
         }
         resp.use { r ->
             val text = r.body.string()

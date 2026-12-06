@@ -232,7 +232,7 @@ private fun LoginPage(
                     StButton(
                         stringResource(R.string.auth__login_signinwithpasskey), vm::passkeyStart,
                         Modifier.fillMaxWidth().testTag("login-passkey"), variant = StButtonVariant.Outline,
-                        loading = s.passkeyBusy, enabled = !s.busy, icon = LucideIcons.Lock,
+                        loading = s.passkeyBusy, enabled = !s.busy, icon = LucideIcons.KeyRound,
                     )
                 }
                 if (sso != null) {

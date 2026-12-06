@@ -31,7 +31,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,12 +41,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.compose.material3.ModalBottomSheetProperties
+import to.schauer.schautrack.BuildConfig
 import to.schauer.schautrack.R
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+
+/**
+ * FLAG_SECURE for a sheet showing a secret, in release builds. Debug builds
+ * (the e2e flows and their screenshots) leave it off: a secure window
+ * screenshots black. The web shows the same data, so this is defence in depth.
+ */
+fun secureSheetPolicy(secure: Boolean, debug: Boolean): SecureFlagPolicy =
+    if (secure && !debug) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
 
 /** Below this width a sheet is a bottom drawer, from it a centred dialog (Decided question 6). */
 const val SHEET_DIALOG_MIN_WIDTH_DP = 600
@@ -66,9 +80,12 @@ fun StSheet(
     onBack: (() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     testTag: String? = null,
+    /** Shows a secret (a new API token, a TOTP seed): kept out of screenshots and the recents thumbnail. */
+    secure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalStColors.current
+    val policy = secureSheetPolicy(secure, BuildConfig.DEBUG)
     val toasts = LocalStToastState.current
     val level = remember { toasts.sheetDepth + 1 }
     DisposableEffect(Unit) {
@@ -77,6 +94,9 @@ fun StSheet(
     }
     val wide = LocalConfiguration.current.screenWidthDp >= SHEET_DIALOG_MIN_WIDTH_DP
 
+    // A toast in a sheet floats just above its footer, never over the footer's action (review round 1).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var footerHeight by remember { androidx.compose.runtime.mutableStateOf(0.dp) }
     val body: @Composable () -> Unit = {
         CompositionLocalProvider(LocalContentColor provides c.foreground) {
             Box {
@@ -91,7 +111,9 @@ fun StSheet(
                     if (footer != null) {
                         StSeparator()
                         Column(
-                            Modifier.fillMaxWidth().background(c.background)
+                            Modifier.fillMaxWidth()
+                                .onSizeChanged { footerHeight = with(density) { it.height.toDp() } }
+                                .background(c.background)
                                 .padding(horizontal = if (wide) 24.dp else 16.dp)
                                 .padding(top = 12.dp, bottom = if (wide) 24.dp else 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -99,13 +121,13 @@ fun StSheet(
                         )
                     }
                 }
-                StToastHost(toasts, Modifier.align(Alignment.BottomCenter), level)
+                StToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = if (footer != null) footerHeight else 0.dp), level)
             }
         }
     }
 
     if (wide) {
-        Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = policy)) {
             val shape = RoundedCornerShape(StRadius.lg)
             Box(
                 Modifier.widthIn(max = 512.dp).padding(16.dp).background(c.background, shape).border(1.dp, c.border, shape)
@@ -120,6 +142,7 @@ fun StSheet(
             containerColor = c.background,
             contentColor = c.foreground,
             tonalElevation = 0.dp,
+            properties = ModalBottomSheetProperties(securePolicy = policy),
             dragHandle = {
                 Box(Modifier.padding(top = 16.dp, bottom = 8.dp).size(width = 100.dp, height = 8.dp).background(c.muted, CircleShape))
             },

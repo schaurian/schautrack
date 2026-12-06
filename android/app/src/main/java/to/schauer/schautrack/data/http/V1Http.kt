@@ -15,6 +15,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.NetworkMessage
 import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.InvalidParam
 import java.io.IOException
@@ -60,16 +61,14 @@ class V1Http(
             .apply { if (idempotencyKey != null) header("Idempotency-Key", idempotencyKey) }
             .build()
         val attempts = if (idempotencyKey != null) 1 + KEYED_RETRIES else 1
-        var lastError: IOException? = null
         for (attempt in 0 until attempts) {
             try {
                 return execute(request)
-            } catch (e: TransportException) {
-                lastError = e.cause as? IOException ?: e
+            } catch (_: TransportException) {
+                // A keyed write retries; anything else reports the network failure at once.
             }
         }
-        val e = lastError
-        throw ApiException(0, null, "Could not reach the server: ${e?.message ?: e?.javaClass?.simpleName}")
+        throw NetworkMessage.exception()
     }
 
     /** Internal marker so a transport failure is told apart from an HTTP error. */

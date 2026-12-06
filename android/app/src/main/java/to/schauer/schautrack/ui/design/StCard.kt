@@ -50,7 +50,8 @@ fun StCard(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (title != null || action != null) {
-                Row(verticalAlignment = Alignment.Top) {
+                // A title-only header centres its action on the title line (a 44dp button would sit below it).
+                Row(verticalAlignment = if (description == null) Alignment.CenterVertically else Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = c.cardFg)
                         if (description != null) Text(description, style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)

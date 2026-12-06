@@ -199,6 +199,8 @@ fun <T> StSelect(
                     current ?: placeholder.orEmpty(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (current == null) c.mutedFg else if (enabled) c.foreground else c.foreground.copy(alpha = 0.5f),
+                    // One line, cut with an ellipsis (the web's SelectValue line-clamp-1): a long email never wraps.
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(LucideIcons.ChevronDown, contentDescription = null, tint = c.mutedFg, modifier = Modifier.size(16.dp))

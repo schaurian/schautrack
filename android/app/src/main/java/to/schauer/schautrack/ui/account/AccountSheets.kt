@@ -265,7 +265,7 @@ private fun QrCode(content: String, modifier: Modifier = Modifier) {
     val matrix = remember(content) {
         runCatching { QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)) }.getOrNull()
     } ?: return
-    Box(modifier.background(Color.White, RoundedCornerShape(StRadius.lg)).padding(12.dp)) {
+    Box(modifier.background(Color.White, RoundedCornerShape(StRadius.lg)).padding(12.dp)) { // raw-colour-ok: scanners need a white quiet zone in either theme
         Canvas(Modifier.size(192.dp).testTag("totp-qr")) {
             val cell = size.width / matrix.width
             for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
@@ -286,7 +286,7 @@ private fun TwoFactorSheet(vm: AccountViewModel, s: AccountState) {
         }
     }
     val enabled = s.settings?.user?.totpEnabled == true
-    StSheet(vm::close, stringResource(R.string.settings__twofa_heading), testTag = "twofa-sheet") {
+    StSheet(vm::close, stringResource(R.string.settings__twofa_heading), testTag = "twofa-sheet", secure = true) {
         val codes = s.backupCodes
         val setup = s.totpSetup
         when {
@@ -542,7 +542,7 @@ private fun TokensSheet(vm: AccountViewModel, s: AccountState, me: Me, serverUrl
     var selected by remember { mutableStateOf(listOf<String>()) }
     var expiry by remember { mutableStateOf<Int?>(90) }
     val list = s.tokens
-    StSheet(vm::close, stringResource(R.string.settings__apitokens_heading), testTag = "tokens-sheet") {
+    StSheet(vm::close, stringResource(R.string.settings__apitokens_heading), testTag = "tokens-sheet", secure = true) {
         if (list == null) {
             StSkeleton(Modifier.fillMaxWidth().heightIn(min = 56.dp))
             return@StSheet
@@ -636,7 +636,7 @@ private fun TokenRow(t: ApiToken, own: Boolean, onRevoke: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("api-token-row"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t.name, style = MaterialTheme.typography.labelLarge, color = if (t.expired) c.mutedFg else c.foreground, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                Text(t.name, style = MaterialTheme.typography.labelLarge, color = if (t.expired) c.mutedFg else c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (t.expired) StBadge(stringResource(R.string.settings__apitokens_expiredbadge), variant = StBadgeVariant.Outline)
                 if (own) StBadge(AccountText.THIS_DEVICE, variant = StBadgeVariant.Secondary, modifier = Modifier.testTag("api-token-own"))
             }

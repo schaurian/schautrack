@@ -15,6 +15,7 @@ import to.schauer.schautrack.data.Fixtures
 import to.schauer.schautrack.data.Fixtures.entry
 import to.schauer.schautrack.data.Fixtures.json
 import to.schauer.schautrack.data.InvalidParam
+import to.schauer.schautrack.data.NetworkMessage
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.EntryCreate
 import to.schauer.schautrack.data.model.LinkPatch
@@ -81,6 +82,19 @@ class V1ClientsTest {
         assertEquals("key-entry-1", first.headers["Idempotency-Key"])
         assertEquals("key-entry-1", retry.headers["Idempotency-Key"])
         assertEquals("""{"calories":300,"name":"Oats"}""", retry.text())
+    }
+
+    // Review round 1: an unreachable server reads as the web's offline line, never OkHttp's own text.
+    @Test
+    fun `an unreachable server is the offline message, not the transport error`() = runTest {
+        server.close()
+        try {
+            EntriesClient(http).list(day, null)
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(0, e.status)
+            assertEquals(NetworkMessage.text, e.message)
+        }
     }
 
     @Test

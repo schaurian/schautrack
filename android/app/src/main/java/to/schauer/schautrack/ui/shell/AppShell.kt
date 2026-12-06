@@ -29,6 +29,7 @@ import to.schauer.schautrack.ui.plan.PlanScreen
 import to.schauer.schautrack.ui.settings.SettingsScreen
 import to.schauer.schautrack.ui.today.TodayScreen
 import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.theme.StSize
 
 /** Shell services the tabs need besides `apis`, `me` and `nav`. */
 class ShellServices(
@@ -89,7 +90,8 @@ fun AppShell(
                         onBack = { nav.back() }, onSignedIn = { nav.back() },
                     )
                 }
-                StToastHost(toasts, Modifier.align(Alignment.BottomCenter))
+                // Clear of the Today FAB, as the web's Toaster offset is (App.tsx): an Undo toast never lands on it.
+                StToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = StSize.fab + 16.dp))
             }
         }
         when (val o = nav.overlay) {

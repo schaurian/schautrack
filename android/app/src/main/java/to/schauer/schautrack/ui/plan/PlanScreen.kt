@@ -312,7 +312,7 @@ private fun StatusCard(plan: Plan, onHistory: () -> Unit) {
     val unit = plan.unit
     StCard(
         Modifier.testTag("plan-status"), title = stringResource(R.string.dashboard__plan_status_title),
-        action = { StButton(AppText.WEIGHT_HISTORY, onHistory, Modifier.testTag("plan-history"), variant = StButtonVariant.Ghost, size = StButtonSize.Sm) },
+        action = { StButton(AppText.WEIGHT_HISTORY, onHistory, Modifier.testTag("plan-history"), variant = StButtonVariant.Outline, size = StButtonSize.Sm) },
     ) {
         val comp = plan.composition
         val cells = buildList<@Composable () -> Unit> {

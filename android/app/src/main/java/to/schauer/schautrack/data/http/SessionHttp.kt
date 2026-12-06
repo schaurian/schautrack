@@ -18,6 +18,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.NetworkMessage
 import to.schauer.schautrack.data.ApiJson
 import java.io.IOException
 
@@ -265,7 +266,7 @@ class SessionHttp(
     private fun execute(request: Request): Response = try {
         client.newCall(request).execute()
     } catch (e: IOException) {
-        throw ApiException(0, null, "Could not reach the server: ${e.message ?: e.javaClass.simpleName}")
+        throw NetworkMessage.exception()
     }
 
     private fun isStepUpPath(url: HttpUrl) = url.encodedPath.startsWith("/api/auth/step-up")
@@ -286,7 +287,7 @@ class SessionHttp(
             val text = try {
                 body.string()
             } catch (e: IOException) {
-                throw ApiException(0, null, "Could not reach the server: ${e.message ?: e.javaClass.simpleName}")
+                throw NetworkMessage.exception()
             }
             return SessionResponse(code, runCatching { ApiJson.parseToJsonElement(text).jsonObject }.getOrNull())
         }
