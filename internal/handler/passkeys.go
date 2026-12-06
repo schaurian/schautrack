@@ -234,9 +234,9 @@ func (h *PasskeyHandler) RegisterFinish(w http.ResponseWriter, r *http.Request) 
 	OkJSON(w)
 }
 
-// passkeyLoginExpectKey holds, for a passkey login that must sign in one
+// webauthnLoginExpectField holds, for a passkey login that must sign in one
 // particular account, that account's email (lower-cased).
-const passkeyLoginExpectKey = "webauthn_login_expect"
+const webauthnLoginExpectField = "webauthn_login_expect"
 
 // ErrPasskeyAccountMismatch is LoginFinish's answer when the passkey belongs
 // to another account than the one the login was started for.
@@ -264,9 +264,9 @@ func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
 	sessionBytes, _ := json.Marshal(sessionData)
 	sess.Set("webauthn_login", string(sessionBytes))
 	if expect != "" {
-		sess.Set(passkeyLoginExpectKey, expect)
+		sess.Set(webauthnLoginExpectField, expect)
 	} else {
-		sess.Delete(passkeyLoginExpectKey)
+		sess.Delete(webauthnLoginExpectField)
 	}
 
 	JSON(w, http.StatusOK, options)
@@ -281,8 +281,8 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess.Delete("webauthn_login")
-	expect := sess.GetString(passkeyLoginExpectKey)
-	sess.Delete(passkeyLoginExpectKey)
+	expect := sess.GetString(webauthnLoginExpectField)
+	sess.Delete(webauthnLoginExpectField)
 
 	var sessionData webauthn.SessionData
 	if err := json.Unmarshal([]byte(sessionStr), &sessionData); err != nil {

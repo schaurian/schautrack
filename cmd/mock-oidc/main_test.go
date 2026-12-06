@@ -22,7 +22,7 @@ func TestMockOIDCRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &provider{clientID: "schautrack-e2e", key: key, codes: map[string]grant{}}
+	p := &provider{clientID: "schautrack-e2e", redirectPrefix: "http://localhost:3000/auth/oidc/callback", key: key, codes: map[string]grant{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", p.discovery)
 	mux.HandleFunc("GET /authorize", p.authorize)
@@ -58,6 +58,15 @@ func TestMockOIDCRoundTrip(t *testing.T) {
 	if back.Query().Get("state") != "st-1" || back.Query().Get("code") == "" {
 		t.Fatalf("authorize redirect = %s", back)
 	}
+
+	// Only the registered callback gets a code.
+	evil := cfg
+	evil.RedirectURL = "https://evil.example/cb"
+	resp, err = noFollow.Get(evil.AuthCodeURL("st-2", oidc.Nonce("n-2")))
+	if err != nil || resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("authorize to an unregistered redirect_uri = %v %v, want 400", err, resp)
+	}
+	resp.Body.Close()
 
 	tok, err := cfg.Exchange(ctx, back.Query().Get("code"))
 	if err != nil {

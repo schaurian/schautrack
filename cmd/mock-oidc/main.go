@@ -24,6 +24,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -37,7 +38,10 @@ type identity struct {
 type provider struct {
 	issuer   string
 	clientID string
-	key      *rsa.PrivateKey
+	// redirectPrefix is the only place /authorize sends a browser back to
+	// (the server's callback), as a real provider allows only registered URIs.
+	redirectPrefix string
+	key            *rsa.PrivateKey
 
 	mu    sync.Mutex
 	next  identity
@@ -82,7 +86,7 @@ func (p *provider) discovery(w http.ResponseWriter, _ *http.Request) {
 func (p *provider) authorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	redirect, err := url.Parse(q.Get("redirect_uri"))
-	if err != nil || redirect.Scheme == "" || q.Get("client_id") != p.clientID || q.Get("response_type") != "code" {
+	if err != nil || !strings.HasPrefix(q.Get("redirect_uri"), p.redirectPrefix) || q.Get("client_id") != p.clientID || q.Get("response_type") != "code" {
 		http.Error(w, "bad authorization request", http.StatusBadRequest)
 		return
 	}
@@ -94,7 +98,9 @@ func (p *provider) authorize(w http.ResponseWriter, r *http.Request) {
 	back.Set("code", code)
 	back.Set("state", q.Get("state"))
 	redirect.RawQuery = back.Encode()
-	http.Redirect(w, r, redirect.String(), http.StatusFound)
+	// The target was checked against redirectPrefix above.
+	http.Redirect(w, r, redirect.String(), http.StatusFound) //nolint:gosec // G710: redirect_uri must start with the registered prefix
+
 }
 
 func (p *provider) token(w http.ResponseWriter, r *http.Request) {
@@ -162,6 +168,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:9400", "listen address")
 	issuer := flag.String("issuer", "http://localhost:9400", "issuer URL, exactly as the server and the browser reach it")
 	clientID := flag.String("client-id", "schautrack-e2e", "the only client_id accepted")
+	redirectPrefix := flag.String("redirect-prefix", "http://localhost:3000/auth/oidc/callback", "the only redirect_uri accepted (prefix)")
 	flag.Parse()
 
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -169,7 +176,7 @@ func main() {
 		log.Fatal(err)
 	}
 	p := &provider{
-		issuer: *issuer, clientID: *clientID, key: key, codes: map[string]grant{},
+		issuer: *issuer, clientID: *clientID, redirectPrefix: *redirectPrefix, key: key, codes: map[string]grant{},
 		next: identity{Sub: "e2e-user", Email: "e2e-sso@test.local", EmailVerified: true},
 	}
 	mux := http.NewServeMux()
