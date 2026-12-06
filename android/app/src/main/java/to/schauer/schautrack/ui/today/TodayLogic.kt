@@ -12,6 +12,7 @@ import to.schauer.schautrack.ui.design.Status
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /** The web's MAX_BODY_FAT_PCT (lib/bodyFat.ts). */
@@ -174,3 +175,15 @@ fun checkEntryEdit(
 
 /** An entry's kcal as the web shows it (`entry.amount || '–'`): negatives too, only zero is a dash. */
 fun entryKcalText(calories: Int): String = if (calories != 0) calories.toString() else "–"
+
+/**
+ * A day's entries in the web's order: newest logged time first
+ * (entries_helpers.go, `ORDER BY created_at DESC`), the higher id first on a
+ * tie. v1 lists by (date, id), which is insertion order, so a breakfast
+ * backdated to 08:00 in the evening would otherwise sit on top.
+ */
+fun List<Entry>.inLoggedOrder(): List<Entry> =
+    sortedWith(compareByDescending<Entry> { loggedAt(it.createdAt) }.thenByDescending { it.id })
+
+private fun loggedAt(raw: String): Instant =
+    runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrDefault(Instant.EPOCH)

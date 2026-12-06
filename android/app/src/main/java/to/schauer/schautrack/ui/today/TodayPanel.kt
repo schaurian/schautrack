@@ -78,7 +78,7 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
             }
             if (s.enabledMacros.isNotEmpty()) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (m in s.enabledMacros) {
+                    for (m in s.enabledMacros) if (!s.macroShared(m)) NotSharedRow(m) else {
                         val goal = s.macroGoal(m)
                         Column(Modifier.testTag("macro-row-${m.key}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             MacroBar(label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m), swatch = c.macro.of(m.key))
@@ -93,6 +93,22 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** A linked account's macro it does not track: the label and "Not shared" (web TodayPanel MacroRow). */
+@Composable
+private fun NotSharedRow(m: Metric) {
+    val c = LocalStColors.current
+    Row(
+        Modifier.fillMaxWidth().testTag("macro-row-${m.key}"),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(macroLabel(m), style = MaterialTheme.typography.bodyMedium, color = c.cardFg)
+        Text(
+            stringResource(R.string.common__ui_notshared), style = MaterialTheme.typography.bodyMedium,
+            color = c.mutedFg, modifier = Modifier.testTag("macro-not-shared-${m.key}"),
+        )
     }
 }
 
@@ -150,17 +166,25 @@ internal fun formatDayLong(d: LocalDate): String {
     return f.format(d)
 }
 
-/** A date picker that cannot go past [max] (the server's today). */
+/** Whether [day] lies within [min]..[max] (either open when null). */
+internal fun daySelectable(day: LocalDate, min: LocalDate?, max: LocalDate?): Boolean =
+    (min == null || day >= min) && (max == null || day <= max)
+
+/**
+ * The app's one date picker (Compose, so it follows the app's theme and dark
+ * base): Today and Add food cap it at [max] (the server's today); the plan's
+ * target date starts at [min] (the day after).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DayPickerDialog(initial: LocalDate, max: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val maxMillis = max.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+internal fun DayPickerDialog(initial: LocalDate, max: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, min: LocalDate? = null) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        yearRange = 2000..max.year,
+        yearRange = (min?.year ?: 2000)..(max?.year ?: (maxOf(initial.year, min?.year ?: 0) + 10)),
         selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= maxMillis
-            override fun isSelectableYear(year: Int) = year <= max.year
+            override fun isSelectableDate(utcTimeMillis: Long) =
+                daySelectable(Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate(), min, max)
+            override fun isSelectableYear(year: Int) = (min == null || year >= min.year) && (max == null || year <= max.year)
         },
     )
     DatePickerDialog(

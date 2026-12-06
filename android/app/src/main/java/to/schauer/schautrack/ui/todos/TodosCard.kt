@@ -38,6 +38,7 @@ import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.data.model.TodoDayItem
 import to.schauer.schautrack.ui.design.LocalStToastState
+import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.StBadge
 import to.schauer.schautrack.ui.design.StBadgeVariant
 import to.schauer.schautrack.ui.design.StButton
@@ -147,8 +148,9 @@ fun TodosCard(
                 StButton(
                     stringResource(R.string.dashboard__daycards_managetodos),
                     onClick = { managing = true },
+                    // The web's ghost "Manage todos" with the ListChecks icon.
                     modifier = Modifier.testTag("todos-manage"),
-                    variant = StButtonVariant.Outline, size = StButtonSize.Sm,
+                    variant = StButtonVariant.Ghost, size = StButtonSize.Sm, icon = LucideIcons.ListChecks,
                 )
             }
         }
@@ -160,13 +162,16 @@ fun TodosCard(
                 Text(stringResource(R.string.common__ui_errorstate_body), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
                 StButton(stringResource(R.string.common__ui_errorstate_retry), onClick = vm::load, variant = StButtonVariant.Ghost, size = StButtonSize.Sm)
             }
+            // The web's empty card: a right-aligned outline "+ Add a todo".
             s.items.isEmpty() -> if (canEdit) {
-                StButton(
-                    stringResource(R.string.dashboard__todos_addtodobutton),
-                    onClick = { addOnOpen = true; managing = true },
-                    modifier = Modifier.fillMaxWidth().testTag("todos-add-first"),
-                    variant = StButtonVariant.Outline,
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    StButton(
+                        stringResource(R.string.dashboard__todos_addtodobutton),
+                        onClick = { addOnOpen = true; managing = true },
+                        modifier = Modifier.testTag("todos-add-first"),
+                        variant = StButtonVariant.Outline, icon = LucideIcons.Plus,
+                    )
+                }
             }
             else -> TodoRows(s.items, date, LocalDate.parse(me.server.today), me.user.timezone, canEdit, s.pending, vm::toggle)
         }

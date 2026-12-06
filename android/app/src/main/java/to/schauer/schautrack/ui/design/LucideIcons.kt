@@ -20,6 +20,8 @@ object LucideIcons {
     val X by lazy { icon("x", "M18 6 6 18", "m6 6 12 12") }
     val Plus by lazy { icon("plus", "M5 12h14", "M12 5v14") }
     val Minus by lazy { icon("minus", "M5 12h14") }
+    val ListChecks by lazy { icon("list-checks", "m3 17 2 2 4-4", "m3 7 2 2 4-4", "M13 6h8", "M13 12h8", "M13 18h8") }
+    val Bookmark by lazy { icon("bookmark", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z") }
     val ChevronLeft by lazy { icon("chevron-left", "m15 18-6-6 6-6") }
     val ChevronRight by lazy { icon("chevron-right", "m9 18 6-6-6-6") }
     val ChevronDown by lazy { icon("chevron-down", "m6 9 6 6 6-6") }
@@ -141,7 +143,8 @@ object LucideIcons {
             "ellipsis" to Ellipsis, "loader" to LoaderCircle, "inbox" to Inbox, "copy" to Copy,
             "external-link" to ExternalLink, "log-out" to LogOut, "scan-barcode" to ScanBarcode, "camera" to Camera,
             "star" to Star, "clock" to Clock, "lock" to Lock, "link" to Link, "sun" to Sun, "moon" to Moon,
-            "download" to Download, "upload" to Upload, "wifi-off" to WifiOff,
+            "download" to Download, "upload" to Upload, "wifi-off" to WifiOff, "list-checks" to ListChecks,
+            "bookmark" to Bookmark,
         )
 }
 

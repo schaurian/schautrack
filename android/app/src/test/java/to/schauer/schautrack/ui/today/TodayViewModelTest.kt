@@ -97,6 +97,25 @@ class TodayViewModelTest {
         assertEquals(Status.Danger, macroStatus(100, 150, "target", 15))
     }
 
+    // Round-2 finding 2 — the day lists entries as the web does: newest logged time first, not insertion order.
+    @Test
+    fun `entries are listed by logged time, newest first, like the web`() {
+        val day = "2026-12-06"
+        fake.entries.entries += Entry(id = 147, date = day, calories = 600, name = "Pasta", createdAt = "2026-12-06T20:52:00Z")
+        fake.entries.entries += Entry(id = 148, date = day, calories = 300, name = "Seeded oats", createdAt = "2026-12-06T20:52:00Z")
+        // Added last, but backdated to 08:00 Berlin: the web lists it at the bottom.
+        fake.entries.entries += Entry(id = 165, date = day, calories = 250, name = "Early breakfast", createdAt = "2026-12-06T08:00:00.123456+01:00")
+        val vm = vm()
+        settle()
+        assertEquals(listOf(148L, 147L, 165L), vm.state.value.entries.map { it.id })
+
+        // An edit keeps the order the web would show.
+        fake.entries.entries.replaceAll { if (it.id == 165L) it.copy(createdAt = "2026-12-06T21:30:00Z") else it }
+        vm.refreshDay()
+        settle()
+        assertEquals(listOf(165L, 148L, 147L), vm.state.value.entries.map { it.id })
+    }
+
     // 2 — Undo re-creates the entry with the same fields and a key of its own each time.
     @Test
     fun `delete then undo re-creates the same entry with a fresh key each time`() {

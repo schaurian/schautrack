@@ -106,6 +106,10 @@ class TodosViewModelsTest {
         assertEquals(TodoRowState.Overdue, todoRowState(open, today, today, "18:00"))
         assertEquals(TodoRowState.Overdue, todoRowState(open, today.minusDays(1), today, "09:00"))
         assertEquals(TodoRowState.Completed, todoRowState(open.copy(completed = true), today, today, "23:00"))
+        // Round-2 finding 6: no time of day, viewed today → overdue (web getTodoState); a later day → upcoming.
+        val anytime = TodoDayItem(2, "y", timeOfDay = null)
+        assertEquals(TodoRowState.Overdue, todoRowState(anytime, today, today, "00:01"))
+        assertEquals(TodoRowState.Upcoming, todoRowState(anytime, today.plusDays(1), today, "00:01"))
         assertEquals(1L, missedDays("2026-12-05", today))
         assertEquals(3L, missedDays("2026-12-03", today))
         assertNull(missedDays("2026-12-06", today))

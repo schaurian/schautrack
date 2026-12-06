@@ -59,6 +59,18 @@ class EventsClientTest {
         assertEquals(listOf(1_000L, 2_000L), sleeps)
     }
 
+    // Round-2 finding 6: the server's `ready` starts the backoff over, so a later drop waits 1 s again, not 5 s.
+    @Test
+    fun `ready resets the backoff`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(stream("event: ready\ndata: {}\n\nevent: todo-change\ndata: {\"sourceUserId\":7}\n\n"))
+        server.enqueue(stream("event: note-change\ndata: {\"sourceUserId\":8}\n\n"))
+        val got = withTimeout(5_000) { events.events().take(3).toList() }
+        assertEquals(listOf(ServerEvent("ready", null), ServerEvent("todo-change", 7), ServerEvent("note-change", 8)), got)
+        assertEquals(listOf(1_000L, 2_000L, 1_000L), sleeps)
+    }
+
     @Test
     fun `a 401 ends the flow instead of reconnecting`() = runBlocking {
         server.enqueue(Fixtures.problem(401, "unauthorized", "Unauthorized", "Token revoked."))

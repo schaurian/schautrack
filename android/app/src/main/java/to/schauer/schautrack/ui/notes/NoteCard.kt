@@ -99,6 +99,8 @@ fun NoteCard(
         }
         return
     }
+    // A linked account's day shows its note only when there is one to read (web NoteEditor: `!content && !canEdit` → nothing).
+    if (!canEdit && (s.loading || s.failed || s.text.isEmpty())) return
     StCard(modifier.testTag("note-card")) {
         DayCardHeader(title) {
             if (s.saving) {

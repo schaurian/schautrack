@@ -566,6 +566,12 @@ data class Link(
     val timezone: String = "UTC",
     @SerialName("shares_with_me") val sharesWithMe: Shares = Shares(),
     @SerialName("shares_to_them") val sharesToThem: Shares = Shares(),
+    /**
+     * The macros this account tracks (`protein` … `sugar` → true). Only those
+     * are shared with you; anything else is "Not shared", as on the web. A
+     * server that does not send it shares none.
+     */
+    @SerialName("macros_enabled") val macrosEnabled: Map<String, Boolean> = emptyMap(),
 ) {
     val displayName: String get() = label?.takeIf { it.isNotBlank() } ?: email
 }

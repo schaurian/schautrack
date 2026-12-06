@@ -80,6 +80,15 @@ data class TodayState(
     val isToday: Boolean get() = selected == today
     val caloriesEnabled: Boolean get() = me.user.enabled.calories
     val enabledMacros: List<Metric> get() = Metric.macros.filter { me.user.enabled[it] }
+
+    /**
+     * The web's `sharedMacros`: your own macros are always shown; in a linked
+     * account's view only the macros that account tracks, the rest "Not shared".
+     */
+    fun macroShared(m: Metric): Boolean = canEdit || viewedLink?.macrosEnabled?.get(m.key) == true
+
+    /** The macros an entry row lists: the ones you track, or the ones the viewed account shares. */
+    fun entryMacroShown(m: Metric): Boolean = if (canEdit) me.user.enabled[m] else macroShared(m)
     val totalCalories: Int get() = entries.sumOf { it.calories }
 
     fun macroTotal(m: Metric): Int = entries.sumOf {
@@ -176,9 +185,12 @@ class TodayViewModel(
 
     /** Collects the shell's live events until the ViewModel is cleared. */
     fun watch(events: Flow<ServerEvent>) {
-        if (eventsJob != null) return
+        if (watching === events) return
+        eventsJob?.cancel()
+        watching = events
         eventsJob = viewModelScope.launch { events.collect { onEvent(it) } }
     }
+    private var watching: Flow<ServerEvent>? = null
 
     internal fun onEvent(e: ServerEvent) {
         val s = _state.value
@@ -290,7 +302,7 @@ class TodayViewModel(
             val key = day.toString()
             _state.update {
                 it.copy(
-                    entries = entries ?: it.entries,
+                    entries = (entries ?: it.entries).inLoggedOrder(),
                     entriesLoaded = true,
                     error = if (entries != null) null else failure,
                     weight = weights?.firstOrNull { w -> w.date == key } ?: if (weights != null) null else it.weight,
@@ -395,7 +407,7 @@ class TodayViewModel(
         viewModelScope.launch {
             try {
                 val updated = apis.entries.update(e.id, patch)
-                _state.update { it.copy(entries = it.entries.map { x -> if (x.id == e.id) updated else x }) }
+                _state.update { it.copy(entries = it.entries.map { x -> if (x.id == e.id) updated else x }.inLoggedOrder()) }
                 refreshDay()
                 refreshTimeline()
             } catch (_: IOException) {

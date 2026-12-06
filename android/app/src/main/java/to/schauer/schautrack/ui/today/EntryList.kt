@@ -127,7 +127,7 @@ internal fun EntriesCard(
 @Composable
 private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
     val c = LocalStColors.current
-    val macros = Metric.macros.mapNotNull { m -> macroValue(e, m)?.let { m to it } }
+    val macros = Metric.macros.filter(s::entryMacroShown).mapNotNull { m -> macroValue(e, m)?.let { m to it } }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("entry-row-${e.id}")) {
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val nameMod = if (s.canEdit) Modifier.clickable(onClick = onEdit) else Modifier
