@@ -4,10 +4,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -91,13 +95,15 @@ class AuthClientTest {
     fun `2FA account goes to the code step and a wrong code stays there`() = runTest {
         server.enqueue(csrf)
         server.enqueue(json("""{"ok":true,"requireToken":true,"canReset2fa":true}"""))
+        server.enqueue(csrf)
         server.enqueue(json("""{"ok":false,"error":"Invalid 2FA code."}""", 401))
+        server.enqueue(csrf)
         server.enqueue(json("""{"ok":true}"""))
 
         assertEquals(LoginStep.NeedTotp(null), auth.login("a@b.c", "pw", null))
         assertEquals(LoginStep.NeedTotp("Invalid 2FA code."), auth.submitTotp("000000"))
         assertEquals(LoginStep.SignedIn, auth.submitTotp("123456"))
-        server.takeRequest(); server.takeRequest(); server.takeRequest()
+        repeat(5) { server.takeRequest() }
         assertEquals(JsonPrimitive("123456"), ApiJson.parseToJsonElement(server.takeRequest().text()).jsonObject["token"])
     }
 
@@ -105,6 +111,7 @@ class AuthClientTest {
     fun `2FA lockout and email verification are recognised`() = runTest {
         server.enqueue(csrf)
         server.enqueue(json("""{"error":"Too many failed attempts. Please log in again.","lockout":true}""", 401))
+        server.enqueue(csrf)
         server.enqueue(json("""{"ok":true,"requireVerification":true}"""))
         assertEquals(LoginStep.Lockout("Too many failed attempts. Please log in again."), auth.submitTotp("1"))
         assertEquals(LoginStep.NeedEmailCode(null), auth.login("a@b.c", "pw", null))
@@ -158,5 +165,105 @@ class AuthClientTest {
         server.enqueue(json("""{"ok":false,"error":"Unauthorized"}""", 401))
         server.enqueue(json("""{"ok":false}""", 401))
         assertEquals(false, AuthClient.revokeAndLogout(server.url("/").toString(), OkHttpClient(), "schautrack.sid=old", 42))
+    }
+
+    private val csrfRejected = json("""{"error":"Invalid CSRF token"}""", 403)
+
+    @Test
+    fun `every sign-in submit reads the CSRF token again instead of reusing a cached one`() = runTest {
+        server.enqueue(json("""{"token":"tok-1"}""", 200, "Set-Cookie" to "schautrack.sid=anon1; Path=/; HttpOnly"))
+        server.enqueue(json("""{"ok":false,"error":"Invalid credentials."}""", 401))
+        // The anonymous session lapsed meanwhile: the server hands out a new one.
+        server.enqueue(json("""{"token":"tok-2"}""", 200, "Set-Cookie" to "schautrack.sid=anon2; Path=/; HttpOnly"))
+        server.enqueue(json("""{"ok":true}"""))
+
+        assertEquals(LoginStep.Failed("Invalid credentials."), auth.login("a@b.c", "bad", null))
+        assertEquals(LoginStep.SignedIn, auth.login("a@b.c", "pw", null))
+
+        assertEquals("/api/csrf", server.takeRequest().url.encodedPath)
+        assertEquals("tok-1", server.takeRequest().headers["X-CSRF-Token"])
+        assertEquals("/api/csrf", server.takeRequest().url.encodedPath)
+        val second = server.takeRequest()
+        assertEquals("/api/auth/login", second.url.encodedPath)
+        assertEquals("tok-2", second.headers["X-CSRF-Token"])
+        assertEquals("schautrack.sid=anon2", second.headers["Cookie"])
+    }
+
+    @Test
+    fun `a rejected CSRF token is dropped with its cookie, refetched, and the request retried once`() = runTest {
+        server.enqueue(json("""{"token":"stale"}""", 200, "Set-Cookie" to "schautrack.sid=gone; Path=/; HttpOnly"))
+        server.enqueue(csrfRejected)
+        server.enqueue(json("""{"token":"fresh"}""", 200, "Set-Cookie" to "schautrack.sid=anon2; Path=/; HttpOnly"))
+        server.enqueue(json("""{"ok":true}"""))
+
+        assertEquals(LoginStep.SignedIn, auth.login("a@b.c", "pw", null))
+
+        server.takeRequest()
+        assertEquals("stale", server.takeRequest().headers["X-CSRF-Token"])
+        val refetch = server.takeRequest()
+        assertEquals("/api/csrf", refetch.url.encodedPath)
+        assertNull("the dead session's cookie must not be sent again", refetch.headers["Cookie"])
+        val retry = server.takeRequest()
+        assertEquals("/api/auth/login", retry.url.encodedPath)
+        assertEquals("fresh", retry.headers["X-CSRF-Token"])
+        assertEquals("schautrack.sid=anon2", retry.headers["Cookie"])
+    }
+
+    @Test
+    fun `a second CSRF rejection is reported, never retried again`() = runTest {
+        server.enqueue(csrf)
+        server.enqueue(csrfRejected)
+        server.enqueue(csrf)
+        server.enqueue(csrfRejected)
+
+        assertEquals(LoginStep.Failed("Invalid CSRF token"), auth.login("a@b.c", "pw", null))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun `sign-out retries once when the stored session's CSRF token is rejected`() = runTest {
+        server.enqueue(json("""{"token":"csrf-xyz"}"""))
+        server.enqueue(csrfRejected)
+        server.enqueue(json("""{"token":"csrf-new"}"""))
+        server.enqueue(json("""{"ok":true}"""))
+        server.enqueue(json("""{"ok":true}"""))
+
+        assertTrue(AuthClient.revokeAndLogout(server.url("/").toString(), OkHttpClient(), "schautrack.sid=authed2", 42))
+        repeat(3) { server.takeRequest() }
+        val retry = server.takeRequest()
+        assertEquals("/api/tokens/42/delete", retry.url.encodedPath)
+        assertEquals("csrf-new", retry.headers["X-CSRF-Token"])
+    }
+
+    /**
+     * The production incident: the sign-in screen stays open past the
+     * anonymous session's lifetime, the server forgets the session, and every
+     * later submit with the cached token got 403 "Invalid CSRF token".
+     * This fake keeps sessions like the server does (token per session id).
+     */
+    @Test
+    fun `sign-in still works after the server forgot the session behind the cached token`() = runTest {
+        val sessions = mutableMapOf<String, String>()
+        var n = 0
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val sid = request.headers["Cookie"]?.substringAfter("schautrack.sid=")?.substringBefore(';')
+                val path = request.url.encodedPath
+                if (path == "/api/csrf") {
+                    val live = sid?.takeIf { it in sessions }
+                    if (live != null) return json("""{"token":"${sessions[live]}"}""")
+                    n++
+                    sessions["s$n"] = "t$n"
+                    return json("""{"token":"t$n"}""", 200, "Set-Cookie" to "schautrack.sid=s$n; Path=/; HttpOnly")
+                }
+                if (sid == null || sessions[sid] == null || sessions[sid] != request.headers["X-CSRF-Token"]) return csrfRejected
+                val pw = ApiJson.parseToJsonElement(request.text()).jsonObject["password"]
+                return if (pw == JsonPrimitive("pw")) json("""{"ok":true}""") else json("""{"ok":false,"error":"Invalid credentials."}""", 401)
+            }
+        }
+
+        assertEquals(LoginStep.Failed("Invalid credentials."), auth.login("a@b.c", "typo", null))
+        sessions.clear() // 15 minutes later the anonymous session has expired
+        assertEquals(LoginStep.SignedIn, auth.login("a@b.c", "pw", null))
     }
 }

@@ -85,16 +85,16 @@ class AuthClient(baseUrl: String, http: OkHttpClient) : AuthApi {
             put("password", JsonPrimitive(password))
             captcha?.trim()?.takeIf { it.isNotEmpty() }?.let { put("captcha", JsonPrimitive(it)) }
         }
-        return loginStep(post("api/auth/login", body), afterTotp = false)
+        return loginStep(post("api/auth/login", body, freshCsrf = true), afterTotp = false)
     }
 
     override suspend fun submitTotp(code: String): LoginStep {
         val body = buildJsonObject { put("token", JsonPrimitive(code.trim())) }
-        return loginStep(post("api/auth/login", body), afterTotp = true)
+        return loginStep(post("api/auth/login", body, freshCsrf = true), afterTotp = true)
     }
 
     override suspend fun verifyEmail(code: String): LoginStep {
-        val r = post("api/auth/verify-email", buildJsonObject { put("code", JsonPrimitive(code.trim())) })
+        val r = post("api/auth/verify-email", buildJsonObject { put("code", JsonPrimitive(code.trim())) }, freshCsrf = true)
         return if (r.ok) LoginStep.SignedIn else LoginStep.NeedEmailCode(r.error ?: "Invalid or expired code.")
     }
 
@@ -146,8 +146,23 @@ class AuthClient(baseUrl: String, http: OkHttpClient) : AuthApi {
         return LoginStep.SignedIn
     }
 
-    private suspend fun post(path: String, body: JsonObject): Response {
-        val token = csrf ?: fetchCsrf()
+    /**
+     * POSTs with the session's CSRF token. The token is only valid while the
+     * server-side session behind the cookie exists, and an anonymous session
+     * lapses after 15 minutes without a write, so a cached token goes stale
+     * while the sign-in screen sits open. [freshCsrf] re-reads it first (the
+     * sign-in submits); any CSRF rejection drops the cookie and token, starts
+     * a new session and retries exactly once.
+     */
+    private suspend fun post(path: String, body: JsonObject, freshCsrf: Boolean = false): Response {
+        val first = postOnce(path, body, if (freshCsrf) fetchCsrf() else csrf ?: fetchCsrf())
+        if (!first.csrfRejected) return first
+        jar.clear()
+        csrf = null
+        return postOnce(path, body, fetchCsrf())
+    }
+
+    private suspend fun postOnce(path: String, body: JsonObject, token: String): Response {
         val req = Request.Builder().url(base.resolve(path)!!)
             .header("X-CSRF-Token", token)
             .post(body.toString().toRequestBody(JSON_TYPE))
@@ -169,6 +184,10 @@ class AuthClient(baseUrl: String, http: OkHttpClient) : AuthApi {
             get() = status in 200..299 && (json?.get("ok") as? JsonPrimitive)?.booleanOrNull != false
         val error: String?
             get() = (json?.get("error") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+        /** The server's CSRF middleware answers 403 `{"error":"Invalid CSRF token"}`. */
+        val csrfRejected: Boolean
+            get() = status == 403 && error?.contains("csrf", ignoreCase = true) == true
     }
 
     private suspend fun send(builder: Request.Builder): Response = withContext(Dispatchers.IO) {
@@ -224,6 +243,9 @@ private class MemoryCookieJar : CookieJar {
 
     @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> = cookies.values.filter { it.matches(url) }
+
+    @Synchronized
+    fun clear() = cookies.clear()
 
     @Synchronized
     fun sessionCookie(url: HttpUrl): String? =
