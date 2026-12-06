@@ -26,10 +26,15 @@ import (
 //     (also served at /api/auth/oidc/login).
 //  2. The IdP round-trip runs in the browser exactly as for the web, with the
 //     usual state and nonce in the browser's session.
-//  3. The callback does NOT sign the browser in. It mints a one-time code
+//  3. For login and link, the callback first shows a confirm page
+//     (oidc_app_confirm.go): the user must tap Continue before anything is
+//     minted, so an app that starts this flow on its own cannot ride a
+//     silent IdP session (RFC 8252 §8.6). Step-up skips it (its code only
+//     elevates a session already signed in as the same account).
+//  4. The callback does NOT sign the browser in. It mints a one-time code
 //     (60 s, single use, bound to the challenge) and redirects to
 //     <applicationId>:/oidc-done?code=<code>, or ?error=<web error key>.
-//  4. The app posts {code, code_verifier} to POST /api/auth/oidc/exchange on
+//  5. The app posts {code, code_verifier} to POST /api/auth/oidc/exchange on
 //     its own session (CSRF-protected, login rate limiter). By purpose, that
 //     signs the session in, marks step-up for the same user, or links the
 //     IdP identity to the session's user.
@@ -132,6 +137,7 @@ func (h *OIDCHandler) appLogin(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	sess.Set("oidc_intent", "app")
 	sess.Delete("oidc_step_up_next")
+	sess.Delete(oidcAppPendingKey)
 	sess.Set(oidcAppSessionKey, string(stJSON))
 
 	http.Redirect(w, r, h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce)), http.StatusFound)
