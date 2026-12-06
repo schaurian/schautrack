@@ -33,7 +33,9 @@ class AccountClient(private val http: SessionHttp) : AccountApi {
         val s = http.getJson("api/settings")
         val me = http.getJson("api/me")
         return AccountSettings(
-            user = ApiJson.decodeFromJsonElement(SessionUser.serializer(), s["user"] ?: JsonObject(emptyMap())),
+            // /api/settings' user lacks passkeyCount and hasGlobalAiConfig, which
+            // only /api/me's carries: overlay the two, /api/settings winning.
+            user = ApiJson.decodeFromJsonElement(SessionUser.serializer(), JsonObject(me["user"].obj() + s["user"].obj())),
             isAdmin = (me["isAdmin"] as? JsonPrimitive)?.booleanOrNull == true,
             hasTempSecret = (s["hasTempSecret"] as? JsonPrimitive)?.booleanOrNull == true,
             oidcAccounts = s["oidcAccounts"].listOf(OidcAccount.serializer()),
@@ -138,6 +140,8 @@ class AccountClient(private val http: SessionHttp) : AccountApi {
     override suspend fun logout() {
         http.postJson("api/auth/logout")
     }
+
+    private fun JsonElement?.obj(): Map<String, JsonElement> = (this as? JsonObject).orEmpty()
 
     private fun obj(vararg pairs: Pair<String, JsonElement>): String = JsonObject(mapOf(*pairs)).toString()
 

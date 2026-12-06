@@ -188,4 +188,25 @@ class SessionClientsTest {
         AccountClient(http).aiSettings(AiSettingsInput(provider = Optional.Value("openai"), model = Optional.Value("gpt")))
         assertEquals("""{"ai_provider":"openai","ai_model":"gpt"}""", body(1).toString())
     }
+
+    @Test
+    fun `settings overlays the me user so passkeyCount and isAdmin are read`() = runTest {
+        server.enqueue(
+            json(
+                """{"user":{"id":7,"email":"ana@example.org","totpEnabled":true,"aiKeyLast4":"abcd","authMethod":"password"},
+                "hasTempSecret":false,"oidcAccounts":[{"ID":3,"UserID":7,"Provider":"pocket-id","Subject":"s","Email":"a@id.org","CreatedAt":"x"}],
+                "timezones":["UTC","Europe/Berlin"]}""",
+            ),
+        )
+        server.enqueue(json("""{"user":{"id":7,"email":"ana@example.org","passkeyCount":2,"hasGlobalAiConfig":true},"isAdmin":true,"pendingLinkRequests":0}"""))
+        val s = AccountClient(http).settings()
+        assertEquals(2, s.user.passkeyCount)
+        assertTrue(s.user.hasGlobalAiConfig)
+        assertTrue(s.user.totpEnabled)
+        assertEquals("abcd", s.user.aiKeyLast4)
+        assertTrue(s.isAdmin)
+        assertEquals(3L, s.oidcAccounts.single().id)
+        assertEquals("a@id.org", s.oidcAccounts.single().email)
+        assertEquals(listOf("UTC", "Europe/Berlin"), s.timezones)
+    }
 }

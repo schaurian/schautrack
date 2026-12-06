@@ -6,12 +6,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
-import to.schauer.schautrack.data.APP_SCOPES
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.LoginStep
 import to.schauer.schautrack.data.MintedToken
 import to.schauer.schautrack.data.TOKEN_EXPIRY_DAYS
+import to.schauer.schautrack.data.scopesToRequest
 import to.schauer.schautrack.data.http.SessionHttp
 import to.schauer.schautrack.data.http.SessionResponse
 import to.schauer.schautrack.data.model.AuthInfo
@@ -60,7 +60,7 @@ class SessionAuthClient(private val http: SessionHttp) : AuthApi {
         val offered = (list.json?.get("scopes") as? JsonArray)
             ?.mapNotNull { (it as? JsonObject)?.get("scope")?.let { s -> (s as? JsonPrimitive)?.contentOrNull } }
             ?.toSet()
-        val scopes = if (offered == null) APP_SCOPES else APP_SCOPES.filter { it in offered }
+        val scopes = scopesToRequest(offered)
         val body = buildJsonObject {
             put("name", JsonPrimitive(name.take(60)))
             put("scopes", JsonArray(scopes.map { JsonPrimitive(it) }))

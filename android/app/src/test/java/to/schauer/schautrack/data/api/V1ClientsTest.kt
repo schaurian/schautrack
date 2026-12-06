@@ -23,6 +23,8 @@ import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.PlanGoalInput
+import to.schauer.schautrack.data.model.Schedule
+import to.schauer.schautrack.data.model.TodoInput
 import to.schauer.schautrack.data.model.SharesPatch
 import to.schauer.schautrack.data.text
 import java.time.LocalDate
@@ -207,5 +209,21 @@ class V1ClientsTest {
         val est = server.takeRequest()
         assertEquals("key-est", est.headers["Idempotency-Key"])
         assertEquals("""{"image":"data:image/jpeg;base64,AA==","context":"bowl"}""", est.text())
+    }
+
+    // service.ValidateSchedule accepts `daily` and `weekdays` (ISO 1..7) only.
+    @Test
+    fun `todo schedules are sent as the server's validator reads them`() = runTest {
+        val todo = """{"id":1,"name":"Walk","schedule":{"type":"daily"},"time_of_day":null,"sort_order":0,"created_at":"x"}"""
+        server.enqueue(json(todo, 201))
+        server.enqueue(json(todo, 201))
+        val todos = TodosClient(http)
+        todos.create(TodoInput("Walk", Schedule.Daily), "key-t1")
+        todos.create(TodoInput("Gym", Schedule.weekdays(listOf(5, 1, 3, 1)), timeOfDay = Optional.Value("07:30")), "key-t2")
+        assertEquals("""{"name":"Walk","schedule":{"type":"daily"}}""", server.takeRequest().text())
+        assertEquals(
+            """{"name":"Gym","schedule":{"type":"weekdays","days":[1,3,5]},"time_of_day":"07:30"}""",
+            server.takeRequest().text(),
+        )
     }
 }
