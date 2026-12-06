@@ -50,8 +50,8 @@ test.describe('Delete Account', () => {
     await page.getByRole('button', { name: 'Delete My Account' }).click();
     await completeStepUp(page, DELETE_PASSWORD);
 
-    // Should redirect to landing page
-    await page.waitForURL('/', { timeout: 10000 });
+    // Navigates to /, which sends the now logged-out visitor to login
+    await page.waitForURL(/\/login$/, { timeout: 10000 });
 
     await context.close();
 

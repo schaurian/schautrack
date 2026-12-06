@@ -126,10 +126,9 @@ func TestViteAssetsCacheForOneYear(t *testing.T) {
 	}
 }
 
-// TestLLMSTxtServedFromPublicStaticPath exercises the same SPA fallback that
-// production uses for files in public/. Keeping llms.txt there makes it
-// available without a separate handler or deployment-specific route.
-func TestLLMSTxtServedFromPublicStaticPath(t *testing.T) {
+// TestPublicFileServedFromPublicStaticPath exercises the same SPA fallback that
+// production uses for files in public/ (favicons, logos, the web manifest).
+func TestPublicFileServedFromPublicStaticPath(t *testing.T) {
 	clientDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(clientDir, "index.html"), []byte("<!doctype html><title>app</title>"), 0o644); err != nil {
 		t.Fatal(err)
@@ -137,16 +136,13 @@ func TestLLMSTxtServedFromPublicStaticPath(t *testing.T) {
 
 	handler := spaFallback(clientDir, filepath.Join("..", "..", "public"))
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
 	}
-	if contentType := rec.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/plain") {
-		t.Errorf("Content-Type = %q, want text/plain", contentType)
-	}
-	if !strings.HasPrefix(rec.Body.String(), "# Schautrack\n") {
-		t.Errorf("llms.txt did not serve its expected document (body: %.80s)", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), `"name"`) {
+		t.Errorf("manifest.webmanifest did not serve its expected document (body: %.80s)", rec.Body.String())
 	}
 }
 
@@ -178,6 +174,18 @@ func TestMissingAssetReturns404NotIndexHTML(t *testing.T) {
 			t.Fatalf("missing asset answered with %s — a module request must not receive HTML", ct)
 		}
 	})
+
+	// Removed root files (the old landing page's /og-image.jpg, /sitemap.xml)
+	// must 404 too, not answer with the SPA shell and a 200.
+	for _, p := range []string{"/og-image.jpg", "/google-play-badge.png", "/sitemap.xml", "/llms.txt"} {
+		t.Run("missing root file 404s "+p, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want 404 (body: %.60s)", rec.Code, rec.Body.String())
+			}
+		})
+	}
 
 	t.Run("client route still falls back to index.html", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/settings", nil)

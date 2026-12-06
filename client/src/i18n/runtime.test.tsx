@@ -27,7 +27,7 @@ const PROBE_KEYS: Record<(typeof NAMESPACES)[number], string> = {
   common: 'app.loading',
   auth: 'deleteAccount.couldNotDelete',
   dashboard: 'aiPhoto.analyzingText',
-  landing: 'features.aiEstimation.title',
+  landing: 'imprint.heading',
   settings: 'account.logout',
 };
 
