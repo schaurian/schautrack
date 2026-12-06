@@ -59,6 +59,7 @@ class SecretClipboardTest {
         scope.runCurrent()
         assertNull(board.text)
 
+        board.hidden = false // back in the foreground
         secrets.copy("JBSWY3DPEHPK3PXP")
         board.set("copied elsewhere", "other")
         secrets.onClipChanged()

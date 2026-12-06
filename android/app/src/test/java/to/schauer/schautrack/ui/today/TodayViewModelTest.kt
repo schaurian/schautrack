@@ -347,12 +347,13 @@ class TodayViewModelTest {
         fake.entries.entries += listOf(a, b, c)
         val vm = vm()
         settle()
+        val shown = vm.state.value.entries.map { it.id }
 
         fake.entries.failNext(java.io.IOException("offline")) // delete
         fake.entries.failNext(java.io.IOException("offline")) // the reload after it
         vm.deleteEntry(b)
         settle()
-        assertEquals(listOf(1L, 2L, 3L), vm.state.value.entries.map { it.id })
+        assertEquals("the row is back where it was", shown, vm.state.value.entries.map { it.id })
         assertEquals(TodayNotice.DeleteFailed, vm.state.value.notice)
     }
 }
