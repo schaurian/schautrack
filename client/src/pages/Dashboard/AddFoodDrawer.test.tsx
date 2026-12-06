@@ -150,6 +150,8 @@ describe.each([
 
   it('closing from a sub-view leaves no overlay entry in history', async () => {
     const user = userEvent.setup();
+    // jsdom's history is shared by the whole file; compare with where it stood.
+    const before = (window.history.state as Record<string, unknown> | null)?.__overlay;
     render(<Harness />);
     await user.click(screen.getByRole('button', { name: 'Photo' }));
     await screen.findByRole('button', { name: 'Fake estimate' });
@@ -157,7 +159,7 @@ describe.each([
     await waitFor(() => expect(dialog()).toBeNull());
     await settle();
     await whenHistorySettled();
-    expect((window.history.state as Record<string, unknown> | null)?.__overlay).toBeUndefined();
+    expect((window.history.state as Record<string, unknown> | null)?.__overlay).toBe(before);
   });
 
   it('(b) hides Scan barcode when barcode scanning is off, and Photo when AI is', () => {
@@ -209,5 +211,9 @@ describe.each([
     await settle();
     expect(screen.getByRole('searchbox', { name: 'Search…' })).toBeInTheDocument();
     expect(dialog()).toBeInTheDocument();
+
+    // Back to the form, so the unmount below pops a single entry.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
   });
 });
