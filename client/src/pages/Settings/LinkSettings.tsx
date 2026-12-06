@@ -177,7 +177,9 @@ function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: (
 
   return (
     <div data-testid="link-row" className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-2">
+      {/* font-medium sits on the row so the input inherits it; display and input share
+          -ml-[9px] + 1px border + px-2, so the text stays flush and never moves. */}
+      <div className="flex items-center gap-2 font-medium">
         {editing ? (
           <InlineEditInput
             value={label}
@@ -185,13 +187,13 @@ function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: (
             onBlur={saveLabel}
             onKeyDown={(e) => e.key === 'Enter' && saveLabel()}
             autoFocus
-            className="min-h-11 flex-1 rounded-md px-2 lg:min-h-9"
+            className="-ml-[9px] min-h-11 flex-1 rounded-md px-2 lg:min-h-9"
           />
         ) : (
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
+            className="group -ml-[9px] flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent px-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
           >
             <span className="truncate">{link.label || link.email}</span>
             <Pencil aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />

@@ -427,7 +427,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
               )}
             >
-              <span data-value="">{entry.amount || '–'}</span>
+              <span data-value="">{entry.amount || '–'}</span>{' '}
               <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </button>
           )
@@ -531,16 +531,19 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                     type="button"
                     data-testid={`entry-row-macro-${key}`}
                     data-edit-field={key}
-                    aria-label={`${label} ${val != null ? val : '–'}`}
                     disabled={!canEdit}
                     onClick={() => handleEdit(key, val)}
                     onKeyDown={blockRepeat}
                     className={cn(
-                      'rounded-sm px-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      'inline-block min-h-6 min-w-6 rounded-sm px-0.5 text-center leading-6 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                       canEdit ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
                     )}
                   >
-                    {short} {val != null ? val : '–'}
+                    {/* The short label is visual only; the name is "Protein 30", so it
+                        contains every word a voice user reads off the screen but "P". */}
+                    <span aria-hidden="true">{short}</span>
+                    <span className="sr-only">{label}</span>
+                    {' '}{val != null ? val : '–'}
                   </button>
                 )}
               </span>

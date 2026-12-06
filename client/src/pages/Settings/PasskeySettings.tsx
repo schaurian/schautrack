@@ -103,10 +103,10 @@ export default function PasskeySettings({ onUpdate }: Props) {
         <ul className="flex flex-col divide-y rounded-lg border">
           {passkeys.map((pk) => (
             <li key={pk.id}>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 font-medium">
                 {editingId === pk.id ? (
                   <InlineEditInput
-                    className="min-h-11 min-w-0 flex-1 rounded-md px-2 lg:min-h-9"
+                    className="-ml-[9px] min-h-11 min-w-0 flex-1 rounded-md px-2 lg:min-h-9"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleRename(pk.id)}
@@ -117,7 +117,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
                 ) : (
                   <button
                     type="button"
-                    className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
+                    className="group -ml-[9px] flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent px-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
                     onClick={() => { setEditingId(pk.id); setEditName(pk.name); }}
                     title={t('passkey.renameTitle')}
                   >
@@ -125,7 +125,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
                     <Pencil aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />
                   </button>
                 )}
-                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">
                   {pk.lastUsedAt ? t('passkey.usedOn', { date: formatDate(pk.lastUsedAt) }) : t('passkey.neverUsed')}
                 </span>
                 <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive dark:text-foreground dark:hover:text-foreground" onClick={() => handleDelete(pk.id)}>
