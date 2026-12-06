@@ -89,7 +89,10 @@ class FakeApi(var me: Me = Fixtures.meObject()) : SchautrackApi {
 class FakeStore(override var serverUrl: String = "https://production.schautrack.com") : SessionStore {
     var saved: Session? = null
     var cleared = false
+    override var themePref: String = "system"
+    override var darkBase: String = "#1A1A1A"
+    override var lastScopes: List<String> = emptyList()
     override fun load() = saved
     override fun save(session: Session) { saved = session; serverUrl = session.serverUrl }
-    override fun clear() { saved = null; cleared = true }
+    override fun clear() { saved = null; cleared = true; lastScopes = emptyList() }
 }

@@ -35,7 +35,7 @@ class AuthClientTest {
     private val catalogue = """{"ok":true,"tokens":[],"max":20,"scopes":[
         {"scope":"entries:read","description":"x"},{"scope":"entries:write","description":"x"},
         {"scope":"weight:write","description":"x"},{"scope":"settings:write","description":"x"},
-        {"scope":"links:read","description":"x"}]}"""
+        {"scope":"links:read","description":"x"},{"scope":"links:write","description":"x"}]}"""
 
     @Test
     fun `password login then mint sends CSRF and the session cookie and requests only offered scopes`() = runTest {
@@ -66,7 +66,7 @@ class AuthClientTest {
         val body = ApiJson.parseToJsonElement(mint.text()).jsonObject
         // ai:estimate is not offered by this server, so it must not be requested (400 otherwise).
         assertEquals(
-            JsonArray(listOf("entries:write", "weight:write", "settings:write", "links:read").map { JsonPrimitive(it) }),
+            JsonArray(listOf("entries:write", "weight:write", "links:write", "settings:write").map { JsonPrimitive(it) }),
             body["scopes"],
         )
         assertEquals(JsonPrimitive(TOKEN_EXPIRY_DAYS), body["expires_in_days"])

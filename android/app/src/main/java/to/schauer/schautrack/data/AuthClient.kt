@@ -55,12 +55,21 @@ interface AuthApi {
 
 private val JSON_TYPE = "application/json".toMediaType()
 
-/** Scopes the native app uses. Intersected with what the server offers before minting. */
+/**
+ * Scopes the native app uses: every data scope (a `:write` implies its `:read`).
+ * Intersected with what the server offers before minting. Credentials, tokens,
+ * export/import, account deletion and admin stay on the session surface and
+ * have no scope on purpose.
+ */
 val APP_SCOPES = listOf(
     "entries:write",
     "weight:write",
+    "todos:write",
+    "foods:write",
+    "notes:write",
+    "plan:write",
+    "links:write",
     "settings:write",
-    "links:read",
     "ai:estimate",
 )
 
