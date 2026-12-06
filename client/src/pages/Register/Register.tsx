@@ -211,13 +211,16 @@ export default function Register() {
         </form>
       </Form>
 
-      {step === 'credentials' && authInfo?.oidc && (
+      {/* Invite-only instances register by invite code: an SSO sign-up has no
+          code to redeem, so the button stays hidden (also while the
+          registration info is still loading, so it never flashes). */}
+      {step === 'credentials' && infoLoaded && !requireInvite && authInfo?.oidc && (
         <>
           <OrSeparator label={t('register.or')} />
           <Button type="button" variant="outline" className="w-full"
             onClick={() => { window.location.href = '/auth/oidc/login'; }}>
             {authInfo.oidc.logo && (
-              <img src={authInfo.oidc.logo} alt="" className="size-5 grayscale"
+              <img src={authInfo.oidc.logo} alt="" className="size-5"
                 onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
             )}
             {t('register.signUpWithProvider', { provider: authInfo.oidc.label })}

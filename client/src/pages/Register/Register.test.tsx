@@ -1,0 +1,55 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import Register from './Register';
+
+vi.mock('@/api/auth', () => ({
+  register: vi.fn(),
+  getRegistrationInfo: vi.fn(),
+}));
+vi.mock('@/api/passkeys', () => ({
+  getAuthInfo: vi.fn(),
+}));
+
+import { getRegistrationInfo } from '@/api/auth';
+import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
+
+const WITH_OIDC = { oidc: { label: 'Google', logo: '' } } as unknown as AuthInfo;
+
+function renderRegister() {
+  return render(
+    <MemoryRouter initialEntries={['/register']}>
+      <Register />
+    </MemoryRouter>,
+  );
+}
+
+describe('Register: single sign-on button', () => {
+  beforeEach(() => {
+    vi.mocked(getAuthInfo).mockResolvedValue(WITH_OIDC);
+  });
+
+  it('offers "Sign up with Google" on an open instance', async () => {
+    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, inviteRequired: false });
+    renderRegister();
+    expect(await screen.findByRole('button', { name: 'Sign up with Google' })).toBeInTheDocument();
+  });
+
+  it('hides "Sign up with Google" when an invite is required', async () => {
+    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, inviteRequired: true });
+    renderRegister();
+    // The invite field proves the registration info has landed.
+    expect(await screen.findByLabelText(/invite code/i)).toBeInTheDocument();
+    await waitFor(() => expect(getAuthInfo).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole('button', { name: /Sign up with/ })).not.toBeInTheDocument();
+  });
+
+  it('does not flash the button before the registration info arrives', async () => {
+    vi.mocked(getRegistrationInfo).mockReturnValue(new Promise(() => {}));
+    renderRegister();
+    await waitFor(() => expect(getAuthInfo).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole('button', { name: /Sign up with/ })).not.toBeInTheDocument();
+  });
+});
