@@ -373,6 +373,7 @@ func main() {
 		BaseURL:      cfg.BaseURL,
 		Barcode:      v1Barcode,
 		AIEstimate:   aiHandler.Estimate,
+		AIUsage:      entriesHandler.AIUsageV1,
 		TokenLimiter: middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
 		// Injecting the handlers without the limiters that guard them made the
 		// API the cheap path to the expensive operations: RATE_LIMIT_API_TOKEN

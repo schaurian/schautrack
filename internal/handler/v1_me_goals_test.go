@@ -1,0 +1,280 @@
+package handler
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"schautrack/internal/config"
+	"schautrack/internal/database"
+	"schautrack/internal/service"
+)
+
+// GET/PATCH /me, the parity half (plan B2, tests 1–5): goals, modes, toggles,
+// threshold, auto-calc, features and onboarding, against a real database.
+
+// seedGoals gives the env's user the plan's non-default settings: calorie goal
+// 2000 in TARGET mode (default limit), protein 150 in LIMIT mode (default
+// target), protein on, threshold 15. daily_goal is NULL so GetCalorieGoal's
+// fallback to that column cannot stand in for a lost macro_goals.calories.
+func (e *v1Env) seedGoals() {
+	e.t.Helper()
+	if _, err := e.Pool.Exec(e.Ctx, `
+		UPDATE users SET
+			macros_enabled = '{"protein":true}',
+			macro_goals = '{"calories":2000,"protein":150,"calories_mode":"target","protein_mode":"limit"}',
+			goal_threshold = 15, daily_goal = NULL
+		WHERE id = $1`, e.UserID); err != nil {
+		e.t.Fatalf("seeding goals: %v", err)
+	}
+}
+
+func (e *v1Env) me(token string) v1Me {
+	e.t.Helper()
+	rec := e.get("/api/v1/me", token)
+	if rec.Code != http.StatusOK {
+		e.t.Fatalf("GET /me: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	requireSchema(e.t, rec, "Me")
+	var me v1Me
+	decodeJSON(e.t, rec, &me)
+	return me
+}
+
+func (e *v1Env) patchMe(token, body string) v1Me {
+	e.t.Helper()
+	rec := e.patch("/api/v1/me", token, body)
+	if rec.Code != http.StatusOK {
+		e.t.Fatalf("PATCH /me %s: status %d (%s)", body, rec.Code, rec.Body.String())
+	}
+	requireSchema(e.t, rec, "Me")
+	var me v1Me
+	decodeJSON(e.t, rec, &me)
+	return me
+}
+
+func intIs(p *int, want int) bool { return p != nil && *p == want }
+
+// Test 1: the stored, non-default values read back.
+func TestMeReadsStoredGoals(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	u := e.me(e.token(service.ScopeEntriesRead)).User
+
+	if !intIs(u.Goals.Calories, 2000) || !intIs(u.Goals.Protein, 150) {
+		t.Errorf("goals = calories %v protein %v, want 2000, 150", u.Goals.Calories, u.Goals.Protein)
+	}
+	if u.GoalModes.Calories != "target" || u.GoalModes.Protein != "limit" {
+		t.Errorf("goal_modes = %+v, want calories target, protein limit", u.GoalModes)
+	}
+	if u.GoalThreshold != 15 || !u.Enabled.Protein || !u.Enabled.Calories {
+		t.Errorf("threshold %d, enabled %+v; want 15, calories and protein on", u.GoalThreshold, u.Enabled)
+	}
+}
+
+// Test 2 (M-B2-1): a PATCH merges into the stored settings. Changing fat must
+// leave calories, protein, both modes and the threshold exactly as stored.
+func TestPatchMeGoalsMerges(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	tok := e.token(service.ScopeSettingsWrite)
+
+	u := e.patchMe(tok, `{"goals":{"fat":70}}`).User
+	if !intIs(u.Goals.Fat, 70) {
+		t.Errorf("goals.fat = %v, want 70", u.Goals.Fat)
+	}
+	if !intIs(u.Goals.Calories, 2000) || !intIs(u.Goals.Protein, 150) {
+		t.Errorf("goals.calories = %v, goals.protein = %v; want 2000 and 150 untouched", u.Goals.Calories, u.Goals.Protein)
+	}
+	if u.GoalModes.Calories != "target" || u.GoalModes.Protein != "limit" {
+		t.Errorf("goal_modes = %+v; want calories target and protein limit untouched", u.GoalModes)
+	}
+	if u.GoalThreshold != 15 || !u.Enabled.Protein {
+		t.Errorf("threshold %d, protein enabled %v; want 15 and true untouched", u.GoalThreshold, u.Enabled.Protein)
+	}
+	// The response is re-read from the database; so is this.
+	if again := e.me(tok).User; !intIs(again.Goals.Protein, 150) || !intIs(again.Goals.Fat, 70) {
+		t.Errorf("GET /me after PATCH: protein %v fat %v", again.Goals.Protein, again.Goals.Fat)
+	}
+}
+
+// Test 3: an explicit null clears that goal only.
+func TestPatchMeGoalNullClearsOnlyThatGoal(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	tok := e.token(service.ScopeSettingsWrite)
+
+	u := e.patchMe(tok, `{"goals":{"protein":null}}`).User
+	if u.Goals.Protein != nil {
+		t.Errorf("goals.protein = %d, want null", *u.Goals.Protein)
+	}
+	if !intIs(u.Goals.Calories, 2000) || u.GoalModes.Protein != "limit" {
+		t.Errorf("calories %v, protein mode %q; want 2000 and limit untouched", u.Goals.Calories, u.GoalModes.Protein)
+	}
+}
+
+// Clearing the calorie goal sticks even when the legacy daily_goal column is
+// set: GetCalorieGoal falls back to that column, so it is cleared too.
+func TestPatchMeCalorieGoalNullClearsTheLegacyColumn(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET daily_goal = 1800 WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	u := e.patchMe(e.token(service.ScopeSettingsWrite), `{"goals":{"calories":null}}`).User
+	if u.Goals.Calories != nil || u.DailyGoal != nil {
+		t.Errorf("goals.calories = %v, daily_goal = %v; want both null", u.Goals.Calories, u.DailyGoal)
+	}
+
+	u = e.patchMe(e.token(service.ScopeSettingsWrite), `{"goals":{"calories":2100}}`).User
+	if !intIs(u.Goals.Calories, 2100) || !intIs(u.DailyGoal, 2100) {
+		t.Errorf("goals.calories = %v, daily_goal = %v; want 2100 for both", u.Goals.Calories, u.DailyGoal)
+	}
+}
+
+// Test 4: switching carbs off turns auto-calc off; asking for auto-calc with
+// fat off is a 422 auto-calc-requires-macros.
+func TestPatchMeAutoCalc(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	tok := e.token(service.ScopeSettingsWrite)
+
+	me := e.patchMe(tok, `{"enabled":{"carbs":true,"fat":true},"auto_calc_calories":true}`)
+	if !me.Features.AutoCalcCalories {
+		t.Fatalf("auto_calc_calories = false after enabling P, C, F and asking for it")
+	}
+	me = e.patchMe(tok, `{"enabled":{"carbs":false}}`)
+	if me.Features.AutoCalcCalories || me.User.Enabled.Carbs {
+		t.Errorf("after switching carbs off: auto-calc %v, carbs %v; want both false",
+			me.Features.AutoCalcCalories, me.User.Enabled.Carbs)
+	}
+
+	e.patchMe(tok, `{"enabled":{"carbs":true,"fat":false}}`)
+	rec := e.patch("/api/v1/me", tok, `{"auto_calc_calories":true}`)
+	p := requireProblem(t, rec, http.StatusUnprocessableEntity)
+	if !strings.HasSuffix(p.Type, "/auto-calc-requires-macros") {
+		t.Errorf("type = %q, want .../auto-calc-requires-macros", p.Type)
+	}
+	// The same request enabling fat alongside is fine.
+	if me := e.patchMe(tok, `{"enabled":{"fat":true},"auto_calc_calories":true}`); !me.Features.AutoCalcCalories {
+		t.Error("auto-calc did not turn on with fat enabled in the same request")
+	}
+}
+
+// Test 5: invalid values are 422, and a rejected body writes nothing at all.
+func TestPatchMeGoalsRejectsInvalid(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	tok := e.token(service.ScopeSettingsWrite)
+
+	for _, body := range []string{
+		`{"goal_threshold":100}`,
+		`{"goal_threshold":-1}`,
+		`{"goal_modes":{"protein":"max"}}`,
+		`{"goal_modes":{"protein":null}}`,
+		`{"enabled":{"fat":null}}`,
+		`{"goals":{"fat":0}}`,
+		`{"goals":{"fat":10000}}`,
+		`{"onboarding_completed":false}`,
+		`{"daily_goal":1800,"goals":{"calories":2000}}`,
+		// valid timezone, invalid threshold: nothing may be written
+		`{"timezone":"Europe/Berlin","goal_threshold":100}`,
+	} {
+		t.Run(body, func(t *testing.T) {
+			p := requireProblem(t, e.patch("/api/v1/me", tok, body), http.StatusUnprocessableEntity)
+			if len(p.InvalidParams) == 0 {
+				t.Error("422 names no invalid parameter")
+			}
+		})
+	}
+	u := e.me(tok).User
+	if u.Timezone != "UTC" || u.GoalThreshold != 15 || u.GoalModes.Protein != "limit" {
+		t.Errorf("a rejected PATCH wrote something: tz %q threshold %d protein mode %q",
+			u.Timezone, u.GoalThreshold, u.GoalModes.Protein)
+	}
+}
+
+// features.* write the same columns as the session toggles, and a body made
+// only of parity fields is not "no updatable fields".
+func TestPatchMeFeatures(t *testing.T) {
+	e := newV1Env(t)
+	tok := e.token(service.ScopeSettingsWrite)
+
+	me := e.patchMe(tok, `{"features":{"todos":true,"notes":false,"body_fat":true}}`)
+	if !me.Features.Todos || me.Features.Notes || !me.Features.BodyFat {
+		t.Errorf("features = %+v, want todos on, notes off, body fat on", me.Features)
+	}
+	me = e.patchMe(tok, `{"goal_threshold":0}`)
+	if me.User.GoalThreshold != 0 || !me.Features.Todos {
+		t.Errorf("threshold %d, todos %v; want 0 and todos untouched", me.User.GoalThreshold, me.Features.Todos)
+	}
+}
+
+// onboarding_completed keeps the FIRST completion time, as the session's
+// POST /api/onboarding/complete does.
+func TestPatchMeOnboardingKeepsTheFirstCompletion(t *testing.T) {
+	e := newV1Env(t)
+	tok := e.token(service.ScopeSettingsWrite)
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET onboarding_completed_at = NULL WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if e.me(tok).User.OnboardingCompleted {
+		t.Fatal("fresh account reads as onboarded")
+	}
+	if !e.patchMe(tok, `{"onboarding_completed":true}`).User.OnboardingCompleted {
+		t.Fatal("onboarding_completed did not turn true")
+	}
+
+	first := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET onboarding_completed_at = $2 WHERE id = $1`, e.UserID, first); err != nil {
+		t.Fatal(err)
+	}
+	e.patchMe(tok, `{"onboarding_completed":true}`)
+	var got time.Time
+	if err := e.Pool.QueryRow(e.Ctx, `SELECT onboarding_completed_at FROM users WHERE id = $1`, e.UserID).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(first) {
+		t.Errorf("onboarding_completed_at = %v, want the first completion %v", got, first)
+	}
+}
+
+// `ai` is the dashboard's allowance: the account's own key with a cap of 5
+// and 2 used today reads {2, 5, 3}; no key at all reads a cap of 0.
+func TestMeReportsAIUsage(t *testing.T) {
+	e := newV1Env(t)
+	entries := &EntriesHandler{Pool: e.Pool, Cfg: &config.Config{}, Settings: database.NewSettingsCache(e.Pool)}
+	h := &V1Handler{Pool: e.Pool, BuildVersion: "test", AIUsage: entries.AIUsageV1}
+	r := chi.NewRouter()
+	r.Mount("/api/v1", h.MountAPIV1(e.Pool))
+	e.Router = r
+	tok := e.token(service.ScopeEntriesRead)
+
+	u := e.me(tok).User
+	if u.AI.UsedToday != 0 || !intIs(u.AI.DailyLimit, 0) || !intIs(u.AI.Remaining, 0) {
+		t.Errorf("no key: ai = %+v, want used 0, limit 0, remaining 0", u.AI)
+	}
+
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET ai_key = 'sk-test', ai_daily_limit = 5 WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	today := service.FormatDateInTz(time.Now(), "UTC")
+	if _, err := e.Pool.Exec(e.Ctx,
+		`INSERT INTO ai_usage (user_id, usage_date, request_count) VALUES ($1, $2, 2)`, e.UserID, today); err != nil {
+		t.Fatal(err)
+	}
+	u = e.me(tok).User
+	if u.AI.UsedToday != 2 || !intIs(u.AI.DailyLimit, 5) || !intIs(u.AI.Remaining, 3) {
+		t.Errorf("own key, cap 5, 2 used: ai = used %d limit %v remaining %v", u.AI.UsedToday, u.AI.DailyLimit, u.AI.Remaining)
+	}
+
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET ai_daily_limit = NULL WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if u = e.me(tok).User; u.AI.DailyLimit != nil || u.AI.Remaining != nil {
+		t.Errorf("own key, no cap: limit %v remaining %v, want null (unlimited)", u.AI.DailyLimit, u.AI.Remaining)
+	}
+}
