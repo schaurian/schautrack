@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -281,6 +282,8 @@ func newHandoffServer(t *testing.T, ctx context.Context, pool *pgxpool.Pool, idp
 	})
 	r.Get("/auth/oidc/login", h.Login)
 	r.Get("/auth/oidc/callback", h.Callback)
+	r.Get(OIDCAppConfirmPath, h.AppConfirmPage)
+	r.Post(OIDCAppConfirmPath, h.AppConfirm)
 	r.With(middleware.RequireLogin, middleware.RequireStepUp(pool)).Get("/probe/step-up",
 		func(w http.ResponseWriter, r *http.Request) { OkJSON(w) })
 	router = r
@@ -302,12 +305,12 @@ func newClient(t *testing.T) *http.Client {
 	}}
 }
 
-// start runs the browser half: Login → IdP → Callback, and returns the
-// Location the callback sent the browser to.
-func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string) string {
+// begin runs the browser half up to where the server stops: the confirm page
+// (login, link) or the redirect to the app (step-up, refusals).
+func (e *handoffEnv) begin(c *http.Client, id idpIdentity, purpose, pkg, challenge string) (*http.Response, string) {
 	e.t.Helper()
 	e.idp.as(id)
-	resp, err := newClient(e.t).Get(e.srv.URL + appLoginQuery(func(q url.Values) {
+	resp, err := c.Get(e.srv.URL + appLoginQuery(func(q url.Values) {
 		q.Set("purpose", purpose)
 		q.Set("redirect_uri", pkg+":/oidc-done")
 		q.Set("code_challenge", challenge)
@@ -315,11 +318,56 @@ func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string) strin
 	if err != nil {
 		e.t.Fatalf("browser flow: %v", err)
 	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp, string(body)
+}
+
+var confirmTokenRe = regexp.MustCompile(`name="token" value="([^"]+)"`)
+
+// confirmToken pulls the form token out of a confirm page.
+func confirmToken(t *testing.T, page string) string {
+	t.Helper()
+	m := confirmTokenRe.FindStringSubmatch(page)
+	if m == nil {
+		t.Fatalf("no confirm form in page: %.300s", page)
+	}
+	return m[1]
+}
+
+// confirm posts the confirm form as the browser c.
+func (e *handoffEnv) confirm(c *http.Client, token, action string) *http.Response {
+	e.t.Helper()
+	resp, err := c.PostForm(e.srv.URL+OIDCAppConfirmPath, url.Values{"token": {token}, "action": {action}})
+	if err != nil {
+		e.t.Fatalf("confirm: %v", err)
+	}
 	resp.Body.Close()
+	return resp
+}
+
+// start runs the browser half, pressing Continue when the confirm page
+// shows, and returns the Location the browser was sent to.
+func (e *handoffEnv) start(id idpIdentity, purpose, pkg, challenge string) string {
+	e.t.Helper()
+	c := newClient(e.t)
+	resp, body := e.begin(c, id, purpose, pkg, challenge)
+	if resp.StatusCode == http.StatusOK && resp.Request.URL.Path == OIDCAppConfirmPath {
+		resp = e.confirm(c, confirmToken(e.t, body), "continue")
+	}
 	if resp.StatusCode != http.StatusFound {
 		e.t.Fatalf("browser flow ended in %d at %s, want a 302 to the app", resp.StatusCode, resp.Request.URL)
 	}
 	return resp.Header.Get("Location")
+}
+
+func (e *handoffEnv) codeCount() int {
+	e.t.Helper()
+	var n int
+	if err := e.pool.QueryRow(e.ctx, `SELECT COUNT(*) FROM oidc_app_codes`).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
 }
 
 // mint runs the browser half and returns the code delivered to the app.
@@ -389,22 +437,25 @@ func (a *appClient) login(id idpIdentity) {
 	// Regenerate rotated the session; the CSRF token is carried over.
 }
 
+// sid is the app client's current session cookie.
+func (a *appClient) sid() string {
+	a.e.t.Helper()
+	u, _ := url.Parse(a.e.srv.URL)
+	for _, c := range a.c.Jar.Cookies(u) {
+		if c.Name == session.CookieName {
+			return c.Value
+		}
+	}
+	a.e.t.Fatal("app client has no session cookie")
+	return ""
+}
+
 // dropStepUp removes the step-up that signing in grants (SetUserID marks
 // it), so a step-up test starts from a session that genuinely lacks one.
 func (a *appClient) dropStepUp() {
 	a.e.t.Helper()
-	u, _ := url.Parse(a.e.srv.URL)
-	var sid string
-	for _, c := range a.c.Jar.Cookies(u) {
-		if c.Name == session.CookieName {
-			sid = c.Value
-		}
-	}
-	if sid == "" {
-		a.e.t.Fatal("app client has no session cookie")
-	}
 	if _, err := a.e.pool.Exec(a.e.ctx,
-		`UPDATE "session" SET sess = (sess::jsonb - 'step_up_at')::json WHERE sid = $1`, sid); err != nil {
+		`UPDATE "session" SET sess = (sess::jsonb - 'step_up_at')::json WHERE sid = $1`, a.sid()); err != nil {
 		a.e.t.Fatal(err)
 	}
 	if st, _ := a.get("/probe/step-up"); st != http.StatusForbidden {
@@ -646,6 +697,102 @@ func TestOIDCAppHandoff(t *testing.T) {
 		loc := e.start(idpIdentity{"sub-unverified", "u@idp.example", false}, "link", testAppPkg, rfcChallenge)
 		if want := testAppPkg + ":/oidc-done?error=oidc_email_unverified"; loc != want {
 			t.Fatalf("Location = %q, want %q", loc, want)
+		}
+	})
+
+	// Adversary B4-1: an app that opens the start URL itself must not get a
+	// code from a silent IdP session. Login and link stop at the confirm page.
+	for _, purpose := range []string{"login", "link"} {
+		t.Run(purpose+" mints nothing until the user presses Continue", func(t *testing.T) {
+			e.t = t
+			before := e.codeCount()
+			c := newClient(t)
+			resp, page := e.begin(c, idA, purpose, testAppPkg, rfcChallenge)
+			if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != OIDCAppConfirmPath {
+				t.Fatalf("flow ended in %d at %s (Location %q), want the confirm page", resp.StatusCode, resp.Request.URL, resp.Header.Get("Location"))
+			}
+			if !strings.Contains(page, emails[0]) || !strings.Contains(page, "Continue") {
+				t.Fatalf("confirm page does not name the account: %.400s", page)
+			}
+			if n := e.codeCount(); n != before {
+				t.Fatalf("%d code(s) minted before Continue", n-before)
+			}
+			loc := e.confirm(c, confirmToken(t, page), "continue").Header.Get("Location")
+			if !strings.HasPrefix(loc, testAppPkg+":/oidc-done?code=") || e.codeCount() != before+1 {
+				t.Fatalf("after Continue: Location %q, codes %d (want one more than %d)", loc, e.codeCount(), before)
+			}
+		})
+	}
+
+	t.Run("Cancel answers access_denied and mints nothing", func(t *testing.T) {
+		e.t = t
+		before := e.codeCount()
+		c := newClient(t)
+		_, page := e.begin(c, idA, "login", testAppPkg, rfcChallenge)
+		resp := e.confirm(c, confirmToken(t, page), "cancel")
+		if want := testAppPkg + ":/oidc-done?error=access_denied"; resp.Header.Get("Location") != want {
+			t.Fatalf("Cancel: %d Location %q, want %q", resp.StatusCode, resp.Header.Get("Location"), want)
+		}
+		if e.codeCount() != before {
+			t.Fatal("Cancel minted a code")
+		}
+	})
+
+	t.Run("a forged, foreign or replayed confirm mints nothing", func(t *testing.T) {
+		e.t = t
+		before := e.codeCount()
+		c := newClient(t)
+		_, page := e.begin(c, idA, "login", testAppPkg, rfcChallenge)
+		token := confirmToken(t, page)
+		// Another browser (no pending flow) posting the right token.
+		if resp := e.confirm(newClient(t), token, "continue"); resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Location") != "" {
+			t.Fatalf("foreign browser: %d Location %q, want 400", resp.StatusCode, resp.Header.Get("Location"))
+		}
+		// The right browser with a wrong token burns the pending flow.
+		if resp := e.confirm(c, strings.Repeat("A", len(token)), "continue"); resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("wrong token: %d, want 403", resp.StatusCode)
+		}
+		if resp := e.confirm(c, token, "continue"); resp.StatusCode != http.StatusBadRequest || resp.Header.Get("Location") != "" {
+			t.Fatalf("replay after a failed confirm: %d Location %q, want 400", resp.StatusCode, resp.Header.Get("Location"))
+		}
+		if e.codeCount() != before {
+			t.Fatalf("%d code(s) minted", e.codeCount()-before)
+		}
+	})
+
+	t.Run("step-up needs no confirm", func(t *testing.T) {
+		e.t = t
+		resp, _ := e.begin(newClient(t), idA, "step-up", testAppPkg, rfcChallenge)
+		if resp.StatusCode != http.StatusFound || !strings.HasPrefix(resp.Header.Get("Location"), testAppPkg+":/oidc-done?code=") {
+			t.Fatalf("step-up: %d Location %q, want a 302 with a code", resp.StatusCode, resp.Header.Get("Location"))
+		}
+	})
+
+	// Adversary B4-2/3 (X1, X3): a login exchange is a fresh sign-in — a new
+	// session id, and no pre-auth counters carried into it.
+	t.Run("login exchange rotates the session and drops pre-auth counters", func(t *testing.T) {
+		e.t = t
+		app := e.app()
+		oldSid := app.sid()
+		if _, err := pool.Exec(ctx, `UPDATE "session" SET sess = (sess::jsonb || '{"loginFailedAttempts":4,"login2faFailures":2,"pendingUserId":`+
+			`999,"step_up_failures":3}'::jsonb)::json WHERE sid = $1`, oldSid); err != nil {
+			t.Fatal(err)
+		}
+		if st, body := app.exchange(e.mint(idA, "login"), rfcVerifier); st != 200 {
+			t.Fatalf("exchange = %d %s", st, body)
+		}
+		newSid := app.sid()
+		if newSid == oldSid {
+			t.Fatal("session id was not regenerated on app login")
+		}
+		var sess string
+		if err := pool.QueryRow(ctx, `SELECT sess::text FROM "session" WHERE sid = $1`, newSid).Scan(&sess); err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range []string{"loginFailedAttempts", "login2faFailures", "pendingUserId", "step_up_failures"} {
+			if strings.Contains(sess, `"`+k+`"`) {
+				t.Errorf("new session still carries %s: %s", k, sess)
+			}
 		}
 	})
 
