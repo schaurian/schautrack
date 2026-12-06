@@ -8,7 +8,7 @@
 1. **Server tier**, PRs into `staging`:
    - B1 is the v1 contract: DTOs, scopes and spec, with every new route answering 501, and the regenerated `api/openapi.json` and `docs/api-v1.md`.
    - After B1, B2 and B3 fill in the handlers in parallel.
-   - B4 runs in parallel from day one. It covers native-auth plumbing on the session surface: passkey origins, assetlinks and an OIDC app handoff.
+   - B4 runs in parallel with B2/B3, after B1 merges. It covers native-auth plumbing on the session surface: passkey origins, assetlinks and an OIDC app handoff.
 2. **App foundation**, sequential PRs into the integration branch `native-android-monorepo` (PR #722):
    - A1 (design system and generated strings) and A2 (data contract) run in parallel.
    - A3 (shell) follows. It stubs every destination, so the feature lanes own disjoint files.
@@ -38,7 +38,7 @@ The app talks to `/api/v1` with its bearer token for data. It talks to the sessi
 - P1, before A1/A2: commits `919155a8` (CSRF refetch and retry) and `d8d8baaa` (dark grey `DarkBase`) are on `native-android-monorepo`. Today they sit only on `fix-native-csrf-gate`, and `native-android-monorepo` is still at `176e2188`. App lanes branch from `native-android-monorepo` after that. Check with `git merge-base --is-ancestor d8d8baaa origin/native-android-monorepo`.
 - P2, before B1: PR #719 (`v1-me-calorie-goal`, `/me daily_goal` = `macro_goals.calories`) is merged into `staging`.
 - P3, before any app lane's e2e: B2 and B3 are merged into `staging` AND deployed to `staging.schautrack.com`. `/api/health` reports a version above `2.9.1` and `GET /api/v1/openapi.json` lists `/days`. The repo's CLAUDE.md says the owner deploys, and #714 dropped the automatic staging deploy, so this is a coordinator or owner action. Until P3 holds, lanes run e2e against the w0 compose stack (Gate recipe E-local).
-- P4, before L6/L7 passkey and OIDC e2e: B4 is merged and deployed, with `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_FINGERPRINTS` set on staging to the staging flavour's id and debug certificate.
+- P4, before L6/L7 passkey and OIDC e2e: B4 is merged and deployed, with `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_FINGERPRINTS` set on staging. `ANDROID_PACKAGE_NAME` becomes a comma list (B4) and must include the package E installs, `to.schauer.schautrack.staging.debug`, with the w0 debug keystore's fingerprint next to the release one.
 - P5, before the screenshot comparison (S): the redesign's Foundation has merged into `schautrack-redesign`, and W1 (the dark-base token on the web) has been applied there. Until then lanes compare light mode only and record dark as "pending P5".
 
 **Branches and merging**
@@ -55,7 +55,7 @@ The app talks to `/api/v1` with its bearer token for data. It talks to the sessi
 **Machines**
 - One clone per branch on w5 under `/home/schaurian/Sync/code/schautrack-parity-<slug>`. Never touch `/home/schaurian/Sync/code/schautrack`.
 - Nothing builds, tests, formats, screenshots or runs an emulator on w5. `w0-build` and `w0-fmt` are taldro-only; use the recipes below. Waits are foreground and bounded (`timeout`). Never pipe a gate through `tail`/`head`; end with `; echo "EXIT=$?"`.
-- At most three lanes run at once (token budget). The emulator job is exclusive across all lanes: one emulator run on w0 at a time, inside `flock /mnt/build/scratch/schautrack-emulator.lock`.
+- At most three lanes run at once (token budget). The emulator job is exclusive across all lanes: one emulator run on w0 at a time, inside `flock /mnt/build/scratch/schautrack-emulator.lock`. That lock does not exclude another project's e2e on the same w0 emulator. The coordinator names the shared emulator lock under Coordinator rulings; until then, run E only after `pgrep -fa qemu-system` shows no other job's emulator session in use.
 
 **Gate recipes** (`<slug>` lane slug, `<ref>` pushed branch, `<P>` port digit: B1=0 … B4=3, A*=4, L1..L7=5..9 reusing 5 for F)
 ```
@@ -65,8 +65,8 @@ ssh w0 'git clone -q https://github.com/schaurian/schautrack.git /mnt/build/scra
 ssh w0 'cd /mnt/build/scratch/schautrack-parity-<slug>/repo && git fetch -q origin && git checkout -q --detach origin/<ref> && git log --oneline -1 && docker rm -f pg-parity-<slug> >/dev/null 2>&1; docker run -d --name pg-parity-<slug> -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:546<P>:5432 postgres:18 >/dev/null && sleep 5 && timeout 2400 docker run --rm --network host --user "$(id -u):$(id -g)" -e GOCACHE=/tmp/gc -e GOPATH=/tmp/gp -e TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:546<P>/postgres?sslmode=disable -v "$PWD":/w -w /w golang:1.27.4-alpine sh -c "go vet ./... && go run ./cmd/apidocs && git diff --exit-code api docs/api-v1.md && go test -race ./..."; echo "EXIT=$?"; docker rm -f pg-parity-<slug> >/dev/null'
 # AND — app gate (what android-ci.yml runs, plus the strings check)
 ssh w0 'cd /mnt/build/scratch/schautrack-parity-<slug>/repo && git fetch -q origin && git checkout -q --detach origin/<ref> && git log --oneline -1 && python3 android/scripts/gen_strings.py --check && cd android && timeout 2400 ./gradlew --no-daemon assembleProdDebug lintProdDebug testProdDebugUnitTest; echo "EXIT=$?"'
-# FMT — print ktlint/gofmt patch, apply on w5 with git apply
-ssh w0 'cd /mnt/build/scratch/schautrack-parity-<slug>/repo && gofmt -l internal cmd; cd android && ./gradlew --no-daemon -q ktlintFormat >/dev/null 2>&1; git diff'
+# FMT — Go only (the app has no formatter configured; lintProdDebug is its style gate). Prints a patch to git apply on w5
+ssh w0 'cd /mnt/build/scratch/schautrack-parity-<slug>/repo && docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w golang:1.27.4-alpine gofmt -w internal cmd && git diff; git checkout -q -- .'
 # E — emulator e2e (exclusive). Server = staging.schautrack.com once P3 holds, else E-local below.
 ssh w0 'flock /mnt/build/scratch/schautrack-emulator.lock sh -c "cd /mnt/build/scratch/schautrack-parity-<slug>/repo/android && adb -s emulator-5554 shell wm size 1170x2532 && adb -s emulator-5554 shell wm density 480 && timeout 3600 ./gradlew --no-daemon connectedStagingDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<FlowClass> -Pandroid.testInstrumentationRunnerArguments.server=<server> -Pandroid.testInstrumentationRunnerArguments.email=\$E2E_EMAIL -Pandroid.testInstrumentationRunnerArguments.password=\$E2E_PASSWORD; echo EXIT=\$?; adb -s emulator-5554 shell wm size reset; adb -s emulator-5554 shell wm density reset"'
 # E-local — backend from the lane's server ref on w0, reachable from the emulator via adb reverse
@@ -112,7 +112,7 @@ A second account `parity-e2e-friend@schauer.to` is made the same way for the sha
 2. **Server PR base is `staging`**, not `main`. The brief said "against main", but CLAUDE.md forbids work on main, #719 targets staging, and main is staging plus 3 docs commits. The coordinator may overrule this under Coordinator rulings.
 3. **Dark ramp: one table for both clients, derived from one base `B`.**
    - The default is `B = #1A1A1A`. Presets: Black `#000000`, Dark grey `#1A1A1A`, Graphite `#242424`. `B` is clamped to `#000000..#2A2A2A`.
-   - The steps are the design audit's (card B+7, popover B+10, muted B+16, border B+25, input B+45). They replace the landed `DarkPalette` steps (5/12/20/28/32/112), so web and app share one derivation.
+   - The steps are card B+7, popover B+10, muted/secondary/accent B+16, border B+25, input B+45 per RGB channel; the full table is `darkStColors` in A1. They replace the landed `DarkPalette` steps (5/12/20/28/32/112), so web and app share one derivation.
    - `DarkBase` stays the one constant: it is the default the presets and picker start from.
    - The web gets the same derivation in W1.
 4. **Theme storage.** It is per device and never on the server, as in the redesign plan's Decided question 5.
@@ -142,7 +142,7 @@ A second account `parity-e2e-friend@schauer.to` is made the same way for the sha
     - Passkey goes through Credential Manager and `/api/auth/step-up/passkey/{begin,finish}`. It needs Android 14 (API 34) or later, because there is no play-services provider. Below 34 the passkey method is hidden.
     - OIDC goes through the B4 handoff with `purpose=step-up`.
     - Nothing falls back to "use the web".
-12. **OIDC on Android uses a private-use scheme with PKCE** (RFC 8252 §7.1): `<applicationId>:/oidc-done`. It does not use an App Link, because Custom Tabs do not reliably hand a server *redirect* to a verified App Link. PKCE makes an intercepted code useless.
+12. **OIDC on Android uses a private-use scheme with PKCE** (RFC 8252 §7.1): `<applicationId>:/oidc-done`. It does not use an App Link, because Custom Tabs do not reliably hand a server *redirect* to a verified App Link. PKCE makes an intercepted code useless. The same handoff serves `login`, `step-up` and `link` (SSO linking from Account), because a Custom Tab carries no app session.
 13. **Admin is native** (L7): Users, Invites, Settings. Admin settings render generically from `GET /api/admin`: key, value, source, type.
 14. **Documents open in a Custom Tab, not in-app.** These are the legal pages (privacy, terms, imprint), the API docs (`/api/v1/docs`) and "Report issue" (a GitHub URL). A Custom Tab is the browser, not a WebView, and the web opens them as plain pages too. The landing page has no app counterpart.
 15. **Saved foods of friends** (`scope=all`) are built from `GET /saved-foods` plus one `?user=` call per link sharing `savedfoods`, run concurrently. No new endpoint; links are capped by `max_links`.
@@ -150,6 +150,7 @@ A second account `parity-e2e-friend@schauer.to` is made the same way for the sha
 17. **Barcode** uses CameraX + ZXing core (`EAN_13`, `EAN_8`, `UPC_A`, `UPC_E`), not ML Kit (no GMS). It is shown only when `me.server.features.barcode`.
 18. **Charts** are drawn on Canvas, with no chart library. They follow the redesign plan's chart line spec (actual chart-1 solid, plan chart-2 dashed 6/4, target chart-3 dashed 2/4).
 19. **Length.** The plan runs to about 1,150 lines against the ~1,000 target, because the parity matrix and the full contracts are the decisions. Code is written out in full only for the v1 DTOs, the theme derivation, the app API contract and the OIDC handoff rules.
+20. **Old servers.** Self-hosted servers older than the B2/B3 release lack `/days`, `/events`, the `/me` goals and the link and plan writes, and no scope reveals that. A3 keeps a `MIN_SERVER_VERSION` constant, set by F to the first server release that contains B1–B4 (the coordinator fills it in when that tag exists). Below it, the app shows the existing "server too old" screen with the version found, the version needed, and "Open in browser" (Custom Tab). It does not fall back to a WebView. The check uses `me.server.version`.
 
 ## Parity matrix
 
@@ -215,22 +216,22 @@ Legend: Native now = Y (native today), P (partial), N (WebView only). The API co
 
 ## File map
 
-Paths are relative to the repo root. `APP` = `android/app/src/main/java/to/schauer/schautrack`, and `TEST` = the same path under `src/test`. No path is owned by two tasks. Deletions happen only in the task that owns the file.
+Paths are relative to the repo root. `APP` = `android/app/src/main/java/to/schauer/schautrack`, and `TEST` = the same path under `src/test`. No path is owned by two tasks that can run at the same time. Where two sequential tasks share a path (B1→B2 on `v1_misc.go` / `v1_capabilities.go`, A2→A3 on `TEST/ui/Fakes.kt`, A3→F on the manifest), the later one starts after the earlier one merged. Deletions happen only in the task that owns the file.
 
 | Task | Owns |
 |---|---|
-| B1 | `internal/openapi/spec.go`, `internal/service/apitoken.go`, `internal/handler/v1_router.go`, `internal/handler/v1_parity_types.go` (new), stubs in `internal/handler/v1_{me_goals,days,save_as_food,events,links_write,plan_write}.go` (new), `internal/handler/v1_parity_spec_test.go` (new), `api/openapi.json`, `docs/api-v1.md`, `CLAUDE.md` (Scopes paragraph) |
-| B2 | `internal/handler/v1_{me_goals,days,save_as_food,events}.go`, `internal/handler/v1_capabilities.go`, `internal/sse/broker.go`, tests `internal/handler/v1_{me_goals,days,save_as_food,events}_test.go`, `internal/sse/broker_filter_test.go` |
+| B1 | `internal/openapi/spec.go`, `internal/service/apitoken.go`, `internal/handler/v1_router.go`, `internal/handler/v1_misc.go` (`v1Me` fields), `internal/handler/v1_capabilities.go` (`v1MePatch` fields only), `cmd/server/main.go` (the `LinkRequestLimiter` line only), `internal/handler/v1_parity_types.go` (new), stubs in `internal/handler/v1_{me_goals,days,save_as_food,events,links_write,plan_write}.go` (new), `internal/handler/v1_parity_spec_test.go` (new), `api/openapi.json`, `docs/api-v1.md`, `CLAUDE.md` (Scopes paragraph) |
+| B2 | `internal/handler/v1_{me_goals,days,save_as_food,events}.go`, `internal/handler/v1_capabilities.go`, `internal/handler/v1_misc.go`, `internal/handler/entries.go` (AI-usage helper), `internal/handler/entries_helpers.go` (`COUNT(*)`), `internal/handler/saved_foods.go` (extract the save-from-entry service call), `internal/sse/broker.go`, tests `internal/handler/v1_{me_goals,days,save_as_food,events}_test.go`, `internal/sse/broker_filter_test.go` |
 | B3 | `internal/handler/v1_{links_write,plan_write}.go`, `internal/handler/v1_links.go`, `internal/service/links_write.go` (new, extracted), the link handlers in `internal/handler/settings.go`, `internal/handler/plan.go`, tests `internal/handler/v1_{links_write,plan_write}_test.go` |
 | B4 | `internal/handler/legal.go`, `internal/handler/oidc.go`, `internal/handler/oidc_app.go` (new), `internal/handler/passkeys.go`, `internal/handler/admin_settings.go` (`validOriginList`), `internal/service/oidc_app_codes.go` (new), `internal/database/migrations.go`, `cmd/server/main.go`, tests `internal/handler/{oidc_app,legal,passkeys_origin}_test.go`, `internal/service/oidc_app_codes_test.go` |
 | W1 | on `schautrack-redesign`: `client/src/styles/global.css`, `client/public/theme-init.js`, `client/index.html` (theme-color), `client/public/manifest*.json`, the Preferences theme control file the redesign's L3 owns, `e2e/redesign-shell.spec.ts` |
-| A1 | `APP/ui/theme/**`, `APP/ui/design/**` (new), `android/app/src/main/res/font/**`, `res/values{,-night}/{colors,themes}.xml`, `res/values*/strings_web.xml` (generated), `res/values/strings_app.xml`, `android/scripts/gen_strings.py`, `.github/workflows/android-ci.yml`, `TEST/ui/theme/**`, `TEST/ui/design/**`, `TEST/NoRawColorTest.kt`, `android/scripts/test_gen_strings.py` |
-| A2 | `APP/data/**`, `android/app/build.gradle`, `android/gradle/libs.versions.toml` if present, `TEST/data/**`, `TEST/fakes/**` (new), `android/app/proguard-rules.pro` |
-| A3 | `APP/MainActivity.kt`, `APP/ui/shell/**` (new), `android/app/src/main/AndroidManifest.xml`, the stub entry files listed in A3 (each later owned by its lane), `APP/ui/settings/SettingsScreen.kt`, `APP/ui/settings/HomeViewModel.kt`, `TEST/ui/shell/**`, `TEST/ui/Fakes.kt`, `android/app/src/androidTest/**/e2e/E2eBase.kt` (new) |
-| L1 | `APP/ui/today/**`, `APP/ui/day/{DayScreen,DayViewModel}.kt` (delete), `APP/ui/friends/**` (delete), `TEST/ui/today/**`, `TEST/ui/DayViewModelTest.kt` (delete or move), `androidTest/**/e2e/TodayFlow.kt` |
-| L2 | `APP/ui/addfood/**`, `APP/ui/day/{EntryEditorSheet,ImageEncoder}.kt` (move into `ui/addfood/`), `APP/ui/settings/sections/SavedFoodsSection.kt`, `TEST/ui/addfood/**`, `androidTest/**/e2e/AddFoodFlow.kt` |
+| A1 | `APP/ui/theme/**`, `APP/ui/design/**` (new), `android/app/src/main/strings-source/**` (vendored web catalogue + `SOURCE_REF`), `android/app/src/debug/**` (gallery activity), `android/app/src/main/res/font/**`, `res/values{,-night}/{colors,themes}.xml`, `res/values*/strings_web.xml` (generated), `res/values/strings_app.xml`, `android/scripts/gen_strings.py`, `.github/workflows/android-ci.yml`, `TEST/ui/theme/**`, `TEST/ui/design/**`, `TEST/NoRawColorTest.kt`, `android/scripts/test_gen_strings.py` |
+| A2 | `APP/data/**`, `android/app/build.gradle` (all new deps, incl. androidTest: `androidx.test:runner`, `androidx.test.ext:junit`, `androidx.compose.ui:ui-test-junit4`, `androidx.test.uiautomator:uiautomator`), `android/gradle/libs.versions.toml` if present, `TEST/data/**`, `TEST/fakes/**` (new), `TEST/ui/Fakes.kt` (keep the legacy fake compiling), `android/app/proguard-rules.pro` |
+| A3 | `APP/MainActivity.kt`, `APP/ui/shell/**` (new), `android/app/src/main/AndroidManifest.xml`, the stub entry files listed in A3 (each later owned by its lane), `APP/ui/settings/SettingsScreen.kt`, `APP/ui/settings/HomeViewModel.kt`, legacy screens deleted or moved: `APP/ui/day/**` (DayScreen, DayViewModel deleted; EntryEditorSheet, ImageEncoder moved to `APP/ui/addfood/`), `APP/ui/friends/**` and `APP/ui/weight/{WeightScreen,WeightViewModel}.kt` (deleted), with `TEST/ui/{DayViewModelTest,WeightAndHomeViewModelTest}.kt` (deleted; their cases move to the lanes), `TEST/ui/shell/**`, `TEST/ui/Fakes.kt`, `android/app/src/androidTest/**/e2e/E2eBase.kt` (new) |
+| L1 | `APP/ui/today/**`, `TEST/ui/today/**`, `androidTest/**/e2e/TodayFlow.kt` |
+| L2 | `APP/ui/addfood/**`, `APP/ui/settings/sections/SavedFoodsSection.kt`, `TEST/ui/addfood/**`, `androidTest/**/e2e/AddFoodFlow.kt` |
 | L3 | `APP/ui/todos/**`, `APP/ui/notes/**`, `APP/ui/settings/sections/TodosNotesSection.kt`, `TEST/ui/{todos,notes}/**`, `androidTest/**/e2e/TodosNotesFlow.kt` |
-| L4 | `APP/ui/plan/**`, `APP/ui/weight/**`, `APP/ui/settings/sections/{GoalsSection,PreferencesSection}.kt`, `TEST/ui/{plan,weight}/**`, `TEST/ui/settings/{Goals,Preferences}*`, `TEST/ui/WeightAndHomeViewModelTest.kt`, `androidTest/**/e2e/PlanGoalsFlow.kt` |
+| L4 | `APP/ui/plan/**`, `APP/ui/weight/**`, `APP/ui/settings/sections/{GoalsSection,PreferencesSection}.kt`, `TEST/ui/{plan,weight}/**`, `TEST/ui/settings/{Goals,Preferences}*`, `androidTest/**/e2e/PlanGoalsFlow.kt` |
 | L5 | `APP/ui/sharing/**`, `APP/ui/settings/sections/{SharingSection,AiSection,HelpSection}.kt`, `TEST/ui/sharing/**`, `TEST/ui/settings/{Ai,Help}*`, `androidTest/**/e2e/SharingFlow.kt` |
 | L6 | `APP/ui/login/**`, `APP/ui/auth/**`, `TEST/ui/LoginViewModelTest.kt`, `TEST/ui/auth/**`, `androidTest/**/e2e/AuthFlow.kt` |
 | L7 | `APP/ui/account/**`, `APP/ui/admin/**`, `TEST/ui/{account,admin}/**`, `androidTest/**/e2e/AccountAdminFlow.kt` |
@@ -367,7 +368,7 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
 - `ScopeLinksWrite = "links:write"` is described as "Send, accept and remove links, and choose what you share."
 - `ScopePlanWrite = "plan:write"` is described as "Set body metrics and the weight goal."
 - `ScopeSatisfies` already derives the `:read` implication.
-- `V1Handler` gains `LinkRequestLimiter *middleware.RateLimiter`, per account. It is wired in `main.go` at 10/hour; that one-line wiring is done by B4, which owns `main.go`. B4 adds it as `LinkRequestLimiter: middleware.NewUserRateLimiter(10, time.Hour)` next to `AILimiter`.
+- `V1Handler` gains `LinkRequestLimiter *middleware.RateLimiter`, per account. B1 wires it in `main.go` as `LinkRequestLimiter: middleware.NewUserRateLimiter(10, time.Hour)` next to `AILimiter`. That is B1's only `main.go` line; B4 branches after B1 merges, so the two never edit `main.go` at once.
 
 **Behaviour:** spec entries exist for every route and schema above. The problem types `auto-calc-requires-macros`, `no-current-weight`, `no-budget`, `link-limit`, `already-linked`, `no-such-account` and `self-link` are listed in the spec's error table. Regenerate with `go run ./cmd/apidocs`.
 
@@ -460,7 +461,7 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
   - `PUT /plan/goal` with no weight logged → 409 `no-current-weight`; invalid → 422.
   - `POST apply-budget` with no budget → 409 `no-budget`.
   - Success answers 200 with the `GetPlanV1` payload; the DELETEs answer 204.
-  - Units are the same as the web's session call. Before coding, read `client/src/pages/Plan/GoalForm.tsx`, `client/src/api/plan.ts` and `service/plan_units.go`. The test below pins the round-trip.
+  - Units: the goal is stored in the user's own weight unit exactly as sent; the session `UpsertGoal` does no conversion, and `buildPlanInputs` converts a kg copy for the maths only. v1 does the same: no conversion on write. The test below pins the round-trip.
 
 **Tests:**
 1. A requests B: A's `pending.outgoing` and B's `pending.incoming` each have one entry. A calling accept → 404. B calling accept → 200, and both `GET /links` show each other.
@@ -476,7 +477,7 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
 **Mutations:**
 - MUST-RUN M-B3-1 (security): let the requester accept their own request (drop the target check). Test 1 gets 200 for A instead of 404.
 - MUST-RUN M-B3-2 (privacy): have PATCH write the PARTNER's direction row. In test 3 A's `shares_with_me.weight` stays false, because the write went to the other row. Nothing else writes that row.
-- MUST-RUN M-B3-3 (data): skip the lb→stored conversion on `PUT /plan/goal`. Test 5 reads back about 363.8 instead of 165. Test 6 (kg) still passes, which is why test 5 exists.
+- MUST-RUN M-B3-3 (data): convert `target_weight`/`rate_per_week` to kg before storing. Test 5 reads back 74.8 instead of 165, because `GET /plan` returns the stored goal in display unit as is. Test 6 (kg) still passes, which is why test 5 exists.
 - Not run M-B3-4: drop `max_links` from the response; the app's slot hint test (L5) fails.
 
 **Commit:** `feat(api): v1 link requests, link shares/labels and plan writes`.
@@ -486,15 +487,16 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
 **Files:** see File map, row B4.
 
 **Behaviour.** These are security rules and are written out in full.
+0. `ANDROID_PACKAGE_NAME` accepts a comma-separated list (e.g. `to.schauer.schautrack.staging,to.schauer.schautrack.staging.debug`); assetlinks emits one statement per package with all fingerprints.
 1. `AssetLinks`: the statement's `relation` becomes `["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"]`. Nothing else changes; it is still a 404 when the env is unset.
 2. Android passkey origins. For each `ANDROID_CERT_FINGERPRINTS` entry, a colon-separated hex SHA-256, derive `android:apk-key-hash:` + base64url-no-padding of the 32 raw bytes, and append them to the WebAuthn `RPOrigins` in `main.go`.
    - `validOriginList` (admin `passkeys_rp_origins`) also accepts `android:apk-key-hash:` followed by exactly 43 base64url characters. Everything else non-http(s) is still rejected.
 3. OIDC app handoff:
-   - `GET /api/auth/oidc/login` accepts `client=android`, `code_challenge` (43 base64url chars, S256), `redirect_uri`, `purpose=login|step-up`.
-   - `redirect_uri` MUST equal `<ANDROID_PACKAGE_NAME>:/oidc-done` or `<ANDROID_PACKAGE_NAME>.debug:/oidc-done`; anything else → 400. These three values are stored in the OIDC state alongside the existing state/nonce.
+   - `GET /api/auth/oidc/login` accepts `client=android`, `code_challenge` (43 base64url chars, S256), `redirect_uri`, `purpose=login|step-up|link`.
+   - `redirect_uri` MUST equal `<pkg>:/oidc-done` for one of the `ANDROID_PACKAGE_NAME` packages; anything else → 400. These three values are stored in the OIDC state alongside the existing state/nonce.
    - On callback for an android state, the server does NOT establish a browser session. Instead it:
      - creates 32 random bytes as `code`;
-     - stores `sha256(code)` in `oidc_app_codes (code_hash BYTEA PRIMARY KEY, user_id INT NOT NULL REFERENCES users ON DELETE CASCADE, challenge TEXT NOT NULL, purpose TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ)`, with an expiry of 60 s;
+     - stores `sha256(code)` in `oidc_app_codes (code_hash BYTEA PRIMARY KEY, user_id INT REFERENCES users ON DELETE CASCADE, identity JSONB, challenge TEXT NOT NULL, purpose TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ)`, with an expiry of 60 s. For `login`/`step-up` `user_id` is the resolved account; for `link` `user_id` is NULL and `identity` holds the verified issuer, subject and email the browser link flow would have linked;
      - redirects 302 to `<redirect_uri>?code=<b64url>`.
      Linking and signup follow today's callback rules: invite requirement, `oidc_require_invite`, unlinked accounts.
    - `POST /api/auth/oidc/exchange {code, code_verifier}`:
@@ -503,9 +505,9 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
      - Then it checks `base64url(sha256(code_verifier)) == challenge` in constant time.
      - On `purpose=login` it establishes the session exactly as a successful password login does: session id regeneration, `last_login`, failure counters reset. It returns `{ok:true}`.
      - On `purpose=step-up` it requires an existing session whose user equals `user_id` and then marks step-up done (`sess.MarkStepUp()`).
+     - On `purpose=link` it requires an existing session and links `identity` to the session's user with exactly the rules of today's browser link (`oidc_intent=link`), including "already linked to another account" → 400 with the web's error key.
      - Any failure returns 400 `{ok:false, error:"invalid_code"}`. The response is identical for unknown, used, expired, wrong-verifier and wrong-user codes.
    - A migration adds the table and an index on `expires_at`. A cleanup deletes rows past `expires_at + 1 day` on the existing cleanup tick.
-4. `main.go` also wires `LinkRequestLimiter` (see B1).
 
 **Tests:**
 1. assetlinks JSON contains both relations.
@@ -517,6 +519,7 @@ type v1PlanGoal struct { // same fields and units as the session PUT /api/plan/g
 7. A code older than 60 s → 400.
 8. A wrong verifier → 400, and the code is now consumed: a retry with the right verifier also gets 400.
 9. A step-up code minted for user A, exchanged on B's session → 400, and B has no step-up.
+9b. A link code exchanged without a session → 400; with A's session → A gains the OIDC account; an identity already linked to B → 400 and nothing changes.
 10. The exchange is rate-limited after N failures.
 
 **Mutations:**
@@ -535,7 +538,7 @@ An **adversary pass is required** before B4 is deployed to production: one revie
 The redesign's dark tokens are true black and hard-coded in four places. Replace them with the table in A1 (Decided question 3):
 - `.dark { --dark-base: #1a1a1a; --background: var(--dark-base); … }`, with the derived steps computed in `theme-init.js`, which sets them as inline custom properties on `<html>` from `localStorage["schautrack.darkBase"]` before first paint;
 - `theme-color` meta and the manifest colours become `#1a1a1a`;
-- a "Dark background" ToggleGroup (Black / Dark grey / Graphite) in Settings → Preferences, using the app's wording keys (A1 adds them to the web locale files on this branch);
+- a "Dark background" ToggleGroup (Black / Dark grey / Graphite) in Settings → Preferences, with new web keys `settings:preferences.darkBackground`, `…darkBase.black|darkGrey|graphite` added by W1 in all 8 locales with the same English values as the app's `strings_app.xml` entries;
 - `e2e/redesign-shell.spec.ts` asserts `rgb(26, 26, 26)`.
 
 Test: choosing Graphite sets `--background` to `#242424` before React mounts, with a spec that reloads and reads the computed style. MUST-RUN M-W1-1: none, because this is not a money, data, privacy or security rule. Not run: remove the `theme-init.js` base application; the reload spec reads `#1a1a1a`.
@@ -583,14 +586,15 @@ val LocalStColors: ProvidableCompositionLocal<StColors>
 object StRadius { val sm = 6.dp; val md = 8.dp; val lg = 10.dp; val xl = 14.dp; val fab = 16.dp }
 object StSize { val control = 44.dp; val controlLg = 48.dp; val navItem = 56.dp; val fab = 56.dp }
 ```
-`StColors.toColorScheme()` follows the design audit's mapping exactly. Key entries: `surfaceTint = Transparent`, `outline = input`, `outlineVariant = border`, `error = destructive`, `onErrorContainer = destructiveText`, and the surfaceContainer ramp low/container = card, high = popover, highest = muted. Typography is Noto Sans per the redesign plan's Decided question 16 and the audit's slot table: displaySmall 36/40 W600 with `tnum`, headlineSmall 24/32 W600 -0.6sp, titleMedium 16/24 W600, bodyLarge 16/24, bodyMedium 14/20, bodySmall and labelSmall 12/16, labelLarge 14/20 W500. Shapes are 6/8/10/14. `values-night/colors.xml` and the splash use `#1A1A1A`, so the first frame does not flash black. Delete `MacroShades*`, `LocalMacroShades`, `ErrorRed*` and `DarkPalette`, and remove their uses in `ui/day`, `ui/weight` and `ui/common` with mechanical replacements (`colorScheme.onSurfaceVariant`, `colorScheme.error`). Those are the only edits A1 makes outside its rows; list them in the PR body.
+`StColors.toColorScheme()`: primary/onPrimary = primary/primaryFg, and secondary and tertiary the same; primaryContainer = secondaryContainer = tertiaryContainer = accent, each `on…` = foreground; background = surface = background, onBackground = onSurface = foreground; surfaceVariant = muted, onSurfaceVariant = mutedFg; surfaceContainerLowest = background, Low = Container = card, High = popover, Highest = muted, surfaceBright = popover, surfaceDim = background; outline = input, outlineVariant = border; error = destructive, onError = destructiveFg, errorContainer = background, onErrorContainer = destructiveText; inverseSurface = foreground, inverseOnSurface = background, inversePrimary = background; surfaceTint = Transparent; scrim = Black. No dynamic colour, tonal elevation 0. Typography is Noto Sans per the redesign plan's Decided question 16, with these slots: displaySmall 36/40 W600 with `tnum`, headlineSmall 24/32 W600 -0.6sp, titleMedium 16/24 W600, bodyLarge 16/24, bodyMedium 14/20, bodySmall and labelSmall 12/16, labelLarge 14/20 W500. Shapes are 6/8/10/14. `values-night/colors.xml` and the splash use `#1A1A1A`, so the first frame does not flash black. Delete `MacroShades*`, `LocalMacroShades`, `ErrorRed*` and `DarkPalette`, and remove their uses in `ui/day`, `ui/weight` and `ui/common` with mechanical replacements (`colorScheme.onSurfaceVariant`, `colorScheme.error`). Those are the only edits A1 makes outside its rows; list them in the PR body.
 
 **Components (`ui/design/`):**
 - One file per group: `StButton` (default, outline, secondary, ghost, link, destructive, destructiveOutline; sizes default, sm, lg, icon; `loading`), `StTextField` / `StTextArea` / `StSelect` / `QuantityStepper`, `StCard` / `StAlert`, `StSheet` (ResponsiveDialog; header with a Back slot, sticky footer), `StAlertDialog`, `StTabs` / `StToggleGroup`, `StSwitch` / `StCheckbox`, `StToastHost` (an undo action that does not dismiss an open sheet), `StBadge` / `StProgress` / `StSkeleton` / `StSeparator`, `StatusRing` / `MacroBar` (with `Modifier.hatch()`) / `DayDot`, `LineChart` (series with dash spec), `PageHeader`, `EmptyState`, `ErrorState`, `PageSkeleton`, `Logo`, `LucideIcons`.
-- The visual specs are those of the design audit, sections 3–5, and the redesign plan's "Design system". Status encodings follow the redesign plan's Decided question 6.
+- The visual specs are the redesign plan's "Design system" section (f42fff51), translated 1px = 1dp: controls 44dp tall (lg 48) with md radius, 1dp `input` border and a `ring` focus border; cards xl radius, 1dp `border`, `card` fill, padding 16; sheets lg top radius with a 100×8dp muted handle; toasts on `popover` with a 1dp border; the selected ToggleGroup item is a solid fill. Status encodings follow the redesign plan's Decided question 6: ring stroke success = foreground solid, warning = foreground dashed 6/4, danger = destructive, none = mutedFg; bars use `Modifier.hatch()` (135° stripes 3 on 4 off) for warning; day dots: under = foreground, over = hatch + 1dp border, over_threshold = destructive, zero = muted, none = dashed border, selected = 2dp ring at 2dp offset, today = 2dp underline.
 
 **Strings:**
-- `android/scripts/gen_strings.py --src <client/src/i18n/locales> [--check]` writes `res/values{-xx}/strings_web.xml`.
+- The source is a vendored snapshot, `android/app/src/main/strings-source/<lang>/*.json`, copied from `schautrack-redesign`'s `client/src/i18n/locales` after its Foundation (the sha goes in `strings-source/SOURCE_REF`). It is not the in-tree `client/`, which on `native-android-monorepo` still holds the pre-redesign wording. F refreshes the snapshot from `main`. Lanes never edit it.
+- `android/scripts/gen_strings.py [--check]` reads the snapshot and writes `res/values{-xx}/strings_web.xml`.
 - The name is `<ns>__<key path, '.'→'_'>`, lowercased; non `[a-z0-9_]` becomes `_`.
 - i18next `{{x}}` becomes positional `%1$s`, `%2$s`, … in order of first appearance. The same variable reused gets the same index.
 - `_one` / `_other` (and the `_few` / `_many` the pl locale has) become `<plurals>`.
@@ -618,7 +622,7 @@ object StSize { val control = 44.dp; val controlLg = 48.dp; val navItem = 56.dp;
 - Not run M-A1-2: drop the apostrophe escape; test 7 fails.
 - None is MUST-RUN, because this is visual and tooling code with no money, data, privacy or security rule.
 
-**Verification:** a Paparazzi-free check. The `DesignGallery` debug composable (a `@Preview` plus a debug-only activity `DesignGalleryActivity`, registered in `src/debug/AndroidManifest.xml`) renders every component in light, dark, Black and Graphite. Screenshot it with recipe S against the redesign's component screenshots once P5 holds.
+**Verification:** the `DesignGallery` debug composable (a `@Preview` plus a debug-only activity `DesignGalleryActivity`, registered in `src/debug/AndroidManifest.xml`) renders every component in light, dark, Black and Graphite. Screenshot it with recipe S against the redesign's component screenshots once P5 holds.
 
 **Commit:** `feat(android): shadcn-matching design system, configurable dark-grey base, strings generated from the web catalogue`.
 
@@ -793,9 +797,9 @@ Each stub's signature takes `(apis: Apis, me: Me, nav: NavState, …)` with lane
 
 **Behaviour:**
 - `MainActivity` composes `SchautrackTheme(pref, base)` around `AppRoot`, and sets the status and nav bar icon tint from the resolved theme.
-- The bottom nav is custom, per the redesign plan's Decided question 10 and the design audit section 5: Lucide CalendarDays, Target, Settings and User icons at 20dp, a 2dp top bar on the active item, and an 8dp dot on Settings when `links.pending.incoming` is not empty (refreshed on `link-change` events). It keeps the `tab-today|plan|settings|account` test tags.
+- The bottom nav is custom, per the redesign plan's Decided question 10: background at 95% with a 1dp top border and nav-bar inset, 12sp labels, Lucide CalendarDays, Target, Settings and User icons at 20dp, active item foreground semibold with a 2dp top bar, inactive mutedFg, and an 8dp dot on Settings when `links.pending.incoming` is not empty (refreshed on `link-change` events). It keeps the `tab-today|plan|settings|account` test tags.
 - `SettingsScreen` is the grouped page: chip section nav plus the seven section stubs in order Goals & tracking, Saved foods, Todos & notes, Preferences, Sharing, AI, Help & about.
-- Re-scope check (Decided question 9) runs after `me` loads. The Login route has a re-auth mode (Decided question 10).
+- Server version check (Decided question 20) runs first, then the re-scope check (Decided question 9), after `me` loads. The Login route has a re-auth mode (Decided question 10).
 - `EventsApi` is collected while the app is resumed and exposed as a `SharedFlow`. Debouncing is the lanes' business.
 - The manifest adds an `<activity-alias>`-free intent filter on `MainActivity` for scheme `${applicationId}`, path `/oidc-done`, `launchMode=singleTop`. `onNewIntent` forwards the code to a `OidcRedirectBus` in `ui/shell`.
 - `E2eBase.kt` provides the server/email/password instrumentation args, a `login()` helper, `setTheme(Light|Dark)`, and `shot(name)`, which writes `{light|dark}-<name>.png` to `/sdcard/Download/parity/`.
@@ -807,6 +811,7 @@ Each stub's signature takes `(apis: Apis, me: Me, nav: NavState, …)` with lane
    - after login the fake records `revokeToken(oldId)` BEFORE `mintToken`;
    - scopes the server catalogue does not offer are not required.
 3. `ThemeController` persists `Dark` and `#242424`, and a new instance reads them back.
+3b. `me.server.version = "2.9.1"` with `MIN_SERVER_VERSION = "3.0.0"` → `ServerTooOld(found="2.9.1")`; `"3.0.0"` and `"3.1.0-rc1"` pass; an unparseable version passes and logs (a dev build must not be locked out).
 4. The pending-badge state turns on for one incoming request and off after a `link-change` refetch shows none.
 5. `OidcRedirectBus` ignores an intent whose scheme is not the applicationId.
 
@@ -850,14 +855,14 @@ Every lane:
 **Tests (ViewModel, fakes):**
 1. The 2026-11-02 data from B2 test 6 gives a ring status of `warning` for `over` and `danger` for `over_threshold`.
 2. Delete then Undo calls `create` with identical fields and a key different from the original.
-3. In friend view every write action is absent: `canEdit=false`, and the fake records zero writes after the user tries edit, delete and FAB.
+3. In friend view every write action is absent: VM `canEdit=false`, and a Robolectric Compose test of `TodayScreen` in friend view asserts `onNodeWithTag("add-entry").assertDoesNotExist()` and no `edit-entry-*` / `delete-entry-*` nodes.
 4. Body fat Absent vs `Value(null)`: "clear" sends null; "leave" sends no key.
 5. An event for another user while viewing self causes no refetch; an event for self refetches once within the debounce.
 6. Today comes from `me.server.today`: with the fake device clock a day ahead, the selected day is still the server's.
 
 **Mutations:**
 - MUST-RUN M-L1-1 (data): Undo reuses the original idempotency key. Test 2 fails on key equality. The server would replay the deleted entry's create and restore nothing, which is the data loss the test guards.
-- MUST-RUN M-L1-2 (privacy/data): keep the FAB in friend view. In test 3 the fake records a create for the friend's view. The server blocks writes to linked data, but the app would write to the CALLER's day believing it was the friend's.
+- MUST-RUN M-L1-2 (privacy/data): render the FAB regardless of `canEdit`. Test 3's `add-entry` node exists, so `assertDoesNotExist` fails; the assertion is on the composed tree, the layer the mutation changes. The server blocks writes to linked data, but the sheet would write to the CALLER's day while the user believes it is the friend's.
 - Not run M-L1-3: use `LocalDate.now()`; test 6 fails.
 
 **E:** `TodayFlow`:
@@ -1066,7 +1071,7 @@ Shots: `today`, `today-friend`, `timeline`, `tour`.
     - Setup shows the QR rendered with ZXing `QRCodeWriter` from the otpauth URL, the secret with copy, and code entry. Enable shows the backup codes with copy and save to a file via SAF.
     - Disable and regenerate are also here.
   - Passkeys: the list, add (name, then Credential Manager create), rename, delete.
-  - SSO: link opens a Custom Tab to `/auth/oidc/login?next=/account` and refetches when the user comes back; unlink.
+  - SSO: link runs the B4 handoff with `purpose=link` (Custom Tab, then `oidcExchange` on the app's session) and refetches; unlink (S+).
   - API tokens:
     - The list, plus create with name, scope checkboxes from the server catalogue and expiry.
     - The created token is shown once with copy, and "copied" clears the clipboard after 60 s.
