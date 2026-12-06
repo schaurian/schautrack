@@ -5229,7 +5229,7 @@
           },
           "macros": {
             "type": "object",
-            "description": "Total macros logged, grams.",
+            "description": "Total macros logged, grams. Your own day lists all five; a linked account's (`?user=`) only the macros that account tracks, the others are not shared.",
             "properties": {
               "carbs": {
                 "type": "integer",
@@ -5251,14 +5251,7 @@
                 "type": "integer",
                 "description": "Sugar."
               }
-            },
-            "required": [
-              "protein",
-              "carbs",
-              "fat",
-              "fiber",
-              "sugar"
-            ]
+            }
           },
           "reason": {
             "description": "Set only when `status` is `over` or `over_threshold`.",
