@@ -1,24 +1,32 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useForm } from 'react-hook-form';
+import { KeyRound } from 'lucide-react';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { login, reset2fa } from '@/api/auth';
 import { getAuthInfo, passkeyLoginBegin, passkeyLoginFinish, type AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
-import { startAuthentication } from '@simplewebauthn/browser';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { AuthCard, CaptchaImage, ErrorAlert, NoticeAlert, OrSeparator, TextField, authLinkClass } from './AuthCard';
+
+type LoginValues = { email: string; password: string; token: string; captcha: string };
+type ResetRequestValues = { email: string; password: string };
+type ResetVerifyValues = { code: string };
+
+/** Router state another page can hand to Login (ResetPassword after a reset). */
+export type LoginNotice = { notice?: 'passwordUpdated' };
 
 export default function Login() {
   const { t } = useTranslation('auth');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [token, setToken] = useState('');
-  const [captcha, setCaptcha] = useState('');
+  const location = useLocation();
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success, setSuccess] = useState(() =>
+    (location.state as LoginNotice | null)?.notice === 'passwordUpdated' ? t('resetPassword.passwordUpdatedSuccess') : '',
+  );
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [requireToken, setRequireToken] = useState(false);
@@ -26,16 +34,24 @@ export default function Login() {
   const [captchaSvg, setCaptchaSvg] = useState('');
   const [captchaQuestion, setCaptchaQuestion] = useState('');
   const [resetMode, setResetMode] = useState<false | 'request' | 'verify'>(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetPassword, setResetPassword] = useState('');
-  const [resetCode, setResetCode] = useState('');
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { fetchUser } = useAuthStore();
 
+  const form = useForm<LoginValues>({ defaultValues: { email: '', password: '', token: '', captcha: '' } });
+  const resetRequestForm = useForm<ResetRequestValues>({ defaultValues: { email: '', password: '' } });
+  const resetVerifyForm = useForm<ResetVerifyValues>({ defaultValues: { code: '' } });
+
   useEffect(() => {
     getAuthInfo().then(setAuthInfo).catch(() => {});
+  }, []);
+
+  // The notice was read into state above; drop it from history so a refresh
+  // does not show it again.
+  useEffect(() => {
+    if ((location.state as LoginNotice | null)?.notice) navigate('.', { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: consume the hand-over once
   }, []);
 
   // Surface OIDC redirect failures (?error=...). Strip the param after
@@ -65,8 +81,7 @@ export default function Login() {
     setPasskeyLoading(false);
   };
 
-  const handleSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const onSubmit = async ({ email, password, token, captcha }: LoginValues) => {
     setError('');
     setSuccess('');
     setLoading(true);
@@ -89,18 +104,17 @@ export default function Login() {
         setError(err.message);
         if (typeof err.data.captchaSvg === 'string') setCaptchaSvg(err.data.captchaSvg);
         if (typeof err.data.captchaQuestion === 'string') setCaptchaQuestion(err.data.captchaQuestion);
-        if (err.data.requireCaptcha) setCaptcha('');
+        if (err.data.requireCaptcha) form.setValue('captcha', '');
       } else { setError(t('login.couldNotLogIn')); }
       setLoading(false);
     }
   };
 
-  const handleResetRequest = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const onResetRequest = async ({ email, password }: ResetRequestValues) => {
     setError('');
     setLoading(true);
     try {
-      const result = await reset2fa({ step: 'request', email: resetEmail, password: resetPassword });
+      const result = await reset2fa({ step: 'request', email, password });
       if (result.ok) {
         setResetMode('verify');
       }
@@ -110,17 +124,16 @@ export default function Login() {
     setLoading(false);
   };
 
-  const handleResetVerify = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const onResetVerify = async ({ code }: ResetVerifyValues) => {
     setError('');
     setLoading(true);
     try {
-      const result = await reset2fa({ step: 'verify', code: resetCode });
+      const result = await reset2fa({ step: 'verify', code });
       if (result.ok) {
         setResetMode(false);
         setRequireToken(false);
         setCanReset2fa(false);
-        setToken('');
+        form.setValue('token', '');
         setSuccess(result.message || t('login.twoFaRemovedSuccess'));
       }
     } catch (err) {
@@ -129,120 +142,129 @@ export default function Login() {
     setLoading(false);
   };
 
+  const backToLogin = (
+    <button type="button" onClick={() => { setResetMode(false); setError(''); }} className={authLinkClass}>
+      {t('login.backToLogin')}
+    </button>
+  );
+
   if (resetMode === 'request') {
     return (
-      <div className="flex justify-center py-12">
-        <Card className="w-full max-w-sm">
-          <h1 className="mb-2 text-xl font-semibold">{t('login.reset2faTitle')}</h1>
-          <p className="text-sm text-muted-foreground mb-4">{t('login.reset2faRequestDescription')}</p>
-          {error && <Alert type="error" message={error} className="mb-4" />}
-          <form onSubmit={handleResetRequest} className="flex flex-col gap-4">
-            <Input label={t('login.emailLabel')} type="email" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} required autoComplete="email" />
-            <Input label={t('login.passwordLabel')} type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} required autoComplete="current-password" />
-            <Button type="submit" loading={loading}>{t('login.sendResetCode')}</Button>
+      <AuthCard title={t('login.reset2faTitle')} description={t('login.reset2faRequestDescription')} footer={backToLogin}>
+        {error && <ErrorAlert message={error} />}
+        <Form {...resetRequestForm}>
+          <form onSubmit={resetRequestForm.handleSubmit(onResetRequest)} className="flex flex-col gap-4">
+            <TextField control={resetRequestForm.control} name="email" id="email" label={t('login.emailLabel')} type="email" required autoComplete="email" />
+            <TextField control={resetRequestForm.control} name="password" id="password" label={t('login.passwordLabel')} type="password" required autoComplete="current-password" />
+            <LoadingButton type="submit" loading={loading} className="w-full">{t('login.sendResetCode')}</LoadingButton>
           </form>
-          <button type="button" onClick={() => { setResetMode(false); setError(''); }} className="mt-4 text-sm text-muted-foreground hover:text-primary transition-colors">
-            {t('login.backToLogin')}
-          </button>
-        </Card>
-      </div>
+        </Form>
+      </AuthCard>
     );
   }
 
   if (resetMode === 'verify') {
     return (
-      <div className="flex justify-center py-12">
-        <Card className="w-full max-w-sm">
-          <h1 className="mb-2 text-xl font-semibold">{t('login.reset2faTitle')}</h1>
-          <p className="text-sm text-muted-foreground mb-4">{t('login.reset2faVerifyDescription')}</p>
-          {error && <Alert type="error" message={error} className="mb-4" />}
-          <form onSubmit={handleResetVerify} className="flex flex-col gap-4">
-            <Input label={t('login.verificationCodeLabel')} value={resetCode} onChange={(e) => setResetCode(e.target.value)} required inputMode="numeric" maxLength={6} placeholder={t('login.verificationCodePlaceholder')} autoComplete="one-time-code" />
-            <Button type="submit" loading={loading}>{t('login.verifyAndRemove2fa')}</Button>
+      <AuthCard title={t('login.reset2faTitle')} description={t('login.reset2faVerifyDescription')} footer={backToLogin}>
+        {error && <ErrorAlert message={error} />}
+        <Form {...resetVerifyForm}>
+          <form onSubmit={resetVerifyForm.handleSubmit(onResetVerify)} className="flex flex-col gap-4">
+            <TextField control={resetVerifyForm.control} name="code" id="verification-code" label={t('login.verificationCodeLabel')} required inputMode="numeric" maxLength={6} placeholder={t('login.verificationCodePlaceholder')} autoComplete="one-time-code" />
+            <LoadingButton type="submit" loading={loading} className="w-full">{t('login.verifyAndRemove2fa')}</LoadingButton>
           </form>
-          <button type="button" onClick={() => { setResetMode(false); setError(''); }} className="mt-4 text-sm text-muted-foreground hover:text-primary transition-colors">
-            {t('login.backToLogin')}
-          </button>
-        </Card>
-      </div>
+        </Form>
+      </AuthCard>
     );
   }
 
+  const showAlternatives = !requireToken && authInfo && (authInfo.passkeysEnabled || authInfo.oidc);
+
   return (
-    <div className="flex justify-center py-12">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-6 text-xl font-semibold">{t('login.title')}</h1>
-        {error && <Alert type="error" message={error} className="mb-4" />}
-        {success && <Alert type="success" message={success} className="mb-4" />}
+    <AuthCard
+      title={t('login.title')}
+      footer={
+        <>
+          {!requireToken && <Link to="/forgot-password" className={authLinkClass}>{t('login.forgotPassword')}</Link>}
+          {requireToken && canReset2fa && (
+            <button
+              type="button"
+              onClick={() => {
+                const { email, password } = form.getValues();
+                resetRequestForm.reset({ email, password });
+                setResetMode('request');
+                setError('');
+                setSuccess('');
+              }}
+              className={authLinkClass}
+            >
+              {t('login.lostAuthenticator')}
+            </button>
+          )}
+          {requireToken && !canReset2fa && (
+            <span className="inline-flex min-h-11 cursor-default items-center text-muted-foreground lg:min-h-0" title={t('login.lostAuthenticatorTitle')}>
+              {t('login.lostAuthenticator')}
+            </span>
+          )}
+          <Link to="/register" className={authLinkClass}>{t('login.createAccount')}</Link>
+        </>
+      }
+    >
+      {error && <ErrorAlert message={error} />}
+      {success && <NoticeAlert message={success} />}
 
-        {!requireToken && !resetMode && authInfo && (authInfo.passkeysEnabled || authInfo.oidc) && (
-          <div className="flex flex-col gap-2 mb-2">
-            {authInfo.passkeysEnabled && (
-              <Button type="button" variant="outline" className="w-full" loading={passkeyLoading} onClick={handlePasskeyLogin}>
-                {t('login.signInWithPasskey')}
-              </Button>
-            )}
-            {authInfo.oidc && (
-              <Button type="button" variant="outline" className="w-full"
-                onClick={() => { window.location.href = '/auth/oidc/login'; }}>
-                {authInfo.oidc.logo && (
-                  <img src={authInfo.oidc.logo} alt="" className="inline-block w-5 h-5 mr-2 align-middle"
-                    onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
-                )}
-                {t('login.signInWithProvider', { provider: authInfo.oidc.label })}
-              </Button>
-            )}
-            <div className="relative my-2">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-              <div className="relative flex justify-center text-xs"><span className="bg-card px-2 text-muted-foreground">{t('login.or')}</span></div>
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
           {!requireToken ? (
             <>
-              <Input label={t('login.emailLabel')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-              <Input label={t('login.passwordLabel')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+              <TextField control={form.control} name="email" id="email" label={t('login.emailLabel')} type="email" required autoComplete="email" />
+              <TextField control={form.control} name="password" id="password" label={t('login.passwordLabel')} type="password" required autoComplete="current-password" />
               {captchaSvg && (
                 <div className="flex flex-col gap-2">
-                  <div className="flex justify-center rounded-md bg-muted/50 p-2 invert [&_img]:max-w-full">
-                    <img src={`data:image/svg+xml;base64,${btoa(captchaSvg)}`} alt={t('login.captchaAltText')} width={150} height={50} />
-                  </div>
+                  <CaptchaImage svg={captchaSvg} alt={t('login.captchaAltText')} />
                   {captchaQuestion && (
                     <p className="text-sm text-muted-foreground">
                       {t('login.captchaFallbackQuestion', { question: captchaQuestion })}
                     </p>
                   )}
-                  <Input label={t('login.captchaLabel')} value={captcha} onChange={(e) => setCaptcha(e.target.value)} required autoComplete="off" />
+                  <TextField control={form.control} name="captcha" id="captcha" label={t('login.captchaLabel')} required autoComplete="off" />
                 </div>
               )}
             </>
           ) : (
-            <>
-              <Input label={t('login.twoFactorCodeLabel')} type="text" value={token} onChange={(e) => setToken(e.target.value)} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" />
-              <p className="text-xs text-muted-foreground">{t('login.backupCodeHint')}</p>
-            </>
+            <div className="flex flex-col gap-2">
+              <TextField control={form.control} name="token" id="2fa-code" label={t('login.twoFactorCodeLabel')} type="text" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" />
+              <p className="text-sm text-muted-foreground">{t('login.backupCodeHint')}</p>
+            </div>
           )}
-          <Button type="submit" loading={loading}>{requireToken ? t('login.verify') : t('login.submit')}</Button>
+          <LoadingButton type="submit" loading={loading} className="w-full">
+            {requireToken ? t('login.verify') : t('login.submit')}
+          </LoadingButton>
         </form>
-        <div className="mt-6 flex flex-col gap-2 text-sm">
-          <div className="flex justify-between">
-            {!requireToken && <Link to="/forgot-password">{t('login.forgotPassword')}</Link>}
-            {requireToken && canReset2fa && (
-              <button type="button" onClick={() => { setResetMode('request'); setResetEmail(email); setResetPassword(password); setError(''); setSuccess(''); }} className="text-primary hover:underline">
-                {t('login.lostAuthenticator')}
-              </button>
+      </Form>
+
+      {showAlternatives && (
+        <>
+          <OrSeparator label={t('login.or')} />
+          <div className="flex flex-col gap-2">
+            {authInfo.passkeysEnabled && (
+              <LoadingButton type="button" variant="outline" className="w-full" loading={passkeyLoading} onClick={handlePasskeyLogin}>
+                {!passkeyLoading && <KeyRound aria-hidden="true" />}
+                {t('login.signInWithPasskey')}
+              </LoadingButton>
             )}
-            {requireToken && !canReset2fa && (
-              <span className="text-muted-foreground/50 cursor-default" title={t('login.lostAuthenticatorTitle')}>
-                {t('login.lostAuthenticator')}
-              </span>
+            {authInfo.oidc && (
+              <Button type="button" variant="outline" className="w-full"
+                onClick={() => { window.location.href = '/auth/oidc/login'; }}>
+                {authInfo.oidc.logo && (
+                  <img src={authInfo.oidc.logo} alt="" className="size-5 grayscale"
+                    onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
+                )}
+                {t('login.signInWithProvider', { provider: authInfo.oidc.label })}
+              </Button>
             )}
-            <Link to="/register">{t('login.createAccount')}</Link>
           </div>
-        </div>
-      </Card>
-    </div>
+        </>
+      )}
+    </AuthCard>
   );
 }

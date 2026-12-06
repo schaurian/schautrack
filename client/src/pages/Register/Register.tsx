@@ -1,29 +1,33 @@
 import { useState, useEffect } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useForm, useWatch } from 'react-hook-form';
+import { Check } from 'lucide-react';
 import { register, getRegistrationInfo } from '@/api/auth';
 import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Form } from '@/components/ui/form';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { AuthCard, CaptchaImage, ErrorAlert, NoticeAlert, OrSeparator, TextField, authLinkClass } from '@/pages/Login/AuthCard';
+
+type RegisterValues = { email: string; password: string; confirmPassword: string; inviteCode: string; captcha: string };
+
+const inlineLink = 'font-medium text-foreground underline underline-offset-4';
 
 export default function Register() {
   const { t } = useTranslation('auth');
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [confirmTouched, setConfirmTouched] = useState(false);
-  const [inviteCode, setInviteCode] = useState(searchParams.get('invite') || '');
-  const [captcha, setCaptcha] = useState('');
   const [captchaSvg, setCaptchaSvg] = useState('');
   const [captchaQuestion, setCaptchaQuestion] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<'credentials' | 'captcha'>('credentials');
+  const [infoLoaded, setInfoLoaded] = useState(false);
   const [requireInvite, setRequireInvite] = useState(false);
   const [registrationDisabled, setRegistrationDisabled] = useState(false);
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
@@ -35,17 +39,24 @@ export default function Register() {
   const navigate = useNavigate();
   const { fetchUser } = useAuthStore();
 
+  const form = useForm<RegisterValues>({
+    mode: 'onTouched',
+    defaultValues: { email: '', password: '', confirmPassword: '', inviteCode: searchParams.get('invite') || '', captcha: '' },
+  });
+  const [email, password, confirmPassword] = useWatch({ control: form.control, name: ['email', 'password', 'confirmPassword'] });
+  const confirmTouched = !!form.formState.touchedFields.confirmPassword;
+  const passwordsMatch = !!confirmPassword && password === confirmPassword;
+
   useEffect(() => {
     getRegistrationInfo().then((info) => {
       if (!info.registrationEnabled) setRegistrationDisabled(true);
       else if (info.inviteRequired) setRequireInvite(true);
       if (info.legalEnabled) setLegalEnabled(true);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setInfoLoaded(true));
     getAuthInfo().then(setAuthInfo).catch(() => {});
   }, []);
 
-  const handleSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const onSubmit = async ({ email, password, confirmPassword, inviteCode, captcha }: RegisterValues) => {
     setError('');
     if (step === 'credentials' && password !== confirmPassword) {
       setError(t('register.passwordsDoNotMatch'));
@@ -64,7 +75,7 @@ export default function Register() {
         health_consent: step === 'credentials' && legalEnabled ? healthConsent : undefined,
       });
       if (result.requireInviteCode) { setRequireInvite(true); setLoading(false); return; }
-      if (result.requireCaptcha && result.captchaSvg) { setCaptchaSvg(result.captchaSvg); setCaptchaQuestion(result.captchaQuestion || ''); setStep('captcha'); setCaptcha(''); setLoading(false); return; }
+      if (result.requireCaptcha && result.captchaSvg) { setCaptchaSvg(result.captchaSvg); setCaptchaQuestion(result.captchaQuestion || ''); setStep('captcha'); form.setValue('captcha', ''); setLoading(false); return; }
       if (result.requireVerification) { navigate('/verify-email'); return; }
       if (result.ok) { await fetchUser(); navigate('/dashboard'); }
     } catch (err) {
@@ -80,117 +91,139 @@ export default function Register() {
     }
   };
 
+  const loginLink = <Link to="/login" className={authLinkClass}>{t('register.alreadyHaveAccount')}</Link>;
+
   if (registrationDisabled) {
     return (
-      <div className="flex justify-center py-12">
-        <Card className="w-full max-w-sm">
-          <h1 className="mb-6 text-xl font-semibold">{t('register.title')}</h1>
-          <Alert type="warning" message={t('register.registrationDisabled')} className="mb-4" />
-          <div className="mt-6 text-sm">
-            <Link to="/login">{t('register.alreadyHaveAccount')}</Link>
-          </div>
-        </Card>
-      </div>
+      <AuthCard title={t('register.title')} footer={loginLink}>
+        <NoticeAlert tone="info" message={t('register.registrationDisabled')} />
+      </AuthCard>
     );
   }
 
-  return (
-    <div className="flex justify-center py-12">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-6 text-xl font-semibold">{t('register.title')}</h1>
-        {error && <Alert type="error" message={error} className="mb-4" />}
-
-        {step === 'credentials' && authInfo?.oidc && (
-          <div className="flex flex-col gap-2 mb-2">
-            <Button type="button" variant="outline" className="w-full"
-              onClick={() => { window.location.href = '/auth/oidc/login'; }}>
-              {authInfo.oidc.logo && (
-                <img src={authInfo.oidc.logo} alt="" className="inline-block w-5 h-5 mr-2 align-middle"
-                  onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
-              )}
-              {t('register.signUpWithProvider', { provider: authInfo.oidc.label })}
-            </Button>
-            <div className="relative my-2">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-              <div className="relative flex justify-center text-xs"><span className="bg-card px-2 text-muted-foreground">{t('register.or')}</span></div>
+  if (!infoLoaded) {
+    return (
+      <AuthCard title={t('register.title')} footer={loginLink}>
+        <div className="flex flex-col gap-4" role="status" aria-busy="true" aria-label={t('ui.loading', { ns: 'common' })}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-11 w-full lg:h-9" />
             </div>
-          </div>
-        )}
+          ))}
+          <Skeleton className="h-11 w-full lg:h-9" />
+        </div>
+      </AuthCard>
+    );
+  }
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+  const continueDisabled = step === 'credentials'
+    && (!email || !password || !confirmPassword || password !== confirmPassword || (legalEnabled && (!legalAccepted || !healthConsent)));
+
+  return (
+    <AuthCard title={t('register.title')} footer={loginLink}>
+      {error && <ErrorAlert message={error} />}
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
           {step === 'credentials' ? (
             <>
-              <Input label={t('register.emailLabel')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-              <Input label={t('register.passwordLabel')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" minLength={10} placeholder={t('register.passwordPlaceholder')} />
-              <Input
+              <TextField control={form.control} name="email" id="email" label={t('register.emailLabel')} type="email" required autoComplete="email" />
+              <TextField control={form.control} name="password" id="password" label={t('register.passwordLabel')} type="password" required autoComplete="new-password" minLength={10} placeholder={t('register.passwordPlaceholder')}
+                rules={{ deps: ['confirmPassword'] }} />
+              <TextField
+                control={form.control}
+                name="confirmPassword"
+                id="confirm-password"
                 label={t('register.confirmPasswordLabel')}
                 type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 autoComplete="new-password"
-                onBlur={() => setConfirmTouched(true)}
-                error={confirmTouched && password !== confirmPassword ? t('register.passwordsDoNotMatch') : undefined}
-                className={confirmTouched && password === confirmPassword ? 'border-green-500 focus-visible:ring-green-500' : undefined}
+                // An empty confirm is the native `required`'s job; the message is only for a real mismatch.
+                rules={{ validate: (v, all) => !v || v === all.password || t('register.passwordsDoNotMatch') }}
+                data-status={confirmTouched && passwordsMatch ? 'success' : undefined}
+                adornment={confirmTouched && passwordsMatch ? <Check className="size-4" aria-hidden="true" data-testid="confirm-password-match" /> : undefined}
               />
               {requireInvite && (
-                <Input label={t('register.inviteCodeLabel')} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} required placeholder={t('register.inviteCodePlaceholder')} />
+                <TextField control={form.control} name="inviteCode" id="invite-code" label={t('register.inviteCodeLabel')} required placeholder={t('register.inviteCodePlaceholder')} />
               )}
               {legalEnabled && (
                 <div className="flex flex-col gap-3 text-sm">
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="consent-terms"
                       checked={legalAccepted}
-                      onChange={(e) => setLegalAccepted(e.target.checked)}
-                      className="mt-1"
+                      onCheckedChange={(v) => setLegalAccepted(v === true)}
                       aria-label={t('register.consent.termsCheckboxAriaLabel')}
+                      className="relative mt-0.5 after:absolute after:-inset-3.5 after:content-['']"
                     />
-                    <span className="text-muted-foreground">
+                    <Label htmlFor="consent-terms" className="block leading-snug font-normal text-muted-foreground">
                       <Trans
                         i18nKey="register.consent.termsText"
                         ns="auth"
                         components={{
-                          termsLink: <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline" />,
-                          privacyLink: <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline" />,
+                          termsLink: <Link to="/terms" target="_blank" rel="noopener noreferrer" className={inlineLink} />,
+                          privacyLink: <Link to="/privacy" target="_blank" rel="noopener noreferrer" className={inlineLink} />,
                         }}
                       />
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
+                    </Label>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="consent-health"
                       checked={healthConsent}
-                      onChange={(e) => setHealthConsent(e.target.checked)}
-                      className="mt-1"
+                      onCheckedChange={(v) => setHealthConsent(v === true)}
                       aria-label={t('register.consent.healthCheckboxAriaLabel')}
+                      className="relative mt-0.5 after:absolute after:-inset-3.5 after:content-['']"
                     />
-                    <span className="text-muted-foreground">
+                    <Label htmlFor="consent-health" className="block leading-snug font-normal text-muted-foreground">
                       {t('register.consent.healthText')}
-                    </span>
-                  </label>
+                    </Label>
+                  </div>
                 </div>
               )}
             </>
           ) : (
             <div className="flex flex-col gap-2">
-              <div className="flex justify-center rounded-md bg-muted/50 p-2 invert [&_img]:max-w-full">
-                <img src={`data:image/svg+xml;base64,${btoa(captchaSvg)}`} alt={t('register.captchaAltText')} width={150} height={50} />
-              </div>
+              <CaptchaImage svg={captchaSvg} alt={t('register.captchaAltText')} />
               {captchaQuestion && (
                 <p className="text-sm text-muted-foreground">
                   {t('register.captchaFallbackQuestion', { question: captchaQuestion })}
                 </p>
               )}
-              <Input label={t('register.captchaLabel')} value={captcha} onChange={(e) => setCaptcha(e.target.value)} required autoComplete="off" />
+              <TextField control={form.control} name="captcha" id="captcha" label={t('register.captchaLabel')} required autoComplete="off" />
             </div>
           )}
-          <Button type="submit" loading={loading} disabled={step === 'credentials' && (!email || !password || !confirmPassword || password !== confirmPassword || (legalEnabled && (!legalAccepted || !healthConsent)))}>{step === 'credentials' ? t('register.continue') : t('register.submit')}</Button>
+          <div className="flex flex-col gap-2">
+            <LoadingButton
+              type="submit"
+              loading={loading}
+              disabled={continueDisabled}
+              className="w-full"
+              aria-describedby={continueDisabled ? 'register-hint' : undefined}
+            >
+              {step === 'credentials' ? t('register.continue') : t('register.submit')}
+            </LoadingButton>
+            {continueDisabled && (
+              <p id="register-hint" className="text-center text-sm text-muted-foreground">{t('registerFlow.hint')}</p>
+            )}
+          </div>
         </form>
-        <div className="mt-6 text-sm">
-          <Link to="/login">{t('register.alreadyHaveAccount')}</Link>
-        </div>
-      </Card>
-    </div>
+      </Form>
+
+      {step === 'credentials' && authInfo?.oidc && (
+        <>
+          <OrSeparator label={t('register.or')} />
+          <Button type="button" variant="outline" className="w-full"
+            onClick={() => { window.location.href = '/auth/oidc/login'; }}>
+            {authInfo.oidc.logo && (
+              <img src={authInfo.oidc.logo} alt="" className="size-5 grayscale"
+                onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
+            )}
+            {t('register.signUpWithProvider', { provider: authInfo.oidc.label })}
+          </Button>
+        </>
+      )}
+    </AuthCard>
   );
 }

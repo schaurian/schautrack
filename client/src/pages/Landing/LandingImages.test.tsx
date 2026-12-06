@@ -3,19 +3,33 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import Landing from './Landing';
 
-describe('Landing images', () => {
-  it('provides the Google Play badge intrinsic dimensions', () => {
+describe('Landing Play Store link', () => {
+  it('is a text button link to the store, not the colour badge image', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Landing />
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Get it on Google Play' });
+    expect(link).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=to.schauer.schautrack');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('data-variant', 'outline');
+    // The colour PNG badge is gone: no <img> on the page points at it.
+    expect(screen.queryByRole('img', { name: 'Get it on Google Play' })).not.toBeInTheDocument();
+    expect(container.querySelector('img[src*="google-play-badge"]')).toBeNull();
+  });
+
+  it('renders Get started solid and View source outline', () => {
     render(
       <MemoryRouter>
         <Landing />
       </MemoryRouter>,
     );
 
-    const badge = screen.getByRole('img', { name: 'Get it on Google Play' });
-    expect(badge).toHaveAttribute('width', '646');
-    expect(badge).toHaveAttribute('height', '250');
-    // The width attribute is a CSS width hint: with only a height utility the
-    // badge renders 646px wide by 56px tall. w-auto restores the aspect ratio.
-    expect(badge).toHaveClass('h-14', 'w-auto');
+    const getStarted = screen.getByRole('link', { name: 'Get Started' });
+    expect(getStarted).toHaveAttribute('href', '/register');
+    expect(getStarted).toHaveAttribute('data-variant', 'default');
+    expect(screen.getByRole('link', { name: 'View Source' })).toHaveAttribute('data-variant', 'outline');
   });
 });
