@@ -93,6 +93,24 @@ const MIN_TICK_GAP = 12;
  */
 const estTickLabelW = (s: string) => s.length * TICK_FONT_PX * 0.55;
 
+/**
+ * An x-axis label anchored so it stays inside the frame: the first to its
+ * start, the last to its end, any middle one centred. recharts centres them
+ * all, which pushes the outer two half outside the chart.
+ */
+function XTick(props: { x?: number | string; y?: number | string; payload?: { value: number }; index?: number; visibleTicksCount?: number }) {
+  const { x = 0, y = 0, payload, index = 0, visibleTicksCount = 1 } = props;
+  if (!payload) return null;
+  const anchor = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle';
+  return (
+    <text x={Number(x)} y={Number(y)} dy="0.71em" textAnchor={anchor} fontSize={TICK_FONT_PX} fill="var(--muted-foreground)">
+      {fmtTickDate(payload.value)}
+    </text>
+  );
+}
+
+const Y_TICK_STYLE = { fontSize: TICK_FONT_PX, fill: 'var(--muted-foreground)' };
+
 interface Row {
   t: number;
   actual?: number;
@@ -284,10 +302,9 @@ export default function PlanChart({
             domain={tDomain}
             ticks={xTicks}
             interval={0}
-            tickFormatter={fmtTickDate}
             tickLine={false}
             axisLine={!isSpark && { stroke: 'var(--border)' }}
-            tick={{ fontSize: TICK_FONT_PX }}
+            tick={XTick}
             tickMargin={8}
             hide={isSpark}
           />
@@ -300,7 +317,7 @@ export default function PlanChart({
             tickFormatter={fmtWeight}
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: TICK_FONT_PX }}
+            tick={Y_TICK_STYLE}
             width={yAxisW}
             hide={isSpark}
           />
@@ -315,7 +332,7 @@ export default function PlanChart({
               tickFormatter={fmtPct}
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: TICK_FONT_PX }}
+              tick={Y_TICK_STYLE}
               width={fatAxisW}
             />
           )}

@@ -14,8 +14,8 @@ afterEach(() => {
 });
 
 async function tickLabels(container: HTMLElement) {
-  await waitFor(() => expect(container.querySelector('.recharts-cartesian-axis-tick')).not.toBeNull());
-  return [...container.querySelectorAll('.recharts-xAxis .recharts-cartesian-axis-tick text')].map((n) => n.textContent);
+  await waitFor(() => expect(container.querySelector('.recharts-xAxis-tick-labels text')).not.toBeNull());
+  return [...container.querySelectorAll('.recharts-xAxis-tick-labels text')].map((n) => n.textContent);
 }
 
 // The series dates are calendar days ("YYYY-MM-DD"). Parsed with new Date()
@@ -121,11 +121,20 @@ describe('PlanChart series (monochrome recharts)', () => {
 
   it('draws the target dotted and the healthy band in muted', async () => {
     const { container } = render(<PlanChart {...props} />);
-    await waitFor(() => expect(container.querySelector('.recharts-reference-line-line')).not.toBeNull());
-    const target = container.querySelector('.recharts-reference-line-line');
+    // Two reference lines: the target, and the "today" divider between history and plan.
+    await waitFor(() => expect(container.querySelector('.recharts-reference-line-line[stroke="var(--chart-3)"]')).not.toBeNull());
+    const target = container.querySelector('.recharts-reference-line-line[stroke="var(--chart-3)"]');
     expect(target).toHaveAttribute('stroke', 'var(--chart-3)');
     expect(target).toHaveAttribute('stroke-dasharray', '2 4');
     expect(container.querySelector('.recharts-reference-area-rect')).toHaveAttribute('fill', 'var(--muted)');
+  });
+
+  it('keeps the outer date labels inside the frame', async () => {
+    const { container } = render(<PlanChart {...props} />);
+    await waitFor(() => expect(container.querySelectorAll('.recharts-xAxis-tick-labels text').length).toBeGreaterThanOrEqual(2));
+    const anchors = [...container.querySelectorAll('.recharts-xAxis-tick-labels text')].map((n) => n.getAttribute('text-anchor'));
+    expect(anchors[0]).toBe('start');
+    expect(anchors[anchors.length - 1]).toBe('end');
   });
 
   it('names every series in the legend', () => {
