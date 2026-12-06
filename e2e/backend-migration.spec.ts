@@ -146,15 +146,12 @@ test.describe('Go Backend Migration', () => {
 
       for (const path of oldPaths) {
         const res = await page.request.get(path);
-        // The SPA fallback serves index.html for unknown routes (200), but must NOT serve
-        // actual source code. Verify the response is HTML (SPA fallback), not source code.
-        const contentType = res.headers()['content-type'] || '';
+        // A missing file (any path with an extension) is a 404, not source code
+        // and not the SPA shell.
         const body = await res.text();
-        // Must not contain actual source code content — only the SPA shell
         expect(body, `${path} should not serve actual source code`).not.toContain('require(');
         expect(body, `${path} should not serve actual source code`).not.toContain('express');
-        // Should be HTML (SPA fallback)
-        expect(contentType, `${path} should return HTML`).toContain('text/html');
+        expect(res.status(), `${path} should be a 404`).toBe(404);
       }
     } finally {
       await context.close();

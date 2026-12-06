@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Register from './Register';
 
 vi.mock('@/api/auth', () => ({
@@ -55,18 +55,15 @@ describe('Register: single sign-on button', () => {
   });
 });
 
-describe('Register: consent without legal pages', () => {
-  // Radix Checkbox measures itself; jsdom has no ResizeObserver.
-  beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('shows the consent wording as plain text, with no link to /terms or /privacy', async () => {
+describe('Register: no consent step', () => {
+  // The terms, privacy and health-data consent were removed with the legal
+  // pages (#730): the server no longer asks for them, so the form has none.
+  it('shows no consent checkboxes and no link to /terms or /privacy', async () => {
     vi.mocked(getAuthInfo).mockResolvedValue({} as AuthInfo);
-    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, legalEnabled: true });
+    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, inviteRequired: false });
     const { container } = renderRegister();
-    expect(await screen.findByRole('checkbox', { name: /terms/i })).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^email/i)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/terms"], a[href="/privacy"], a[href="/imprint"]')).toBeNull();
   });
 });

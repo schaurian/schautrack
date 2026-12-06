@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useTranslation, Trans } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useForm, useWatch } from 'react-hook-form';
 import { Check } from 'lucide-react';
@@ -8,9 +8,7 @@ import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Form } from '@/components/ui/form';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadingButton } from '@/components/app/LoadingButton';
 import { AuthCard, CaptchaImage, ErrorAlert, NoticeAlert, OrSeparator, TextField, authLinkClass } from '@/pages/Login/AuthCard';
@@ -30,11 +28,6 @@ export default function Register() {
   const [requireInvite, setRequireInvite] = useState(false);
   const [registrationDisabled, setRegistrationDisabled] = useState(false);
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
-  // Instances with legal pages (ENABLE_LEGAL) require terms acceptance and a
-  // separate explicit health-data consent (Art. 9(2)(a) GDPR) to register.
-  const [legalEnabled, setLegalEnabled] = useState(false);
-  const [legalAccepted, setLegalAccepted] = useState(false);
-  const [healthConsent, setHealthConsent] = useState(false);
   const navigate = useNavigate();
   const { fetchUser } = useAuthStore();
 
@@ -50,7 +43,6 @@ export default function Register() {
     getRegistrationInfo().then((info) => {
       if (!info.registrationEnabled) setRegistrationDisabled(true);
       else if (info.inviteRequired) setRequireInvite(true);
-      if (info.legalEnabled) setLegalEnabled(true);
     }).catch(() => {}).finally(() => setInfoLoaded(true));
     getAuthInfo().then(setAuthInfo).catch(() => {});
   }, []);
@@ -70,8 +62,6 @@ export default function Register() {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         captcha: step === 'captcha' ? captcha : undefined,
         invite_code: step === 'credentials' ? inviteCode : undefined,
-        legal_accepted: step === 'credentials' && legalEnabled ? legalAccepted : undefined,
-        health_consent: step === 'credentials' && legalEnabled ? healthConsent : undefined,
       });
       if (result.requireInviteCode) { setRequireInvite(true); setLoading(false); return; }
       if (result.requireCaptcha && result.captchaSvg) { setCaptchaSvg(result.captchaSvg); setCaptchaQuestion(result.captchaQuestion || ''); setStep('captcha'); form.setValue('captcha', ''); setLoading(false); return; }
@@ -117,7 +107,7 @@ export default function Register() {
   }
 
   const continueDisabled = step === 'credentials'
-    && (!email || !password || !confirmPassword || password !== confirmPassword || (legalEnabled && (!legalAccepted || !healthConsent)));
+    && (!email || !password || !confirmPassword || password !== confirmPassword);
 
   return (
     <AuthCard title={t('register.title')} footer={loginLink}>
@@ -145,42 +135,6 @@ export default function Register() {
               />
               {requireInvite && (
                 <TextField control={form.control} name="inviteCode" id="invite-code" label={t('register.inviteCodeLabel')} required placeholder={t('register.inviteCodePlaceholder')} />
-              )}
-              {legalEnabled && (
-                <div className="flex flex-col gap-3 text-sm">
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="consent-terms"
-                      checked={legalAccepted}
-                      onCheckedChange={(v) => setLegalAccepted(v === true)}
-                      aria-label={t('register.consent.termsCheckboxAriaLabel')}
-                      className="relative mt-0.5 after:absolute after:-inset-3.5 after:content-['']"
-                    />
-                    <Label htmlFor="consent-terms" className="block leading-snug font-normal text-muted-foreground">
-                      <Trans
-                        i18nKey="register.consent.termsText"
-                        ns="auth"
-                        components={{
-                          // The app has no terms or privacy pages any more: plain text.
-                          termsLink: <span />,
-                          privacyLink: <span />,
-                        }}
-                      />
-                    </Label>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="consent-health"
-                      checked={healthConsent}
-                      onCheckedChange={(v) => setHealthConsent(v === true)}
-                      aria-label={t('register.consent.healthCheckboxAriaLabel')}
-                      className="relative mt-0.5 after:absolute after:-inset-3.5 after:content-['']"
-                    />
-                    <Label htmlFor="consent-health" className="block leading-snug font-normal text-muted-foreground">
-                      {t('register.consent.healthText')}
-                    </Label>
-                  </div>
-                </div>
               )}
             </>
           ) : (

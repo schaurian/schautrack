@@ -69,10 +69,6 @@
         "description": "",
         "title": "General"
       },
-      "legal": {
-        "description": "",
-        "title": "Legal Pages"
-      },
       "oidc": {
         "description": "Single sign-on via an OpenID Connect provider. Set issuer + client id + client secret to enable.",
         "title": "OIDC / SSO"

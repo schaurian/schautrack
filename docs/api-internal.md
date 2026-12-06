@@ -14,8 +14,8 @@
 > `go test ./...`.
 
 Schautrack's backend is a **JSON-only HTTP API** (no server-side rendering). It is
-consumed by the bundled React SPA and by external clients such as
-[schautrack-android](https://github.com/schaurian/schautrack-android).
+consumed by the bundled React SPA and by external clients such as the
+[Android app](../android/).
 
 This document is a reference for that API. It is derived directly from the route
 registrations in [`cmd/server/main.go`](../cmd/server/main.go) — that file is the
@@ -26,7 +26,7 @@ in `internal/handler/`.
   `3000`, override with `PORT`). Behind the reverse proxy the app is reached over
   HTTPS at your `BASE_URL`.
 - **Content type:** requests and responses are `application/json` (exceptions:
-  `/imprint/*.svg` return SVG, `/robots.txt`, `/sitemap.xml`, and `/llms.txt` return text/XML,
+  `/robots.txt` returns text,
   `/events/entries` is a `text/event-stream`).
 - **Request body limit:** 15 MB globally (`MaxBodySize` middleware); JSON bodies are
   additionally capped at 10 MB by `ReadJSON`.
@@ -195,11 +195,7 @@ Legend for the **Auth** column:
 | GET | `/api/auth/registration-info` | Public | `{ "registrationEnabled": bool, "inviteRequired": bool }`. |
 | GET | `/api/auth/info` | Public | Available auth methods: `{ "passkeysEnabled": bool, "oidc": {label,slug,logo} \| null }`. |
 | GET | `/api/auth/captcha` | Public | Returns a fresh captcha challenge for the forgot-password form. Each flow (login, register, forgot-password, verification resend) keeps its own challenge in the session, so one never gates or satisfies another. |
-| GET | `/robots.txt` | Public | SEO robots file (indexing gated by `ROBOTS_INDEX`). |
-| GET | `/sitemap.xml` | Public | SEO sitemap. |
-| GET | `/llms.txt` | Public | Machine-readable guide to Schautrack and its canonical documentation links. |
-| GET | `/imprint/address.svg` | Public | Imprint address rendered as SVG. |
-| GET | `/imprint/email.svg` | Public | Imprint email rendered as SVG. |
+| GET | `/robots.txt` | Public | Robots file: disallow-all unless `ROBOTS_INDEX` is set; no sitemap. |
 
 ¹ `/api/me` is registered without the `RequireLogin` middleware; the handler itself
 returns `401` when unauthenticated.

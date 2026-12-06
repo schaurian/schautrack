@@ -41,7 +41,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const clientRoot = resolve(here, '..');
 
 const LOCALES = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt'];
-const NAMESPACES = ['common', 'auth', 'dashboard', 'settings', 'landing'];
+const NAMESPACES = ['common', 'auth', 'dashboard', 'settings'];
 
 let chunks: Rollup.OutputChunk[] = [];
 let entry: Rollup.OutputChunk;

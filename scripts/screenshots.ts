@@ -120,9 +120,6 @@ async function composeHero(browser: Browser) {
 
   // ---- desktop -----------------------------------------------------------
   const desktop = await browser.newPage({ viewport: DESKTOP, deviceScaleFactor: 2 });
-  await desktop.goto(`${BASE}/`);
-  await shot(desktop, 'landing-desktop');
-
   await login(desktop);
   await shot(desktop, 'dashboard-desktop', true);
   // Keep the historical standalone dashboard.png ending on a whole card.

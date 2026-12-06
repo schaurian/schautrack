@@ -194,13 +194,13 @@ test.describe('Admin Panel', () => {
     await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 8000 });
   });
 
-  test('configure legal settings and verify they persist', async ({ page }) => {
+  test('configure a DB-only setting and verify it persists', async ({ page }) => {
     await page.goto('/admin#settings');
     await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     // Use a DB-only (non-env-controlled) setting like AI_ENDPOINT to test save/persist.
-    // SUPPORT_EMAIL, IMPRINT_ADDRESS, IMPRINT_EMAIL may be env-controlled (disabled).
+    // SUPPORT_EMAIL may be env-controlled (disabled).
     const endpointInput = page.getByLabel('AI_ENDPOINT');
     await endpointInput.scrollIntoViewIfNeeded();
 
@@ -347,13 +347,9 @@ test.describe('Admin Panel', () => {
     await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
-    // IMPRINT_ADDRESS, IMPRINT_EMAIL, SUPPORT_EMAIL are set via env vars
-    // Their inputs should be disabled
-    const imprintInput = page.getByLabel('IMPRINT_ADDRESS');
-    await imprintInput.scrollIntoViewIfNeeded({ timeout: 5000 });
-    await expect(imprintInput).toBeDisabled({ timeout: 5000 });
-
+    // SUPPORT_EMAIL is set via an env var, so its input should be disabled.
     const supportInput = page.getByLabel('SUPPORT_EMAIL');
+    await supportInput.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(supportInput).toBeDisabled({ timeout: 5000 });
 
     // Also verify via API: try to POST a change to an env-controlled setting
@@ -426,8 +422,13 @@ test.describe('Admin Panel', () => {
 
     // Spot-check each section title — confirms canonical sections render.
     // exact:true so 'Features' doesn't also match 'AI Features'.
-    for (const title of ['General', 'AI Features', 'OIDC / SSO', 'Passkeys', 'Features', 'SMTP', 'Security', 'Legal Pages', 'SEO / Deployment']) {
+    for (const title of ['General', 'AI Features', 'OIDC / SSO', 'Passkeys', 'Features', 'SMTP', 'Security', 'SEO / Deployment']) {
       await expect(page.getByRole('heading', { name: title, level: 3, exact: true })).toBeVisible({ timeout: 3000 });
+    }
+    // The imprint/legal settings were removed with the legal pages.
+    await expect(page.getByRole('heading', { name: 'Legal Pages', level: 3, exact: true })).toHaveCount(0);
+    for (const key of ['ENABLE_LEGAL', 'IMPRINT_URL', 'IMPRINT_ADDRESS', 'IMPRINT_EMAIL']) {
+      await expect(page.getByLabel(key, { exact: true })).toHaveCount(0);
     }
 
     // Spot-check that the new keys exist as labelled fields.

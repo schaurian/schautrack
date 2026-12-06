@@ -51,13 +51,40 @@ test.describe('Navigation', () => {
     });
   }
 
-  test('landing page loads for unauthenticated users', async ({ browser }) => {
+  test('removed legal paths send a logged-in user to the dashboard', async ({ page }) => {
+    await login(page);
+    for (const path of ['/imprint', '/privacy', '/terms']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/dashboard$/, { timeout: 5000 });
+      await expect(page.getByRole('heading', { name: /^(Imprint|Privacy Policy|Terms of Service)$/ })).toHaveCount(0);
+    }
+  });
+
+  test('legal paths send guests to login and serve no imprint SVG', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+
+    for (const path of ['/imprint', '/privacy', '/terms']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login$/, { timeout: 5000 });
+      await expect(page.getByRole('heading', { name: /^(Imprint|Privacy Policy|Terms of Service)$/ })).toHaveCount(0);
+    }
+
+    for (const path of ['/imprint/address.svg', '/imprint/email.svg']) {
+      const res = await page.request.get(path);
+      expect(res.headers()['content-type'] ?? '').not.toContain('image/svg+xml');
+      expect(await res.text()).not.toContain('<svg');
+    }
+
+    await context.close();
+  });
+
+  test('/ redirects unauthenticated users to login', async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
 
     await page.goto('/');
-    // Should see landing page or redirect to login
-    await expect(page.getByText(/schautrack|log in|track/i).first()).toBeVisible({ timeout: 5000 });
+    await expect(page).toHaveURL(/\/login$/, { timeout: 5000 });
 
     await context.close();
   });

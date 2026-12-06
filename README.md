@@ -47,7 +47,14 @@ Schautrack is built to stay out of your way. Log calories and macros, set goals,
 
 <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80"></a>
 
-Source code available at [schautrack-android](https://github.com/schaurian/schautrack-android).
+The app's source lives in this repository under [`android/`](android/) (it was
+previously the separate `schautrack-android` repository; its full history was
+imported). See [android/README.md](android/README.md) for building it:
+
+```bash
+cd android
+./gradlew assembleProdDebug
+```
 
 ### Android App Links
 
@@ -236,14 +243,9 @@ DELETE FROM "session" WHERE (sess::jsonb->>'userId')::int = <user_id>;
 
 Earlier releases required a `SESSION_SECRET` environment variable. It was a leftover from the Node backend, where `express-session` used it to HMAC-sign the session cookie; the Go rewrite never read it. It has been removed, and setting it now has no effect. The Helm chart still accepts `config.sessionSecret` so existing values files keep validating, but ignores it.
 
-### Legal Pages
+### Removed: legal pages
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ENABLE_LEGAL` | `false` | Set to `true` to enable `/imprint`, `/privacy`, `/terms` |
-| `IMPRINT_URL` | `/imprint` | URL for imprint link |
-| `IMPRINT_ADDRESS` | *(empty)* | Full name and address (use `\n` for line breaks) |
-| `IMPRINT_EMAIL` | *(empty)* | Contact email (rendered as SVG for spam protection) |
+Earlier releases could serve `/imprint`, `/privacy` and `/terms` pages and ask for terms and health-data consent at registration, configured through `ENABLE_LEGAL`, `IMPRINT_URL`, `IMPRINT_ADDRESS` and `IMPRINT_EMAIL`. The pages, the consent step and these variables have been removed; setting them now has no effect. The Helm chart still accepts `config.enableLegal`, `config.imprintUrl`, `config.imprintAddress` and `config.imprintEmail` so existing values files keep validating, but ignores them.
 
 ### SEO / Deployment
 

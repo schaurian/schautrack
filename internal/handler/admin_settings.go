@@ -143,20 +143,6 @@ var adminSettings = []AdminSetting{
 		Validate: validBool},
 
 	// =========================================================================
-	// Legal
-	// =========================================================================
-	{Key: "enable_legal", Env: "ENABLE_LEGAL", Section: "legal", Tier: "hot",
-		Help:     "Enable /imprint, /privacy, /terms pages.",
-		Validate: validBool},
-	{Key: "imprint_url", Env: "IMPRINT_URL", Section: "legal", Tier: "hot",
-		Help: "URL for the imprint link (default: /imprint)."},
-	{Key: "imprint_address", Env: "IMPRINT_ADDRESS", Section: "legal", Tier: "hot",
-		Help: "Full name and address. Use \\n for line breaks. Rendered as SVG for spam protection."},
-	{Key: "imprint_email", Env: "IMPRINT_EMAIL", Section: "legal", Tier: "hot",
-		Help:     "Imprint contact email. Rendered as SVG.",
-		Validate: validEmail},
-
-	// =========================================================================
 	// SEO / Deployment
 	// =========================================================================
 	{Key: "robots_index", Env: "ROBOTS_INDEX", Section: "seo", Tier: "restart",
@@ -238,8 +224,8 @@ func validURL(v string) error {
 // FROM argument (service.EmailService.send → c.Mail(from)); a display-name
 // value is legal in the header but not in the envelope, so it would be
 // accepted at write time and then fail every send after the restart. The other
-// keys this gates (support_email, imprint_email) are rendered as contact
-// addresses, where a bare address is likewise what's wanted.
+// key this gates (support_email) is rendered as a contact address, where a
+// bare address is likewise what's wanted.
 func validEmail(v string) error {
 	if v == "" {
 		return nil
