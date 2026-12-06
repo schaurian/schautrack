@@ -141,6 +141,12 @@ class PlanViewModel(
         }
     }
 
+    /** The tab was shown again: refetch a plan already on screen (the first load runs from init). */
+    fun refreshIfLoaded() {
+        val s = _state.value
+        if (s.plan != null && !s.loading && !s.refreshing) load()
+    }
+
     /** A change event for this account (weight, settings): refetch once, 300 ms after the last. */
     fun onChangeEvent() {
         refetch?.cancel()

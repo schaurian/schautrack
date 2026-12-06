@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.core.content.edit
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.ApiException
@@ -106,7 +107,7 @@ fun PlanCard(apis: Apis, me: Me, nav: NavState, onOpenPlan: () -> Unit, modifier
         )
         progressPct(p)?.let { pct ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.dashboard__plan_percenttogoal, "%.0f".format(pct)), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
+                Text(stringResource(R.string.dashboard__plan_percenttogoal, pct.roundToInt().toString()), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
                 StProgress(pct / 100f)
             }
         }

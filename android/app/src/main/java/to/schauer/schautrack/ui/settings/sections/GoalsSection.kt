@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -313,7 +314,11 @@ fun GoalsSection(
                                 color = if (row.enabled) c.foreground else c.mutedFg,
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Off rows fade their goal and mode to half, as the web's opacity-50.
+                        Row(
+                            Modifier.alpha(if (row.enabled) 1f else 0.5f),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             StTextField(
                                 row.goal, { vm.setGoal(m, it) },
                                 Modifier.width(112.dp),
