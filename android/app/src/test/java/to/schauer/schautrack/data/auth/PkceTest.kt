@@ -11,7 +11,7 @@ class PkceTest {
     // (challenge == verifier) or a padded/standard base64 fails it.
     @Test
     fun `S256 challenge matches RFC 7636 appendix B`() {
-        val verifier = "dBjftJeZ4CVP-mJ92K9DlIiAYeXXzO1L0ywMgcCSqUs"
+        val verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Pkce.challengeOf(verifier))
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Pkce.of(verifier).challenge)
     }
