@@ -1,0 +1,147 @@
+package to.schauer.schautrack.data.api
+
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.MintedToken
+import to.schauer.schautrack.data.http.JSON_MEDIA
+import to.schauer.schautrack.data.http.SessionHttp
+import to.schauer.schautrack.data.model.AccountSettings
+import to.schauer.schautrack.data.model.AiSettingsInput
+import to.schauer.schautrack.data.model.ImportReport
+import to.schauer.schautrack.data.model.OidcAccount
+import to.schauer.schautrack.data.model.Passkey
+import to.schauer.schautrack.data.model.SessionUser
+import to.schauer.schautrack.data.model.TokenList
+import to.schauer.schautrack.data.model.TotpSetup
+import to.schauer.schautrack.data.model.encodeBody
+import java.io.InputStream
+import java.io.OutputStream
+
+class AccountClient(private val http: SessionHttp) : AccountApi {
+
+    override suspend fun settings(): AccountSettings {
+        val s = http.getJson("api/settings")
+        val me = http.getJson("api/me")
+        return AccountSettings(
+            user = ApiJson.decodeFromJsonElement(SessionUser.serializer(), s["user"] ?: JsonObject(emptyMap())),
+            isAdmin = (me["isAdmin"] as? JsonPrimitive)?.booleanOrNull == true,
+            hasTempSecret = (s["hasTempSecret"] as? JsonPrimitive)?.booleanOrNull == true,
+            oidcAccounts = s["oidcAccounts"].listOf(OidcAccount.serializer()),
+            timezones = s["timezones"].listOf(String.serializer()),
+        )
+    }
+
+    override suspend fun requestEmailChange(email: String) {
+        http.postJson("settings/email/request", obj("new_email" to JsonPrimitive(email.trim())))
+    }
+
+    override suspend fun verifyEmailChange(code: String) {
+        http.postJson("settings/email/verify", obj("code" to JsonPrimitive(code.trim())))
+    }
+
+    override suspend fun cancelEmailChange() {
+        http.postJson("settings/email/cancel")
+    }
+
+    override suspend fun changePassword(new: String, confirm: String) {
+        http.postJson("settings/password", obj("new_password" to JsonPrimitive(new), "confirm_password" to JsonPrimitive(confirm)))
+    }
+
+    override suspend fun totpSetup(): TotpSetup =
+        ApiJson.decodeFromJsonElement(TotpSetup.serializer(), http.postJson("2fa/setup"))
+
+    override suspend fun totpCancel() {
+        http.postJson("2fa/cancel")
+    }
+
+    override suspend fun totpEnable(code: String): List<String> =
+        http.postJson("2fa/enable", obj("token" to JsonPrimitive(code.trim())))["backupCodes"].listOf(String.serializer())
+
+    override suspend fun totpDisable() {
+        http.postJson("2fa/disable")
+    }
+
+    override suspend fun backupCodes(): List<String> =
+        http.postJson("2fa/backup-codes")["backupCodes"].listOf(String.serializer())
+
+    override suspend fun passkeys(): List<Passkey> = http.getJson("passkeys/list")["passkeys"].listOf(Passkey.serializer())
+
+    override suspend fun passkeyRegisterBegin(): String =
+        SessionAuthClient.unwrapPublicKey(http.postJson("passkeys/register/begin"))
+
+    override suspend fun passkeyRegisterFinish(name: String, responseJson: String) {
+        val url = http.url("passkeys/register/finish") { addQueryParameter("name", name) }
+        http.call("POST", url, responseJson.toRequestBody(JSON_MEDIA))
+    }
+
+    override suspend fun passkeyRename(id: Long, name: String) {
+        http.postJson("passkeys/rename", obj("id" to JsonPrimitive(id), "name" to JsonPrimitive(name)))
+    }
+
+    override suspend fun passkeyDelete(id: Long) {
+        http.postJson("passkeys/delete", obj("id" to JsonPrimitive(id)))
+    }
+
+    override suspend fun oidcUnlink(accountId: Long) {
+        http.postJson("settings/oidc/unlink", obj("id" to JsonPrimitive(accountId)))
+    }
+
+    override suspend fun tokens(): TokenList = ApiJson.decodeFromJsonElement(TokenList.serializer(), http.getJson("api/tokens"))
+
+    override suspend fun createToken(name: String, scopes: List<String>, expiresInDays: Int?): MintedToken {
+        val body = obj(
+            "name" to JsonPrimitive(name),
+            "scopes" to JsonArray(scopes.map { JsonPrimitive(it) }),
+            "expires_in_days" to (expiresInDays?.let { JsonPrimitive(it) } ?: JsonNull),
+        )
+        return SessionAuthClient.mintedOf(http.postJson("api/tokens", body))
+    }
+
+    override suspend fun deleteToken(id: Long) {
+        http.postJson("api/tokens/$id/delete")
+    }
+
+    override suspend fun export(sink: OutputStream) {
+        http.stream("POST", http.url("settings/export"), "{}".toRequestBody(JSON_MEDIA)) { r ->
+            r.body.byteStream().use { it.copyTo(sink) }
+        }
+    }
+
+    override suspend fun import(source: InputStream, dryRun: Boolean): ImportReport {
+        val bytes = source.use { it.readBytes() }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("import_file", "schautrack-import.json", bytes.toRequestBody("application/json".toMediaType()))
+            .apply { if (dryRun) addFormDataPart("dry_run", "true") }
+            .build()
+        val r = http.call("POST", http.url("settings/import"), body)
+        return ApiJson.decodeFromJsonElement(ImportReport.serializer(), r.json ?: JsonObject(emptyMap()))
+    }
+
+    override suspend fun deleteAccount() {
+        http.postJson("delete")
+    }
+
+    override suspend fun aiSettings(body: AiSettingsInput) {
+        http.postJson("settings/ai", encodeBody(body))
+    }
+
+    override suspend fun logout() {
+        http.postJson("api/auth/logout")
+    }
+
+    private fun obj(vararg pairs: Pair<String, JsonElement>): String = JsonObject(mapOf(*pairs)).toString()
+
+    private fun <T> JsonElement?.listOf(ser: kotlinx.serialization.KSerializer<T>): List<T> =
+        (this as? JsonArray)?.let { ApiJson.decodeFromJsonElement(ListSerializer(ser), it) }.orEmpty()
+
+}
