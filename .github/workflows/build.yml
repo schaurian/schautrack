@@ -368,9 +368,20 @@ jobs:
         # Test-gate cache only — see the cache-poisoning note in `test`.
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3  # zizmor: ignore[cache-poisoning]
 
-      # No Go or Node step: the script talks to the stack over HTTP and seeds
-      # its token with psql inside the db container. Everything it needs is
-      # docker, curl and uv.
+      # ubuntu-latest ships the compose plugin and Node; the main-ha runner image
+      # (actions-runner) has neither. Both steps are harmless where they exist.
+      - name: Set up Docker Compose
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+
+      - name: Setup Node
+        # npm is only the script launcher here; nothing is installed or cached.
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      # No Go step: the script talks to the stack over HTTP and seeds its token
+      # with psql inside the db container. Everything else it needs is docker,
+      # curl and uv.
       - name: Run OpenAPI contract tests
         run: npm run test:contract
 
@@ -440,6 +451,11 @@ jobs:
       # scripts/ shells to python3 any more — re-check before adding it back.
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      # ubuntu-latest ships the compose plugin; the main-ha runner image
+      # (actions-runner) does not. The step is harmless where it exists.
+      - name: Set up Docker Compose
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
 
       # These three steps are `npm run test:e2e` split apart on purpose.
       #
