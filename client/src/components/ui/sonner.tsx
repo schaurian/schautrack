@@ -13,7 +13,14 @@ import { useThemePref } from "@/lib/theme"
 const Toaster = ({ ...props }: ToasterProps) => {
   const [theme] = useThemePref()
 
+  // Radix dismisses an open dialog on a pointerdown that reaches the document
+  // from outside it, and the toaster lives outside every dialog: tapping Undo
+  // on a toast over the Manage saved foods modal closed the modal (and the add
+  // sheet under it). Stopping the event at the toaster keeps it from reaching
+  // that document listener; sonner's own swipe handlers sit below and still
+  // run. Covered by e2e/saved-food-undo.spec.ts.
   return (
+    <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
     <Sonner
       theme={theme}
       className="toaster group"
@@ -34,6 +41,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       {...props}
     />
+    </div>
   )
 }
 

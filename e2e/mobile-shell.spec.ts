@@ -230,8 +230,13 @@ test.describe('Mobile shell (redesign)', () => {
     await expect(undo).toBeVisible({ timeout: 10000 });
 
     const fabBox = await page.getByRole('button', { name: 'Add food' }).boundingBox();
-    const toastBox = await toast.boundingBox();
     expect(fabBox).not.toBeNull();
+    // Measured once the toast has slid in: mid-animation it is still on its
+    // way up from the bottom edge.
+    await expect
+      .poll(async () => { const b = await toast.boundingBox(); return b ? b.y + b.height : Infinity; })
+      .toBeLessThanOrEqual(fabBox!.y);
+    const toastBox = await toast.boundingBox();
     expect(toastBox).not.toBeNull();
     // The toast stack sits fully above the FAB, so Undo stays tappable.
     expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(fabBox!.y);
