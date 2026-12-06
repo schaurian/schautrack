@@ -1,0 +1,20 @@
+<resources>
+    <!-- Monochrome palette (mirrors ui/theme/Color.kt). Light: black on white.
+         Red only for errors and destructive actions. -->
+    <color name="bg_1">#FFFFFF</color>
+    <color name="bg_2">#FFFFFF</color>
+    <color name="card">#F4F4F4</color>
+    <color name="stroke">#D0D0D0</color>
+    <color name="text">#000000</color>
+    <color name="muted">#5E5E5E</color>
+    <color name="accent">#000000</color>
+    <color name="accent_2">#000000</color>
+    <color name="success">#000000</color>
+    <color name="danger">#C62828</color>
+
+    <!-- Legacy/Compat -->
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ic_launcher_background">#000000</color>
+    <color name="ic_launcher_foreground">#FFFFFF</color>
+</resources>

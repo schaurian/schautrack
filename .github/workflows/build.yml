@@ -832,21 +832,23 @@ jobs:
           VERSION="v${APP_VERSION}"
 
           # Find the previous tag (the one before our new tag)
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${VERSION}$" | head -1)
+          # Backend tags only: android-v* tags belong to the Android app.
+          PREV_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v "^${VERSION}$" | head -1)
 
-          # Generate grouped changelog with git-cliff for the range
+          # Generate grouped changelog with git-cliff for the range. Commits
+          # that only touch android/ belong to the Android app's own releases.
           if [ -z "$PREV_TAG" ]; then
-            CHANGES=$(git-cliff --config cliff.toml --latest --strip header 2>/dev/null || echo "")
+            CHANGES=$(git-cliff --config cliff.toml --exclude-path='android/**' --latest --strip header 2>/dev/null || echo "")
           else
-            CHANGES=$(git-cliff --config cliff.toml "${PREV_TAG}..${VERSION}" --strip header 2>/dev/null || echo "")
+            CHANGES=$(git-cliff --config cliff.toml --exclude-path='android/**' "${PREV_TAG}..${VERSION}" --strip header 2>/dev/null || echo "")
           fi
 
           # Fallback to flat commit list if git-cliff produced no output
           if [ -z "$CHANGES" ]; then
             if [ -n "$PREV_TAG" ]; then
-              CHANGES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges)
+              CHANGES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges -- . ':(exclude)android')
             else
-              CHANGES=$(git log --pretty=format:"- %s (%h)" --no-merges)
+              CHANGES=$(git log --pretty=format:"- %s (%h)" --no-merges -- . ':(exclude)android')
             fi
           fi
 

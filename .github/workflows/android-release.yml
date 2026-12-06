@@ -1,0 +1,129 @@
+name: Android Release
+
+# Publishes the Android app (android/) to Google Play and attaches the signed
+# APK to a GitHub Release tagged android-vX.Y.Z.
+#
+# Restored from schaurian/schautrack-android's release.yml (removed there when
+# that repo was archived, cb37194) with three deliberate differences:
+#   - Manual dispatch only. The old workflow ran on every push to main that
+#     touched android/**, so merging the monorepo import itself would have
+#     published a release. Re-add a push trigger once the signing and Play
+#     secrets exist on this repo and releasing on merge is wanted again.
+#   - Android tags are android-v*, never v*: v* belongs to the backend, and a
+#     v* tag push starts build.yml's container/Helm release.
+#   - The GitHub Release is never marked "latest", so the backend's latest
+#     release (README badge, Helm/Docker docs) is not displaced by an APK.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      # Create the android-v* tag and the GitHub Release.
+      contents: write
+    steps:
+      - name: Check signing and Play secrets
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASS }}
+          PLAY_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON_B64 }}
+        run: |
+          missing=0
+          for name in ANDROID_UPLOAD_KEYSTORE_B64 ANDROID_UPLOAD_KEYSTORE_PASS \
+                      ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASS \
+                      PLAY_SERVICE_ACCOUNT_JSON_B64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::secret $name is not set on this repository"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # A signed release is built from a clean cache: a poisoned Gradle
+          # cache entry would otherwise end up inside the published APK.
+          cache-disabled: true
+
+      - name: Compute version
+        id: version
+        run: |
+          VERSION=$(android/scripts/bump-version.sh)
+          {
+            echo "version=$VERSION"
+            echo "version_name=${VERSION#android-v}"
+            # versionCode: raw `date +%s` would cross Play's 2,100,000,000 hard
+            # cap in 2036 (schautrack-android#49). Rebased scheme: 1.8e9 base +
+            # 10-second ticks since 2025-07-01 UTC (epoch 1751328000). Still
+            # strictly monotonic, grows ~3.15M/year, reaches the cap around 2120.
+            echo "code=$(( 1800000000 + ( $(date +%s) - 1751328000 ) / 10 ))"
+          } >> "$GITHUB_OUTPUT"
+          android/scripts/generate-changelog.sh "$VERSION" > changelog.md
+
+      - name: Decode keystore and service account
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          PLAY_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON_B64 }}
+        run: |
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON_B64" | base64 -d > "$RUNNER_TEMP/service-account.json"
+
+      - name: Build and publish to Google Play
+        working-directory: android
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASS }}
+          PLAY_TRACK: alpha
+          PLAY_RELEASE_STATUS: completed
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          export ANDROID_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload-keystore.jks"
+          export PLAY_SERVICE_ACCOUNT_JSON="$RUNNER_TEMP/service-account.json"
+          ./gradlew --no-daemon publishProdReleaseBundle assembleProdRelease
+
+      - name: Create GitHub Release
+        # Creates the android-v* tag at this commit as well. Tagging after the
+        # Play upload means a failed build leaves no orphan tag behind.
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3  # zizmor: ignore[superfluous-actions]
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Android ${{ steps.version.outputs.version }}
+          body_path: changelog.md
+          make_latest: false
+          files: android/app/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          path: android/app/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk
