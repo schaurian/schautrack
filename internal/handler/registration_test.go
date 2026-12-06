@@ -582,7 +582,7 @@ func TestCredentialValidatorsGateEveryWrite(t *testing.T) {
 
 	emailWrites := []string{
 		"AuthHandler.registerCredentials", // credential registration (auth.go)
-		"OIDCHandler.handleLogin",         // OIDC auto-provisioning (oidc.go)
+		"OIDCHandler.resolveLoginUser",    // OIDC auto-provisioning (oidc.go; web and app)
 		"AuthHandler.EmailChangeRequest",  // email change (auth_email.go)
 		// invite_codes.email is compared against the canonical registrant
 		// address, so an invite written in any other form is a permanently
@@ -650,9 +650,9 @@ func TestCredentialValidatorsDoNotGateLogin(t *testing.T) {
 // grandfathered address into a failed login instead of a successful one.
 func TestOIDCEmailValidationRunsAfterTheLookups(t *testing.T) {
 	funcs := parseHandlerPackage(t)
-	fn, ok := funcs["OIDCHandler.handleLogin"]
+	fn, ok := funcs["OIDCHandler.resolveLoginUser"]
 	if !ok {
-		t.Fatal("OIDCHandler.handleLogin not found")
+		t.Fatal("OIDCHandler.resolveLoginUser not found")
 	}
 
 	var lookupPos, validatePos token.Pos
@@ -675,10 +675,10 @@ func TestOIDCEmailValidationRunsAfterTheLookups(t *testing.T) {
 	})
 
 	if lookupPos == token.NoPos {
-		t.Fatal("FindOIDCAccount call not found in handleLogin")
+		t.Fatal("FindOIDCAccount call not found in resolveLoginUser")
 	}
 	if validatePos == token.NoPos {
-		t.Fatal("validateEmail call not found in handleLogin")
+		t.Fatal("validateEmail call not found in resolveLoginUser")
 	}
 	if validatePos < lookupPos {
 		t.Error("validateEmail runs before the OIDC account lookup; it must gate only the auto-create branch, or existing accounts with grandfathered addresses can no longer sign in")
