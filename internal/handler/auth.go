@@ -204,12 +204,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 // Register handles POST /api/auth/register
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Step          string `json:"step"`
-		Email         string `json:"email"`
-		Password      string `json:"password"`
-		Timezone      string `json:"timezone"`
-		Captcha       string `json:"captcha"`
-		InviteCode    string `json:"invite_code"`
+		Step       string `json:"step"`
+		Email      string `json:"email"`
+		Password   string `json:"password"`
+		Timezone   string `json:"timezone"`
+		Captcha    string `json:"captcha"`
+		InviteCode string `json:"invite_code"`
 	}
 	if err := ReadJSON(r, &body); err != nil {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
