@@ -17,7 +17,7 @@ jobs:
   renovate:
     runs-on: main-ha-schautrack
     container:
-      image: renovate/renovate:44
+      image: renovate/renovate:45
     steps:
       - name: Run Renovate
         env:
