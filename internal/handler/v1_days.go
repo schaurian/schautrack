@@ -57,6 +57,13 @@ func (h *V1Handler) DaysV1(w http.ResponseWriter, r *http.Request) {
 	stats := buildDailyStats(days, totals, goal, enabledMacros,
 		service.GetMacroGoals(mu), service.GetMacroModes(mu), dotMacros, mu.GoalThreshold)
 
+	// A linked account's untracked macros are not shared (the web's dashboard
+	// shows them as "Not shared"); your own day lists all five.
+	shown := service.MacroKeys
+	if !tgt.IsSelf {
+		shown = enabledMacros
+	}
+
 	out := v1Days{Data: make([]v1DayStat, 0, len(stats)), Goal: goal, Threshold: mu.GoalThreshold}
 	for _, st := range stats {
 		day := v1DayStat{
@@ -66,7 +73,7 @@ func (h *V1Handler) DaysV1(w http.ResponseWriter, r *http.Request) {
 			EntryCount: counts[st.Date],
 			Status:     st.Status,
 		}
-		for _, k := range service.MacroKeys {
+		for _, k := range shown {
 			day.Macros[k] = macroTotals[st.Date][k]
 		}
 		if c := st.decider; c != nil {

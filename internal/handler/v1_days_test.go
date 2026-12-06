@@ -128,6 +128,41 @@ func TestDaysForAFriendUseTheFriendsGoal(t *testing.T) {
 	}
 }
 
+// App parity review round 2, finding 3: a friend's day carries only the macros
+// that friend tracks; the web shows the rest as "Not shared".
+func TestDaysForAFriendShowOnlyTheirTrackedMacros(t *testing.T) {
+	e := newV1Env(t)
+	friendID, _ := e.seedUser("-friend")
+	e.link(e.UserID, friendID, noShares(), allShares())
+	if _, err := e.Pool.Exec(e.Ctx,
+		`UPDATE users SET macros_enabled = '{"calories":true,"protein":true}' WHERE id = ANY($1)`, []int{friendID, e.UserID}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{friendID, e.UserID} {
+		if _, err := e.Pool.Exec(e.Ctx, `
+			INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, protein_g, carbs_g, fat_g)
+			VALUES ($1, '2026-11-02', 640, 'Lunch', 30, 70, 20)`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tok := e.token(service.ScopeEntriesRead, service.ScopeLinksRead)
+
+	friend := e.days(tok, "from=2026-11-02&to=2026-11-02&user="+strconv.Itoa(friendID)).Data[0].Macros
+	if friend["protein"] != 30 {
+		t.Errorf("the friend's tracked protein = %d, want 30 (%v)", friend["protein"], friend)
+	}
+	for _, k := range []string{"carbs", "fat", "fiber", "sugar"} {
+		if _, ok := friend[k]; ok {
+			t.Errorf("the friend does not track %s, yet /days?user= sends it: %v", k, friend)
+		}
+	}
+
+	own := e.days(tok, "from=2026-11-02&to=2026-11-02").Data[0].Macros
+	if own["carbs"] != 70 || len(own) != 5 {
+		t.Errorf("your own day lists every macro: %v", own)
+	}
+}
+
 // Test 8 (M-B2-5) and the rest of the input rules: 400 days is the most.
 func TestDaysRange(t *testing.T) {
 	e := newV1Env(t)
