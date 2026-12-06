@@ -82,7 +82,7 @@ schautrack/
 - **Routing:** React Router v7
 - **Data Fetching:** TanStack Query v5
 - **State:** Zustand v5
-- **Styling:** CSS Modules with CSS custom properties
+- **Styling:** Tailwind v4 + shadcn/ui (`client/components.json`); tokens in `client/src/styles/global.css`
 
 ### Backend
 - **Language:** Go 1.27
@@ -96,18 +96,19 @@ schautrack/
 
 ## Design Decisions
 
-### Color Scheme
-- **Background:** Dark blue-purple gradient with blue (#0ea5e9) and purple (#a855f7) accents
-- **Base colors:** Very dark blue (#070d1a, #0a1220)
-- **Cards:** Dark with subtle borders
-- Changed from orange/yellow to purple accents (user preference)
-
-### UI/UX
-- Removed eyebrow labels ("Today", "Log", "Recent") for cleaner look
-- Footer always sticks to bottom (flexbox layout)
-- Dot rows in share cards have 16px top/bottom margin, 36px row-gap for wrapping
-- Dots use `justify-content: space-between` with 8px left/right padding in share cards
-- 8px column gap between dots for tighter spacing
+### Monochrome UI
+- **Tokens only.** Colours come from the CSS variables in `client/src/styles/global.css`
+  (`background`, `foreground`, `card`, `muted`, `border`, `primary`, ...). No hex, `rgb()`
+  or Tailwind palette colour (`bg-white`, `text-green-400`) outside `components/ui/` and
+  `styles/`. Light is black on white, dark is white on black; `.dark` on `<html>` switches
+  them (`lib/theme.ts`, pre-painted by `public/theme-init.js`).
+- **Destructive red is the only colour.** Status is shown by fill, hatch (`bg-hatch`),
+  dash patterns, icons and text (`lib/status.ts`), plus a `data-status` attribute.
+- **Touch targets** are at least 44x44 CSS px below `lg`: use the `Button`/`Input` sizes
+  from `components/ui/`, never an ad-hoc `h-8`.
+- **Overlays:** `components/app/ResponsiveDialog` (drawer below 768px, dialog above; phone
+  Back closes it), `AlertDialog` instead of `confirm()`, toasts via `toastStore` (sonner).
+- **Never use a native `<select>`** (see Styling Guidelines).
 
 ### Timezone Handling
 - Each user has their own timezone stored in the database
@@ -413,22 +414,17 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 - **CI runs tests too** — the `test` job in GitHub Actions gates the build pipeline
 
 ### Styling Guidelines
-- Use existing CSS variables for colors
-- Mobile-first responsive design with `@media (max-width: 768px)`
-- Consistent spacing scale: `--space-xs` (4px), `--space-sm` (8px), `--space-md` (12px), `--space-lg` (16px), `--space-xl` (24px)
-- Dark theme with subtle gradients and glows
+- Build from the shadcn/ui primitives in `components/ui/` and the app patterns in
+  `components/app/` (`PageHeader`, `EmptyState`, `ErrorState`, `PageSkeleton`,
+  `LoadingButton`). Copies of class strings drift; compose the primitives instead.
+- Mobile first; the shell switches from bottom nav to sidebar at `lg`.
 - **Never use a native `<select>`.** Use the Radix `Select` in `components/ui/select.tsx`
-  — a native `<select>` renders an OS popup that ignores the dark theme entirely (light
-  list, no chevron, no checkmark), so it looks broken next to everything else. Pair it
-  with a sibling `<label>`, never a wrapping one: Radix renders a button, and a `<label>`
-  around a button associates with nothing and can double-fire the click. Copy the pattern
-  in `pages/Settings/AISettings.tsx`, and give the trigger a `data-testid` so
-  `e2e/fixtures/select.ts` can drive it. Enforced by `TestClientUsesTheSharedSelect`
-  in `internal/ui/client_controls_test.go`, which fails the build on a raw
-  `<select>` outside `components/ui/`.
-- Prefer the `components/ui` primitives (`Input`, `Button`, `Card`, `SegmentedControl`)
-  over hand-writing their class strings. Copies drift — the ~15 existing copies of the
-  `Input` class string have already diverged on padding and focus rings.
+  — a native `<select>` renders an OS popup that ignores the theme. Pair it with a
+  sibling `<label>`, never a wrapping one: Radix renders a button, and a `<label>`
+  around a button associates with nothing and can double-fire the click. The trigger
+  and items carry `data-value`, which `e2e/fixtures/select.ts` drives. Enforced by
+  `TestClientUsesTheSharedSelect` in `internal/ui/client_controls_test.go`, which fails
+  the build on a raw `<select>` outside `components/ui/`.
 
 ## Performance Considerations
 
@@ -456,7 +452,7 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 3. **Always** test Docker builds after structural changes
 4. **Use** Kaniko for CI builds (not Docker-in-Docker)
 5. **Keep** backend code in `cmd/` and `internal/` directories
-6. **Maintain** the blue-purple color scheme
+6. **Keep** the UI monochrome; destructive red is the only colour
 7. **Never** auto-push to staging or main - user handles deployments
 8. **Never** commit directly to main - always commit to staging first, then merge to main
 9. **Footer quote:** "One day at a time"
