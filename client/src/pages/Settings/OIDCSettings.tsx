@@ -1,38 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
+import type { AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface Props {
+  /** The configured provider (from /api/auth/info). */
+  provider: NonNullable<AuthInfo['oidc']>;
   linked: boolean;
   onUpdate: () => void;
 }
 
-export default function OIDCSettings({ linked, onUpdate }: Props) {
+/** Link or unlink the single sign-on provider. Unlinking asks first. */
+export default function OIDCSettings({ provider, linked, onUpdate }: Props) {
   const { t } = useTranslation('settings');
-  const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
+  const { t: tc } = useTranslation('common');
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const addToast = useToastStore((s) => s.addToast);
   const fetchUser = useAuthStore((s) => s.fetchUser);
 
-  useEffect(() => {
-    getAuthInfo().then(setAuthInfo).catch(() => {});
-  }, []);
-
-  if (!authInfo?.oidc) return null;
-  const oidc = authInfo.oidc;
-
   const handleLink = () => {
-    // Return to /account, where this card now lives. Without an explicit next
-    // the server falls back to "/settings" (internal/handler/oidc.go), which
-    // would land the ?error=/?success= toast on a page that no longer shows
-    // this card. safeNextPath accepts relative in-app paths.
+    // A full-page redirect to the provider, not an app route. Return to
+    // /account: without an explicit next the server falls back to /settings
+    // (internal/handler/oidc.go), which would land the ?error=/?success= toast
+    // on a page that does not show this row. safeNextPath accepts relative
+    // in-app paths.
     window.location.href = '/auth/oidc/login?next=%2Faccount';
   };
 
   const handleUnlink = async () => {
-    if (!confirm(t('oidc.unlinkConfirm', { label: oidc.label }))) return;
     try {
       const settingsData = await api<{ oidcAccounts?: { id: number; provider: string }[] }>('/api/settings');
       const account = settingsData.oidcAccounts?.[0];
@@ -44,7 +53,7 @@ export default function OIDCSettings({ linked, onUpdate }: Props) {
         method: 'POST',
         body: JSON.stringify({ id: account.id }),
       });
-      addToast('success', t('oidc.unlinked', { label: oidc.label }));
+      addToast('success', t('oidc.unlinked', { label: provider.label }));
       fetchUser();
       onUpdate();
     } catch (err) {
@@ -53,36 +62,41 @@ export default function OIDCSettings({ linked, onUpdate }: Props) {
   };
 
   return (
-    <div className="surface overflow-hidden">
-      <div className="px-4 pt-4 pb-1">
-        <h3 className="font-display text-[13px] font-bold tracking-wide text-[#c3ccdd]">{t('oidc.heading')}</h3>
+    <div className="flex items-center gap-3 rounded-lg border p-3">
+      {provider.logo && (
+        <img
+          src={provider.logo}
+          alt=""
+          className="size-6 shrink-0"
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate font-medium">{provider.label}</span>
+        <span>
+          <Badge variant={linked ? 'secondary' : 'outline'}>{linked ? t('link.linked') : t('accountSections.notLinked')}</Badge>
+        </span>
       </div>
-      <div className="p-4 flex flex-col gap-2">
-        <div className="flex items-center justify-between py-1.5">
-          <span className="flex items-center gap-2 text-sm text-foreground">
-            {oidc.logo && (
-              <img src={oidc.logo} alt="" className="w-5 h-5"
-                onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
-            )}
-            {oidc.label}
-          </span>
-          {linked ? (
-            <button
-              className="text-xs text-destructive hover:text-destructive/80 cursor-pointer bg-transparent border-0 p-1 transition-colors"
-              onClick={handleUnlink}
-            >
-              {t('oidc.unlink')}
-            </button>
-          ) : (
-            <button
-              className="text-xs text-primary hover:text-primary/80 cursor-pointer bg-transparent border-0 p-1 transition-colors"
-              onClick={handleLink}
-            >
-              {t('oidc.link')}
-            </button>
-          )}
-        </div>
-      </div>
+      {linked ? (
+        <Button variant="outline" size="sm" className="bg-transparent text-destructive hover:text-destructive dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={() => setConfirmOpen(true)}>
+          {t('oidc.unlink')}
+        </Button>
+      ) : (
+        <Button size="sm" onClick={handleLink}>{t('oidc.link')}</Button>
+      )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('confirmUnlink.title', { provider: provider.label })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('confirmUnlink.body')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc('ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleUnlink}>{t('confirmUnlink.confirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

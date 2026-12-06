@@ -32,9 +32,9 @@ test.describe('Password Change', () => {
     await page.goto('/account');
     await page.waitForURL('/account');
 
-    const passwordHeading = page.getByText('Change Password');
-    await passwordHeading.scrollIntoViewIfNeeded();
-    await expect(passwordHeading).toBeVisible({ timeout: 5000 });
+    // Account → Security → Change Password opens the form in a dialog.
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
 
     await page.getByLabel('New Password').fill('newpassword123');
     await page.getByLabel('Confirm Password').fill('differentpassword');
@@ -60,8 +60,8 @@ test.describe('Password Change', () => {
     // so the password change below actually triggers the step-up modal.
     expireStepUpGrace(user.id);
 
-    const passwordHeading = page.getByText('Change Password');
-    await passwordHeading.scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
 
     // Change password — step-up modal will gate the request.
     await page.getByLabel('New Password').fill('newtest1234test');

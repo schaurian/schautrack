@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
+import { psql, createIsolatedUser, loginUser, detectAdminEmail } from './fixtures/helpers';
 import { chooseOption } from './fixtures/select';
 
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
@@ -146,6 +146,45 @@ test.describe.serial('Settings Extra', () => {
       psql(`UPDATE users SET ai_key = NULL, ai_key_last4 = NULL WHERE id = ${user.id}`);
     }
 
+    await ctx.close();
+  });
+
+  test('/settings#goals scrolls the goals section into view', async ({ browser }) => {
+    const { context: ctx, page } = await loginUser(browser, user.email, user.password);
+    await page.goto('/settings#goals');
+    await expect(page.locator('#goals')).toBeInViewport({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Goals & tracking' })).toBeInViewport();
+    await ctx.close();
+  });
+
+  // #goals is the first section, so it is on screen even without the scroll;
+  // the last one proves the hash actually scrolls.
+  test('/settings#help scrolls to the last section, and the section nav jumps back to goals', async ({ browser }) => {
+    const { context: ctx, page } = await loginUser(browser, user.email, user.password);
+    await page.goto('/settings#help');
+    await expect(page.locator('#help')).toBeInViewport({ timeout: 15000 });
+    await expect(page.locator('#goals')).not.toBeInViewport();
+
+    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Goals & tracking' }).click();
+    await expect(page).toHaveURL(/\/settings#goals$/);
+    await expect(page.getByRole('heading', { name: 'Goals & tracking' })).toBeInViewport({ timeout: 5000 });
+    await ctx.close();
+  });
+
+  test('admin sees Open the admin panel on Account; a normal user does not', async ({ browser }) => {
+    const admin = await loginUser(browser, detectAdminEmail(), 'admin1234test');
+    await admin.page.goto('/account');
+    const adminLink = admin.page.getByRole('link', { name: 'Open the admin panel' });
+    await expect(adminLink).toBeVisible({ timeout: 15000 });
+    await adminLink.click();
+    await expect(admin.page).toHaveURL(/\/admin/, { timeout: 10000 });
+    await admin.context.close();
+
+    const { context: ctx, page } = await loginUser(browser, user.email, user.password);
+    await page.goto('/account');
+    await expect(page.getByTestId('account-page')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the admin panel' })).toHaveCount(0);
     await ctx.close();
   });
 });

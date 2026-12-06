@@ -22,6 +22,20 @@ test.describe('Passkeys', () => {
     psql(`DELETE FROM user_passkeys WHERE user_id = ${user.id}`);
   });
 
+  /** Account → Security → Passkeys; returns the dialog. */
+  async function openPasskeys(page: import('@playwright/test').Page) {
+    await page.getByRole('button', { name: 'Passkeys' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Passkeys' });
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    return dialog;
+  }
+
+  async function closeDialog(page: import('@playwright/test').Page) {
+    const dialog = page.getByRole('dialog', { name: 'Passkeys' });
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+
   async function login(page: import('@playwright/test').Page) {
     await page.goto('/login');
     await page.waitForLoadState('domcontentloaded');
@@ -43,8 +57,9 @@ test.describe('Passkeys', () => {
       // Expire grace server-side so step-up gates the registration call.
       expireStepUpGrace(user.id);
 
-      const passkeyHeading = page.getByRole('heading', { name: /passkeys/i });
-      await passkeyHeading.scrollIntoViewIfNeeded();
+      // The Security row counts them before and after.
+      await expect(page.getByRole('button', { name: 'Passkeys' })).toHaveAccessibleDescription('0 passkeys', { timeout: 10000 });
+      await openPasskeys(page);
 
       await page.getByPlaceholder(/passkey name/i).fill('Test Authenticator');
       await page.getByRole('button', { name: /add passkey/i }).click();
@@ -58,6 +73,9 @@ test.describe('Passkeys', () => {
 
       // The passkey appears in the list.
       await expect(page.getByText('Test Authenticator')).toBeVisible({ timeout: 5000 });
+
+      await closeDialog(page);
+      await expect(page.getByRole('button', { name: 'Passkeys' })).toHaveAccessibleDescription('1 passkey', { timeout: 10000 });
 
       // DB has it stored with backup flags persisted (regression check —
       // missing flags caused login to fail with "Backup Eligible flag
@@ -82,7 +100,7 @@ test.describe('Passkeys', () => {
       await page.goto('/account');
       expireStepUpGrace(user.id);
 
-      await page.getByRole('heading', { name: /passkeys/i }).scrollIntoViewIfNeeded();
+      await openPasskeys(page);
       await page.getByPlaceholder(/passkey name/i).fill('Login Test');
       await page.getByRole('button', { name: /add passkey/i }).click();
       await completeStepUp(page, user.password);
@@ -90,6 +108,7 @@ test.describe('Passkeys', () => {
 
       // Log out, then sign in with the passkey (no password). Already on
       // /account, which is where the app's single Logout now lives.
+      await closeDialog(page);
       await page.getByRole('button', { name: 'Logout' }).click();
       await page.waitForURL(/\/login|\/$/, { timeout: 10000 });
 
@@ -120,7 +139,7 @@ test.describe('Passkeys', () => {
       expireStepUpGrace(user.id);
 
       // Register one passkey (step-up).
-      await page.getByRole('heading', { name: /passkeys/i }).scrollIntoViewIfNeeded();
+      await openPasskeys(page);
       await page.getByPlaceholder(/passkey name/i).fill('To Be Deleted');
       await page.getByRole('button', { name: /add passkey/i }).click();
       await completeStepUp(page, user.password);
@@ -155,11 +174,13 @@ test.describe('Passkeys', () => {
       expireStepUpGrace(user.id);
 
       // Register a passkey so the modal can offer the passkey path.
-      await page.getByRole('heading', { name: /passkeys/i }).scrollIntoViewIfNeeded();
+      await openPasskeys(page);
       await page.getByPlaceholder(/passkey name/i).fill('Step-up Source');
       await page.getByRole('button', { name: /add passkey/i }).click();
       await completeStepUp(page, user.password);
       await expect(page.getByText('Step-up Source')).toBeVisible({ timeout: 10000 });
+
+      await closeDialog(page);
 
       // Expire grace, then trigger Export JSON — it's gated by step-up
       // but doesn't mutate persistent user state, so leftover state from a
@@ -199,7 +220,7 @@ test.describe('Passkeys', () => {
       await page.goto('/account');
       expireStepUpGrace(user.id);
 
-      await page.getByRole('heading', { name: /passkeys/i }).scrollIntoViewIfNeeded();
+      await openPasskeys(page);
       await page.getByPlaceholder(/passkey name/i).fill('Old Name');
       await page.getByRole('button', { name: /add passkey/i }).click();
       await completeStepUp(page, user.password);

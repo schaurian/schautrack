@@ -28,6 +28,14 @@ test.describe('Data Export / Import', () => {
     }
   }
 
+  /** Account → Your data → Import; returns the dialog. */
+  async function openImport(page: import('@playwright/test').Page) {
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import' });
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    return dialog;
+  }
+
   test('export data as JSON', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
@@ -146,25 +154,28 @@ test.describe('Data Export / Import', () => {
 
     await loginAndGo(page, '/account');
 
-    // Scroll to and click the file chooser button (hidden input via button proxy)
-    const fileChooserButton = page.locator('button', { hasText: 'Choose a file' });
-    await fileChooserButton.scrollIntoViewIfNeeded({ timeout: 10000 });
+    // Account → Your data → Import opens the import dialog.
+    const dialog = await openImport(page);
+    await expect(dialog.locator('button', { hasText: 'Choose a file' })).toBeVisible();
 
-    // Use setInputFiles on the hidden file input
-    const fileInput = page.locator('input[type="file"][accept=".json,application/json"]');
+    // Use setInputFiles on the hidden file input (the visible button proxies it)
+    const fileInput = dialog.locator('input[type="file"][accept=".json,application/json"]');
     await fileInput.setInputFiles(tmpFile);
+    await expect(dialog.getByText(path.basename(tmpFile))).toBeVisible();
 
     // Import button should now be enabled
-    const importBtn = page.getByRole('button', { name: 'Import', exact: true });
+    const importBtn = dialog.getByRole('button', { name: 'Import', exact: true });
     await expect(importBtn).toBeEnabled({ timeout: 5000 });
 
     // Expire the step-up grace server-side, then import — the modal gates the request.
     expireStepUpGrace(user.id);
     await importBtn.click();
-    // A confirmation dialog gates the destructive import; confirm it first.
-    await page.getByRole('button', { name: 'Replace all entries', exact: true }).click();
+    // An AlertDialog gates the destructive import; confirm it first.
+    const confirm = page.getByRole('alertdialog', { name: 'Replace all entries?' });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'Replace all entries', exact: true }).click();
     await completeStepUp(page, user.password);
-    await expect(page.getByText(/Imported/i)).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByText(/Imported/i)).toBeVisible({ timeout: 15000 });
 
     // Clean up temp file
     fs.unlinkSync(tmpFile);
@@ -205,8 +216,8 @@ test.describe('Data Export / Import', () => {
 
     await loginAndGo(page, '/account');
 
-    const importBtn = page.getByRole('button', { name: 'Import', exact: true });
-    await importBtn.scrollIntoViewIfNeeded({ timeout: 10000 });
+    const dialog = await openImport(page);
+    const importBtn = dialog.getByRole('button', { name: 'Import', exact: true });
 
     // Button should be disabled before any file is chosen
     await expect(importBtn).toBeDisabled({ timeout: 5000 });
@@ -225,11 +236,21 @@ test.describe('Data Export / Import', () => {
     );
 
     // Select the file
-    const fileInput = page.locator('input[type="file"][accept=".json,application/json"]');
+    const fileInput = dialog.locator('input[type="file"][accept=".json,application/json"]');
     await fileInput.setInputFiles(tmpFile);
 
     // Button should now be enabled
     await expect(importBtn).toBeEnabled({ timeout: 5000 });
+
+    // Cancel in the confirmation imports nothing and keeps the file chosen.
+    const before = psql(`SELECT COUNT(*) FROM calorie_entries WHERE user_id = ${user.id}`);
+    await importBtn.click();
+    const confirm = page.getByRole('alertdialog', { name: 'Replace all entries?' });
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(importBtn).toBeEnabled();
+    expect(psql(`SELECT COUNT(*) FROM calorie_entries WHERE user_id = ${user.id}`)).toBe(before);
 
     fs.unlinkSync(tmpFile);
 
