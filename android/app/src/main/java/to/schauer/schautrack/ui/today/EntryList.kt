@@ -150,8 +150,9 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -
             if (s.canEdit) EntryMenu(e, onEdit, onDelete, onSaveAsFood)
         }
         if (macros.isNotEmpty()) {
+            val labels = macros.map { (m, _) -> macroLabel(m).take(1) }
             Text(
-                macros.joinToString(" · ") { (m, v) -> "${macroLabel(m).take(1)} $v" },
+                macros.mapIndexed { i, (_, v) -> "${labels[i]} $v" }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.mutedFg,
                 modifier = Modifier.testTag("entry-macros"),
             )
