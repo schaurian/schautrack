@@ -8,7 +8,7 @@ on:
 jobs:
   cleanup:
     name: Delete old container images
-    runs-on: arc-runner
+    runs-on: main-ha-schautrack
     permissions:
       packages: write
     env:

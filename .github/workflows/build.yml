@@ -96,7 +96,7 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Without a database, every test guarded by `TEST_DATABASE_URL` skips — and
     # `go test` reports a skip as a pass. That silently disabled the tests most
     # worth running, above all
@@ -276,7 +276,7 @@ jobs:
   # the tests (both take minutes, and a lint failure is usually the faster and
   # clearer of the two answers) and reports as its own check.
   lint:
-    runs-on: ${{ github.ref == 'refs/heads/staging' && 'arc-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -310,7 +310,7 @@ jobs:
   # `lint` above IS in that chain, deliberately differently: a lint failure is
   # in this repo's own code and fixable by the author who caused it.
   vuln:
-    runs-on: ${{ github.ref == 'refs/heads/staging' && 'arc-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,7 +348,7 @@ jobs:
     # Same runner reasoning as `e2e` below: this builds and runs the compose
     # stack, which the memory-limited single-slot arc-runner cannot host
     # without serialising the whole pipeline behind it.
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: test
     steps:
       - name: Checkout
@@ -388,7 +388,7 @@ jobs:
     #     serialise every other job in the pipeline behind the longest one.
     # This repository is public, so GitHub-hosted minutes are free. Revisit if
     # the runner image or its limits change.
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: test
     # A hung browser must not sit on a runner for the default 6 hours.
     timeout-minutes: 45
@@ -490,7 +490,7 @@ jobs:
           retention-days: 7
 
   compute-version:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # `e2e` is in this list (#457) so the release chain waits on it rather than
     # running alongside it — without that, a red E2E suite would still let
     # compute-version -> build-and-push -> create-manifest publish an image
@@ -579,7 +579,7 @@ jobs:
           fi
 
   create-tag:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Only push the git tag once the image artifact actually exists, so a build
     # failure (e.g. a client tsc error caught inside the Docker build) never
     # leaves a dangling version tag with no corresponding image or release.
@@ -644,7 +644,7 @@ jobs:
           VERSION: ${{ needs.compute-version.outputs.version }}
 
   build-and-push:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: compute-version
     # Deliberately not serialised. Two reasons:
     #   1. This is a matrix job, and one job-level concurrency group is shared by
@@ -726,7 +726,7 @@ jobs:
           retention-days: 1
 
   create-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, build-and-push]
     # Only assemble/push the multi-arch manifest for push events — PR builds
     # do not push images, so there are no digests to reference.
@@ -798,7 +798,7 @@ jobs:
           VERSION: ${{ needs.compute-version.outputs.version }}
 
   create-release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Runs after create-tag so the release always references a tag that was
     # pushed only after the image artifact exists (create-tag needs the
     # manifest, so this transitively runs after create-manifest too).
@@ -887,7 +887,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish-helm:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, create-manifest]
     # Never package/publish the chart from PR context: for PRs compute-version
     # emits an 8-char SHA that is not valid semver (helm package would reject it),
@@ -1036,7 +1036,7 @@ jobs:
           APP_VERSION: ${{ needs.compute-version.outputs.version }}
 
   notify-argocd:
-    runs-on: ${{ github.ref == 'refs/heads/staging' && 'arc-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, publish-helm]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'
     # One deploy nudge per ref is enough. This job waits up to 15 minutes for
