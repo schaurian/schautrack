@@ -99,7 +99,7 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       const covered = await page.evaluate((f) => {
         const hit = (r: DOMRect) => r.width > 0 && r.left < f.x + f.width && f.x < r.right && r.top < f.y + f.height && f.y < r.bottom;
         const out: string[] = [];
-        for (const el of document.querySelectorAll('main a[href], main button, main input, main textarea, main [role=button], footer a[href]')) {
+        for (const el of document.querySelectorAll('main a[href], main button, main input, main textarea, main [role=button]')) {
           if (el.hasAttribute('data-fab')) continue;
           if (hit(el.getBoundingClientRect())) out.push(el.getAttribute('aria-label') || el.getAttribute('href') || el.textContent?.trim() || el.tagName);
         }
@@ -110,11 +110,11 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       }, fab);
       expect(covered, 'elements under the FAB at the end of the page').toEqual([]);
 
-      // Not just "no overlap": the footer and the last card end clear above the
-      // FAB's top edge, so the guarantee holds at every width, not only where
-      // a footer link happens to sit under the FAB.
-      const footer = await box(page.locator('footer'));
-      expect(footer.y + footer.height, 'footer bottom vs FAB top').toBeLessThanOrEqual(fab.y - 8);
+      // Not just "no overlap": the end of main's content and the last card end
+      // clear above the FAB's top edge, so the guarantee holds at every width.
+      // The authenticated shell has no footer any more.
+      const end = await box(page.locator('main > *').last());
+      expect(end.y + end.height, 'end of main content vs FAB top').toBeLessThanOrEqual(fab.y - 8);
       const lastCard = await box(page.locator('main section').last());
       expect(lastCard.y + lastCard.height, 'last card bottom vs FAB top').toBeLessThanOrEqual(fab.y - 16);
 
@@ -136,10 +136,10 @@ test.describe('Mobile touch targets and FAB clearance', () => {
     });
   }
 
-  test('desktop keeps no tab-bar clearance under the footer at 1280px', async ({ browser }) => {
+  test('desktop keeps no tab-bar clearance under main at 1280px', async ({ browser }) => {
     const { page, close } = await openDashboard(browser, 1280);
-    const pb = await page.locator('footer').evaluate((el) => getComputedStyle(el.parentElement as HTMLElement).paddingBottom);
-    expect(pb).toBe('0px');
+    const pb = await page.locator('main').evaluate((el) => getComputedStyle(el).paddingBottom);
+    expect(pb).toBe('40px'); // lg:pb-10, no tab bar to clear
     await close();
   });
 });
