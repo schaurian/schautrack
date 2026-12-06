@@ -371,5 +371,53 @@
     "cta": "Définir l'objectif",
     "dismiss": "Plus tard",
     "title": "Définir un objectif calorique"
+  },
+  "dayHeader": {
+    "previousDay": "Jour précédent",
+    "nextDay": "Jour suivant",
+    "pickDate": "Choisir une date, {{date}} sélectionné",
+    "backToToday": "Revenir à aujourd’hui"
+  },
+  "viewSwitcher": {
+    "label": "Journée de qui",
+    "you": "Vous",
+    "viewing": "Vue de {{name}}",
+    "readOnly": "Lecture seule",
+    "backToMe": "Revenir à moi"
+  },
+  "addFood": {
+    "methods": "Façons d’ajouter",
+    "scan": "Scanner un code-barres",
+    "photo": "Photo",
+    "saved": "Aliments enregistrés",
+    "backToForm": "Retour au formulaire",
+    "trackHint": "Saisissez un nom ou des calories pour enregistrer.",
+    "date": "Date"
+  },
+  "emptyDay": {
+    "title": "Rien d’enregistré pour l’instant",
+    "body": "Ce que vous mangez aujourd’hui apparaîtra ici.",
+    "action": "Ajoutez votre premier aliment",
+    "friend": "{{name}} n’a rien enregistré pour ce jour."
+  },
+  "entryRow": {
+    "untitled": "Sans nom",
+    "actions": "Actions de l’entrée"
+  },
+  "dayCards": {
+    "weightNone": "Pas de pesée ce jour",
+    "weightLast": "Dernier : {{value}} le {{date}}",
+    "editWeight": "Modifier le poids",
+    "addWeight": "Ajouter le poids",
+    "addNote": "Ajouter une note",
+    "editNote": "Modifier la note",
+    "manageTodos": "Gérer les tâches",
+    "showHistory": "Afficher l’historique",
+    "hideHistory": "Masquer l’historique"
+  },
+  "planSetup": {
+    "title": "Complétez vos informations",
+    "body": "Ajoutez votre taille, votre poids et votre objectif pour obtenir un budget quotidien.",
+    "goalsLink": "Objectifs de calories et de macros"
   }
 }

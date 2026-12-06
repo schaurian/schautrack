@@ -346,5 +346,53 @@
     "heading": "Registrar grasa corporal",
     "description": "Registra un porcentaje de grasa corporal en cada pesaje. Aporta masa magra/grasa y un presupuesto calórico más preciso.",
     "toggleFailed": "Error al actualizar el ajuste"
+  },
+  "sections": {
+    "goals": "Objetivos y registro",
+    "preferences": "Preferencias",
+    "sharing": "Compartir",
+    "ai": "IA",
+    "help": "Ayuda e información",
+    "languageRegion": "Idioma y región",
+    "description": "Objetivos, preferencias y compartir"
+  },
+  "accountSections": {
+    "profile": "Perfil",
+    "security": "Seguridad",
+    "developer": "Desarrolladores",
+    "data": "Tus datos",
+    "support": "Soporte",
+    "admin": "Administración",
+    "adminLink": "Abrir el panel de administración",
+    "danger": "Zona de peligro",
+    "description": "Inicio de sesión, seguridad y tus datos",
+    "notLinked": "No vinculado",
+    "passkeyCount_one": "{{count}} llave de acceso",
+    "passkeyCount_other": "{{count}} llaves de acceso"
+  },
+  "confirmUnlink": {
+    "title": "¿Desvincular {{provider}}?",
+    "body": "Puedes volver a vincularlo más tarde. Asegúrate de tener otra forma de iniciar sesión.",
+    "confirm": "Desvincular"
+  },
+  "adminTabs": {
+    "users": "Usuarios",
+    "invites": "Invitaciones",
+    "settings": "Ajustes"
+  },
+  "confirmDeleteUser": {
+    "title": "¿Eliminar {{email}}?",
+    "body": "Esto elimina la cuenta y todos sus datos. No se puede deshacer.",
+    "confirm": "Eliminar usuario"
+  },
+  "twofaSteps": {
+    "scan": "Escanea el código QR",
+    "confirm": "Introduce el código de tu app",
+    "backup": "Guarda tus códigos de respaldo"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Requiere reinicio",
+    "dangerous": "Peligroso"
   }
 }

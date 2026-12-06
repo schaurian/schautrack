@@ -1,4 +1,10 @@
 {
+  "about": {
+    "googlePlay": "Get it on Google Play",
+    "source": "Source code",
+    "title": "About",
+    "version": "Version {{version}}"
+  },
   "app": {
     "loading": "Loading...",
     "name": "Schautrack"
@@ -45,11 +51,18 @@
     "dashboard": "Dashboard",
     "login": "Login",
     "logout": "Logout",
+    "main": "Main navigation",
     "pendingLinkRequests": "{{n}} pending link requests",
     "plan": "Plan",
     "register": "Register",
     "settings": "Settings",
     "today": "Today"
+  },
+  "notFound": {
+    "body": "This page doesn't exist or has moved.",
+    "title": "Page not found",
+    "toHome": "Go to the start page",
+    "toToday": "Go to Today"
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} wants to link with you"
@@ -124,7 +137,31 @@
     "totpPlaceholder": "6-digit code or backup code",
     "usePasskey": "Use passkey"
   },
+  "theme": {
+    "dark": "Dark",
+    "label": "Theme",
+    "light": "Light",
+    "system": "System"
+  },
   "toaster": {
     "dismiss": "Dismiss"
+  },
+  "ui": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "edit": "Edit",
+    "errorState": {
+      "body": "This couldn't be loaded. Check your connection and try again.",
+      "details": "Details",
+      "retry": "Try again",
+      "title": "Something went wrong"
+    },
+    "loading": "Loading…",
+    "moreActions": "More actions",
+    "notShared": "Not shared",
+    "off": "Off",
+    "on": "On",
+    "save": "Save"
   }
 }

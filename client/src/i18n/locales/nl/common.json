@@ -17,7 +17,8 @@
     "logout": "Uitloggen",
     "login": "Inloggen",
     "register": "Registreren",
-    "account": "Account"
+    "account": "Account",
+    "main": "Hoofdnavigatie"
   },
   "footer": {
     "tagline": "Dag voor dag",
@@ -126,5 +127,41 @@
       }
     },
     "setGoal": "Stel je doel in"
+  },
+  "ui": {
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "close": "Sluiten",
+    "back": "Terug",
+    "edit": "Bewerken",
+    "moreActions": "Meer acties",
+    "loading": "Laden…",
+    "notShared": "Niet gedeeld",
+    "errorState": {
+      "title": "Er ging iets mis",
+      "body": "Dit kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+      "retry": "Opnieuw proberen",
+      "details": "Details"
+    },
+    "on": "Aan",
+    "off": "Uit"
+  },
+  "theme": {
+    "label": "Thema",
+    "light": "Licht",
+    "dark": "Donker",
+    "system": "Systeem"
+  },
+  "notFound": {
+    "title": "Pagina niet gevonden",
+    "body": "Deze pagina bestaat niet of is verplaatst.",
+    "toToday": "Naar Vandaag",
+    "toHome": "Naar de startpagina"
+  },
+  "about": {
+    "title": "Over",
+    "version": "Versie {{version}}",
+    "source": "Broncode",
+    "googlePlay": "Ontdek het op Google Play"
   }
 }

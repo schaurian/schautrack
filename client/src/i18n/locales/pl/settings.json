@@ -352,5 +352,55 @@
     "heading": "Śledź tkankę tłuszczową",
     "description": "Zapisuj procent tkanki tłuszczowej przy każdym ważeniu. Daje masę beztłuszczową/tłuszczową i dokładniejszy budżet kaloryczny.",
     "toggleFailed": "Nie udało się zaktualizować ustawienia"
+  },
+  "sections": {
+    "goals": "Cele i śledzenie",
+    "preferences": "Preferencje",
+    "sharing": "Udostępnianie",
+    "ai": "AI",
+    "help": "Pomoc i informacje",
+    "languageRegion": "Język i region",
+    "description": "Cele, preferencje i udostępnianie"
+  },
+  "accountSections": {
+    "profile": "Profil",
+    "security": "Bezpieczeństwo",
+    "developer": "Dla programistów",
+    "data": "Twoje dane",
+    "support": "Pomoc techniczna",
+    "admin": "Administracja",
+    "adminLink": "Otwórz panel administracyjny",
+    "danger": "Strefa zagrożenia",
+    "description": "Logowanie, bezpieczeństwo i twoje dane",
+    "notLinked": "Niepołączone",
+    "passkeyCount_one": "{{count}} klucz dostępu",
+    "passkeyCount_few": "{{count}} klucze dostępu",
+    "passkeyCount_many": "{{count}} kluczy dostępu",
+    "passkeyCount_other": "{{count}} klucza dostępu"
+  },
+  "confirmUnlink": {
+    "title": "Odłączyć {{provider}}?",
+    "body": "Możesz połączyć go ponownie później. Upewnij się, że masz inny sposób logowania.",
+    "confirm": "Odłącz"
+  },
+  "adminTabs": {
+    "users": "Użytkownicy",
+    "invites": "Zaproszenia",
+    "settings": "Ustawienia"
+  },
+  "confirmDeleteUser": {
+    "title": "Usunąć {{email}}?",
+    "body": "To usunie konto i wszystkie jego dane. Tego nie można cofnąć.",
+    "confirm": "Usuń użytkownika"
+  },
+  "twofaSteps": {
+    "scan": "Zeskanuj kod QR",
+    "confirm": "Wpisz kod z aplikacji",
+    "backup": "Zapisz kody zapasowe"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Wymagany restart",
+    "dangerous": "Niebezpieczne"
   }
 }

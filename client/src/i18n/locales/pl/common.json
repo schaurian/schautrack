@@ -17,7 +17,8 @@
     "logout": "Wyloguj",
     "login": "Zaloguj",
     "register": "Zarejestruj",
-    "account": "Konto"
+    "account": "Konto",
+    "main": "Nawigacja główna"
   },
   "footer": {
     "tagline": "Dzień po dniu",
@@ -126,5 +127,41 @@
       }
     },
     "setGoal": "Ustaw swój cel"
+  },
+  "ui": {
+    "cancel": "Anuluj",
+    "save": "Zapisz",
+    "close": "Zamknij",
+    "back": "Wstecz",
+    "edit": "Edytuj",
+    "moreActions": "Więcej działań",
+    "loading": "Ładowanie…",
+    "notShared": "Nieudostępnione",
+    "errorState": {
+      "title": "Coś poszło nie tak",
+      "body": "Nie udało się tego wczytać. Sprawdź połączenie i spróbuj ponownie.",
+      "retry": "Spróbuj ponownie",
+      "details": "Szczegóły"
+    },
+    "on": "Wł.",
+    "off": "Wył."
+  },
+  "theme": {
+    "label": "Motyw",
+    "light": "Jasny",
+    "dark": "Ciemny",
+    "system": "Systemowy"
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "body": "Ta strona nie istnieje lub została przeniesiona.",
+    "toToday": "Przejdź do Dzisiaj",
+    "toHome": "Przejdź do strony głównej"
+  },
+  "about": {
+    "title": "O aplikacji",
+    "version": "Wersja {{version}}",
+    "source": "Kod źródłowy",
+    "googlePlay": "Pobierz z Google Play"
   }
 }

@@ -346,5 +346,53 @@
     "heading": "Registar gordura corporal",
     "description": "Registe uma percentagem de gordura corporal em cada pesagem. Fornece massa magra/gorda e um orçamento calórico mais preciso.",
     "toggleFailed": "Falha ao atualizar a definição"
+  },
+  "sections": {
+    "goals": "Objetivos e registo",
+    "preferences": "Preferências",
+    "sharing": "Partilha",
+    "ai": "IA",
+    "help": "Ajuda e sobre",
+    "languageRegion": "Idioma e região",
+    "description": "Objetivos, preferências e partilha"
+  },
+  "accountSections": {
+    "profile": "Perfil",
+    "security": "Segurança",
+    "developer": "Programador",
+    "data": "Os seus dados",
+    "support": "Suporte",
+    "admin": "Administração",
+    "adminLink": "Abrir o painel de administração",
+    "danger": "Zona de perigo",
+    "description": "Início de sessão, segurança e os seus dados",
+    "notLinked": "Não associado",
+    "passkeyCount_one": "{{count}} chave de acesso",
+    "passkeyCount_other": "{{count}} chaves de acesso"
+  },
+  "confirmUnlink": {
+    "title": "Desassociar {{provider}}?",
+    "body": "Pode associá-lo novamente mais tarde. Certifique-se de que ainda tem outra forma de iniciar sessão.",
+    "confirm": "Desassociar"
+  },
+  "adminTabs": {
+    "users": "Utilizadores",
+    "invites": "Convites",
+    "settings": "Definições"
+  },
+  "confirmDeleteUser": {
+    "title": "Eliminar {{email}}?",
+    "body": "Isto elimina a conta e todos os seus dados. Não pode ser anulado.",
+    "confirm": "Eliminar utilizador"
+  },
+  "twofaSteps": {
+    "scan": "Leia o código QR",
+    "confirm": "Introduza o código da sua app",
+    "backup": "Guarde os seus códigos de reserva"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Reinício necessário",
+    "dangerous": "Perigoso"
   }
 }

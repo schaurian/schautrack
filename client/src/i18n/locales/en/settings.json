@@ -2,6 +2,20 @@
   "account": {
     "logout": "Logout"
   },
+  "accountSections": {
+    "admin": "Administration",
+    "adminLink": "Open the admin panel",
+    "danger": "Danger zone",
+    "data": "Your data",
+    "description": "Sign-in, security and your data",
+    "developer": "Developer",
+    "notLinked": "Not linked",
+    "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_other": "{{count}} passkeys",
+    "profile": "Profile",
+    "security": "Security",
+    "support": "Support"
+  },
   "admin": {
     "appSettingsHeading": "Application Settings",
     "boolFalse": "false",
@@ -94,6 +108,16 @@
     "usersHeading_other": "Users ({{count}})",
     "verified": "Verified"
   },
+  "adminBadges": {
+    "dangerous": "Dangerous",
+    "env": "ENV",
+    "restart": "Restart required"
+  },
+  "adminTabs": {
+    "invites": "Invites",
+    "settings": "Settings",
+    "users": "Users"
+  },
   "ai": {
     "apiKeyLabel": "API Key",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
@@ -146,12 +170,22 @@
     "heading": "Track Body Fat",
     "toggleFailed": "Failed to update setting"
   },
+  "confirmDeleteUser": {
+    "body": "This deletes the account and all its data. It can't be undone.",
+    "confirm": "Delete user",
+    "title": "Delete {{email}}?"
+  },
   "confirmImport": {
     "cancel": "Cancel",
     "descriptionPrefix": "Importing",
     "descriptionSuffix": "will permanently delete all of your existing entries and replace them with the contents of this file. This cannot be undone.",
     "replaceAll": "Replace all entries",
     "title": "Replace all entries?"
+  },
+  "confirmUnlink": {
+    "body": "You can link it again later. Make sure you still have another way to sign in.",
+    "confirm": "Unlink",
+    "title": "Unlink {{provider}}?"
   },
   "danger": {
     "deleteAccount": "Delete Account",
@@ -309,6 +343,15 @@
     "heading": "Saved foods",
     "manage": "Manage saved foods"
   },
+  "sections": {
+    "ai": "AI",
+    "description": "Goals, preferences and sharing",
+    "goals": "Goals & tracking",
+    "help": "Help & about",
+    "languageRegion": "Language & region",
+    "preferences": "Preferences",
+    "sharing": "Sharing"
+  },
   "status": {
     "saved": "Saved"
   },
@@ -346,5 +389,10 @@
     "setupFailed": "Setup failed.",
     "verificationCodeLabel": "Verification Code",
     "verificationCodePlaceholder": "Enter 6-digit code"
+  },
+  "twofaSteps": {
+    "backup": "Save your backup codes",
+    "confirm": "Enter the code from your app",
+    "scan": "Scan the QR code"
   }
 }
