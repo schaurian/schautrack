@@ -135,10 +135,10 @@ export default defineConfig({
       },
       dependencies: ['admin-setup'],
     },
-    // Writers: barcode-extended flips enable_barcode, legal flips enable_legal.
+    // Writers: barcode-extended flips enable_barcode.
     {
       name: 'admin-settings',
-      testMatch: [/barcode-extended\.spec\.ts/, /legal\.spec\.ts/],
+      testMatch: [/barcode-extended\.spec\.ts/],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['admin'],
     },
@@ -187,7 +187,7 @@ export default defineConfig({
     // repeated here.
     {
       name: 'chromium',
-      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /legal\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
+      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'e2e/.auth/user.json',

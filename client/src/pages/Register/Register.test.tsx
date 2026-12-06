@@ -53,3 +53,13 @@ describe('Register: single sign-on button', () => {
     expect(screen.queryByRole('button', { name: /Sign up with/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Register: consent without legal pages', () => {
+  it('shows the consent wording as plain text, with no link to /terms or /privacy', async () => {
+    vi.mocked(getAuthInfo).mockResolvedValue({} as AuthInfo);
+    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, legalEnabled: true });
+    const { container } = renderRegister();
+    expect(await screen.findByRole('checkbox', { name: /terms/i })).toBeInTheDocument();
+    expect(container.querySelector('a[href="/terms"], a[href="/privacy"], a[href="/imprint"]')).toBeNull();
+  });
+});

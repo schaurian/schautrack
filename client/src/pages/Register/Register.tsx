@@ -17,7 +17,6 @@ import { AuthCard, CaptchaImage, ErrorAlert, NoticeAlert, OrSeparator, TextField
 
 type RegisterValues = { email: string; password: string; confirmPassword: string; inviteCode: string; captcha: string };
 
-const inlineLink = 'font-medium text-foreground underline underline-offset-4';
 
 export default function Register() {
   const { t } = useTranslation('auth');
@@ -162,8 +161,9 @@ export default function Register() {
                         i18nKey="register.consent.termsText"
                         ns="auth"
                         components={{
-                          termsLink: <Link to="/terms" target="_blank" rel="noopener noreferrer" className={inlineLink} />,
-                          privacyLink: <Link to="/privacy" target="_blank" rel="noopener noreferrer" className={inlineLink} />,
+                          // The app has no terms or privacy pages any more: plain text.
+                          termsLink: <span />,
+                          privacyLink: <span />,
                         }}
                       />
                     </Label>

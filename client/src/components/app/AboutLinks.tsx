@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { useVersionInfo } from '@/hooks/useVersionInfo';
 import { cn } from '@/lib/utils';
 
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=to.schauer.schautrack';
 
 /**
- * Legal links, version, source code and the Play Store, in one place: the guest
+ * Version, source code and the Play Store, in one place: the guest
  * footer and Settings → Help & about. The authenticated shell has no footer.
  */
 export function AboutLinks({ variant }: { variant: 'footer' | 'settings' }) {
@@ -18,9 +17,6 @@ export function AboutLinks({ variant }: { variant: 'footer' | 'settings' }) {
 
   const items = (
     <>
-      <Link to="/privacy" className={link}>{t('footer.privacy')}</Link>
-      <Link to="/terms" className={link}>{t('footer.terms')}</Link>
-      <Link to="/imprint" className={link}>{t('footer.imprint')}</Link>
       <a href={source} target="_blank" rel="noopener noreferrer" className={link} title={outdated ? t('footer.updateAvailable') : undefined}>
         {t('about.source')}
       </a>

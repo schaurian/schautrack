@@ -15,21 +15,24 @@ test.describe('Navigation', () => {
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 5000 });
   });
 
-  // The authenticated shell has no footer; the legal links live in the guest
-  // footer (and in Settings → Help & about).
-  test('footer links work', async ({ browser }) => {
+  // The app has no imprint, privacy or terms pages: nothing links to them,
+  // logged out (guest footer, register) or in (Settings → Help & about).
+  test('no links to the removed legal pages', async ({ browser }) => {
+    const legal = 'a[href="/imprint"], a[href="/privacy"], a[href="/terms"]';
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
-    await page.goto('/');
-    const footer = page.locator('footer');
-
-    await footer.getByRole('link', { name: 'Privacy' }).click();
-    await expect(page).toHaveURL(/\/privacy/, { timeout: 5000 });
-    await page.goBack();
-
-    await page.locator('footer').getByRole('link', { name: 'Terms' }).click();
-    await expect(page).toHaveURL(/\/terms/, { timeout: 5000 });
+    for (const path of ['/', '/login', '/register']) {
+      await page.goto(path);
+      await expect(page.locator('footer')).toBeVisible();
+      await expect(page.locator(legal)).toHaveCount(0);
+    }
     await context.close();
+
+    const { context: authed, page: settings } = await loginUser(browser, 'test@test.com', 'test1234test');
+    await settings.goto('/settings#help');
+    await expect(settings.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(settings.locator(legal)).toHaveCount(0);
+    await authed.close();
   });
 
   // Same four destinations in the same order on every phone, admins included:
