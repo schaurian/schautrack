@@ -8,6 +8,7 @@ import (
 
 	"schautrack/internal/apierr"
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -43,6 +44,12 @@ type V1Handler struct {
 	// which case the route answers 404 rather than 500.
 	Barcode    http.HandlerFunc
 	AIEstimate http.HandlerFunc
+
+	// AIUsage reports the account's AI-estimate allowance for GET /me's `ai`.
+	// It is EntriesHandler.AIUsageV1, injected for the same reason as the two
+	// above: the dashboard and the API must read one allowance. Nil (tests
+	// without settings) reports nothing used and no cap.
+	AIUsage func(r *http.Request, user *model.User) (v1AIUsage, error)
 
 	// TokenLimiter throttles per API token. It is applied inside the
 	// authenticated group, since the token it buckets by does not exist until

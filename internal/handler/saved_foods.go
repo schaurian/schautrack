@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -602,22 +603,6 @@ func (h *SavedFoodsHandler) SaveFromEntry(w http.ResponseWriter, r *http.Request
 
 	user := middleware.GetCurrentUser(r)
 
-	var name *string
-	var amount int
-	var protein, carbs, fat, fiber, sugar *int
-	err = h.Pool.QueryRow(r.Context(), `
-		SELECT entry_name, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g
-		FROM calorie_entries WHERE id = $1 AND user_id = $2`,
-		entryID, user.ID).Scan(&name, &amount, &protein, &carbs, &fat, &fiber, &sugar)
-	if err != nil {
-		ErrorJSON(w, http.StatusNotFound, "Entry not found")
-		return
-	}
-	if name == nil || strings.TrimSpace(*name) == "" {
-		ErrorJSON(w, http.StatusBadRequest, "Entry has no name to save as a food")
-		return
-	}
-
 	// Optional body { emoji? }
 	var body struct {
 		Emoji *string `json:"emoji"`
@@ -627,44 +612,21 @@ func (h *SavedFoodsHandler) SaveFromEntry(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cleanName := truncateUTF8(strings.TrimSpace(*name), MaxSavedFoodName)
-
-	// A failed count must not read as "zero saved foods". Ignoring this error
-	// left count at 0, which passes the cap check below unconditionally — so a
-	// transient database problem silently turned MaxSavedFoods off rather than
-	// failing the request.
-	var count int
-	if err := h.Pool.QueryRow(r.Context(),
-		"SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", user.ID).Scan(&count); err != nil {
-		slog.Error("counting saved foods for the cap check", "error", err)
-		ErrorJSON(w, http.StatusInternalServerError, "Could not save the food")
+	f, err := saveEntryAsFood(r.Context(), h.Pool, user.ID, entryID, body.Emoji)
+	switch {
+	case errors.Is(err, errSaveEntryNotFound):
+		ErrorJSON(w, http.StatusNotFound, "Entry not found")
 		return
-	}
-	if count >= MaxSavedFoods {
+	case errors.Is(err, errSaveEntryNoName):
+		ErrorJSON(w, http.StatusBadRequest, "Entry has no name to save as a food")
+		return
+	case errors.Is(err, errSavedFoodLimit):
 		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Maximum %d saved foods allowed", MaxSavedFoods))
 		return
-	}
-
-	var amountPtr *int
-	if amount != 0 {
-		a := amount
-		amountPtr = &a
-	}
-
-	var newID int
-	err = h.Pool.QueryRow(r.Context(), `
-		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id`,
-		user.ID, cleanName, body.Emoji, amountPtr,
-		protein, carbs, fat, fiber, sugar,
-	).Scan(&newID)
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			ErrorJSON(w, http.StatusConflict, "A saved food with that name already exists")
-			return
-		}
+	case errors.Is(err, errSavedFoodExists):
+		ErrorJSON(w, http.StatusConflict, "A saved food with that name already exists")
+		return
+	case err != nil:
 		slog.Error("saved_foods save-from-entry", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to save food")
 		return
@@ -673,9 +635,80 @@ func (h *SavedFoodsHandler) SaveFromEntry(w http.ResponseWriter, r *http.Request
 	h.Broker.BroadcastSavedFoodChange(user.ID)
 	JSON(w, http.StatusOK, map[string]any{
 		"ok": true,
-		"savedFood": toSavedFoodView(newID, cleanName, body.Emoji, amountPtr,
-			protein, carbs, fat, fiber, sugar, 0, nil),
+		"savedFood": toSavedFoodView(f.ID, f.Name, f.Emoji, f.Calories,
+			f.Macros.ProteinG, f.Macros.CarbsG, f.Macros.FatG, f.Macros.FiberG, f.Macros.SugarG, 0, nil),
 	})
+}
+
+// The outcomes of saveEntryAsFood other than success. Each surface maps them
+// to its own error shape; the decisions are made once, here.
+var (
+	errSaveEntryNotFound = errors.New("entry not found")
+	errSaveEntryNoName   = errors.New("entry has no name")
+	errSavedFoodLimit    = errors.New("saved food limit reached")
+	errSavedFoodExists   = errors.New("saved food name taken")
+)
+
+// saveEntryAsFood turns one of userID's entries into a saved food: the entry's
+// name (trimmed and truncated), calories and macros, plus an optional emoji.
+// Shared by the session route and POST /api/v1/entries/{id}/save-as-food.
+//
+// The entry is looked up by id AND owner, so another account's entry is
+// errSaveEntryNotFound — indistinguishable from one that does not exist.
+func saveEntryAsFood(ctx context.Context, pool *pgxpool.Pool, userID, entryID int, emoji *string) (*v1SavedFood, error) {
+	var name *string
+	var amount int
+	var protein, carbs, fat, fiber, sugar *int
+	err := pool.QueryRow(ctx, `
+		SELECT entry_name, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g
+		FROM calorie_entries WHERE id = $1 AND user_id = $2`,
+		entryID, userID).Scan(&name, &amount, &protein, &carbs, &fat, &fiber, &sugar)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errSaveEntryNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if name == nil || strings.TrimSpace(*name) == "" {
+		return nil, errSaveEntryNoName
+	}
+
+	cleanName := truncateUTF8(strings.TrimSpace(*name), MaxSavedFoodName)
+
+	// A failed count must not read as "zero saved foods". Ignoring this error
+	// left count at 0, which passes the cap check below unconditionally — so a
+	// transient database problem silently turned MaxSavedFoods off rather than
+	// failing the request.
+	var count int
+	if err := pool.QueryRow(ctx,
+		"SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", userID).Scan(&count); err != nil {
+		return nil, fmt.Errorf("counting saved foods for the cap check: %w", err)
+	}
+	if count >= MaxSavedFoods {
+		return nil, errSavedFoodLimit
+	}
+
+	var amountPtr *int
+	if amount != 0 {
+		a := amount
+		amountPtr = &a
+	}
+
+	f, err := scanSavedFood(pool.QueryRow(ctx, `
+		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING `+savedFoodSelect,
+		userID, cleanName, emoji, amountPtr,
+		protein, carbs, fat, fiber, sugar,
+	))
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, errSavedFoodExists
+		}
+		return nil, err
+	}
+	return f, nil
 }
 
 func hasKey(m map[string]any, k string) bool {

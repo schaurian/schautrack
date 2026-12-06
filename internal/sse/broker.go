@@ -1,6 +1,7 @@
 package sse
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -313,7 +314,8 @@ func WithUserID(ctx context.Context, userID int) context.Context {
 	return context.WithValue(ctx, userIDKey{}, userID)
 }
 
-// ServeHTTP is the SSE endpoint handler.
+// ServeHTTP is the SSE endpoint handler for the web app's session: every event
+// published to the user is passed through.
 func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Get user ID from context (set by auth middleware)
 	userID, ok := r.Context().Value(userIDKey{}).(int)
@@ -321,7 +323,22 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	b.ServeFiltered(w, r, userID, nil)
+}
 
+// AllowFunc decides whether one event reaches a filtered stream. sourceUserID
+// is the payload's sourceUserId, or 0 when the event names none (it is then
+// about the receiving account itself: settings, links).
+type AllowFunc func(event string, sourceUserID int) bool
+
+// ServeFiltered streams userID's events, passing each published message
+// through allow first. A nil allow passes everything, which is ServeHTTP.
+//
+// With a filter, a message whose event name or JSON payload cannot be parsed
+// is dropped, never passed through: a filter that waved through what it could
+// not read would fail open. The stream's own ready and ping frames are not
+// published messages and always arrive.
+func (b *Broker) ServeFiltered(w http.ResponseWriter, r *http.Request, userID int, allow AllowFunc) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
@@ -367,6 +384,12 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return
 			}
+			if allow != nil {
+				event, source, ok := parseMessage(msg)
+				if !ok || !allow(event, source) {
+					continue
+				}
+			}
 			w.Write(msg)
 			flusher.Flush()
 		case <-ticker.C:
@@ -374,6 +397,39 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		}
 	}
+}
+
+// parseMessage reads back the event name and the payload's sourceUserId from
+// a message as deliverLocal frames it: "event: <name>\ndata: <json>\n\n". ok
+// is false for anything else, including a data line that is not a JSON object
+// or a sourceUserId that is not a whole number.
+func parseMessage(msg []byte) (event string, sourceUserID int, ok bool) {
+	rest, found := bytes.CutPrefix(msg, []byte("event: "))
+	if !found {
+		return "", 0, false
+	}
+	name, rest, found := bytes.Cut(rest, []byte("\n"))
+	if !found || len(name) == 0 {
+		return "", 0, false
+	}
+	data, found := bytes.CutPrefix(rest, []byte("data: "))
+	if !found {
+		return "", 0, false
+	}
+	data, found = bytes.CutSuffix(data, []byte("\n\n"))
+	if !found {
+		return "", 0, false
+	}
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(data, &payload); err != nil || payload == nil {
+		return "", 0, false
+	}
+	if raw, present := payload["sourceUserId"]; present {
+		if err := json.Unmarshal(raw, &sourceUserID); err != nil {
+			return "", 0, false
+		}
+	}
+	return string(name), sourceUserID, true
 }
 
 // linkCacheTTL bounds how long a resolved accepted-links set is reused between

@@ -102,15 +102,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 
 	// Resolve AI availability up front (user key / global settings — no DB round
 	// trip) so the usage lookup can join the concurrent batch below.
-	hasAiEnabled := user.AIKey != nil && *user.AIKey != ""
-	usingGlobalKey := false
-	if !hasAiEnabled {
-		globalKey := h.Settings.GetEffectiveSetting(r.Context(), "ai_key", h.Cfg.AIKey)
-		hasAiEnabled = globalKey.Value != nil && *globalKey.Value != ""
-		if hasAiEnabled {
-			usingGlobalKey = true
-		}
-	}
+	hasAiEnabled, usingGlobalKey := h.aiKeyState(r.Context(), user)
 
 	// The viewer's own dashboard data is a set of independent reads over the same
 	// user; run them concurrently (the linked-user views below already are). Only
@@ -321,15 +313,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	var aiUsage any
 	if hasAiEnabled {
 		usedToday := aiUsedToday
-		var dailyLimit int
-		if usingGlobalKey {
-			dailyLimitSetting := h.Settings.GetEffectiveSetting(r.Context(), "ai_daily_limit", os.Getenv("AI_DAILY_LIMIT"))
-			if dailyLimitSetting.Value != nil {
-				dailyLimit, _ = strconv.Atoi(*dailyLimitSetting.Value)
-			}
-		} else if user.AIDailyLimit != nil {
-			dailyLimit = *user.AIDailyLimit
-		}
+		dailyLimit := h.aiDailyLimit(r.Context(), user, usingGlobalKey)
 		remaining := dailyLimit - usedToday
 		if dailyLimit == 0 || remaining < 0 {
 			remaining = 0
@@ -390,6 +374,62 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 		"todayMacroTotals": todayMacroTotals, "macroLabels": service.MacroLabels,
 		"macroModes": macroModes, "macroStatuses": macroStatuses, "calorieStatus": calorieStatus,
 	})
+}
+
+// aiKeyState reports whether the account can run an AI estimate at all, and
+// whether it would run on the operator's global key rather than its own.
+func (h *EntriesHandler) aiKeyState(ctx context.Context, user *model.User) (enabled, usingGlobalKey bool) {
+	if user.AIKey != nil && *user.AIKey != "" {
+		return true, false
+	}
+	globalKey := h.Settings.GetEffectiveSetting(ctx, "ai_key", h.Cfg.AIKey)
+	if globalKey.Value != nil && *globalKey.Value != "" {
+		return true, true
+	}
+	return false, false
+}
+
+// aiDailyLimit is the daily estimate cap as the dashboard has always read it:
+// the operator's ai_daily_limit when the global key pays, the account's own
+// limit otherwise. 0 (or anything unparseable) means no cap.
+func (h *EntriesHandler) aiDailyLimit(ctx context.Context, user *model.User, usingGlobalKey bool) int {
+	var dailyLimit int
+	if usingGlobalKey {
+		dailyLimitSetting := h.Settings.GetEffectiveSetting(ctx, "ai_daily_limit", os.Getenv("AI_DAILY_LIMIT"))
+		if dailyLimitSetting.Value != nil {
+			dailyLimit, _ = strconv.Atoi(*dailyLimitSetting.Value)
+		}
+	} else if user.AIDailyLimit != nil {
+		dailyLimit = *user.AIDailyLimit
+	}
+	return dailyLimit
+}
+
+// AIUsageV1 is the account's AI-estimate allowance for GET /api/v1/me, built
+// from the same three reads as the dashboard's aiUsage (aiKeyState,
+// GetAIUsageToday on aiUsageDay, aiDailyLimit), so the app and the web show
+// the same numbers.
+//
+// The v1 shape differs on purpose where the dashboard's is ambiguous: a cap of
+// 0 or less is no cap, reported as null (the estimate handler enforces only a
+// positive cap), and an account with no key to estimate with gets a cap of 0
+// and nothing remaining, so a client never offers an estimate that must fail.
+func (h *EntriesHandler) AIUsageV1(r *http.Request, user *model.User) (v1AIUsage, error) {
+	enabled, usingGlobalKey := h.aiKeyState(r.Context(), user)
+	if !enabled {
+		zero := 0
+		return v1AIUsage{UsedToday: 0, DailyLimit: &zero, Remaining: &zero}, nil
+	}
+	used, err := service.GetAIUsageToday(r.Context(), h.Pool, user.ID, aiUsageDay(r, user))
+	if err != nil {
+		return v1AIUsage{}, err
+	}
+	out := v1AIUsage{UsedToday: used}
+	if limit := h.aiDailyLimit(r.Context(), user, usingGlobalKey); limit > 0 {
+		remaining := max(limit-used, 0)
+		out.DailyLimit, out.Remaining = &limit, &remaining
+	}
+	return out, nil
 }
 
 // DayEntries handles GET /entries/day
