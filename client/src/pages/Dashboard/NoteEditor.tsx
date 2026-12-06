@@ -1,10 +1,16 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus } from 'lucide-react';
 import { getNote, saveNote } from '@/api/notes';
 import { useToastStore } from '@/stores/toastStore';
-import i18n from '@/i18n';
-import { SectionLabel } from '@/components/legacy/SectionLabel';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+
+const MAX_NOTE = 10000;
 
 interface Props {
   date: string;
@@ -12,17 +18,18 @@ interface Props {
   canEdit: boolean;
 }
 
+/**
+ * The day's note as a card row. Editing happens in a dialog with an explicit
+ * Save: the draft is taken from the note when the dialog opens, so a refetch
+ * (SSE note-change, refocus) never overwrites what is being typed.
+ */
 export default function NoteEditor({ date, userId, canEdit }: Props) {
   const { t } = useTranslation('dashboard');
-  const [value, setValue] = useState('');
+  const { t: tc } = useTranslation('common');
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSavedRef = useRef('');
-  // Track editing state so a refetch (SSE note-change, window refocus, …)
-  // can't clobber keystrokes typed during the save/refetch window.
-  const dirtyRef = useRef(false);
-  const focusedRef = useRef(false);
-  const valueRef = useRef('');
 
   const { data } = useQuery({
     queryKey: ['note', userId, date],
@@ -30,87 +37,84 @@ export default function NoteEditor({ date, userId, canEdit }: Props) {
     enabled: !!date && !!userId,
   });
 
-  useEffect(() => {
-    // Switching day/user is a hard context switch — discard local edit
-    // state so the incoming note content always syncs. Any pending edit
-    // was already flushed by the blur that preceded the switch.
-    dirtyRef.current = false;
-    if (timerRef.current) clearTimeout(timerRef.current);
-  }, [date, userId]);
+  if (!data?.enabled) return null;
+  const content = data.content || '';
+  if (!content && !canEdit) return null;
 
-  useEffect(() => {
-    // Only sync server content into local state while the user isn't
-    // editing; otherwise in-progress typing would be silently replaced.
-    if (data && !dirtyRef.current && !focusedRef.current) {
-      setValue(data.content || '');
-      valueRef.current = data.content || '';
-      lastSavedRef.current = data.content || '';
+  const openEditor = () => {
+    setDraft(content);
+    setOpen(true);
+  };
+
+  const save = async () => {
+    if (draft === content) {
+      setOpen(false);
+      return;
     }
-  }, [data]);
-
-  const doSave = useCallback(async (content: string) => {
-    if (content === lastSavedRef.current) return;
     setSaving(true);
     try {
-      await saveNote(date, content);
-      lastSavedRef.current = content;
-      // Only mark clean if nothing was typed while the save was in flight.
-      if (valueRef.current === content) dirtyRef.current = false;
-      // Same confirmation as every other autosave: a toast, not a label in
-      // the card. (This editor debounces itself rather than using useAutosave.)
-      useToastStore.getState().addToast('success', i18n.t('status.saved', { ns: 'settings' }));
+      await saveNote(date, draft);
+      queryClient.setQueryData(['note', userId, date], { ...data, content: draft });
+      queryClient.invalidateQueries({ queryKey: ['note', userId, date] });
+      useToastStore.getState().addToast('success', t('status.saved', { ns: 'settings' }));
+      setOpen(false);
     } catch (err) {
       useToastStore.getState().addToast('error', err instanceof Error ? err.message : t('notes.toastSaveFailed'));
     }
     setSaving(false);
-  }, [date, t]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    setValue(newValue);
-    valueRef.current = newValue;
-    dirtyRef.current = true;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => doSave(newValue), 1000);
   };
-
-  const handleFocus = () => {
-    focusedRef.current = true;
-  };
-
-  const handleBlur = () => {
-    focusedRef.current = false;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    doSave(value);
-  };
-
-  if (!data?.enabled) return null;
 
   return (
-    <section className="surface p-4">
-      <SectionLabel
-        right={
-          <div className="flex items-center gap-2">
-            {saving && <span className="text-xs text-muted-foreground animate-pulse">{t('notes.savingIndicator')}</span>}
-            {canEdit && <span className={`text-xs ${value.length > 9500 ? 'text-destructive' : 'text-muted-foreground'}`}>{t('notes.charCount', { count: value.length })}</span>}
-          </div>
-        }
-      >
-        {t('notes.sectionTitle')}
-      </SectionLabel>
-      <div className="px-1 py-1">
-        <textarea
-          value={value}
-          onChange={handleChange}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          disabled={!canEdit}
-          maxLength={10000}
-          placeholder={canEdit ? t('notes.placeholder') : ''}
-          rows={3}
-          className="w-full rounded-md border border-input bg-muted/50 px-2.5 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring resize-y min-h-[60px] disabled:opacity-60 disabled:cursor-default"
-        />
+    <section aria-labelledby="note-heading" className="rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 id="note-heading" className="text-base font-semibold">{t('notes.sectionTitle')}</h2>
+          {content && (
+            <p data-testid="note-text" className="mt-1 line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
+              {content}
+            </p>
+          )}
+        </div>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={openEditor}>
+            {content ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            {content ? t('dayCards.editNote') : t('dayCards.addNote')}
+          </Button>
+        )}
       </div>
+      {canEdit && (
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={content ? t('dayCards.editNote') : t('dayCards.addNote')}
+          footer={
+            <>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                {tc('ui.cancel')}
+              </Button>
+              <LoadingButton type="button" onClick={() => void save()} loading={saving}>
+                {tc('ui.save')}
+              </LoadingButton>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-2 pt-1">
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              maxLength={MAX_NOTE}
+              placeholder={t('notes.placeholder')}
+              aria-label={t('notes.sectionTitle')}
+              rows={6}
+              data-autofocus=""
+              className="min-h-36 resize-y"
+            />
+            <p className={cn('text-right text-xs tabular-nums', draft.length > 9500 ? 'text-destructive' : 'text-muted-foreground')}>
+              {t('notes.charCount', { count: draft.length })}
+            </p>
+          </div>
+        </ResponsiveDialog>
+      )}
     </section>
   );
 }

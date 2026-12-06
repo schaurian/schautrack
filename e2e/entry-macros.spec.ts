@@ -61,17 +61,14 @@ test.describe('Entry with Macros', () => {
     await entryText.scrollIntoViewIfNeeded({ timeout: 10000 });
     await expect(entryText).toBeVisible({ timeout: 5000 });
 
-    // Clean up. The redesigned EntryList has no entry-row test id; reach the
-    // delete button through the row that holds this entry's name button.
-    const deleteBtn = page
-      .locator('div')
-      .filter({ has: page.getByRole('button', { name: 'Chicken breast', exact: true }) })
-      .last()
-      .getByRole('button', { name: 'Delete entry' });
-    if (await deleteBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await deleteBtn.click();
-      await expect(page.getByText('Chicken breast')).not.toBeVisible({ timeout: 5000 });
-    }
+    // The row prints the macros that have values on its muted second line.
+    const row = page.locator('[data-entry-row]').filter({ has: page.getByRole('button', { name: 'Chicken breast', exact: true }) });
+    await expect(row.getByTestId('entry-row-macro-protein')).toHaveAccessibleName(/^Protein 30$/);
+
+    // Clean up through the row's actions menu.
+    await row.getByRole('button', { name: 'Entry actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete entry' }).click();
+    await expect(page.getByText('Chicken breast')).not.toBeVisible({ timeout: 5000 });
 
     await ctx.close();
   });

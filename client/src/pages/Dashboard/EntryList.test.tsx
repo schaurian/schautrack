@@ -43,6 +43,26 @@ const entry = (id: number, name: string, amount: number): Entry => ({
   macros: null,
 });
 
+
+// Delete lives in each row's actions menu. `userDelete` drives it like a
+// pointer user; `fireDelete` opens the menu from the keyboard and selects the
+// item in one synchronous step, for the double-tap timing tests.
+const triggers = () => screen.getAllByRole('button', { name: 'Entry actions' });
+async function userDelete(user: ReturnType<typeof userEvent.setup>, row: number) {
+  await user.click(triggers()[row]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete entry' }));
+}
+function openMenu(row: number) {
+  // Enter toggles the menu, so only press it while the menu is closed.
+  const open = screen.queryByRole('menuitem', { name: 'Delete entry' });
+  if (open) return open;
+  fireEvent.keyDown(triggers()[row], { key: 'Enter' });
+  return screen.getByRole('menuitem', { name: 'Delete entry' });
+}
+function fireDelete(row: number) {
+  fireEvent.click(openMenu(row));
+}
+
 const ENTRIES = [entry(1, 'Apple', 95), entry(2, 'Bread', 250), entry(3, 'Cheese', 400)];
 
 function renderList() {
@@ -70,11 +90,9 @@ describe('EntryList delete toast', () => {
   it('shows a single toast for rapid deletes and undoes only the latest', async () => {
     const user = userEvent.setup();
     renderList();
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete entry' });
-
-    await user.click(deleteButtons[0]);
+    await userDelete(user, 0);
     pastGuard();
-    await user.click(deleteButtons[1]);
+    await userDelete(user, 1);
 
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     // Both deletes reached the server: the first is committed, not left pending.
@@ -106,7 +124,7 @@ describe('EntryList delete toast', () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(screen.getAllByRole('button', { name: 'Delete entry' })[1]);
+    await userDelete(user, 1);
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
 
     await waitFor(() => expect(createEntry).toHaveBeenCalledTimes(1));
@@ -120,11 +138,9 @@ describe('EntryList delete toast', () => {
       .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }) as never)
       .mockResolvedValueOnce({ ok: true } as never);
     renderList();
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete entry' });
-
-    await user.click(deleteButtons[0]); // Apple: response held back
+    await userDelete(user, 0); // Apple: response held back
     pastGuard();
-    await user.click(deleteButtons[1]); // Bread: answers at once
+    await userDelete(user, 1); // Bread: answers at once
     await screen.findByText('Entry deleted');
 
     finishFirst({ ok: true });
@@ -179,11 +195,9 @@ describe('EntryList delete repeat guard', () => {
 
   it('ignores a delete on another row that follows the previous one within the window', async () => {
     renderGuardList();
-    const [first, second] = screen.getAllByRole('button', { name: 'Delete entry' });
-
-    fireEvent.click(first);
+    fireDelete(0);
     now += 300; // a typical double-tap interval
-    fireEvent.click(second);
+    fireDelete(1);
 
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
     expect(deleteEntry).toHaveBeenCalledWith(1);
@@ -196,29 +210,27 @@ describe('EntryList delete repeat guard', () => {
   // the window has to be counted from the reflow too, not only from the tap.
   it('ignores a delete that lands just after the list lost a row, even when the first tap was long ago', async () => {
     const { setEntries } = renderGuardList([plainEntry(1), plainEntry(2), plainEntry(3)]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
 
     now += 1000; // slow round trip: the list reflows well after the first tap
     setEntries([plainEntry(2), plainEntry(3)]);
     now += 300;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await new Promise((r) => setTimeout(r, 0));
     expect(deleteEntry).toHaveBeenCalledTimes(1);
 
     now += 200; // 500ms after the reflow: a deliberate tap
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenNthCalledWith(2, 2);
   });
 
   it('accepts the next delete once the window has passed', async () => {
     renderGuardList();
-    const [first, second] = screen.getAllByRole('button', { name: 'Delete entry' });
-
-    fireEvent.click(first);
+    fireDelete(0);
     now += 500; // absolute, not DELETE_REPEAT_GUARD_MS-relative: pins the window
-    fireEvent.click(second);
+    fireDelete(1);
 
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenNthCalledWith(2, 2);
@@ -231,38 +243,37 @@ describe('EntryList delete repeat guard', () => {
     const { setEntries } = renderGuardList([plainEntry(1), plainEntry(2), plainEntry(3)]);
     setEntries([plainEntry(2), plainEntry(3)]); // entry 1 removed elsewhere, refetched
     now += 10;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
     expect(deleteEntry).toHaveBeenCalledWith(2);
   });
 
   it('does not block a tap after another row vanished while an own delete is still pending', async () => {
     const { setEntries } = renderGuardList([plainEntry(1), plainEntry(2), plainEntry(3)]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
     now += 1000;
     setEntries([plainEntry(1), plainEntry(2)]); // entry 3 removed elsewhere; entry 1 still shown
     now += 10;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[1]);
+    fireDelete(1);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenNthCalledWith(2, 2);
   });
 
   // Slow network: the first DELETE is still in flight when the window has
   // passed. A second tap on the same row must not send a second DELETE (which
-  // could only 404 and surface a false error), and the button says it is busy.
+  // could only 404 and show a false error), and the menu item says it is busy.
   it('sends one DELETE for repeated taps on a row whose delete is still in flight', async () => {
     let finish: (v: unknown) => void = () => {};
     vi.mocked(deleteEntry).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }) as never);
     renderGuardList();
-    const first = screen.getAllByRole('button', { name: 'Delete entry' })[0];
-
-    fireEvent.click(first);
-    await waitFor(() => expect(first).toHaveAttribute('aria-disabled', 'true'));
+    fireDelete(0);
+    // Reopened, the row's Delete says it is busy.
+    await waitFor(() => expect(openMenu(0)).toHaveAttribute('aria-disabled', 'true'));
     now += 1000;
-    fireEvent.click(first);
+    fireEvent.click(openMenu(0));
     now += 1000;
-    fireEvent.click(first);
+    fireEvent.click(openMenu(0));
     await flush();
     expect(deleteEntry).toHaveBeenCalledTimes(1);
 
@@ -270,7 +281,7 @@ describe('EntryList delete repeat guard', () => {
     await waitFor(() => expect(toastTexts()).toEqual(['Entry deleted']));
     // Deleted, but the refetch that removes the row has not landed yet.
     now += 1000;
-    fireEvent.click(first);
+    fireEvent.click(openMenu(0));
     await flush();
     expect(deleteEntry).toHaveBeenCalledTimes(1);
   });
@@ -278,7 +289,7 @@ describe('EntryList delete repeat guard', () => {
   it('treats a 404 from the delete as already deleted, not as an error', async () => {
     vi.mocked(deleteEntry).mockRejectedValueOnce(new ApiError(404, 'Entry not found'));
     renderGuardList();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
     await flush();
     expect(toastTexts()).toEqual([]);
@@ -290,13 +301,13 @@ describe('EntryList delete repeat guard', () => {
   it('does not arm the guard for a delete that failed', async () => {
     vi.mocked(deleteEntry).mockRejectedValueOnce(new ApiError(500, 'Server error'));
     const { setEntries } = renderGuardList([plainEntry(1), plainEntry(2), plainEntry(3)]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(toastTexts()).toEqual(['Server error']));
 
     now += 1000;
     setEntries([plainEntry(2), plainEntry(3)]); // entry 1 removed elsewhere after all
     now += 10;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenNthCalledWith(2, 2);
   });
@@ -307,16 +318,72 @@ describe('EntryList delete repeat guard', () => {
     let finish: (v: unknown) => void = () => {};
     vi.mocked(deleteEntry).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }) as never);
     const { setEntries } = renderGuardList([plainEntry(1), plainEntry(2)], '2026-11-03');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(1));
 
     now += 1000;
     setEntries([], '2026-11-04'); // day switch: loading state
     setEntries([plainEntry(5), plainEntry(6)], '2026-11-04');
     now += 10;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete entry' })[0]);
+    fireDelete(0);
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledTimes(2));
     expect(deleteEntry).toHaveBeenNthCalledWith(2, 5);
     finish({ ok: true });
+  });
+});
+
+describe('EntryList rows', () => {
+  beforeEach(() => {
+    vi.mocked(deleteEntry).mockReset().mockResolvedValue({ ok: true } as never);
+  });
+
+  function renderRows(entries: Entry[], enabledMacros: string[] = ['protein', 'carbs', 'fat']) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <EntryList entries={entries} canEdit enabledMacros={enabledMacros} caloriesEnabled autoCalcCalories={false} />
+        <Toaster />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('names a nameless entry "Untitled"', () => {
+    renderRows([{ ...entry(4, '', 120), name: null }]);
+    expect(screen.getByRole('button', { name: 'Untitled' })).toBeInTheDocument();
+  });
+
+  it('prints only the macros that have a value under the row', () => {
+    renderRows([{ ...entry(5, 'Shake', 200), macros: { protein: 30, carbs: null, fat: null } }]);
+    const macros = document.querySelectorAll('[data-testid^="entry-row-macro-"]');
+    expect(macros).toHaveLength(1);
+    expect(macros[0]).toHaveAttribute('data-testid', 'entry-row-macro-protein');
+    expect(macros[0]).toHaveAccessibleName(/^Protein\s+30$/);
+  });
+
+  it('shows every enabled macro after Edit from the row menu', async () => {
+    const user = userEvent.setup();
+    renderRows([{ ...entry(5, 'Shake', 200), macros: { protein: 30, carbs: null, fat: null } }]);
+    await user.click(triggers()[0]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    expect(document.querySelectorAll('[data-testid^="entry-row-macro-"]')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Shake' })).toHaveFocus();
+  });
+
+  it('deletes from the row menu, with no confirm, and offers Undo', async () => {
+    const user = userEvent.setup();
+    renderRows([entry(6, 'Toast', 180)]);
+    await userDelete(user, 0);
+    await waitFor(() => expect(deleteEntry).toHaveBeenCalledWith(6));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  });
+
+  it('has no row menu on a read-only list', () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <EntryList entries={[entry(7, 'Soup', 300)]} canEdit={false} enabledMacros={[]} caloriesEnabled autoCalcCalories={false} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Entry actions' })).toBeNull();
   });
 });

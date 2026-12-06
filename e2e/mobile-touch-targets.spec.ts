@@ -4,7 +4,6 @@ import { createIsolatedUser, loginUser, psql } from './fixtures/helpers';
 // Mobile layout guarantees for the dashboard (the Android app is a WebView of
 // this client, so this is the app's layout):
 //  - every frequently tapped control has a hit area of at least 44x44 CSS px;
-//  - the destructive entry action is not flush against save-as-quick-add;
 //  - at the end of the page nothing interactive, and not the last card, sits
 //    under the floating add-food button.
 // Bounding boxes are what is asserted: a class name says nothing about layout.
@@ -27,8 +26,13 @@ async function openDashboard(browser: import('@playwright/test').Browser, width:
   const { context, page } = await loginUser(browser, user.email, user.password);
   await page.setViewportSize({ width, height: 844 });
   await page.goto('/dashboard');
-  await expect(page.getByRole('button', { name: 'Delete entry' }).first()).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('button', { name: /^Check / }).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: 'Entry actions' }).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('checkbox', { name: /^Check / }).first()).toBeVisible({ timeout: 15000 });
+  // Below lg the history strip starts collapsed; open it to measure the dots.
+  const show = page.getByRole('button', { name: 'Show history' });
+  await expect(show.or(page.getByRole('button', { name: 'Hide history' }))).toBeVisible();
+  if (await show.isVisible()) await show.click();
+  await expect(page.getByTestId('share-card').first()).toBeVisible();
   return { page, close: () => context.close() };
 }
 
@@ -47,10 +51,13 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       const { page, close } = await openDashboard(browser, width);
 
       const targets: [string, Locator][] = [
-        ['todo checkbox', page.getByRole('button', { name: /^Check / }).first()],
+        ['previous day', page.getByRole('button', { name: 'Previous day' })],
+        ['next day', page.getByRole('button', { name: 'Next day' })],
+        ['date picker', page.getByTestId('day-picker-trigger')],
+        ['entry row menu', page.getByRole('button', { name: 'Entry actions' }).first()],
+        ['todo checkbox', page.getByRole('checkbox', { name: /^Check / }).first()],
+        ['add or edit weight', page.getByRole('button', { name: /^(Add|Edit) weight$/ })],
         ['timeline day dot', page.getByTestId('share-card').first().locator('button[title]').first()],
-        ['save as quick-add', page.getByRole('button', { name: 'Save as quick-add' }).first()],
-        ['delete entry', page.getByRole('button', { name: 'Delete entry' }).first()],
       ];
       for (const [name, locator] of targets) {
         const b = await box(locator);
@@ -59,7 +66,7 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       }
 
       // Neighbouring todo checkboxes and day dots must not share hit area.
-      const checks = page.getByRole('button', { name: /^Check / });
+      const checks = page.getByRole('checkbox', { name: /^Check / });
       expect(intersects(await box(checks.nth(0)), await box(checks.nth(1))), 'todo hit areas overlap').toBe(false);
       const dots = page.getByTestId('share-card').first().locator('button[title]');
       expect(intersects(await box(dots.nth(0)), await box(dots.nth(1))), 'day-dot hit areas overlap').toBe(false);
@@ -81,10 +88,17 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       });
       expect(tail, 'space under the last row of day squares').toBeLessThanOrEqual(15);
 
-      // Delete is separated from save-as-quick-add by a dead zone, not flush.
-      const save = await box(page.getByRole('button', { name: 'Save as quick-add' }).first());
-      const del = await box(page.getByRole('button', { name: 'Delete entry' }).first());
-      expect(del.x - (save.x + save.width), 'gap between save-as-quick-add and delete').toBeGreaterThanOrEqual(8);
+      // Save as quick-add and Delete now share the row menu, so the old
+      // "8px dead zone between them" check has nothing left to measure; the
+      // menu items themselves are 44px tall below lg.
+      await page.getByRole('button', { name: 'Entry actions' }).first().click();
+      // Measured once the menu's zoom-in has finished (it opens at 95% scale).
+      for (const name of ['Save as quick-add', 'Delete entry']) {
+        const item = page.getByRole('menuitem', { name });
+        await expect.poll(async () => (await item.boundingBox())?.height ?? 0, { message: `${name} menu item height` })
+          .toBeGreaterThanOrEqual(MIN_TARGET);
+      }
+      await page.keyboard.press('Escape');
 
       await close();
     });

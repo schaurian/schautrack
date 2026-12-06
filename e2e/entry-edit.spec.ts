@@ -5,26 +5,21 @@ const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 let user: { email: string; password: string; id: string };
 
 /**
- * Scope to a single entry in the entries list.
- *
- * The redesigned EntryList (client/src/pages/Dashboard/EntryList.tsx) renders
- * each entry as a plain <div> without a test id: an upper row holds the name
- * button / time / actions and a lower row holds the macro pills. So the row is
- * the *smallest* element that contains both this entry's name button and its
- * macro pills — match on containment (not nesting depth or CSS classes) and
- * take the deepest hit, since every other match is one of its ancestors.
- *
- * Only ever one pill is in edit mode (an <input>, not a button), so matching
- * "any macro pill button" keeps the row resolvable mid-edit as well.
+ * Scope to a single entry in the entries list: each row is a
+ * `[data-entry-row]` holding the name, time, calories and the row's actions
+ * menu, with the macros on a muted line underneath.
  */
-const MACRO_PILL = /^(Calories|Protein|Carbs|Fat|Fiber|Sugar)\b/;
-
 function entryRow(page: Page, name: string): Locator {
-  return page
-    .locator('div')
-    .filter({ has: page.getByRole('button', { name, exact: true }) })
-    .filter({ has: page.getByRole('button', { name: MACRO_PILL }) })
-    .last();
+  return page.locator('[data-entry-row]').filter({ has: page.getByRole('button', { name, exact: true }) });
+}
+
+/** Delete one entry through its row menu ("Entry actions" → "Delete entry"). */
+async function deleteVia(page: Page, row: Locator) {
+  const trigger = row.getByRole('button', { name: 'Entry actions' });
+  if (!(await trigger.isVisible({ timeout: 2000 }).catch(() => false))) return false;
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Delete entry' }).click();
+  return true;
 }
 
 test.describe('Entry Inline Edit', () => {
@@ -83,9 +78,7 @@ test.describe('Entry Inline Edit', () => {
     await expect(page.getByText('Renamed entry')).toBeVisible({ timeout: 5000 });
 
     // Clean up
-    const deleteBtn = entryRow(page, 'Renamed entry').getByRole('button', { name: 'Delete entry' });
-    if (await deleteBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await deleteBtn.click();
+    if (await deleteVia(page, entryRow(page, 'Renamed entry'))) {
       await expect(page.getByRole('button', { name: 'Renamed entry', exact: true })).toBeHidden({ timeout: 5000 });
     }
 
@@ -144,12 +137,12 @@ test.describe('Entry Inline Edit', () => {
     const updated = await res.json();
     expect(updated.entry.name).toBeNull();
 
-    // And the card the user sees renders the unnamed placeholder, never <nil>.
+    // And the row the user sees renders the "Untitled" placeholder, never <nil>.
     // Deliberately not waitForLoadState('networkidle'): the dashboard holds an
     // SSE stream open, so the network never goes idle.
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByRole('button', { name: '—', exact: true }).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'Untitled', exact: true }).first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'Null name test', exact: true })).toHaveCount(0);
     await expect(page.getByText('<nil>')).toHaveCount(0);
 
@@ -200,8 +193,8 @@ test.describe('Entry Inline Edit', () => {
 
     const row = entryRow(page, 'Cal edit test');
 
-    // The calorie value is a macro pill button labelled "Calories <value> kcal"
-    // ("Calories -" while unset). Clicking it swaps the pill for an inline input.
+    // The calorie value is a button labelled "Calories <value> kcal" on the
+    // right of the row. Clicking it swaps it for an inline input.
     const caloriePill = row.getByRole('button', { name: /^Calories\b/ });
     await expect(caloriePill).toBeEnabled({ timeout: 5000 });
     await caloriePill.click();
@@ -214,10 +207,7 @@ test.describe('Entry Inline Edit', () => {
     await expect(row.getByRole('button', { name: 'Calories 99 kcal' })).toBeVisible({ timeout: 5000 });
 
     // Clean up
-    const deleteBtn = row.getByRole('button', { name: 'Delete entry' });
-    if (await deleteBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await deleteBtn.click();
-    }
+    await deleteVia(page, row);
 
     await ctx.close();
   });

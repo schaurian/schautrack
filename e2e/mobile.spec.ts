@@ -74,18 +74,22 @@ test.describe('Mobile Viewport', () => {
     await loginAndGo(page);
 
     // Bottom tab bar replaced the old hamburger drawer.
+    // Active: aria-current plus foreground text in semibold (monochrome; no accent hue).
     const todayTab = page.getByRole('link', { name: 'Today' });
     await expect(todayTab).toBeVisible();
-    await expect(todayTab).toHaveClass(/text-primary/);
+    await expect(todayTab).toHaveAttribute('aria-current', 'page');
+    await expect(todayTab).toHaveClass(/font-semibold/);
 
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.waitForURL(/\/settings/, { timeout: 10000 });
 
     const settingsTab = page.getByRole('link', { name: 'Settings' });
     await expect(settingsTab).toBeVisible();
-    await expect(settingsTab).toHaveClass(/text-primary/);
+    await expect(settingsTab).toHaveAttribute('aria-current', 'page');
+    await expect(settingsTab).toHaveClass(/font-semibold/);
 
-    await expect(page.getByRole('link', { name: 'Today' })).not.toHaveClass(/text-primary/);
+    await expect(page.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'Today' })).not.toHaveClass(/font-semibold/);
     await ctx.close();
   });
 
@@ -147,7 +151,9 @@ test.describe('Mobile Viewport', () => {
     await page.goto(`${baseURL}/dashboard`);
     await page.waitForURL(/\/dashboard/, { timeout: 10000 });
 
-    const noteTextarea = page.locator('textarea[placeholder="Write a note for this day..."]');
+    // The note card opens its editor in a bottom sheet on a phone.
+    await page.getByRole('button', { name: 'Add a note' }).click();
+    const noteTextarea = page.getByRole('dialog', { name: 'Add a note' }).locator('textarea[placeholder="Write a note for this day..."]');
     await expect(noteTextarea).toBeVisible({ timeout: 10000 });
 
     await noteTextarea.fill('Mobile note test');

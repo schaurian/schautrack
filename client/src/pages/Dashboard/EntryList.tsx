@@ -9,8 +9,16 @@ import { MACRO_LABELS } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
 import { cn } from '@/lib/utils';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
-import { MacroPill, MacroPillEditing } from '@/components/legacy/MacroPill';
+import { Check, MoreHorizontal, Pencil, Bookmark, Trash2 } from 'lucide-react';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // Deleting an entry reflows the list, so the next row's delete button slides
 // up under the pointer: a double-click or double-tap meant for one entry would
@@ -86,20 +94,22 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
     pendingDeletes.current.delete(id);
   };
 
-  // The deleted row's button is about to unmount, which would drop focus to
+  // The deleted row's menu trigger is about to unmount, which would drop focus to
   // <body> and send keyboard and screen-reader users back to the top of the
-  // page. Move it to the same control on the next row, else the previous row,
+  // page. Move it to the next row's actions menu, else the previous row,
   // else (the list is now empty) the list heading. Only when focus is still on
   // the row that was deleted — the request can take long enough for the user to
   // have moved on.
   const handleDeleted = (row: HTMLElement) => {
     const active = document.activeElement;
-    if (active && active !== document.body && !row.contains(active)) return;
-    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-entry-delete]') ?? []);
+    // Still in the row's own menu (it is closing) counts as on the row.
+    const inMenu = !!active?.closest('[data-slot="dropdown-menu-content"]');
+    if (active && active !== document.body && !row.contains(active) && !inMenu) return;
+    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-entry-actions]') ?? []);
     const i = buttons.findIndex((b) => row.contains(b));
     const target = buttons[i + 1] ?? buttons[i - 1] ?? (headingId ? document.getElementById(headingId) : null);
     target?.focus();
-    // Focus lands on the next row's delete button only when the request
+    // Focus lands on the next row's menu only when the request
     // returns. On a slow server that is long after the press, so the double
     // press guard below has expired by then: count the focus move as a reflow.
     if (target) lastReflowAt.current = Date.now();
@@ -112,9 +122,9 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
           appears together with its text is often not announced at all. */}
       <p className="sr-only" aria-live="polite">{announcement}</p>
       {entries.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground py-4">{t('entries.emptyList')}</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">{t('entries.emptyList')}</p>
       ) : (
-        <div ref={listRef} className="flex flex-col divide-y divide-divider">
+        <div ref={listRef} className="flex flex-col divide-y">
           {entries.map((entry) => (
             <EntryRow
               key={entry.id}
@@ -168,6 +178,13 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
   const [savingFood, setSavingFood] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  // "Edit" from the row menu: every enabled field shows, so a macro that has no
+  // value yet can be filled in. Collapses when focus leaves the row.
+  const [expanded, setExpanded] = useState(false);
+  const pendingEditFocus = useRef(false);
+  // Delete picked from the menu: the row handles focus itself (handleDeleted),
+  // so the menu must not hand it back to this row's trigger afterwards.
+  const pendingDeleteFocus = useRef(false);
   const addToast = useToastStore((s) => s.addToast);
   const rowRef = useRef<HTMLDivElement>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -319,151 +336,220 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     }
   };
 
-  const hasMacros = caloriesEnabled || enabledMacros.length > 0;
+
+  const caloriesLabel = t('entries.caloriesLabel');
+  const kcalEditable = canEdit && !autoCalcCalories;
+  // Compact by default: only macros with a value. Edit shows every enabled one.
+  const shownMacros = enabledMacros.filter((key) => expanded || editing === key || entry.macros?.[key] != null);
+  const blockRepeat = (e: React.KeyboardEvent) => {
+    // A held Enter that ended an edit keeps auto-repeating on the control focus
+    // returns to, and each repeat would reopen the editor and save again.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+  };
 
   return (
-    <div ref={rowRef} className={cn(
-      'py-0.5 transition-colors duration-150 hover:bg-white/[0.02]',
-      editing && 'rounded-[10px] bg-[#0ea5e9]/5',
-    )}>
-      {/* Row 1: Name + Time + Delete */}
-      <div className="flex items-center gap-1.5 px-1 py-2">
+    <div
+      ref={rowRef}
+      data-entry-row=""
+      className="py-2.5"
+      onBlur={(e) => {
+        if (expanded && !e.currentTarget.contains(e.relatedTarget as Node | null)) setExpanded(false);
+      }}
+    >
+      <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {/* Typography lives on the wrapper so the edit input inherits it and the text doesn't jump. */}
-        <span className="flex-1 min-w-0 truncate text-[15px] font-semibold">
+        <span className="-ml-2 min-w-0 flex-1 truncate text-base font-medium">
           {editing === 'name' ? (
-            <InlineEditInput className="px-2 py-0.5 w-full" value={editValue} onChange={(e) => setEditValue(e.target.value)} onBlur={handleSave} onKeyDown={handleKeyDown} aria-label={editAriaLabel('name')} autoFocus />
+            <InlineEditInput className="w-full px-2 py-0.5" value={editValue} onChange={(e) => setEditValue(e.target.value)} onBlur={handleSave} onKeyDown={handleKeyDown} aria-label={editAriaLabel('name')} autoFocus />
           ) : (
             <button
               type="button"
-              className={cn('bg-transparent border border-transparent px-2 py-0.5 text-foreground text-left truncate w-full rounded-md transition-colors', canEdit ? 'cursor-pointer hover:text-[#0ea5e9]' : 'cursor-default')}
+              className={cn(
+                'w-full truncate rounded-md border border-transparent px-2 py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                canEdit ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
+                !entry.name && 'text-muted-foreground',
+              )}
               onClick={() => handleEdit('name', entry.name)}
-              onKeyDown={(e) => {
-                // See MacroPill: a held Enter would loop save -> reopen.
-                if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-              }}
+              onKeyDown={blockRepeat}
               disabled={!canEdit}
               data-edit-field="name"
             >
-              {entry.name || '\u2014'}
+              {entry.name || t('entryRow.untitled')}
             </button>
           )}
         </span>
         {justSaved && (
           // Visual only: the list's live region carries the announcement.
-          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-success" aria-hidden="true" data-testid="entry-saved">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium" aria-hidden="true" data-testid="entry-saved">
+            <Check className="size-3" />
             {t('entries.savedLabel')}
           </span>
         )}
-        <span className="text-xs text-muted-foreground tabular-nums shrink-0 opacity-85">{entry.time}</span>
-        {/* Both actions are 44x44 hit areas around 28px visuals; -my-2 keeps
-            the row height unchanged. Delete sits an extra 0.5rem away from
-            save-as-quick-add so a tap aimed at the frequently used button
-            cannot land on the destructive one. */}
-        {canEdit && entry.name && (
-          <button
-            type="button"
-            className="group/save -my-2 flex size-11 shrink-0 cursor-pointer items-center justify-center disabled:opacity-40"
-            onClick={handleSaveAsFood}
-            disabled={savingFood}
-            aria-label={t('entries.saveAsQuickAddLabel')}
-            title={t('entries.saveAsQuickAddLabel')}
-          >
-            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-[10px] border border-border text-muted-foreground transition-colors group-hover/save:border-primary/40 group-hover/save:bg-primary/5 group-hover/save:text-primary">
-              {savingFood ? (
-                <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              ) : (
-                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                </svg>
+        <span data-testid="entry-time" className="shrink-0 text-sm text-muted-foreground tabular-nums">{entry.time}</span>
+        {caloriesEnabled && (
+          editing === 'amount' ? (
+            // Same box as the button below (padding, 1px border, type), so the
+            // value turns into an input without moving anything but the ring.
+            <span
+              data-kcal=""
+              className={cn(
+                'inline-flex shrink-0 items-baseline rounded-md border px-1.5 py-0.5 text-base font-semibold tabular-nums',
+                editError ? 'border-destructive' : 'border-ring',
               )}
+            >
+              <input
+                className="min-w-0 border-0 bg-transparent p-0 text-right outline-none [font:inherit] [letter-spacing:inherit]"
+                style={{ width: `${Math.max(1, editValue.length)}ch` }}
+                value={editValue}
+                onChange={(e) => handleEditChange(e.target.value)}
+                onBlur={handleSave}
+                onKeyDown={handleKeyDown}
+                inputMode="tel"
+                autoFocus
+                aria-invalid={editError ? true : undefined}
+                aria-describedby={editError ? editErrorId : undefined}
+                aria-label={editAriaLabel('amount')}
+              />
+              <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </span>
-          </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="entry-kcal"
+              data-kcal=""
+              data-edit-field="amount"
+              aria-label={`${caloriesLabel} ${entry.amount || '–'} kcal`}
+              disabled={!kcalEditable}
+              onClick={() => kcalEditable && handleEdit('amount', entry.amount)}
+              onKeyDown={blockRepeat}
+              className={cn(
+                'inline-flex shrink-0 items-baseline rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
+              )}
+            >
+              <span data-value="">{entry.amount || '–'}</span>
+              <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
+            </button>
+          )
         )}
         {canEdit && (
-          <button type="button" className="group/delete -my-2 -mr-2 ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center aria-disabled:cursor-default aria-disabled:opacity-40" onKeyDown={(e) => {
-              // A held key auto-repeats, and Enter activates the button on
-              // every repeated keydown. The reflow guard above only spans
-              // DELETE_REPEAT_GUARD_MS, so without this a held Enter keeps
-              // deleting the row focus lands on once the window has passed.
-              if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-            }}
-            onClick={handleDelete} data-entry-delete aria-disabled={deleting || undefined} aria-label={t('entries.deleteEntryAriaLabel')} title={t('entries.deleteTitle')}>
-            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-[10px] border border-destructive/30 bg-destructive/10 text-destructive transition-colors group-hover/delete:bg-destructive/20">
-              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6L6 18" /><path d="M6 6l12 12" />
-              </svg>
-            </span>
-          </button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-mr-2 shrink-0"
+                aria-label={t('entryRow.actions')}
+                data-entry-actions=""
+                onKeyDown={blockRepeat}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onCloseAutoFocus={(e) => {
+                if (pendingDeleteFocus.current) {
+                  pendingDeleteFocus.current = false;
+                  e.preventDefault();
+                  // Unless the delete already moved focus on, stay on this row's trigger.
+                  const active = document.activeElement;
+                  if (!active || active === document.body || active.closest('[data-slot="dropdown-menu-content"]')) {
+                    rowRef.current?.querySelector<HTMLElement>('[data-entry-actions]')?.focus();
+                  }
+                  return;
+                }
+                // "Edit": focus the name in the now expanded row instead of the trigger.
+                if (!pendingEditFocus.current) return;
+                pendingEditFocus.current = false;
+                e.preventDefault();
+                rowRef.current?.querySelector<HTMLElement>('[data-edit-field="name"]')?.focus();
+              }}
+            >
+              <DropdownMenuItem
+                className="min-h-11 lg:min-h-8"
+                onSelect={() => {
+                  pendingEditFocus.current = true;
+                  setExpanded(true);
+                }}
+              >
+                <Pencil aria-hidden="true" />
+                {t('ui.edit', { ns: 'common' })}
+              </DropdownMenuItem>
+              {entry.name && (
+                <DropdownMenuItem className="min-h-11 lg:min-h-8" disabled={savingFood} onSelect={handleSaveAsFood}>
+                  <Bookmark aria-hidden="true" />
+                  {t('entries.saveAsQuickAddLabel')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-11 lg:min-h-8"
+                disabled={deleting}
+                onSelect={() => {
+                  pendingDeleteFocus.current = true;
+                  void handleDelete();
+                }}
+                data-entry-delete=""
+              >
+                <Trash2 aria-hidden="true" />
+                {t('entries.deleteEntryAriaLabel')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 
-      {/* Row 2: Macro pills */}
-      {hasMacros && (
-        <div className="flex flex-wrap gap-1.5 px-1 pb-2">
-          {caloriesEnabled && (
-            editing === 'amount' ? (
-              <MacroPillEditing
-                macroKey="kcal"
-                label={t('entries.caloriesLabel')}
-                unit="kcal"
-                editValue={editValue}
-                onChange={handleEditChange}
-                onSave={handleSave}
-                onKeyDown={handleKeyDown}
-                inputMode="tel"
-                invalid={!!editError}
-                describedBy={editErrorId}
-                aria-label={editAriaLabel('amount')}
-              />
-            ) : (
-              <MacroPill
-                macroKey="kcal"
-                label={t('entries.caloriesLabel')}
-                value={entry.amount || null}
-                unit="kcal"
-                onClick={() => canEdit && !autoCalcCalories && handleEdit('amount', entry.amount)}
-                canEdit={canEdit && !autoCalcCalories}
-                editField="amount"
-              />
-            )
-          )}
-          {enabledMacros.map((key) => {
-            const val = entry.macros?.[key];
+      {shownMacros.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
+          {shownMacros.map((key, i) => {
+            const val = entry.macros?.[key] ?? null;
             const label = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key;
-            return editing === key ? (
-              <MacroPillEditing
-                key={key}
-                macroKey={key}
-                label={label}
-                unit="g"
-                editValue={editValue}
-                onChange={handleEditChange}
-                onSave={handleSave}
-                onKeyDown={handleKeyDown}
-                invalid={!!editError}
-                describedBy={editErrorId}
-                aria-label={editAriaLabel(key)}
-              />
-            ) : (
-              <MacroPill
-                key={key}
-                macroKey={key}
-                label={label}
-                value={val ?? null}
-                unit="g"
-                onClick={() => handleEdit(key, val ?? null)}
-                canEdit={canEdit}
-                editField={key}
-              />
+            const short = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.short || key;
+            return (
+              <span key={key} className="inline-flex items-center gap-1">
+                {i > 0 && <span aria-hidden="true">·</span>}
+                {editing === key ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span aria-hidden="true">{short}</span>
+                    <InlineEditInput
+                      className="w-[5ch] px-1 py-0 aria-invalid:border-destructive"
+                      value={editValue}
+                      onChange={(e) => handleEditChange(e.target.value)}
+                      onBlur={handleSave}
+                      onKeyDown={handleKeyDown}
+                      inputMode="tel"
+                      autoFocus
+                      aria-invalid={editError ? true : undefined}
+                      aria-describedby={editError ? editErrorId : undefined}
+                      aria-label={editAriaLabel(key)}
+                    />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid={`entry-row-macro-${key}`}
+                    data-edit-field={key}
+                    aria-label={`${label} ${val != null ? val : '–'}`}
+                    disabled={!canEdit}
+                    onClick={() => handleEdit(key, val)}
+                    onKeyDown={blockRepeat}
+                    className={cn(
+                      'rounded-sm px-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      canEdit ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
+                    )}
+                  >
+                    {short} {val != null ? val : '–'}
+                  </button>
+                )}
+              </span>
             );
           })}
         </div>
       )}
       {editError && (
-        <p id={editErrorId} className="px-1 pb-2 text-xs text-destructive">
+        <p id={editErrorId} className="pt-1 text-xs text-destructive">
           {entryFieldErrorText(t, editError)}
         </p>
       )}

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChevronDown } from 'lucide-react';
 import type { SharedView } from '@/types';
 import { useDashboardStore } from '@/stores/dashboardStore';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import ShareCard from './ShareCard';
-import { Button } from '@/components/legacy/Button';
-import { SectionLabel } from '@/components/legacy/SectionLabel';
-import { cn } from '@/lib/utils';
-import { viewLabel } from './viewLabel';
 
 const RANGE_PRESETS = [7, 14, 30, 60, 120];
 
@@ -14,12 +16,26 @@ interface Props {
   sharedViews: SharedView[];
   range: { start: string; end: string; days: number; preset: number | null };
   todayStr: string;
+  /** The dashboard's selected day and viewed user (from the URL). */
+  selectedDate: string;
+  viewedUserId: number | undefined;
+  /** A day dot: show that person's day. */
+  onPick: (userId: number, date: string) => void;
+  /** The card itself: switch to that person, keeping the day. */
+  onSelectUser: (userId: number) => void;
 }
 
-export default function Timeline({ sharedViews, range, todayStr }: Props) {
+/**
+ * History: one strip of day squares per person (you and everyone sharing with
+ * you), with the range presets. Collapsed by default on a phone, where it sits
+ * below the day; open at lg in the right column.
+ */
+export default function Timeline({ sharedViews, range, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
   const { t } = useTranslation('dashboard');
-  const { rangePreset, setRange, selectDay, selectUser } = useDashboardStore();
-  const [showRanges, setShowRanges] = useState(false);
+  const { rangePreset, setRange } = useDashboardStore();
+  const lg = useMediaQuery('(min-width: 1024px)');
+  const [openChoice, setOpenChoice] = useState<boolean | null>(null);
+  const open = openChoice ?? lg;
   const [showCustom, setShowCustom] = useState(false);
   const [customStart, setCustomStart] = useState(range.start);
   const [customEnd, setCustomEnd] = useState(range.end);
@@ -30,113 +46,82 @@ export default function Timeline({ sharedViews, range, todayStr }: Props) {
     setCustomEnd(range.end);
   }, [range.start, range.end]);
 
-  const handlePreset = (days: number) => {
+  const active = rangePreset || range.preset;
+  const toggleValue = showCustom || isCustomActive ? 'custom' : active ? String(active) : '';
+
+  const handleRange = (v: string) => {
+    if (!v) return;
+    if (v === 'custom') {
+      setShowCustom(true);
+      return;
+    }
     setShowCustom(false);
-    setShowRanges(false);
-    setRange(days, '', '');
+    setRange(Number(v), '', '');
   };
 
   const handleCustomApply = () => {
-    if (customStart && customEnd) {
-      setRange(null, customStart, customEnd);
-    }
+    if (customStart && customEnd) setRange(null, customStart, customEnd);
   };
-
-  const handleDotClick = (view: SharedView, date: string) => {
-    selectUser(view.userId, viewLabel(view, t), view.isSelf);
-    selectDay(date);
-  };
-
-  // Selecting the card (not a specific day) switches to that user, keeping the
-  // current date. This is the only way to reach a friend who shares no
-  // nutrition — their card renders no day-dots to click.
-  const handleSelect = (view: SharedView) => {
-    selectUser(view.userId, viewLabel(view, t), view.isSelf);
-  };
-
-  const active = rangePreset || range.preset;
 
   return (
-    <section className="surface p-4">
-      <SectionLabel
-        right={
-          <button
-            type="button"
-            className="cursor-pointer rounded-md border border-transparent bg-transparent px-2 py-1 text-xs font-bold text-primary transition-colors hover:bg-surface-hover"
-            onClick={() => setShowRanges(!showRanges)}
-            aria-expanded={showRanges}
-          >
-            {t('dashboard.rangeDays', { count: range.days })} ▾
-          </button>
-        }
-      >
-        {t('dashboard.timelineTitle')}
-      </SectionLabel>
-      {/* Range selector */}
-      {showRanges && (
-      <div className="flex flex-wrap gap-1.5 px-1 pb-3">
-        {RANGE_PRESETS.map((days) => (
-          <button
-            key={days}
-            type="button"
-            className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer',
-              active === days
-                ? 'bg-primary/15 border-primary/60 text-primary'
-                : 'bg-surface border-border text-muted-foreground hover:border-primary/30 hover:text-foreground'
-            )}
-            onClick={() => handlePreset(days)}
-          >
-            {t('dashboard.rangeDays', { count: days })}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={cn(
-            'rounded-md px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer',
-            (isCustomActive || showCustom)
-              ? 'bg-primary/15 border-primary/60 text-primary'
-              : 'bg-surface border-border text-muted-foreground hover:border-primary/30 hover:text-foreground'
-          )}
-          onClick={() => setShowCustom(!showCustom)}
-        >
-          {t('dashboard.customRangeButton')}
-        </button>
-      </div>
-      )}
-
-      {/* Custom range inputs */}
-      {showCustom && (
-        <div className="flex flex-wrap items-center gap-2 mx-1 mb-3 p-3 rounded-md bg-surface border border-border">
-          <input
-            type="date"
-            className="rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring"
-            value={customStart}
-            onChange={(e) => setCustomStart(e.target.value)}
-          />
-          <span className="text-xs text-muted-foreground font-medium">{t('dashboard.customRangeTo')}</span>
-          <input
-            type="date"
-            className="rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring"
-            value={customEnd}
-            onChange={(e) => setCustomEnd(e.target.value)}
-          />
-          <Button size="sm" onClick={handleCustomApply}>{t('dashboard.customRangeApply')}</Button>
+    <section aria-labelledby="history-heading" className="rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
+      <Collapsible open={open} onOpenChange={setOpenChoice}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="history-heading" className="text-base font-semibold">
+            {t('dashboard.timelineTitle')}
+          </h2>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground tabular-nums">{t('dashboard.rangeDays', { count: range.days })}</span>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={open ? t('dayCards.hideHistory') : t('dayCards.showHistory')}>
+                <ChevronDown className="transition-transform data-[open=true]:rotate-180" data-open={open} aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+          </div>
         </div>
-      )}
+        <CollapsibleContent className="flex flex-col gap-3 pt-3">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={toggleValue}
+            onValueChange={handleRange}
+            className="w-full flex-wrap"
+          >
+            {RANGE_PRESETS.map((days) => (
+              <ToggleGroupItem key={days} value={String(days)} className="min-h-11 flex-1 tabular-nums lg:min-h-8">
+                {t('dashboard.rangeDays', { count: days })}
+              </ToggleGroupItem>
+            ))}
+            <ToggleGroupItem value="custom" className="min-h-11 flex-1 lg:min-h-8">
+              {t('dashboard.customRangeButton')}
+            </ToggleGroupItem>
+          </ToggleGroup>
 
-      {/* Share cards */}
-      <div className="flex flex-col gap-2 px-0">
-        {sharedViews.map((view) => (
-          <ShareCard
-            key={view.userId}
-            view={view}
-            todayStr={todayStr}
-            onDotClick={(date) => handleDotClick(view, date)}
-            onSelect={() => handleSelect(view)}
-          />
-        ))}
-      </div>
+          {showCustom && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border p-3">
+              <Input type="date" data-testid="range-start" className="w-auto flex-1" value={customStart} max={todayStr} onChange={(e) => setCustomStart(e.target.value)} />
+              <span className="text-sm text-muted-foreground">{t('dashboard.customRangeTo')}</span>
+              <Input type="date" data-testid="range-end" className="w-auto flex-1" value={customEnd} max={todayStr} onChange={(e) => setCustomEnd(e.target.value)} />
+              <Button size="sm" onClick={handleCustomApply}>{t('dashboard.customRangeApply')}</Button>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            {sharedViews.map((view) => (
+              <ShareCard
+                key={view.userId}
+                view={view}
+                todayStr={todayStr}
+                selectedDate={selectedDate}
+                isActive={viewedUserId === view.userId}
+                onDotClick={(date) => onPick(view.userId, date)}
+                onSelect={() => onSelectUser(view.userId)}
+              />
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }
