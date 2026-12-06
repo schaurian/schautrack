@@ -70,7 +70,9 @@ class TodosNotesFlow : E2eBase() {
 
     private fun click(tag: String) {
         waitForTag(tag)
-        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        val node = compose.onNodeWithTag(tag)
+        runCatching { node.performScrollTo() } // not every host scrolls
+        node.performClick()
         compose.waitForIdle()
     }
 
@@ -113,17 +115,18 @@ class TodosNotesFlow : E2eBase() {
         assertTrue(today.dayOfWeek.value in todo.schedule.days.orEmpty())
         assertEquals("07:30", todo.timeOfDay)
         waitForTag("todo-def-${todo.id}")
-        compose.onNodeWithTag("todo-def-${todo.id}").performScrollTo()
+        compose.onNodeWithTag("todo-settings-card").performScrollTo()
         shot("settings-todos")
 
         setTheme(Mode.Dark)
         waitForTag("app-shell")
         openSettingsTodos()
         waitForTag("todo-def-${todo.id}")
-        compose.onNodeWithTag("todo-def-${todo.id}").performScrollTo()
+        compose.onNodeWithTag("todo-settings-card").performScrollTo()
         shot("settings-todos")
 
         // ---- Today: the real cards, hosted ----
+        val meNow = runBlocking { apis.me.me() } // features as just switched on
         val shown = mutableStateOf(true)
         val dark = mutableStateOf(true)
         val host = ActivityScenario.launch(ComponentActivity::class.java)
@@ -138,8 +141,8 @@ class TodosNotesFlow : E2eBase() {
                                 if (shown.value) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         val events = remember { MutableSharedFlow<ServerEvent>() }
-                                        TodosCard(apis, me, NavState(), today, userId = null, readOnly = false, events = events)
-                                        NoteCard(apis, me, NavState(), today, userId = null, readOnly = false, events = events)
+                                        TodosCard(apis, meNow, NavState(), today, userId = null, readOnly = false, events = events)
+                                        NoteCard(apis, meNow, NavState(), today, userId = null, readOnly = false, events = events)
                                     }
                                 }
                             }
@@ -181,6 +184,10 @@ class TodosNotesFlow : E2eBase() {
             apis.notes.put(today, "")
             apis.todos.delete(todo.id)
         }
+        // Reopen the app (signed in from the stored session) to sign out through Account.
+        scenario.close()
+        launch()
+        waitForTag("app-shell", 60_000)
         logout()
     }
 }

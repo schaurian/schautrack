@@ -39,6 +39,7 @@ import to.schauer.schautrack.ui.design.StTextArea
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.todos.DayCardHeader
 import java.time.LocalDate
 
 /**
@@ -92,34 +93,30 @@ fun NoteCard(
     val c = LocalStColors.current
     val title = stringResource(R.string.dashboard__notes_sectiontitle)
     if (s.notShared) {
-        StCard(modifier.testTag("note-card"), title = title) {
+        StCard(modifier.testTag("note-card")) {
+            DayCardHeader(title) {}
             Text(stringResource(R.string.common__ui_notshared), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
         }
         return
     }
-    StCard(
-        modifier.testTag("note-card"),
-        title = title,
-        action = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (s.saving) {
-                    Text(
-                        stringResource(R.string.dashboard__notes_savingindicator),
-                        Modifier.testTag("note-saving"),
-                        style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
-                    )
-                }
-                if (canEdit && !s.loading) {
-                    Text(
-                        pluralStringResource(R.plurals.dashboard__notes_charcount, s.text.length, s.text.length),
-                        Modifier.testTag("note-count"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (s.text.length > NOTE_WARN) c.destructiveText else c.mutedFg,
-                    )
-                }
+    StCard(modifier.testTag("note-card")) {
+        DayCardHeader(title) {
+            if (s.saving) {
+                Text(
+                    stringResource(R.string.dashboard__notes_savingindicator),
+                    Modifier.testTag("note-saving"),
+                    style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
+                )
             }
-        },
-    ) {
+            if (canEdit && !s.loading) {
+                Text(
+                    pluralStringResource(R.plurals.dashboard__notes_charcount, s.text.length, s.text.length),
+                    Modifier.testTag("note-count"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (s.text.length > NOTE_WARN) c.destructiveText else c.mutedFg,
+                )
+            }
+        }
         when {
             s.loading -> StSkeleton(Modifier.fillMaxWidth().height(64.dp), RoundedCornerShape(StRadius.md))
             s.failed -> Row(verticalAlignment = Alignment.CenterVertically) {
