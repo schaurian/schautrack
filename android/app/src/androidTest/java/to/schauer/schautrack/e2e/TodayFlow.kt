@@ -105,6 +105,10 @@ class TodayFlow : E2eBase() {
         shot("timeline")
         tap(compose.onAllNodes(tagPrefix("dot-self-")).onLast())
         waitForTag("back-to-today")
+        // That day has nothing logged: the web's empty day.
+        waitForTag("empty-add")
+        compose.onNodeWithTag("entries-card").performScrollTo()
+        shot("today-empty")
         compose.onNodeWithTag("back-to-today").performClick()
         compose.waitUntil(10_000) { gone("back-to-today") }
 
@@ -133,6 +137,8 @@ class TodayFlow : E2eBase() {
         setTheme(Mode.Dark)
         waitForTag("today-screen")
         waitFor(hasText("Edited oats"))
+        // The recreated page keeps its scroll; compare the top of Today, as in light.
+        compose.onNodeWithTag("today-summary").performScrollTo()
         shot("today")
         compose.onNodeWithTag("view-switcher").performClick()
         compose.onNode(hasText(friend) and hasAnyAncestor(isPopup())).performClick()
@@ -146,6 +152,10 @@ class TodayFlow : E2eBase() {
         waitForTag("range-30")
         compose.onNodeWithTag("range-30").performScrollTo()
         shot("timeline")
+        tap(compose.onAllNodes(tagPrefix("dot-self-")).onLast())
+        waitForTag("empty-add")
+        compose.onNodeWithTag("entries-card").performScrollTo()
+        shot("today-empty")
 
         logout()
     }

@@ -43,6 +43,7 @@ class ShellFlow : E2eBase() {
         waitForTag("today-screen")
         compose.onNodeWithTag("tab-today").assertIsSelected()
 
+        shot("shell")
         setTheme(Mode.Dark)
         waitForTag("today-screen")
         visitTabs()

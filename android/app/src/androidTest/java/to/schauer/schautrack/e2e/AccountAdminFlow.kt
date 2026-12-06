@@ -225,8 +225,13 @@ class AccountAdminFlow : E2eBase() {
         click("admin-tab-Settings")
         waitForTag("admin-save")
         shot("admin-settings")
-        // Recreating the activity for the theme drops the back stack: go to Admin again.
+        // Recreating the activity for the theme keeps the back stack (review round 1): still on Admin → Settings.
         setTheme(Mode.Dark)
+        waitForTag("admin-save")
+        shot("admin-settings")
+        click("admin-tab-Invites")
+        waitForTag("invite-manager")
+        shot("admin-invites")
         compose.onNodeWithTag("tab-account").performClick()
         row("admin-row")
         waitForTag("admin-user-row")
