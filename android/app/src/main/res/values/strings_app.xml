@@ -28,4 +28,5 @@
     <string name="timezone_use_device">Use device time zone (%1$s)</string>
     <string name="tokens_this_device">This device</string>
     <string name="export_saved">Export saved.</string>
+    <string name="reauth_other_account">That sign-in belongs to a different account. Sign in again as the account shown above.</string>
 </resources>

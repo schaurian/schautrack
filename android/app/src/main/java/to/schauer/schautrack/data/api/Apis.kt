@@ -156,15 +156,25 @@ interface AuthApi : LegacyAuthApi {
     suspend fun resetPassword(code: String, password: String?, confirm: String?): ResetResult
     suspend fun reset2fa(step: Reset2faStep): Reset2faResult
 
-    /** The WebAuthn request options JSON for Credential Manager (`publicKey` unwrapped). */
-    suspend fun passkeyLoginBegin(): String
+    /**
+     * The WebAuthn request options JSON for Credential Manager (`publicKey`
+     * unwrapped). [expectEmail] binds the login to that account (re-auth): the
+     * server then refuses another account's passkey with
+     * `passkey_account_mismatch`.
+     */
+    suspend fun passkeyLoginBegin(expectEmail: String? = null): String
     suspend fun passkeyLoginFinish(responseJson: String): LoginStep
 
-    /** The Custom Tab URL for the B4 handoff; [challenge] is a [to.schauer.schautrack.data.auth.Pkce] S256 challenge. */
-    fun oidcStartUrl(challenge: String, purpose: OidcPurpose, redirectUri: String): HttpUrl
+    /**
+     * The Custom Tab URL for the B4 handoff; [challenge] and [state] come from
+     * a [to.schauer.schautrack.data.auth.Pkce]. [expectEmail] (login only)
+     * binds the login to that account: the server answers
+     * `oidc_account_mismatch` for any other.
+     */
+    fun oidcStartUrl(challenge: String, state: String, purpose: OidcPurpose, redirectUri: String, expectEmail: String? = null): HttpUrl
 
-    /** Redeems the handoff code. Login → [LoginStep.SignedIn]; step-up/link → SignedIn means done. */
-    suspend fun oidcExchange(code: String, verifier: String): LoginStep
+    /** Redeems the handoff code with the attempt's [state]. Login → [LoginStep.SignedIn]; step-up/link → SignedIn means done. */
+    suspend fun oidcExchange(code: String, verifier: String, state: String): LoginStep
     suspend fun revokeToken(id: Long)
 }
 

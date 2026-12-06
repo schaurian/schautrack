@@ -415,7 +415,7 @@ class AuthFlowViewModel(
     fun ssoStart(applicationId: String) {
         val h = handoff ?: return
         val started = h.start(server)
-        val url = auth.oidcStartUrl(started.challenge, OidcPurpose.Login, OidcHandoff.redirectUri(applicationId))
+        val url = auth.oidcStartUrl(started.challenge, started.state, OidcPurpose.Login, OidcHandoff.redirectUri(applicationId))
         _state.update { it.copy(openUrl = url.toString(), error = null) }
     }
 
@@ -426,14 +426,14 @@ class AuthFlowViewModel(
         val h = handoff ?: return
         val code = r.code
         if (code == null) {
-            if (!h.pending) return
+            if (!h.matches(r.state)) return
             h.cancel()
             fail(Msg(res = oidcErrorText(r.error)))
             return
         }
-        val ready = h.take(code) ?: return
+        val ready = h.take(code, r.state) ?: return
         launchBusy {
-            when (val step = auth.oidcExchange(ready.code, ready.verifier)) {
+            when (val step = auth.oidcExchange(ready.code, ready.verifier, ready.state)) {
                 LoginStep.SignedIn -> signIn()
                 is LoginStep.Failed -> fail(Msg(res = oidcErrorText(step.message)))
                 else -> fail(Msg(res = R.string.auth__oidc_login_generic))

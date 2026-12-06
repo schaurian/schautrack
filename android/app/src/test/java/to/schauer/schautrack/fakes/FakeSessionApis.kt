@@ -66,19 +66,21 @@ class FakeAuthApi(private val baseUrl: String = "https://staging.schautrack.com"
         record("resetPassword", code, password, confirm); return resetResult
     }
     override suspend fun reset2fa(step: Reset2faStep): Reset2faResult { record("reset2fa", step); return reset2faResult }
-    override suspend fun passkeyLoginBegin(): String { record("passkeyLoginBegin"); return passkeyRequestJson }
+    override suspend fun passkeyLoginBegin(expectEmail: String?): String { record("passkeyLoginBegin", expectEmail); return passkeyRequestJson }
     override suspend fun passkeyLoginFinish(responseJson: String): LoginStep {
         record("passkeyLoginFinish", responseJson); return nextStep()
     }
-    override fun oidcStartUrl(challenge: String, purpose: OidcPurpose, redirectUri: String): HttpUrl =
+    override fun oidcStartUrl(challenge: String, state: String, purpose: OidcPurpose, redirectUri: String, expectEmail: String?): HttpUrl =
         "$baseUrl/api/auth/oidc/login".toHttpUrl().newBuilder()
             .addQueryParameter("client", "android")
             .addQueryParameter("code_challenge", challenge)
             .addQueryParameter("redirect_uri", redirectUri)
             .addQueryParameter("purpose", purpose.wire)
+            .addQueryParameter("state", state)
+            .apply { if (expectEmail != null) addQueryParameter("expect_email", expectEmail) }
             .build()
-    override suspend fun oidcExchange(code: String, verifier: String): LoginStep {
-        record("oidcExchange", code, verifier); return nextStep()
+    override suspend fun oidcExchange(code: String, verifier: String, state: String): LoginStep {
+        record("oidcExchange", code, verifier, state); return nextStep()
     }
     override suspend fun revokeToken(id: Long) { record("revokeToken", id) }
 }

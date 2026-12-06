@@ -29,8 +29,8 @@ class DeepLinksTest {
     @Test
     fun `a redirect to this app is delivered once`() {
         val bus = OidcRedirectBus(app)
-        assertTrue(bus.offer(app, "/oidc-done", "code1", null))
-        assertEquals(OidcRedirect("code1", null), bus.consume())
+        assertTrue(bus.offer(app, "/oidc-done", "code1", null, "st-1"))
+        assertEquals(OidcRedirect("code1", null, "st-1"), bus.consume())
         assertNull(bus.consume())
         assertTrue(bus.offer(app, "/oidc-done", null, "access_denied"))
         assertEquals(OidcRedirect(null, "access_denied"), bus.consume())

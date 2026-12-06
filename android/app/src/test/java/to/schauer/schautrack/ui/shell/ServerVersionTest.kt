@@ -44,6 +44,14 @@ class ServerVersionTest {
         assertTrue(logged.isEmpty())
     }
 
+    // Single trunk (#742): every merge to main deploys a staging build whose version is `sha-<8 hex>`.
+    // There is no release before launch, so the app must accept it.
+    @Test
+    fun `the main-branch staging build passes the gate`() {
+        assertEquals(VersionCheck.Ok, checkServerVersion("sha-0123abcd", MIN_SERVER_VERSION) { logged += it })
+        assertEquals(1, logged.size)
+    }
+
     @Test
     fun `an unparseable version passes and is logged`() {
         assertEquals(VersionCheck.Ok, check("dev"))

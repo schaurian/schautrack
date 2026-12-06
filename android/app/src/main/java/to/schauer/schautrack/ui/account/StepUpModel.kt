@@ -119,12 +119,13 @@ class StepUpModel(
     fun oidcUrl(redirectUri: String): String {
         val p = Pkce.generate().also { pkce = it }
         _state.update { it.copy(busy = StepUpBusy.Oidc, error = null, failed = false) }
-        return apis.auth.oidcStartUrl(p.challenge, OidcPurpose.StepUp, redirectUri).toString()
+        return apis.auth.oidcStartUrl(p.challenge, p.state, OidcPurpose.StepUp, redirectUri).toString()
     }
 
-    /** The handoff came back: redeem the code on this session, once. */
+    /** The handoff came back: redeem the code on this session, once. A redirect with another state (forged) is ignored. */
     fun oidcRedirect(r: OidcRedirect) {
         val p = pkce ?: return
+        if (r.state != p.state) return
         pkce = null
         val code = r.code
         if (code == null) {
@@ -133,7 +134,7 @@ class StepUpModel(
         }
         _state.update { it.copy(busy = null) }
         attempt(StepUpBusy.Oidc) {
-            val step = apis.auth.oidcExchange(code, p.verifier)
+            val step = apis.auth.oidcExchange(code, p.verifier, p.state)
             if (step != LoginStep.SignedIn) throw ApiException(400, null, (step as? LoginStep.Failed)?.message.orEmpty())
         }
     }

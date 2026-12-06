@@ -189,7 +189,8 @@ class LoginViewModel(
         _state.update { it.copy(passkeyBusy = true, error = null, errorRes = null, notice = null, noticeRes = null) }
         viewModelScope.launch {
             try {
-                val json = a.passkeyLoginBegin()
+                // Re-auth (finding 23): only the locked account's passkey may sign in.
+                val json = a.passkeyLoginBegin(expectEmail = s.email.takeIf { s.identityLocked })
                 _state.update { it.copy(passkeyRequest = json) }
             } catch (e: ApiException) {
                 _state.update { it.copy(passkeyBusy = false, error = e.message) }
@@ -224,7 +225,12 @@ class LoginViewModel(
         val url = validServer() ?: return
         val a = clientFor(url)
         val started = h.start(url)
-        val start = a.oidcStartUrl(started.challenge, OidcPurpose.Login, OidcHandoff.redirectUri(applicationId))
+        val s = _state.value
+        val start = a.oidcStartUrl(
+            started.challenge, started.state, OidcPurpose.Login, OidcHandoff.redirectUri(applicationId),
+            // Re-auth (finding 23): the server mints a code only for the locked account.
+            expectEmail = s.email.takeIf { s.identityLocked },
+        )
         _state.update { it.copy(openUrl = start.toString(), ssoWaiting = true, error = null, errorRes = null, notice = null, noticeRes = null) }
     }
 
@@ -237,21 +243,23 @@ class LoginViewModel(
 
     /**
      * The handoff's redirect. An error maps to the web's copy. A code is
-     * exchanged only when a handoff is pending, once: the verifier is dropped
-     * from saved state before the exchange, so another redirect finds none.
+     * exchanged only when a handoff is pending and the redirect carries its
+     * state, once: the verifier is dropped from saved state before the
+     * exchange, so another redirect finds none. A redirect with another state
+     * (forged, finding 22) changes nothing.
      */
     fun onOidcRedirect(r: OidcRedirect) {
         val h = handoff ?: return
         val code = r.code
         if (code == null) {
-            if (!h.pending) return
+            if (!h.matches(r.state)) return
             h.cancel()
             _state.update { it.copy(ssoWaiting = false, busy = false, error = null, errorRes = oidcErrorText(r.error)) }
             return
         }
-        val ready = h.take(code) ?: return
+        val ready = h.take(code, r.state) ?: return
         _state.update { it.copy(server = ready.server, ssoWaiting = false) }
-        run(clientFor(ready.server), sso = true) { it.oidcExchange(ready.code, ready.verifier) }
+        run(clientFor(ready.server), sso = true) { it.oidcExchange(ready.code, ready.verifier, ready.state) }
     }
 
     // ---- shared ----
@@ -284,6 +292,8 @@ class LoginViewModel(
                     is LoginStep.Failed -> _state.update {
                         when {
                             sso -> it.copy(busy = false, error = null, errorRes = oidcErrorText(r.message))
+                            passkey && r.message == PASSKEY_ACCOUNT_MISMATCH ->
+                                it.copy(busy = false, passkeyBusy = false, error = null, errorRes = R.string.reauth_other_account)
                             passkey -> it.copy(busy = false, passkeyBusy = false, error = r.message)
                             else -> it.copy(busy = false, error = r.message)
                         }
@@ -297,3 +307,6 @@ class LoginViewModel(
 
     private fun fail(msg: String) = _state.update { it.copy(error = msg, errorRes = null) }
 }
+
+/** The server's answer when a re-auth's passkey belongs to another account (finding 23). */
+const val PASSKEY_ACCOUNT_MISMATCH = "passkey_account_mismatch"

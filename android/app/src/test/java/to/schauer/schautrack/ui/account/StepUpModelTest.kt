@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,8 +52,14 @@ class StepUpModelTest {
         assertTrue(m.state.value.form.oidc)
         val url = m.oidcUrl("to.schauer.schautrack:/oidc-done")
         assertTrue(url.contains("purpose=step-up"))
-        m.oidcRedirect(OidcRedirect("abc", null))
-        m.oidcRedirect(OidcRedirect("abc", null))
+        val state = url.toHttpUrl().queryParameter("state")!!
+        // Review finding 22: a forged redirect (another state) is ignored and spends nothing.
+        m.oidcRedirect(OidcRedirect("forged", null, "forged-state-forged-state"))
+        m.oidcRedirect(OidcRedirect(null, "access_denied", null))
+        assertTrue(f.auth.calls("oidcExchange").isEmpty())
+        assertFalse(m.state.value.failed)
+        m.oidcRedirect(OidcRedirect("abc", null, state))
+        m.oidcRedirect(OidcRedirect("abc", null, state))
         assertEquals(1, f.auth.calls("oidcExchange").size)
         assertTrue(m.state.value.done)
     }

@@ -281,12 +281,13 @@ class AccountViewModel(
     /** Starts the B4 handoff with `purpose=link`; returns the Custom Tab URL. */
     fun ssoLinkUrl(redirectUri: String): String {
         val p = Pkce.generate().also { linkPkce = it }
-        return apis.auth.oidcStartUrl(p.challenge, OidcPurpose.Link, redirectUri).toString()
+        return apis.auth.oidcStartUrl(p.challenge, p.state, OidcPurpose.Link, redirectUri).toString()
     }
 
-    /** The redirect came back: redeem it on this app's session, once. */
+    /** The redirect came back: redeem it on this app's session, once. A redirect with another state (forged) is ignored. */
     fun ssoRedirect(r: OidcRedirect) {
         val p = linkPkce ?: return
+        if (r.state != p.state) return
         linkPkce = null
         val code = r.code
         if (code == null) {
@@ -296,7 +297,7 @@ class AccountViewModel(
         _state.update { it.copy(busy = AccountBusy.Sso, message = null) }
         viewModelScope.launch {
             try {
-                when (val step = apis.auth.oidcExchange(code, p.verifier)) {
+                when (val step = apis.auth.oidcExchange(code, p.verifier, p.state)) {
                     LoginStep.SignedIn -> {
                         ok(R.string.settings__oidc_success_oidc_linked)
                         refreshSettings()

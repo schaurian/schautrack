@@ -8,6 +8,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -121,9 +122,17 @@ class SessionClientsTest {
         server.enqueue(json("""{"publicKey":{"challenge":"abc","rpId":"x"}}"""))
         val auth = SessionAuthClient(http)
         assertEquals("""{"challenge":"abc","rpId":"x"}""", auth.passkeyLoginBegin())
-        assertEquals("/passkeys/login/begin", server.let { it.takeRequest(); it.takeRequest() }.url.encodedPath)
+        val begin = server.let { it.takeRequest(); it.takeRequest() }.url
+        assertEquals("/passkeys/login/begin", begin.encodedPath)
+        assertNull(begin.queryParameter("expect_email"))
+        server.enqueue(json("""{"publicKey":{"challenge":"abc","rpId":"x"}}"""))
+        auth.passkeyLoginBegin(expectEmail = "me+x@example.org")
+        assertEquals("me+x@example.org", server.takeRequest().url.queryParameter("expect_email"))
 
-        val url = auth.oidcStartUrl("E9Mel", OidcPurpose.StepUp, "to.schauer.schautrack:/oidc-done")
+        val url = auth.oidcStartUrl("E9Mel", "st-0123456789012345678901", OidcPurpose.StepUp, "to.schauer.schautrack:/oidc-done")
+        assertEquals("st-0123456789012345678901", url.queryParameter("state"))
+        assertNull(url.queryParameter("expect_email"))
+        assertEquals("a@b.c", auth.oidcStartUrl("E9Mel", "s", OidcPurpose.Login, "x:/oidc-done", expectEmail = "a@b.c").queryParameter("expect_email"))
         assertEquals("/api/auth/oidc/login", url.encodedPath)
         assertEquals("android", url.queryParameter("client"))
         assertEquals("E9Mel", url.queryParameter("code_challenge"))
@@ -137,10 +146,11 @@ class SessionClientsTest {
         server.enqueue(json("""{"ok":true}"""))
         server.enqueue(json("""{"ok":false,"error":"invalid_code"}""", 400))
         val auth = SessionAuthClient(http)
-        assertEquals(LoginStep.SignedIn, auth.oidcExchange("c1", "v1"))
-        assertEquals(LoginStep.Failed("invalid_code"), auth.oidcExchange("c1", "v1"))
+        assertEquals(LoginStep.SignedIn, auth.oidcExchange("c1", "v1", "st1"))
+        assertEquals(LoginStep.Failed("invalid_code"), auth.oidcExchange("c1", "v1", "st1"))
         val sent = body(1)
         assertEquals(JsonPrimitive("v1"), sent["code_verifier"])
+        assertEquals(JsonPrimitive("st1"), sent["state"])
     }
 
     @Test

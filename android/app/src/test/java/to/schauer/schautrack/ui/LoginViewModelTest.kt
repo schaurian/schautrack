@@ -19,6 +19,7 @@ import to.schauer.schautrack.data.MintedToken
 import to.schauer.schautrack.ui.login.LoginStage
 import to.schauer.schautrack.ui.login.LoginViewModel
 import to.schauer.schautrack.ui.login.OidcHandoff
+import to.schauer.schautrack.ui.login.PASSKEY_ACCOUNT_MISMATCH
 import to.schauer.schautrack.ui.shell.OidcRedirect
 import to.schauer.schautrack.ui.shell.OidcRedirectBus
 import to.schauer.schautrack.data.auth.Pkce
@@ -176,23 +177,25 @@ class LoginViewModelTest {
         assertEquals("to.schauer.schautrack.debug:/oidc-done", start.queryParameter("redirect_uri"))
         assertEquals("login", start.queryParameter("purpose"))
         val challenge = start.queryParameter("code_challenge")!!
+        val state = start.queryParameter("state")!!
 
         // Process death: only the saved state comes back, in a new ViewModel with a new client.
         val restored = SavedStateHandle(first.keys().associateWith { first.get<Any>(it) })
         val auth2 = FakeAuthApi("https://track.example.org")
         val vm2 = ssoVm(auth2, restored)
-        vm2.onOidcRedirect(OidcRedirect(code = "code-one", error = null))
+        vm2.onOidcRedirect(OidcRedirect(code = "code-one", error = null, state = state))
 
         val exchanges = auth2.calls("oidcExchange")
         assertEquals(1, exchanges.size)
         assertEquals("code-one", exchanges[0].args[0])
         assertEquals(challenge, Pkce.challengeOf(exchanges[0].args[1] as String))
+        assertEquals(state, exchanges[0].args[2])
         assertNotNull(vm2.state.value.signedIn)
         assertEquals("https://track.example.org", store.saved?.serverUrl)
         assertEquals(1, auth2.calls("mintToken").size)
 
         // A second redirect (another code) after the exchange finds no verifier: no second exchange.
-        vm2.onOidcRedirect(OidcRedirect(code = "code-two", error = null))
+        vm2.onOidcRedirect(OidcRedirect(code = "code-two", error = null, state = state))
         assertEquals(1, auth2.calls("oidcExchange").size)
     }
 
@@ -212,9 +215,68 @@ class LoginViewModelTest {
         val vm = ssoVm(auth, saved)
         vm.onServer("https://track.example.org")
         vm.ssoStart("app.id")
-        vm.onOidcRedirect(OidcRedirect(code = null, error = "registration_disabled"))
+        val state = vm.state.value.openUrl!!.toHttpUrl().queryParameter("state")
+        vm.onOidcRedirect(OidcRedirect(code = null, error = "registration_disabled", state = state))
         assertEquals(R.string.auth__oidc_login_registration_disabled, vm.state.value.errorRes)
         assertNull(saved.get<String>(OidcHandoff.KEY_VERIFIER))
+    }
+
+    /** Review finding 22: a forged redirect (another state, or none) neither cancels nor spends the pending sign-in. */
+    @Test
+    fun `a redirect without the attempt's state changes nothing and the real one still signs in`() {
+        val auth = FakeAuthApi()
+        val saved = SavedStateHandle()
+        val vm = ssoVm(auth, saved)
+        vm.onServer("https://track.example.org")
+        vm.ssoStart("app.id")
+        val state = vm.state.value.openUrl!!.toHttpUrl().queryParameter("state")!!
+        assertTrue("state is at least 22 characters", state.length >= 22)
+
+        vm.onOidcRedirect(OidcRedirect(code = null, error = "access_denied", state = "forged-state-forged-state"))
+        vm.onOidcRedirect(OidcRedirect(code = null, error = "access_denied", state = null))
+        vm.onOidcRedirect(OidcRedirect(code = "forged-code", error = null, state = "forged-state-forged-state"))
+        vm.onOidcRedirect(OidcRedirect(code = "forged-code", error = null, state = null))
+        assertTrue(auth.calls("oidcExchange").isEmpty())
+        assertNull(vm.state.value.errorRes)
+        assertNotNull("the verifier survives", saved.get<String>(OidcHandoff.KEY_VERIFIER))
+
+        vm.onOidcRedirect(OidcRedirect(code = "real-code", error = null, state = state))
+        assertEquals(listOf("real-code"), auth.calls("oidcExchange").map { it.args[0] })
+        assertNotNull(vm.state.value.signedIn)
+    }
+
+    /** Review finding 23: a re-auth (identity locked) binds SSO and passkey sign-in to the locked account. */
+    @Test
+    fun `re-auth sends the locked email with SSO and passkey sign-in, a normal login sends none`() {
+        val auth = FakeAuthApi()
+        val vm = ssoVm(auth, SavedStateHandle())
+        vm.onServer("https://track.example.org")
+        vm.ssoStart("app.id")
+        assertNull(vm.state.value.openUrl!!.toHttpUrl().queryParameter("expect_email"))
+        vm.passkeyStart()
+        assertEquals(listOf<Any?>(null), auth.calls("passkeyLoginBegin").single().args)
+
+        val auth2 = FakeAuthApi()
+        val locked = ssoVm(auth2, SavedStateHandle())
+        locked.onServer("https://track.example.org")
+        locked.lockIdentity("me@example.org")
+        locked.ssoStart("app.id")
+        assertEquals("me@example.org", locked.state.value.openUrl!!.toHttpUrl().queryParameter("expect_email"))
+        locked.passkeyStart()
+        assertEquals(listOf<Any?>("me@example.org"), auth2.calls("passkeyLoginBegin").single().args)
+    }
+
+    @Test
+    fun `a passkey of another account on re-auth shows the re-auth copy`() {
+        val auth = FakeAuthApi().apply { steps.add(LoginStep.Failed(PASSKEY_ACCOUNT_MISMATCH)) }
+        val vm = ssoVm(auth, SavedStateHandle())
+        vm.onServer("https://track.example.org")
+        vm.lockIdentity("me@example.org")
+        vm.passkeyStart()
+        vm.passkeyResult("""{"id":"cred"}""")
+        assertEquals(R.string.reauth_other_account, vm.state.value.errorRes)
+        assertNull(vm.state.value.error)
+        assertNull(vm.state.value.signedIn)
     }
 
     @Test
@@ -223,7 +285,7 @@ class LoginViewModelTest {
         val vm = ssoVm(auth, SavedStateHandle())
         vm.onServer("https://track.example.org")
         vm.ssoStart("app.id")
-        vm.onOidcRedirect(OidcRedirect(code = "c", error = null))
+        vm.onOidcRedirect(OidcRedirect(code = "c", error = null, state = vm.state.value.openUrl!!.toHttpUrl().queryParameter("state")))
         assertEquals(R.string.auth__oidc_login_exchange_failed, vm.state.value.errorRes)
         assertNull(vm.state.value.signedIn)
     }

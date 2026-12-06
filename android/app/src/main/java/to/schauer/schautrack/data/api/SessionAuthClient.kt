@@ -165,8 +165,10 @@ class SessionAuthClient(private val http: SessionHttp) : AuthApi {
         return if (r.ok) Reset2faResult.Ok(r.str("message")) else Reset2faResult.Failed(r.error ?: "Request failed (HTTP ${r.status}).")
     }
 
-    override suspend fun passkeyLoginBegin(): String {
-        val r = http.postRaw("passkeys/login/begin", null)
+    override suspend fun passkeyLoginBegin(expectEmail: String?): String {
+        val r = http.postRaw("passkeys/login/begin", null) {
+            if (!expectEmail.isNullOrBlank()) addQueryParameter("expect_email", expectEmail)
+        }
         if (!r.ok || r.json == null) throw ApiException(r.status, null, r.error ?: "Passkey sign-in is not available.")
         return unwrapPublicKey(r.json)
     }
@@ -174,18 +176,21 @@ class SessionAuthClient(private val http: SessionHttp) : AuthApi {
     override suspend fun passkeyLoginFinish(responseJson: String): LoginStep =
         loginStep(http.postRaw("passkeys/login/finish", responseJson), afterTotp = false)
 
-    override fun oidcStartUrl(challenge: String, purpose: OidcPurpose, redirectUri: String): HttpUrl =
+    override fun oidcStartUrl(challenge: String, state: String, purpose: OidcPurpose, redirectUri: String, expectEmail: String?): HttpUrl =
         http.url("api/auth/oidc/login") {
             addQueryParameter("client", "android")
             addQueryParameter("code_challenge", challenge)
             addQueryParameter("redirect_uri", redirectUri)
             addQueryParameter("purpose", purpose.wire)
+            addQueryParameter("state", state)
+            if (!expectEmail.isNullOrBlank()) addQueryParameter("expect_email", expectEmail)
         }
 
-    override suspend fun oidcExchange(code: String, verifier: String): LoginStep {
+    override suspend fun oidcExchange(code: String, verifier: String, state: String): LoginStep {
         val body = buildJsonObject {
             put("code", JsonPrimitive(code))
             put("code_verifier", JsonPrimitive(verifier))
+            put("state", JsonPrimitive(state))
         }
         val r = http.postRaw("api/auth/oidc/exchange", body.toString())
         return if (r.ok) LoginStep.SignedIn else LoginStep.Failed(r.error ?: "invalid_code")

@@ -63,6 +63,7 @@ fun oidcErrorText(code: String?): Int = when (code) {
     "link_failed" -> R.string.auth__oidc_login_link_failed
     "no_email" -> R.string.auth__oidc_login_no_email
     "no_id_token" -> R.string.auth__oidc_login_no_id_token
+    "oidc_account_mismatch" -> R.string.reauth_other_account
     "registration_disabled" -> R.string.auth__oidc_login_registration_disabled
     "verification_failed" -> R.string.auth__oidc_login_verification_failed
     else -> R.string.auth__oidc_login_generic

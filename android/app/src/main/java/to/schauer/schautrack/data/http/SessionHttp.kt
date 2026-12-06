@@ -151,8 +151,8 @@ class SessionHttp(
         call("POST", url(path, build), (json ?: "{}").toRequestBody(JSON_MEDIA)).json ?: JsonObject(emptyMap())
 
     /** POST without the 401/`ok:false` mapping, for pre-auth flows (login, register, …). CSRF and step-up still apply. */
-    suspend fun postRaw(path: String, json: String?): SessionResponse =
-        exchange("POST", url(path), (json ?: "{}").toRequestBody(JSON_MEDIA), mapped = false) { it.readJson() }
+    suspend fun postRaw(path: String, json: String?, build: HttpUrl.Builder.() -> Unit = {}): SessionResponse =
+        exchange("POST", url(path, build), (json ?: "{}").toRequestBody(JSON_MEDIA), mapped = false) { it.readJson() }
 
     /** GET without the mapping. */
     suspend fun getRaw(path: String): SessionResponse =

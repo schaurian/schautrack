@@ -175,13 +175,18 @@ class AccountViewModelTest {
         val start = vm.ssoLinkUrl("to.schauer.schautrack:/oidc-done").toHttpUrl()
         assertEquals("link", start.queryParameter("purpose"))
         val challenge = start.queryParameter("code_challenge")!!
-        vm.ssoRedirect(OidcRedirect(code = "code-one", error = null))
+        val state = start.queryParameter("state")!!
+        // Review finding 22: a forged redirect (another state) is ignored and spends nothing.
+        vm.ssoRedirect(OidcRedirect(code = "forged", error = null, state = "forged-state-forged-state"))
+        vm.ssoRedirect(OidcRedirect(code = null, error = "access_denied", state = null))
+        assertTrue(f.auth.calls("oidcExchange").isEmpty())
+        vm.ssoRedirect(OidcRedirect(code = "code-one", error = null, state = state))
         val ex = f.auth.calls("oidcExchange")
         assertEquals(1, ex.size)
         assertEquals("code-one", ex[0].args[0])
         assertEquals(challenge, Pkce.challengeOf(ex[0].args[1] as String))
 
-        vm.ssoRedirect(OidcRedirect(code = "code-two", error = null))
+        vm.ssoRedirect(OidcRedirect(code = "code-two", error = null, state = state))
         assertEquals("a second redirect must not be exchanged", 1, f.auth.calls("oidcExchange").size)
     }
 }

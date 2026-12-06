@@ -5,8 +5,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What the OIDC handoff's redirect carried back to the app (Decided question 12). */
-data class OidcRedirect(val code: String?, val error: String?)
+/**
+ * What the OIDC handoff's redirect carried back to the app (Decided question
+ * 12). [state] is the attempt's own value, echoed by the server; a consumer
+ * acts only on a redirect whose state is the one it sent.
+ */
+data class OidcRedirect(val code: String?, val error: String?, val state: String? = null)
 
 /**
  * Carries the `<applicationId>:/oidc-done?code=…` redirect from MainActivity
@@ -19,13 +23,14 @@ class OidcRedirectBus(private val applicationId: String) {
     val redirect: StateFlow<OidcRedirect?> = _redirect.asStateFlow()
 
     /** Returns true when [uri] was ours and was delivered. */
-    fun offer(uri: Uri?): Boolean = offer(uri?.scheme, uri?.path, uri?.getQueryParameter("code"), uri?.getQueryParameter("error"))
+    fun offer(uri: Uri?): Boolean =
+        offer(uri?.scheme, uri?.path, uri?.getQueryParameter("code"), uri?.getQueryParameter("error"), uri?.getQueryParameter("state"))
 
-    fun offer(scheme: String?, path: String?, code: String?, error: String?): Boolean {
+    fun offer(scheme: String?, path: String?, code: String?, error: String?, state: String? = null): Boolean {
         if (scheme == null || !scheme.equals(applicationId, ignoreCase = true)) return false
         if (path != PATH) return false
         if (code.isNullOrEmpty() && error.isNullOrEmpty()) return false
-        _redirect.value = OidcRedirect(code?.takeIf { it.isNotEmpty() }, error?.takeIf { it.isNotEmpty() })
+        _redirect.value = OidcRedirect(code?.takeIf { it.isNotEmpty() }, error?.takeIf { it.isNotEmpty() }, state?.takeIf { it.isNotEmpty() })
         return true
     }
 
