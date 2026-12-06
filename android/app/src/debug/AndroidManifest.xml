@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: the design-system gallery, started from adb for
+     screenshots with string extras "mode" (light, dark, black, graphite) and
+     "section" (see DesignGalleryActivity). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="to.schauer.schautrack.debug.DesignGalleryActivity"
+            android:exported="true"
+            android:label="Design gallery"
+            android:theme="@style/Theme.Schautrack" />
+    </application>
+</manifest>

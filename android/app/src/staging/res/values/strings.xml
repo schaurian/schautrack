@@ -1,3 +1,4 @@
-<resources>
+<!-- English only until Task F removes the WebView-era strings; strings_web.xml carries the translated wording. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="app_name">Schautrack Staging</string>
 </resources>

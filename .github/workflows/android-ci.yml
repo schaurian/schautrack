@@ -50,6 +50,11 @@ jobs:
           # Only main writes the Gradle cache; PR runs read it.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Strings are generated from the web catalogue
+        run: |
+          python3 android/scripts/gen_strings.py --check
+          python3 -m unittest android/scripts/test_gen_strings.py
+
       - name: Assemble, lint and unit-test (prod debug)
         working-directory: android
         run: ./gradlew --no-daemon assembleProdDebug lintProdDebug testProdDebugUnitTest
