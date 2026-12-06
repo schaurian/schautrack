@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.Instant
+import java.time.OffsetDateTime
 import kotlinx.coroutines.delay
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.api.Apis
@@ -79,8 +83,6 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Route
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
-import java.time.Instant
-import java.time.OffsetDateTime
 
 /**
  * Administration (L7), pushed from Account as `Route.Admin(section)`: Users,
@@ -395,6 +397,20 @@ private fun DangerousPrompt(key: String, meta: AdminSetting, onResult: (Boolean)
     }
 }
 
+/** The web's ENV badge: an outline pill with a lock, for keys the environment pins. */
+@Composable
+private fun EnvBadge(modifier: Modifier = Modifier) {
+    val c = LocalStColors.current
+    Row(
+        modifier.clip(CircleShape).border(1.dp, c.border, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LucideIcons.Lock, null, Modifier.size(12.dp), tint = c.foreground)
+        Text(stringResource(R.string.settings__adminbadges_env), style = MaterialTheme.typography.labelMedium, color = c.foreground)
+    }
+}
+
 @Composable
 private fun SettingField(key: String, meta: AdminSetting, s: AdminState, vm: AdminViewModel) {
     val c = LocalStColors.current
@@ -405,7 +421,7 @@ private fun SettingField(key: String, meta: AdminSetting, s: AdminState, vm: Adm
     Column(Modifier.fillMaxWidth().testTag("admin-field-$key"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(meta.envVar.ifEmpty { key }, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f, fill = false))
-            if (env) StBadge(stringResource(R.string.settings__adminbadges_env), variant = StBadgeVariant.Outline, modifier = Modifier.testTag("admin-env-$key"))
+            if (env) EnvBadge(Modifier.testTag("admin-env-$key"))
             if (meta.tier == "restart" && !env) StBadge(stringResource(R.string.settings__adminbadges_restart), variant = StBadgeVariant.Secondary)
             if (meta.dangerous && !env) StBadge(stringResource(R.string.settings__adminbadges_dangerous), variant = StBadgeVariant.Destructive)
             if (dirty) Text(stringResource(R.string.settings__admin_unsavedbadge), style = MaterialTheme.typography.labelSmall, color = c.mutedFg)
