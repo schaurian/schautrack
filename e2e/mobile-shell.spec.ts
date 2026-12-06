@@ -215,7 +215,7 @@ test.describe('Mobile shell (redesign)', () => {
 
     await draft.getByRole('button', { name: 'Add', exact: true }).click();
 
-    await expect(manage.getByText('Rye Toast')).toBeVisible({ timeout: 10000 });
+    await expect(manage.getByRole('button', { name: 'Rye Toast', exact: true })).toBeVisible({ timeout: 10000 });
 
     // Persisted with the values, not just the name.
     await expect.poll(() => psql(

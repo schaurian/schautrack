@@ -39,7 +39,8 @@ test.describe('Saved food delete Undo', () => {
     const manage = sheet.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
 
-    await manage.getByText('Undo Oats').waitFor();
+    // By role: the hidden form view (its chips) shares the layer's container.
+    await manage.getByRole('button', { name: 'Undo Oats', exact: true }).waitFor();
     const oatsRow = manage.getByTestId('saved-food-row').filter({ hasText: 'Undo Oats' });
     await oatsRow.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete saved food' }).click();
@@ -59,7 +60,7 @@ test.describe('Saved food delete Undo', () => {
       .toBe('1');
     // The modal stayed open: the click went to the toast, not the overlay.
     await expect(manage).toBeVisible();
-    await expect(manage.getByText('Undo Oats')).toBeVisible();
+    await expect(manage.getByRole('button', { name: 'Undo Oats', exact: true })).toBeVisible();
 
     await ctx.close();
   });

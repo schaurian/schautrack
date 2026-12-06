@@ -443,8 +443,10 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
 
       {/* Sticky Track row. Inside the form (not the dialog's footer slot) so
           it stays the form's own submit button and hides with the form when
-          another view of Add food is showing. */}
-      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-2 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6 md:pb-4">
+          another view of Add food is showing. Sticks at -1rem: a sticky box
+          stops at the scroll container's padding, and the dialog body's 1rem
+          bottom padding would otherwise let fields show through below it. */}
+      <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-2 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6 md:pb-4">
         <LoadingButton
           type="submit"
           size="lg"
