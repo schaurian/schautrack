@@ -1,0 +1,398 @@
+{
+  "account": {
+    "logout": "Cerrar sesión"
+  },
+  "i18n": {
+    "language": "Idioma",
+    "automatic": "Automático (idioma del navegador)"
+  },
+  "status": {
+    "saved": "Guardado"
+  },
+  "macro": {
+    "heading": "Objetivos nutricionales",
+    "calories": "Calorías",
+    "goalPlaceholder": "Objetivo",
+    "modeLimit": "Límite",
+    "modeTarget": "Objetivo",
+    "autoCalculate": "Calcular calorías automáticamente",
+    "autoCalcFormula": "P×4 + C×4 + G×9",
+    "threshold": "Umbral",
+    "thresholdHelp": "Cuánto puedes desviarte de un objetivo antes de que se muestre en rojo en lugar de amarillo: con un 10 %, un límite de 2000 kcal pasa a rojo por encima de 2200 kcal.",
+    "unitKcal": "kcal",
+    "unitGram": "g"
+  },
+  "preferences": {
+    "heading": "Internacionalización",
+    "weightUnit": {
+      "label": "Unidad de peso",
+      "kg": "Kilogramos (kg)",
+      "lb": "Libras (lb)"
+    },
+    "timezone": {
+      "label": "Zona horaria"
+    }
+  },
+  "todo": {
+    "heading": "Tareas",
+    "description": "Gestiona tus tareas en el panel.",
+    "toggleFailed": "Error al actualizar la configuración"
+  },
+  "note": {
+    "heading": "Notas diarias",
+    "description": "Escribe una nota diaria en el panel para cualquier fecha.",
+    "toggleFailed": "Error al actualizar la configuración"
+  },
+  "savedFoods": {
+    "heading": "Alimentos guardados",
+    "description": "Etiquetas de acceso rápido en el panel. {{count}} guardados.",
+    "manage": "Gestionar alimentos guardados",
+    "description_one": "Etiquetas de acceso rápido en el panel. {{count}} guardados.",
+    "description_other": "Etiquetas de acceso rápido en el panel. {{count}} guardados."
+  },
+  "ai": {
+    "heading": "Configuración de IA",
+    "provider": "Proveedor",
+    "providerDefault": "Predeterminado",
+    "modelLabel": "Modelo (opcional)",
+    "modelPlaceholder": "p. ej. gpt-4o",
+    "apiKeyLabel": "Clave de API",
+    "apiKeyPlaceholder": "Introduce la clave de API",
+    "apiKeyMaskedPlaceholder": "••••{{last4}}",
+    "globalKeyNotice": "Hay una clave de API global configurada. Las funciones de IA funcionan sin necesidad de establecer tu propia clave.",
+    "clearAll": "Borrar todo",
+    "keySaved": "Clave de API guardada",
+    "keySaveFailed": "Error al guardar la clave de API",
+    "settingsCleared": "Configuración de IA borrada",
+    "clearFailed": "Error al borrar la configuración de IA"
+  },
+  "email": {
+    "heading": "Cambiar correo electrónico",
+    "current": "Actual: {{email}}",
+    "newEmailLabel": "Nuevo correo electrónico",
+    "submit": "Enviar código de verificación",
+    "requestFailed": "Error al solicitar el cambio de correo electrónico."
+  },
+  "password": {
+    "heading": "Cambiar contraseña",
+    "newLabel": "Nueva contraseña",
+    "confirmLabel": "Confirmar contraseña",
+    "submit": "Actualizar contraseña",
+    "mismatch": "Las nuevas contraseñas no coinciden.",
+    "updated": "Contraseña actualizada.",
+    "updatedToast": "Contraseña actualizada",
+    "failed": "Error."
+  },
+  "twofa": {
+    "heading": "Autenticación de dos factores",
+    "setupFailed": "Error en la configuración.",
+    "enabledWithCodes": "2FA activado. Guarda tus códigos de respaldo a continuación.",
+    "enabledSuccess": "2FA activado correctamente.",
+    "invalidCode": "Código no válido.",
+    "enableFailed": "Error al activar 2FA.",
+    "disabled": "2FA desactivado.",
+    "disableFailed": "Error al desactivar 2FA.",
+    "regenerated": "Se generaron nuevos códigos de respaldo. Guárdalos ahora.",
+    "regenerateFailed": "Error al regenerar los códigos.",
+    "backupCodesTitle": "Códigos de respaldo",
+    "backupCodesDescription": "Guarda estos códigos en un lugar seguro. Cada código solo se puede usar una vez para iniciar sesión si pierdes tu autenticador.",
+    "copyAll": "Copiar todo",
+    "copied": "¡Copiado!",
+    "download": "Descargar",
+    "done": "Hecho",
+    "enabledNotice": "2FA está activado en tu cuenta.",
+    "disableButton": "Desactivar 2FA",
+    "regenerating": "Regenerando...",
+    "regenerateBackupCodes": "Regenerar códigos de respaldo",
+    "scanQr": "Escanea este código QR con tu app de autenticación:",
+    "qrAlt": "Código QR de 2FA",
+    "copy": "Copiar",
+    "verificationCodeLabel": "Código de verificación",
+    "verificationCodePlaceholder": "Introduce el código de 6 dígitos",
+    "cancel": "Cancelar",
+    "activate": "Activar",
+    "setupButton": "Configurar 2FA"
+  },
+  "passkey": {
+    "heading": "Claves de acceso",
+    "defaultName": "Clave de acceso",
+    "empty": "No hay claves de acceso registradas. Añade una para iniciar sesión sin contraseña.",
+    "usedOn": "Usada el {{date}}",
+    "neverUsed": "Nunca usada",
+    "remove": "Quitar",
+    "renameTitle": "Haz clic para renombrar",
+    "namePlaceholder": "Nombre de la clave de acceso (p. ej., Teléfono, Portátil)",
+    "add": "Añadir clave de acceso",
+    "countUsed": "{{count}} de 10 claves de acceso usadas.",
+    "registered": "Clave de acceso registrada",
+    "registerFailed": "Error al registrar la clave de acceso",
+    "removed": "Clave de acceso eliminada",
+    "removeFailed": "Error al eliminar la clave de acceso",
+    "renameFailed": "Error al renombrar",
+    "countUsed_one": "{{count}} de 10 claves de acceso usadas.",
+    "countUsed_other": "{{count}} de 10 claves de acceso usadas."
+  },
+  "oidc": {
+    "heading": "Inicio de sesión único",
+    "unlink": "Desvincular",
+    "link": "Vincular",
+    "unlinkConfirm": "¿Desvincular {{label}}?",
+    "accountNotFound": "Cuenta no encontrada",
+    "unlinked": "{{label}} desvinculado",
+    "unlinkFailed": "Error al desvincular",
+    "genericError": "Algo salió mal.",
+    "errors": {
+      "oidc_already_linked": "Esa cuenta del proveedor de inicio de sesión ya está vinculada a otro usuario.",
+      "oidc_email_unverified": "Tu proveedor de inicio de sesión no confirmó tu correo electrónico. Verifícalo allí y vuelve a intentarlo.",
+      "oidc_link_failed": "No se pudo vincular tu proveedor de inicio de sesión. Inténtalo de nuevo.",
+      "oidc_step_up_mismatch": "Esa cuenta de inicio de sesión no está vinculada a tu usuario. Inicia sesión con la cuenta vinculada para confirmar."
+    },
+    "success": {
+      "oidc_linked": "Proveedor de inicio de sesión vinculado a tu cuenta.",
+      "stepped_up": "Reautenticado. Ya puedes volver a intentar tu acción."
+    }
+  },
+  "link": {
+    "heading": "Vínculos de cuenta",
+    "incoming": "Recibidas",
+    "pending": "Pendiente",
+    "linked": "Vinculado",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "cancel": "Cancelar",
+    "remove": "Quitar",
+    "requestLabel": "Vincular por correo electrónico",
+    "sendRequest": "Enviar solicitud",
+    "requestFailed": "Error al enviar la solicitud de vínculo",
+    "respondFailed": "Error al responder al vínculo",
+    "removeFailed": "Error al quitar el vínculo",
+    "labelUpdateFailed": "Error al actualizar la etiqueta",
+    "share": {
+      "readOnlyNote": "Compartes con ellos (solo lectura):",
+      "nutrition": "Nutrición",
+      "weight": "Peso",
+      "todos": "Tareas",
+      "notes": "Notas",
+      "updateFailed": "No se pudo actualizar el uso compartido",
+      "savedfoods": "Elementos de acceso rápido"
+    }
+  },
+  "data": {
+    "heading": "Datos",
+    "exportLabel": "Exportar",
+    "exportDescription": "Descarga todas tus entradas como una copia de seguridad JSON.",
+    "exportButton": "Exportar JSON",
+    "importLabel": "Importar",
+    "importDescription": "Restaura desde una copia de seguridad JSON. Esto reemplaza todas las entradas existentes.",
+    "chooseFile": "Elige un archivo…",
+    "importButton": "Importar",
+    "importSuccess": "Datos importados correctamente.",
+    "importFailed": "Error al importar."
+  },
+  "apiTokens": {
+    "atLimit": "Has alcanzado el máximo de {{max}} tokens. Revoca uno para crear otro.",
+    "cancel": "Cancelar",
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "copyFailed": "No se pudo copiar al portapapeles: selecciona el token y cópialo manualmente.",
+    "copyNow": "Copia este token ahora. No volverá a mostrarse.",
+    "create": "Crear token",
+    "createFailed": "No se pudo crear el token",
+    "dismiss": "Listo",
+    "empty": "No hay tokens de API. Crea uno para usar Schautrack desde scripts u otras aplicaciones.",
+    "expiredBadge": "Caducado",
+    "expiredOn": "caducó el {{date}}",
+    "expires": "caduca el {{date}}",
+    "expiry30": "Caduca en 30 días",
+    "expiry365": "Caduca en 1 año",
+    "expiry90": "Caduca en 90 días",
+    "expiryLabel": "Caducidad",
+    "expiryNever": "No caduca nunca",
+    "heading": "Tokens de API",
+    "intro": "Los tokens de acceso personal permiten que scripts y otras aplicaciones lean y escriban tus datos a través de la API de Schautrack. Cada token solo hace lo que tú permitas.",
+    "namePlaceholder": "¿Para qué es este token? (p. ej., Home Assistant)",
+    "neverUsed": "Nunca usado",
+    "newToken": "Nuevo token",
+    "revoke": "Revocar",
+    "revoked": "«{{name}}» revocado",
+    "revokeFailed": "No se pudo revocar el token",
+    "scopesLabel": "Este token puede",
+    "specLink": "Ver la referencia de la API.",
+    "usedOn": "Usado por última vez el {{date}}"
+  },
+  "confirmImport": {
+    "title": "¿Reemplazar todas las entradas?",
+    "descriptionPrefix": "La importación de",
+    "descriptionSuffix": " eliminará permanentemente todas tus entradas existentes y las reemplazará con el contenido de este archivo. Esta acción no se puede deshacer.",
+    "replaceAll": "Reemplazar todas las entradas",
+    "cancel": "Cancelar"
+  },
+  "danger": {
+    "heading": "Zona de peligro",
+    "description": "Elimina permanentemente tu cuenta y todos tus datos.",
+    "deleteAccount": "Eliminar cuenta"
+  },
+  "footer": {
+    "bugReport": "¿Encontraste un error o echas en falta alguna función?",
+    "openIssue": "Abre una incidencia en GitHub"
+  },
+  "reportIssue": {
+    "title": "Informar de una incidencia",
+    "description": "¿Encontraste un error o echas en falta alguna función? Esto abre una incidencia prerellenada en el rastreador de incidencias del proyecto.",
+    "yourVersion": "Tu versión: ",
+    "latestAvailable": " — hay disponible la v{{latest}}",
+    "olderVersion": "Estás usando una versión anterior. <issues>Consulta las incidencias abiertas</issues> primero — es posible que tu incidencia ya esté reportada o solucionada.",
+    "acknowledgement": "Entiendo que estoy usando una versión anterior ({{version}}) y que mi incidencia ya podría estar reportada o solucionada — he revisado las incidencias abiertas y aun así quiero reportarla.",
+    "submit": "Informar de una incidencia"
+  },
+  "admin": {
+    "appSettingsHeading": "Configuración de la aplicación",
+    "boolFalse": "false",
+    "boolTrue": "true",
+    "confirmPhraseGeneric": "CONFIRM",
+    "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
+    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
+    "copied": "¡Copiado!",
+    "copyLink": "Copiar enlace",
+    "createInvite": "Crear invitación",
+    "createInviteFailed": "Error al crear la invitación",
+    "dangerousBadge": "⚠ Peligroso",
+    "dangerousPrompt": "Cambiar {{envVar}} tiene consecuencias irreversibles:\n\n{{help}}\n\nEscribe {{phrase}} para confirmar.",
+    "delete": "Eliminar",
+    "deleteInviteFailed": "Error al eliminar la invitación",
+    "deleteUserConfirm": "¿Eliminar este usuario?",
+    "deleteUserFailed": "Error al eliminar el usuario",
+    "emailOptionalPlaceholder": "Correo electrónico (opcional)",
+    "envBadge": "ENV",
+    "expiresOn": "expira el {{date}}",
+    "inviteCodesHeading": "Códigos de invitación",
+    "inviteUnredeemable": "no se puede canjear: elimínalo y crea uno nuevo",
+    "lastLoginLabel": "Último acceso",
+    "lastLoginUnknownTitle": "No se ha registrado ningún acceso desde que se introdujo esta función",
+    "loadingMore": "Cargando más…",
+    "noChanges": "No hay cambios que guardar.",
+    "noUsersFound": "No se encontraron usuarios",
+    "registrationDefault": "(predeterminado: abierto)",
+    "registrationDisabled": "false — registro deshabilitado",
+    "registrationInvite": "invite — requiere un código de invitación",
+    "registrationOpen": "open — cualquiera puede registrarse",
+    "replace": "Reemplazar",
+    "restartRequiredBadge": "🔄 Requiere reinicio",
+    "restartRequiredTitle": "Entra en vigor en el próximo reinicio del servidor",
+    "save": "Guardar",
+    "saveCancelled": "Guardado cancelado.",
+    "saveSettingsFailed": "Error al guardar la configuración",
+    "searchPlaceholder": "Buscar por correo electrónico...",
+    "secretPlaceholder": "Introduce un nuevo valor",
+    "secretStored": "•••••••• (almacenado)",
+    "sections": {
+      "general": {
+        "title": "General",
+        "description": ""
+      },
+      "ai": {
+        "title": "Funciones de IA",
+        "description": "Estimación de calorías a partir de fotos. Las claves de proveedor configuradas aquí son el respaldo global cuando los usuarios no tienen la suya propia."
+      },
+      "oidc": {
+        "title": "OIDC / SSO",
+        "description": "Inicio de sesión único a través de un proveedor OpenID Connect. Configura el emisor, el ID de cliente y el secreto de cliente para activarlo."
+      },
+      "passkeys": {
+        "title": "Claves de acceso",
+        "description": "Inicio de sesión sin contraseña mediante WebAuthn. Configurar el RP ID activa esta función."
+      },
+      "features": {
+        "title": "Funciones",
+        "description": ""
+      },
+      "smtp": {
+        "title": "SMTP",
+        "description": "Correo saliente para restablecimiento de contraseña, verificación de correo electrónico, etc."
+      },
+      "security": {
+        "title": "Seguridad",
+        "description": ""
+      },
+      "legal": {
+        "title": "Páginas legales",
+        "description": ""
+      },
+      "seo": {
+        "title": "SEO / Despliegue",
+        "description": ""
+      }
+    },
+    "settingsSaved": "Configuración guardada.",
+    "sortLabel": "Ordenar usuarios",
+    "sortNewest": "Más nuevos",
+    "sortOldestLogin": "Acceso más antiguo",
+    "sortRecentLogin": "Acceso reciente",
+    "unsavedBadge": "• sin guardar",
+    "unset": "(sin definir)",
+    "unverified": "No verificado",
+    "usedBy": "Usado por {{email}}",
+    "usersHeading": "Usuarios ({{count}})",
+    "usersHeading_one": "Usuarios ({{count}})",
+    "usersHeading_other": "Usuarios ({{count}})",
+    "verified": "Verificado"
+  },
+  "onboarding": {
+    "button": "Ver el tour",
+    "description": "Un recorrido breve por lo que hace Schautrack y dónde encontrarlo.",
+    "heading": "Tour de bienvenida"
+  },
+  "bodyFat": {
+    "heading": "Registrar grasa corporal",
+    "description": "Registra un porcentaje de grasa corporal en cada pesaje. Aporta masa magra/grasa y un presupuesto calórico más preciso.",
+    "toggleFailed": "Error al actualizar el ajuste"
+  },
+  "sections": {
+    "goals": "Objetivos y registro",
+    "preferences": "Preferencias",
+    "sharing": "Compartir",
+    "ai": "IA",
+    "help": "Ayuda e información",
+    "languageRegion": "Idioma y región",
+    "description": "Objetivos, preferencias y compartir"
+  },
+  "accountSections": {
+    "profile": "Perfil",
+    "security": "Seguridad",
+    "developer": "Desarrolladores",
+    "data": "Tus datos",
+    "support": "Soporte",
+    "admin": "Administración",
+    "adminLink": "Abrir el panel de administración",
+    "danger": "Zona de peligro",
+    "description": "Inicio de sesión, seguridad y tus datos",
+    "notLinked": "No vinculado",
+    "passkeyCount_one": "{{count}} llave de acceso",
+    "passkeyCount_other": "{{count}} llaves de acceso"
+  },
+  "confirmUnlink": {
+    "title": "¿Desvincular {{provider}}?",
+    "body": "Puedes volver a vincularlo más tarde. Asegúrate de tener otra forma de iniciar sesión.",
+    "confirm": "Desvincular"
+  },
+  "adminTabs": {
+    "users": "Usuarios",
+    "invites": "Invitaciones",
+    "settings": "Ajustes"
+  },
+  "confirmDeleteUser": {
+    "title": "¿Eliminar {{email}}?",
+    "body": "Esto elimina la cuenta y todos sus datos. No se puede deshacer.",
+    "confirm": "Eliminar usuario"
+  },
+  "twofaSteps": {
+    "scan": "Escanea el código QR",
+    "confirm": "Introduce el código de tu app",
+    "backup": "Guarda tus códigos de respaldo"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Requiere reinicio",
+    "dangerous": "Peligroso"
+  }
+}

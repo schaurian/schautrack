@@ -1,15 +1,16 @@
 <resources>
     <!-- Monochrome palette, dark: white on dark grey. bg_1/bg_2 mirror DarkBase
-         in ui/theme/Color.kt (the launch window and the web view's frame);
-         card/stroke/muted mirror DarkPalette's container/border and the secondary text. -->
+         in ui/theme/Color.kt (the launch window, so the first frame never flashes
+         black, and the web view's frame); card/stroke/muted mirror darkStColors()'s
+         muted (B+16), border (B+25) and muted-foreground. -->
     <color name="bg_1">#1A1A1A</color>
     <color name="bg_2">#1A1A1A</color>
-    <color name="card">#262626</color>
-    <color name="stroke">#3A3A3A</color>
+    <color name="card">#2A2A2A</color>
+    <color name="stroke">#333333</color>
     <color name="text">#FFFFFF</color>
     <color name="muted">#A3A3A3</color>
     <color name="accent">#FFFFFF</color>
     <color name="accent_2">#FFFFFF</color>
     <color name="success">#FFFFFF</color>
-    <color name="danger">#FF6B6B</color>
+    <color name="danger">#DC2626</color>
 </resources>

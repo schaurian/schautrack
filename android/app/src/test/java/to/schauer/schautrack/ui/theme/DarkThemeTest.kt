@@ -5,12 +5,20 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Dark mode is dark GREY, derived from the single [DarkBase] constant. */
+/**
+ * Dark mode is dark GREY by default, derived from the single [DarkBase]; Black
+ * is an opt-in preset. Pure black remains only in `scrim` (behind dialogs) and
+ * in the Black preset itself.
+ */
 class DarkThemeTest {
+
+    private val dark = darkStColors()
+    private val darkScheme = dark.toColorScheme()
 
     /** Every role a screen, card, sheet, field or bar can be painted with. */
     private fun ColorScheme.backgrounds(): Map<String, Color> = mapOf(
@@ -20,59 +28,52 @@ class DarkThemeTest {
         "surfaceContainer" to surfaceContainer, "surfaceContainerHigh" to surfaceContainerHigh,
         "surfaceContainerHighest" to surfaceContainerHighest, "primaryContainer" to primaryContainer,
         "secondaryContainer" to secondaryContainer, "tertiaryContainer" to tertiaryContainer,
-        "errorContainer" to errorContainer, "inverseOnSurface" to inverseOnSurface, "scrim" to scrim,
+        "errorContainer" to errorContainer, "inverseOnSurface" to inverseOnSurface,
     )
 
     @Test
-    fun `no dark background role is pure black`() {
-        for ((role, c) in DarkColors.backgrounds()) {
-            assertFalse("dark $role is Color.Black", c == Color.Black)
-        }
-    }
-
-    @Test
-    fun `dark palette has the agreed greys`() {
-        assertEquals(Color(0xFF1A1A1A), DarkColors.background)
-        assertEquals(Color(0xFF1F1F1F), DarkColors.surface)
-        assertEquals(Color(0xFF262626), DarkColors.surfaceContainer)
-        assertEquals(Color(0xFF2E2E2E), DarkColors.surfaceContainerHigh)
-        assertEquals(Color(0xFF3A3A3A), DarkColors.outlineVariant)
-        assertEquals(Color(0xFF8A8A8A), DarkColors.outline)
-        assertEquals(Color.White, DarkColors.primary)
-        assertEquals(DarkBase, DarkColors.onPrimary)
-        assertEquals(Color(0xFFA3A3A3), DarkColors.onSurfaceVariant)
-        assertEquals(ErrorRedDark, DarkColors.error)
+    fun `no default dark background role is pure black`() {
+        for ((role, c) in darkScheme.backgrounds()) assertFalse("dark $role is Color.Black", c == Color.Black)
     }
 
     @Test
     fun `changing the one base re-themes every dark background`() {
-        val other = Color(0xFF303030)
-        val scheme = darkColors(other)
+        val other = Color(0xFF242424)
+        val scheme = darkStColors(other).toColorScheme()
         assertEquals(other, scheme.background)
         for ((role, c) in scheme.backgrounds()) {
-            assertFalse("dark $role ignores the base", c == DarkColors.backgrounds()[role])
+            assertNotEquals("dark $role ignores the base", darkScheme.backgrounds()[role], c)
             assertTrue("dark $role is darker than the base", c.red >= other.red)
         }
     }
 
+    /**
+     * contentColorFor() walks the roles in a fixed order, and several roles share
+     * a value. Twice before a card or sheet resolved to red or to secondary grey
+     * text; every surface a component paints must resolve to `foreground`.
+     */
     @Test
-    fun `text on dark screens and cards is white, never the error red`() {
-        // Cards, the bottom bar and Scaffold take their text colour from contentColorFor(container).
-        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.background))
-        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.surface))
-        assertEquals(Color.White, DarkColors.contentColorFor(DarkColors.surfaceContainer)) // entry sheet
-        assertEquals(DarkBase, DarkColors.contentColorFor(DarkColors.primary))
+    fun `text on every surface is foreground, never red or muted, in light and all presets`() {
+        val sets = listOf(lightStColors()) + DarkBasePresets.map { darkStColors(it) } + darkStColors(Color(0xFF2A2A2A))
+        for (c in sets) {
+            val s = c.toColorScheme()
+            for ((name, surface) in listOf("background" to c.background, "card" to c.card, "popover" to c.popover, "muted" to c.muted)) {
+                assertEquals("${c.background.toHex()} $name", c.foreground, s.contentColorFor(surface))
+            }
+            assertEquals(c.primaryFg, s.contentColorFor(c.primary))
+        }
     }
 
     @Test
     fun `light mode stays black on white`() {
-        assertEquals(Color.White, LightColors.background)
-        assertEquals(Color.Black, LightColors.onBackground)
-        assertEquals(Color.Black, LightColors.primary)
+        val s = lightStColors().toColorScheme()
+        assertEquals(Color.White, s.background)
+        assertEquals(Color.Black, s.onBackground)
+        assertEquals(Color.Black, s.primary)
     }
 
     @Test
-    fun `no screen paints Color Black and the night window is not black`() {
+    fun `no screen paints Color Black and the night window is the dark base`() {
         val ui = File("src/main/java/to/schauer/schautrack")
         assertTrue("run from the app module", ui.isDirectory)
         val offenders = ui.walk().filter { it.extension == "kt" && "ui/theme" !in it.invariantSeparatorsPath }
@@ -80,8 +81,9 @@ class DarkThemeTest {
             .map { it.name }.toList()
         assertEquals(emptyList<String>(), offenders)
         val night = File("src/main/res/values-night/colors.xml").readText()
-        for (name in listOf("bg_1", "bg_2", "card")) {
-            assertFalse("values-night $name is #000000", Regex("""name="$name">#0{6}<""").containsMatchIn(night))
+        for (name in listOf("bg_1", "bg_2")) {
+            assertTrue("values-night $name is not DarkBase", Regex("""name="$name">${DarkBase.toHex()}<""").containsMatchIn(night))
         }
+        assertFalse("values-night card is #000000", Regex("""name="card">#0{6}<""").containsMatchIn(night))
     }
 }

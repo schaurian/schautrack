@@ -1,0 +1,398 @@
+{
+  "account": {
+    "logout": "Déconnexion"
+  },
+  "i18n": {
+    "language": "Langue",
+    "automatic": "Automatique (langue du navigateur)"
+  },
+  "status": {
+    "saved": "Enregistré"
+  },
+  "macro": {
+    "heading": "Objectifs nutritionnels",
+    "calories": "Calories",
+    "goalPlaceholder": "Objectif",
+    "modeLimit": "Limite",
+    "modeTarget": "Cible",
+    "autoCalculate": "Calculer automatiquement les calories",
+    "autoCalcFormula": "P×4 + G×4 + L×9",
+    "threshold": "Seuil",
+    "thresholdHelp": "Marge tolérée avant qu’un objectif passe du jaune au rouge : à 10 %, une limite de 2000 kcal devient rouge au-delà de 2200 kcal.",
+    "unitKcal": "kcal",
+    "unitGram": "g"
+  },
+  "preferences": {
+    "heading": "Internationalisation",
+    "weightUnit": {
+      "label": "Unité de poids",
+      "kg": "Kilogrammes (kg)",
+      "lb": "Livres (lb)"
+    },
+    "timezone": {
+      "label": "Fuseau horaire"
+    }
+  },
+  "todo": {
+    "heading": "Tâches",
+    "description": "Gérez vos tâches sur le tableau de bord.",
+    "toggleFailed": "Échec de la mise à jour du paramètre"
+  },
+  "note": {
+    "heading": "Notes quotidiennes",
+    "description": "Rédigez une note quotidienne sur le tableau de bord pour n'importe quelle date.",
+    "toggleFailed": "Échec de la mise à jour du paramètre"
+  },
+  "savedFoods": {
+    "heading": "Aliments enregistrés",
+    "description": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
+    "manage": "Gérer les aliments enregistrés",
+    "description_one": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
+    "description_other": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s)."
+  },
+  "ai": {
+    "heading": "Paramètres IA",
+    "provider": "Fournisseur",
+    "providerDefault": "Par défaut",
+    "modelLabel": "Modèle (facultatif)",
+    "modelPlaceholder": "p. ex. gpt-4o",
+    "apiKeyLabel": "Clé API",
+    "apiKeyPlaceholder": "Entrez la clé API",
+    "apiKeyMaskedPlaceholder": "••••{{last4}}",
+    "globalKeyNotice": "Une clé API globale est configurée. Les fonctionnalités IA fonctionnent sans que vous définissiez votre propre clé.",
+    "clearAll": "Tout effacer",
+    "keySaved": "Clé API enregistrée",
+    "keySaveFailed": "Échec de l'enregistrement de la clé API",
+    "settingsCleared": "Paramètres IA effacés",
+    "clearFailed": "Échec de l'effacement des paramètres IA"
+  },
+  "email": {
+    "heading": "Modifier l'e-mail",
+    "current": "Actuel : {{email}}",
+    "newEmailLabel": "Nouvel e-mail",
+    "submit": "Envoyer le code de vérification",
+    "requestFailed": "Échec de la demande de changement d'e-mail."
+  },
+  "password": {
+    "heading": "Modifier le mot de passe",
+    "newLabel": "Nouveau mot de passe",
+    "confirmLabel": "Confirmer le mot de passe",
+    "submit": "Mettre à jour le mot de passe",
+    "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
+    "updated": "Mot de passe mis à jour.",
+    "updatedToast": "Mot de passe mis à jour",
+    "failed": "Échec."
+  },
+  "twofa": {
+    "heading": "Authentification à deux facteurs",
+    "setupFailed": "Échec de la configuration.",
+    "enabledWithCodes": "2FA activée. Enregistrez vos codes de secours ci-dessous.",
+    "enabledSuccess": "2FA activée avec succès.",
+    "invalidCode": "Code invalide.",
+    "enableFailed": "Échec de l'activation de la 2FA.",
+    "disabled": "2FA désactivée.",
+    "disableFailed": "Échec de la désactivation de la 2FA.",
+    "regenerated": "Nouveaux codes de secours générés. Enregistrez-les maintenant.",
+    "regenerateFailed": "Échec de la régénération des codes.",
+    "backupCodesTitle": "Codes de secours",
+    "backupCodesDescription": "Enregistrez ces codes dans un endroit sûr. Chaque code ne peut être utilisé qu'une seule fois pour vous connecter si vous perdez votre authentificateur.",
+    "copyAll": "Tout copier",
+    "copied": "Copié !",
+    "download": "Télécharger",
+    "done": "Terminé",
+    "enabledNotice": "La 2FA est activée sur votre compte.",
+    "disableButton": "Désactiver la 2FA",
+    "regenerating": "Régénération...",
+    "regenerateBackupCodes": "Régénérer les codes de secours",
+    "scanQr": "Scannez ce QR code avec votre application d'authentification :",
+    "qrAlt": "QR code 2FA",
+    "copy": "Copier",
+    "verificationCodeLabel": "Code de vérification",
+    "verificationCodePlaceholder": "Entrez le code à 6 chiffres",
+    "cancel": "Annuler",
+    "activate": "Activer",
+    "setupButton": "Configurer la 2FA"
+  },
+  "passkey": {
+    "heading": "Clés d'accès",
+    "defaultName": "Clé d'accès",
+    "empty": "Aucune clé d'accès enregistrée. Ajoutez-en une pour vous connecter sans mot de passe.",
+    "usedOn": "Utilisée le {{date}}",
+    "neverUsed": "Jamais utilisée",
+    "remove": "Retirer",
+    "renameTitle": "Cliquez pour renommer",
+    "namePlaceholder": "Nom de la clé d'accès (p. ex. Téléphone, Ordinateur portable)",
+    "add": "Ajouter une clé d'accès",
+    "countUsed": "{{count}} clé(s) d'accès sur 10 utilisées.",
+    "registered": "Clé d'accès enregistrée",
+    "registerFailed": "Échec de l'enregistrement de la clé d'accès",
+    "removed": "Clé d'accès retirée",
+    "removeFailed": "Échec du retrait de la clé d'accès",
+    "renameFailed": "Échec du renommage",
+    "countUsed_one": "{{count}} clé(s) d'accès sur 10 utilisées.",
+    "countUsed_other": "{{count}} clé(s) d'accès sur 10 utilisées."
+  },
+  "oidc": {
+    "heading": "Authentification unique",
+    "unlink": "Dissocier",
+    "link": "Lier",
+    "unlinkConfirm": "Dissocier {{label}} ?",
+    "accountNotFound": "Compte introuvable",
+    "unlinked": "{{label}} dissocié",
+    "unlinkFailed": "Échec de la dissociation",
+    "genericError": "Une erreur est survenue.",
+    "errors": {
+      "oidc_already_linked": "Ce compte de fournisseur de connexion est déjà lié à un autre utilisateur.",
+      "oidc_email_unverified": "Votre fournisseur de connexion n'a pas confirmé votre e-mail. Vérifiez-le là-bas, puis réessayez.",
+      "oidc_link_failed": "Impossible de lier votre fournisseur de connexion. Veuillez réessayer.",
+      "oidc_step_up_mismatch": "Ce compte de connexion n'est pas lié à votre utilisateur. Connectez-vous avec le compte lié pour confirmer."
+    },
+    "success": {
+      "oidc_linked": "Fournisseur de connexion lié à votre compte.",
+      "stepped_up": "Ré-authentifié. Vous pouvez maintenant réessayer votre action."
+    }
+  },
+  "link": {
+    "heading": "Liaisons de compte",
+    "incoming": "Reçues",
+    "pending": "En attente",
+    "linked": "Liés",
+    "accept": "Accepter",
+    "decline": "Refuser",
+    "cancel": "Annuler",
+    "remove": "Retirer",
+    "requestLabel": "Lier par e-mail",
+    "sendRequest": "Envoyer la demande",
+    "requestFailed": "Échec de l'envoi de la demande de liaison",
+    "respondFailed": "Échec de la réponse à la demande de liaison",
+    "removeFailed": "Échec de la suppression de la liaison",
+    "labelUpdateFailed": "Échec de la mise à jour du libellé",
+    "share": {
+      "readOnlyNote": "Vous partagez avec eux (lecture seule) :",
+      "nutrition": "Nutrition",
+      "weight": "Poids",
+      "todos": "Tâches",
+      "notes": "Notes",
+      "updateFailed": "Échec de la mise à jour du partage",
+      "savedfoods": "Éléments d’ajout rapide"
+    }
+  },
+  "data": {
+    "heading": "Données",
+    "exportLabel": "Exporter",
+    "exportDescription": "Téléchargez toutes vos entrées sous forme de sauvegarde JSON.",
+    "exportButton": "Exporter en JSON",
+    "importLabel": "Importer",
+    "importDescription": "Restaurez à partir d'une sauvegarde JSON. Cela remplace toutes les entrées existantes.",
+    "chooseFile": "Choisir un fichier…",
+    "importButton": "Importer",
+    "importSuccess": "Données importées avec succès.",
+    "importFailed": "Échec de l'importation."
+  },
+  "apiTokens": {
+    "atLimit": "Vous avez atteint le maximum de {{max}} jetons. Révoquez-en un pour en créer un autre.",
+    "cancel": "Annuler",
+    "copied": "Copié",
+    "copy": "Copier",
+    "copyFailed": "Impossible de copier dans le presse-papiers — sélectionnez le jeton et copiez-le manuellement.",
+    "copyNow": "Copiez ce jeton maintenant. Il ne sera plus affiché.",
+    "create": "Créer le jeton",
+    "createFailed": "Échec de la création du jeton",
+    "dismiss": "Terminé",
+    "empty": "Aucun jeton d'API. Créez-en un pour utiliser Schautrack depuis des scripts ou d'autres applications.",
+    "expiredBadge": "Expiré",
+    "expiredOn": "expiré le {{date}}",
+    "expires": "expire le {{date}}",
+    "expiry30": "Expire dans 30 jours",
+    "expiry365": "Expire dans 1 an",
+    "expiry90": "Expire dans 90 jours",
+    "expiryLabel": "Expiration",
+    "expiryNever": "N'expire jamais",
+    "heading": "Jetons d'API",
+    "intro": "Les jetons d'accès personnels permettent à des scripts et à d'autres applications de lire et d'écrire vos données via l'API Schautrack. Chaque jeton ne fait que ce que vous autorisez.",
+    "namePlaceholder": "À quoi sert ce jeton ? (p. ex. Home Assistant)",
+    "neverUsed": "Jamais utilisé",
+    "newToken": "Nouveau jeton",
+    "revoke": "Révoquer",
+    "revoked": "« {{name}} » révoqué",
+    "revokeFailed": "Échec de la révocation du jeton",
+    "scopesLabel": "Ce jeton peut",
+    "specLink": "Voir la référence de l'API.",
+    "usedOn": "Dernière utilisation le {{date}}"
+  },
+  "confirmImport": {
+    "title": "Remplacer toutes les entrées ?",
+    "descriptionPrefix": "L'importation de",
+    "descriptionSuffix": "supprimera définitivement toutes vos entrées existantes et les remplacera par le contenu de ce fichier. Cette action est irréversible.",
+    "replaceAll": "Remplacer toutes les entrées",
+    "cancel": "Annuler"
+  },
+  "danger": {
+    "heading": "Zone de danger",
+    "description": "Supprimez définitivement votre compte et toutes vos données.",
+    "deleteAccount": "Supprimer le compte"
+  },
+  "footer": {
+    "bugReport": "Vous avez repéré un bug ou une fonctionnalité manquante ?",
+    "openIssue": "Ouvrir un ticket sur GitHub"
+  },
+  "reportIssue": {
+    "title": "Signaler un problème",
+    "description": "Vous avez trouvé un bug ou il manque une fonctionnalité ? Cela ouvre un ticket pré-rempli sur le suivi de projet.",
+    "yourVersion": "Votre version : ",
+    "latestAvailable": " — v{{latest}} est disponible",
+    "olderVersion": "Vous utilisez une version plus ancienne. Veuillez d'abord <issues>consulter les tickets ouverts</issues> — votre problème a peut-être déjà été signalé ou corrigé.",
+    "acknowledgement": "Je comprends que j'utilise une version plus ancienne ({{version}}) et que mon problème a peut-être déjà été signalé ou corrigé — j'ai consulté les tickets ouverts et je souhaite quand même le signaler.",
+    "submit": "Signaler un problème"
+  },
+  "admin": {
+    "appSettingsHeading": "Paramètres de l'application",
+    "boolFalse": "false",
+    "boolTrue": "true",
+    "confirmPhraseGeneric": "CONFIRM",
+    "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
+    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
+    "copied": "Copié !",
+    "copyLink": "Copier le lien",
+    "createInvite": "Créer une invitation",
+    "createInviteFailed": "Échec de la création de l'invitation",
+    "dangerousBadge": "⚠ Dangereux",
+    "dangerousPrompt": "La modification de {{envVar}} a des conséquences irréversibles :\n\n{{help}}\n\nTapez {{phrase}} pour confirmer.",
+    "delete": "Supprimer",
+    "deleteInviteFailed": "Échec de la suppression de l'invitation",
+    "deleteUserConfirm": "Supprimer cet utilisateur ?",
+    "deleteUserFailed": "Échec de la suppression de l'utilisateur",
+    "emailOptionalPlaceholder": "E-mail (facultatif)",
+    "envBadge": "ENV",
+    "expiresOn": "expire le {{date}}",
+    "inviteCodesHeading": "Codes d'invitation",
+    "inviteUnredeemable": "non utilisable — supprimez-le et recréez-en un",
+    "lastLoginLabel": "Dernière connexion",
+    "lastLoginUnknownTitle": "Aucune connexion enregistrée depuis l'introduction de cette fonction",
+    "loadingMore": "Chargement…",
+    "noChanges": "Aucune modification à enregistrer.",
+    "noUsersFound": "Aucun utilisateur trouvé",
+    "registrationDefault": "(par défaut : ouvert)",
+    "registrationDisabled": "false — inscription désactivée",
+    "registrationInvite": "invitation — nécessite un code d'invitation",
+    "registrationOpen": "ouvert — tout le monde peut s'inscrire",
+    "replace": "Remplacer",
+    "restartRequiredBadge": "🔄 Redémarrage requis",
+    "restartRequiredTitle": "Prend effet au prochain redémarrage du serveur",
+    "save": "Enregistrer",
+    "saveCancelled": "Enregistrement annulé.",
+    "saveSettingsFailed": "Échec de l'enregistrement des paramètres",
+    "searchPlaceholder": "Rechercher par e-mail...",
+    "secretPlaceholder": "Entrez une nouvelle valeur",
+    "secretStored": "•••••••• (enregistré)",
+    "sections": {
+      "general": {
+        "title": "Général",
+        "description": ""
+      },
+      "ai": {
+        "title": "Fonctionnalités IA",
+        "description": "Estimation calorique à partir de photos. Les clés de fournisseur définies ici servent de solution de repli globale lorsque les utilisateurs n'ont pas la leur."
+      },
+      "oidc": {
+        "title": "OIDC / SSO",
+        "description": "Authentification unique via un fournisseur OpenID Connect. Définissez l'émetteur, l'ID client et le secret client pour l'activer."
+      },
+      "passkeys": {
+        "title": "Clés d'accès",
+        "description": "Connexion sans mot de passe via WebAuthn. Définir l'ID RP active la fonctionnalité."
+      },
+      "features": {
+        "title": "Fonctionnalités",
+        "description": ""
+      },
+      "smtp": {
+        "title": "SMTP",
+        "description": "Courrier sortant pour la réinitialisation du mot de passe, la vérification de l'e-mail, etc."
+      },
+      "security": {
+        "title": "Sécurité",
+        "description": ""
+      },
+      "legal": {
+        "title": "Pages légales",
+        "description": ""
+      },
+      "seo": {
+        "title": "SEO / Déploiement",
+        "description": ""
+      }
+    },
+    "settingsSaved": "Paramètres enregistrés.",
+    "sortLabel": "Trier les utilisateurs",
+    "sortNewest": "Plus récents",
+    "sortOldestLogin": "Connexion la plus ancienne",
+    "sortRecentLogin": "Connexion récente",
+    "unsavedBadge": "• non enregistré",
+    "unset": "(non défini)",
+    "unverified": "Non vérifié",
+    "usedBy": "Utilisé par {{email}}",
+    "usersHeading": "Utilisateurs ({{count}})",
+    "usersHeading_one": "Utilisateurs ({{count}})",
+    "usersHeading_other": "Utilisateurs ({{count}})",
+    "verified": "Vérifié"
+  },
+  "onboarding": {
+    "button": "Revoir la visite",
+    "description": "Un tour rapide de ce que fait Schautrack et d'où le trouver.",
+    "heading": "Visite guidée"
+  },
+  "bodyFat": {
+    "heading": "Suivre la masse grasse",
+    "description": "Enregistrez un pourcentage de masse grasse à chaque pesée. Fournit la masse maigre/grasse et un budget calorique plus précis.",
+    "toggleFailed": "Échec de la mise à jour du paramètre"
+  },
+  "sections": {
+    "goals": "Objectifs et suivi",
+    "preferences": "Préférences",
+    "sharing": "Partage",
+    "ai": "IA",
+    "help": "Aide et à propos",
+    "languageRegion": "Langue et région",
+    "description": "Objectifs, préférences et partage"
+  },
+  "accountSections": {
+    "profile": "Profil",
+    "security": "Sécurité",
+    "developer": "Développeur",
+    "data": "Vos données",
+    "support": "Assistance",
+    "admin": "Administration",
+    "adminLink": "Ouvrir le panneau d’administration",
+    "danger": "Zone de danger",
+    "description": "Connexion, sécurité et vos données",
+    "notLinked": "Non lié",
+    "passkeyCount_one": "{{count}} clé d’accès",
+    "passkeyCount_other": "{{count}} clés d’accès"
+  },
+  "confirmUnlink": {
+    "title": "Dissocier {{provider}} ?",
+    "body": "Vous pourrez le lier à nouveau plus tard. Assurez-vous d’avoir encore un autre moyen de vous connecter.",
+    "confirm": "Dissocier"
+  },
+  "adminTabs": {
+    "users": "Utilisateurs",
+    "invites": "Invitations",
+    "settings": "Paramètres"
+  },
+  "confirmDeleteUser": {
+    "title": "Supprimer {{email}} ?",
+    "body": "Cela supprime le compte et toutes ses données. Action irréversible.",
+    "confirm": "Supprimer l’utilisateur"
+  },
+  "twofaSteps": {
+    "scan": "Scannez le code QR",
+    "confirm": "Saisissez le code de votre application",
+    "backup": "Enregistrez vos codes de secours"
+  },
+  "adminBadges": {
+    "env": "ENV",
+    "restart": "Redémarrage requis",
+    "dangerous": "Dangereux"
+  }
+}

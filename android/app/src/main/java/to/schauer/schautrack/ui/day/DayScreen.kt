@@ -50,7 +50,6 @@ import to.schauer.schautrack.ui.common.EmptyHint
 import to.schauer.schautrack.ui.common.ErrorText
 import to.schauer.schautrack.ui.common.OutlinedSection
 import to.schauer.schautrack.ui.common.dayLabel
-import to.schauer.schautrack.ui.theme.LocalMacroShades
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,15 +161,14 @@ private fun TotalsCard(totals: DayTotals, goal: Int?, showMacros: Boolean) {
     }
 }
 
-/** Macro totals, told apart by gray shade (swatch), never by hue. */
+/** Macro totals, told apart by their label only (one muted swatch), never by hue. */
 @Composable
 fun MacroRow(macros: Map<MacroKind, Int>) {
-    val shades = LocalMacroShades.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (kind in MacroKind.entries) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(shades[kind.ordinal]))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
                     Spacer(Modifier.width(4.dp))
                     Text(kind.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-only strings: wording the web does not have. English only; every other
+     string comes from strings_web.xml (generated). A lane needing a new one asks
+     the coordinator (docs/plans/schautrack-app-parity.md, "Wording"). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="theme_base_black">Black</string>
+    <string name="theme_base_dark_grey">Dark grey</string>
+    <string name="theme_base_graphite">Graphite</string>
+    <string name="theme_dark_background">Dark background</string>
+    <string name="rescope_title">Sign in again to enable new features</string>
+    <string name="rescope_body">This version of the app can do more. Sign in once more so it can ask the server for access.</string>
+    <string name="open_in_browser">Opens in your browser</string>
+    <string name="passkey_needs_android14">Passkeys need Android 14 or later on this device.</string>
+</resources>

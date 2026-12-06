@@ -1,126 +1,134 @@
 package to.schauer.schautrack.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+/** The theme choice, per device (SharedPreferences `schautrack.theme`: light|dark|system). */
+enum class ThemePref {
+    Light, Dark, System;
+
+    /** The stored value: `light`, `dark` or `system`. */
+    val key: String get() = name.lowercase()
+
+    companion object {
+        /** Parses the stored value; anything unknown is [System], the default. */
+        fun parse(s: String?): ThemePref = entries.firstOrNull { it.key == s } ?: System
+    }
+}
+
+/** The redesign's radius scale (`--radius` 10px: sm 6, md 8, lg 10, xl 14), plus the FAB. */
+object StRadius {
+    val sm = 6.dp
+    val md = 8.dp
+    val lg = 10.dp
+    val xl = 14.dp
+    val fab = 16.dp
+}
+
+/** Touch-target sizes: controls 44dp (web h-11), lg 48, bottom-nav items and the FAB 56. */
+object StSize {
+    val control = 44.dp
+    val controlLg = 48.dp
+    val navItem = 56.dp
+    val fab = 56.dp
+}
+
+/** The active token set. Components read colours from here or from MaterialTheme.colorScheme. */
+val LocalStColors: ProvidableCompositionLocal<StColors> = staticCompositionLocalOf { lightStColors() }
+
+/** Resolves the theme choice; [System] follows the device. */
+@Composable
+fun ThemePref.isDark(): Boolean = when (this) {
+    ThemePref.Light -> false
+    ThemePref.Dark -> true
+    ThemePref.System -> isSystemInDarkTheme()
+}
 
 /**
- * Light: #000000 on #FFFFFF. Primary buttons are filled black with white text.
- * Every role Material 3 might colour (primary, secondary, tertiary and their
- * containers) is mapped to black, white or a neutral gray, so no component
- * falls back to a baseline purple.
+ * Maps the shadcn tokens onto Material 3 roles, so a stock M3 component lands on
+ * the same colours. Several roles share a value on purpose; `contentColorFor`
+ * walks the roles in a fixed order (primary, secondary, tertiary, background,
+ * error, the containers, inverseSurface, surface, …) and must never resolve a
+ * card, sheet or field to red or to secondary grey text: DarkThemeTest holds that.
  */
-val LightColors: ColorScheme = lightColorScheme(
-    primary = Black,
-    onPrimary = White,
-    primaryContainer = LightSurfaceHigh,
-    onPrimaryContainer = Black,
-    inversePrimary = White,
-    secondary = Black,
-    onSecondary = White,
-    secondaryContainer = LightSurfaceHigh,
-    onSecondaryContainer = Black,
-    tertiary = Black,
-    onTertiary = White,
-    tertiaryContainer = LightSurfaceHigh,
-    onTertiaryContainer = Black,
-    background = White,
-    onBackground = Black,
-    surface = White,
-    onSurface = Black,
-    surfaceVariant = LightSurfaceAlt,
-    onSurfaceVariant = LightSecondaryText,
-    surfaceTint = Color.Transparent,
-    inverseSurface = Black,
-    inverseOnSurface = White,
-    error = ErrorRedLight,
-    onError = White,
-    errorContainer = White,
-    onErrorContainer = ErrorRedLight,
-    outline = LightBorder,
-    outlineVariant = LightBorder,
-    scrim = Black,
-    surfaceBright = White,
-    surfaceDim = LightSurfaceHigh,
-    surfaceContainerLowest = White,
-    surfaceContainerLow = LightSurfaceAlt,
-    surfaceContainer = LightSurfaceAlt,
-    surfaceContainerHigh = LightSurfaceAlt,
-    surfaceContainerHighest = LightSurfaceHigh,
-)
-
-/**
- * Dark: white on dark grey, primary buttons inverted (white fill, dark-grey
- * text). Every colour comes from [base]; see [DarkBase] to change it. Nothing
- * here is pure black: [DarkThemeTest] holds that.
- */
-fun darkColors(base: Color = DarkBase): ColorScheme {
-    val p = DarkPalette(base)
-    return darkColorScheme(
-        primary = White,
-        onPrimary = base,
-        primaryContainer = p.containerHigh,
-        onPrimaryContainer = White,
-        inversePrimary = base,
-        secondary = White,
-        onSecondary = base,
-        secondaryContainer = p.containerHigh,
-        onSecondaryContainer = White,
-        tertiary = White,
-        onTertiary = base,
-        tertiaryContainer = p.containerHigh,
-        onTertiaryContainer = White,
-        background = base,
-        onBackground = White,
-        surface = p.surface,
-        onSurface = White,
-        // Not equal to surfaceContainer, or the entry sheet's text turns secondary grey.
-        surfaceVariant = p.containerHighest,
-        onSurfaceVariant = DarkSecondaryText,
+fun StColors.toColorScheme(): ColorScheme = if (isDark) {
+    darkColorScheme(
+        primary = primary, onPrimary = primaryFg,
+        primaryContainer = accent, onPrimaryContainer = foreground, inversePrimary = background,
+        secondary = primary, onSecondary = primaryFg,
+        secondaryContainer = accent, onSecondaryContainer = foreground,
+        tertiary = primary, onTertiary = primaryFg,
+        tertiaryContainer = accent, onTertiaryContainer = foreground,
+        background = background, onBackground = foreground,
+        surface = background, onSurface = foreground,
+        surfaceVariant = muted, onSurfaceVariant = mutedFg,
         surfaceTint = Color.Transparent,
-        inverseSurface = White,
-        inverseOnSurface = base,
-        error = ErrorRedDark,
-        onError = base,
-        // Must not equal surface: contentColorFor() checks errorContainer before
-        // surface, so cards would get red text. Equal to background is safe
-        // (background is checked first).
-        errorContainer = base,
-        onErrorContainer = ErrorRedDark,
-        outline = p.outline,
-        outlineVariant = p.border,
-        scrim = base,
-        surfaceBright = p.containerHigh,
-        surfaceDim = base,
-        surfaceContainerLowest = base,
-        surfaceContainerLow = p.surface,
-        surfaceContainer = p.container,
-        surfaceContainerHigh = p.containerHigh,
-        surfaceContainerHighest = p.containerHighest,
+        inverseSurface = foreground, inverseOnSurface = background,
+        error = destructive, onError = destructiveFg,
+        errorContainer = background, onErrorContainer = destructiveText,
+        outline = input, outlineVariant = border,
+        scrim = Black,
+        surfaceBright = popover, surfaceDim = background,
+        surfaceContainerLowest = background, surfaceContainerLow = card, surfaceContainer = card,
+        surfaceContainerHigh = popover, surfaceContainerHighest = muted,
+    )
+} else {
+    lightColorScheme(
+        primary = primary, onPrimary = primaryFg,
+        primaryContainer = accent, onPrimaryContainer = foreground, inversePrimary = background,
+        secondary = primary, onSecondary = primaryFg,
+        secondaryContainer = accent, onSecondaryContainer = foreground,
+        tertiary = primary, onTertiary = primaryFg,
+        tertiaryContainer = accent, onTertiaryContainer = foreground,
+        background = background, onBackground = foreground,
+        surface = background, onSurface = foreground,
+        surfaceVariant = muted, onSurfaceVariant = mutedFg,
+        surfaceTint = Color.Transparent,
+        inverseSurface = foreground, inverseOnSurface = background,
+        error = destructive, onError = destructiveFg,
+        errorContainer = background, onErrorContainer = destructiveText,
+        outline = input, outlineVariant = border,
+        scrim = Black,
+        surfaceBright = popover, surfaceDim = background,
+        surfaceContainerLowest = background, surfaceContainerLow = card, surfaceContainer = card,
+        surfaceContainerHigh = popover, surfaceContainerHighest = muted,
     )
 }
 
-val DarkColors: ColorScheme = darkColors()
+val StShapes = Shapes(
+    extraSmall = RoundedCornerShape(StRadius.sm),
+    small = RoundedCornerShape(StRadius.md),
+    medium = RoundedCornerShape(StRadius.lg),
+    large = RoundedCornerShape(StRadius.xl),
+    extraLarge = RoundedCornerShape(StRadius.xl),
+)
 
-/** Gray shades for macro series (protein, carbs, fat, fiber, sugar). */
-val LocalMacroShades = staticCompositionLocalOf { MacroShadesLight }
-
-/** Follows the system light/dark setting. No dynamic colour, by design. */
+/**
+ * The app theme. [pref] is the per-device choice, [darkBase] the dark background
+ * (clamped and neutralised; see [darkStColors]). No dynamic colour, by design.
+ */
 @Composable
 fun SchautrackTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    pref: ThemePref = ThemePref.System,
+    darkBase: Color = DarkBase,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalMacroShades provides if (darkTheme) MacroShadesDark else MacroShadesLight) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            content = content,
-        )
+    val dark = pref.isDark()
+    val colors = remember(dark, darkBase) { if (dark) darkStColors(darkBase) else lightStColors() }
+    val scheme = remember(colors) { colors.toColorScheme() }
+    CompositionLocalProvider(LocalStColors provides colors) {
+        MaterialTheme(colorScheme = scheme, typography = StTypography, shapes = StShapes, content = content)
     }
 }
