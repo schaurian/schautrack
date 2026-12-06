@@ -4194,7 +4194,7 @@
                   "integer",
                   "null"
                 ],
-                "description": "Daily calorie goal, if set."
+                "description": "Daily calorie goal, if set — the same goal the web app shows (the calorie entry of the macro goals)."
               },
               "email": {
                 "type": "string",
@@ -4960,7 +4960,7 @@
               "integer",
               "null"
             ],
-            "description": "Daily calorie goal. `null` clears it.",
+            "description": "Daily calorie goal, the same one the web app edits. `null` clears it.",
             "minimum": 1,
             "maximum": 9999
           },

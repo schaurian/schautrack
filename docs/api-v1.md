@@ -1190,7 +1190,7 @@ The account this token belongs to.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set. |
+| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set — the same goal the web app shows (the calorie entry of the macro goals). |
 | `email` | `string` | yes | Account email. |
 | `id` | `integer` | yes | Account identifier. |
 | `language` | `string` or `null` | yes | UI language, if set. |
@@ -1378,7 +1378,7 @@ Account settings to change. Omit a field to leave it alone.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `daily_goal` | `integer` or `null` |  | Daily calorie goal. `null` clears it. |
+| `daily_goal` | `integer` or `null` |  | Daily calorie goal, the same one the web app edits. `null` clears it. |
 | `language` | `string` or `null` |  | UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic. |
 | `timezone` | `string` |  | IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means. |
 | `weight_unit` | `kg` \| `lb` |  | Display unit. Changing it does NOT convert stored readings — they are kept as entered. |
