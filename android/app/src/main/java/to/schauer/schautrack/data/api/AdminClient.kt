@@ -25,8 +25,9 @@ class AdminClient(private val http: SessionHttp) : AdminApi {
         http.postJson("admin/users/$id/delete")
     }
 
-    // The server stores the value as given and treats "" as unset; the web's
-    // "(unset)" choice sends "" the same way.
+    // "(unset)" on the web is a Select sentinel that Admin.tsx turns into ""
+    // before sending; the server stores "" and its readers treat it as not set
+    // (admin_settings.go isSet, the AI and SMTP lookups). Send what the web sends.
     override suspend fun saveSettings(values: Map<String, String?>) {
         val settings = JsonObject(values.mapValues { (_, v) -> JsonPrimitive(v ?: UNSET) })
         http.postJson("admin/settings", JsonObject(mapOf("settings" to settings)).toString())

@@ -1,5 +1,7 @@
 package to.schauer.schautrack.data.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -355,16 +357,22 @@ data class Estimate(
 
 // ---- todos ----
 
+/**
+ * When a todo recurs, as `service.ValidateSchedule` accepts it: `daily`, or
+ * `weekdays` with ISO days 1 = Monday … 7 = Sunday. (B1's spec text says
+ * `weekly` with 0 = Sunday; the server rejects that, so the server wins.)
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Schedule(
-    /** `daily` or `weekly`. */
     val type: String,
-    /** Days of week for `weekly`, 0 = Sunday. */
-    val days: List<Int>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val days: List<Int>? = null,
 ) {
     companion object {
         val Daily = Schedule("daily")
-        fun weekly(days: List<Int>) = Schedule("weekly", days.sorted())
+
+        /** [isoDays]: 1 = Monday … 7 = Sunday. */
+        fun weekdays(isoDays: Collection<Int>) = Schedule("weekdays", isoDays.distinct().sorted())
     }
 }
 
