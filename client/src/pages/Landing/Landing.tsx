@@ -1,85 +1,70 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/legacy/Button';
+import { Server, Smartphone, Sparkles, SquarePen, Users, type LucideIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
-const FEATURES = [
-  {
-    key: 'simpleLogging',
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2v20M2 12h20" />
-      </svg>
-    ),
-  },
-  {
-    key: 'aiEstimation',
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <path d="M3 9h18M9 21V9" />
-      </svg>
-    ),
-  },
-  {
-    key: 'shareWithFriends',
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    key: 'selfHostable',
-    icon: (
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      </svg>
-    ),
-  },
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=to.schauer.schautrack';
+const SOURCE_URL = 'https://github.com/schaurian/schautrack';
+
+const FEATURES: { key: string; icon: LucideIcon }[] = [
+  { key: 'simpleLogging', icon: SquarePen },
+  { key: 'aiEstimation', icon: Sparkles },
+  { key: 'shareWithFriends', icon: Users },
+  { key: 'selfHostable', icon: Server },
 ];
+
+// lucide 1.x ships no brand marks; the GitHub mark is drawn in currentColor.
+function GitHubMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+    </svg>
+  );
+}
 
 export default function Landing() {
   const { t } = useTranslation('landing');
   return (
-    <div className="pt-20 pb-4 max-md:pt-10">
-      <section className="mx-auto mb-20 max-w-[700px] text-center max-md:mb-12">
-        <h1 className="mb-6 text-[clamp(2rem,6vw,3.5rem)] font-bold leading-[1.1] tracking-tight bg-gradient-to-br from-foreground to-primary bg-clip-text text-transparent">
+    <div className="flex flex-col gap-12 py-10 lg:gap-20 lg:py-20">
+      <section className="mx-auto flex max-w-2xl flex-col items-center gap-6 text-center">
+        <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
           {t('hero.title')}
         </h1>
-        <p className="mb-10 text-xl leading-relaxed text-muted-foreground max-w-2xl mx-auto max-md:text-lg">
+        <p className="text-lg leading-relaxed text-muted-foreground text-pretty">
           {t('hero.subtitle')}
         </p>
-        <div className="flex justify-center gap-4 flex-wrap">
-          <Link to="/register"><Button size="lg" className="px-8 py-3 text-base">{t('hero.getStarted')}</Button></Link>
-          <a href="https://github.com/schaurian/schautrack" target="_blank" rel="noopener">
-            <Button variant="outline" size="lg" className="px-8 py-3 text-base">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="mr-2">
-                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-              </svg>
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Button asChild size="lg">
+            <Link to="/register">{t('hero.getStarted')}</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+              <GitHubMark />
               {t('hero.viewSource')}
-            </Button>
-          </a>
+            </a>
+          </Button>
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-20 max-md:mb-12">
-        {FEATURES.map((f) => (
-          <div key={f.key} className="rounded-xl border border-border bg-card p-6 text-left">
-            <div className="mb-4 size-14 rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 grid place-items-center text-foreground">
-              {f.icon}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
+        {FEATURES.map(({ key, icon: Icon }) => (
+          <div key={key} className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
+            <div className="grid size-11 place-items-center rounded-lg bg-muted">
+              <Icon className="size-5" aria-hidden="true" />
             </div>
-            <h2 className="mb-2 text-lg font-semibold text-foreground">{t(`features.${f.key}.title`)}</h2>
-            <p className="text-[0.95rem] leading-relaxed text-muted-foreground">{t(`features.${f.key}.desc`)}</p>
+            <h2 className="text-base font-semibold">{t(`features.${key}.title`)}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t(`features.${key}.desc`)}</p>
           </div>
         ))}
       </section>
 
-      <section className="text-center">
-        <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack" target="_blank" rel="noopener">
-          <img src="/google-play-badge.png" alt={t('googlePlay.alt')} width={646} height={250} className="h-14 w-auto mx-auto" />
-        </a>
+      <section className="flex justify-center">
+        <Button asChild variant="outline" size="lg">
+          <a href={PLAY_URL} target="_blank" rel="noopener noreferrer">
+            <Smartphone aria-hidden="true" />
+            {t('about.googlePlay', { ns: 'common' })}
+          </a>
+        </Button>
       </section>
     </div>
   );

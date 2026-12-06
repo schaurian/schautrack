@@ -1,26 +1,25 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { useForm } from 'react-hook-form';
 import { resetPassword } from '@/api/auth';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Card } from '@/components/legacy/Card';
-import { Alert } from '@/components/legacy/Alert';
+import { Form } from '@/components/ui/form';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { AuthCard, ErrorAlert, TextField, authLinkClass } from '@/pages/Login/AuthCard';
+import type { LoginNotice } from '@/pages/Login/Login';
+
+type ResetValues = { code: string; password: string; confirmPassword: string };
 
 export default function ResetPassword() {
   const { t } = useTranslation('auth');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [codeVerified, setCodeVerified] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const form = useForm<ResetValues>({ defaultValues: { code: '', password: '', confirmPassword: '' } });
 
-  const handleSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault();
+  const onSubmit = async ({ code, password, confirmPassword }: ResetValues) => {
     setError('');
     setLoading(true);
 
@@ -32,8 +31,11 @@ export default function ResetPassword() {
         }
       } else {
         await resetPassword({ password, confirm_password: confirmPassword });
-        setSuccess(t('resetPassword.passwordUpdatedSuccess'));
-        setTimeout(() => navigate('/login'), 2000);
+        // Straight to Login, which shows the confirmation above its form, so
+        // the user can sign in at once instead of waiting on a timer.
+        const notice: LoginNotice = { notice: 'passwordUpdated' };
+        navigate('/login', { replace: true, state: notice });
+        return;
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('resetPassword.resetFailed'));
@@ -42,28 +44,26 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="flex justify-center py-12">
-      <Card className="w-full max-w-sm">
-        <h2 className="mb-6 text-xl font-semibold">{t('resetPassword.title')}</h2>
-        {error && <Alert type="error" message={error} className="mb-4" />}
-        {success && <Alert type="success" message={success} className="mb-4" />}
-        {!success && (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {!codeVerified ? (
-              <Input label={t('resetPassword.resetCodeLabel')} value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" />
-            ) : (
-              <>
-                <Input label={t('resetPassword.newPasswordLabel')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" />
-                <Input label={t('resetPassword.confirmPasswordLabel')} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
-              </>
-            )}
-            <Button type="submit" loading={loading}>{codeVerified ? t('resetPassword.submitReset') : t('resetPassword.verifyCode')}</Button>
-          </form>
-        )}
-        <div className="mt-6 text-sm">
-          <Link to="/login">{t('resetPassword.backToLogin')}</Link>
-        </div>
-      </Card>
-    </div>
+    <AuthCard
+      title={t('resetPassword.title')}
+      footer={<Link to="/login" className={authLinkClass}>{t('resetPassword.backToLogin')}</Link>}
+    >
+      {error && <ErrorAlert message={error} />}
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+          {!codeVerified ? (
+            <TextField control={form.control} name="code" id="reset-code" label={t('resetPassword.resetCodeLabel')} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" />
+          ) : (
+            <>
+              <TextField control={form.control} name="password" id="new-password" label={t('resetPassword.newPasswordLabel')} type="password" required minLength={10} autoComplete="new-password" />
+              <TextField control={form.control} name="confirmPassword" id="confirm-password" label={t('resetPassword.confirmPasswordLabel')} type="password" required autoComplete="new-password" />
+            </>
+          )}
+          <LoadingButton type="submit" loading={loading} className="w-full">
+            {codeVerified ? t('resetPassword.submitReset') : t('resetPassword.verifyCode')}
+          </LoadingButton>
+        </form>
+      </Form>
+    </AuthCard>
   );
 }

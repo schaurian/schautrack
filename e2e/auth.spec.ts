@@ -11,6 +11,26 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL(/\/dashboard/);
   });
 
+  test('a failed login shows the error as an alert above the fields', async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('nobody-auth-spec@test.com');
+    await page.getByLabel('Password').fill('wrongpassword123');
+    await page.getByRole('button', { name: 'Log In' }).click();
+
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible({ timeout: 5000 });
+    await expect(alert).toContainText(/invalid credentials/i);
+    // Destructive variant, placed above the fields.
+    await expect(alert).toHaveCSS('color', 'rgb(220, 38, 38)');
+    const alertBox = await alert.boundingBox();
+    const emailBox = await page.getByLabel('Email').boundingBox();
+    expect(alertBox && emailBox && alertBox.y + alertBox.height <= emailBox.y).toBeTruthy();
+    await expect(page).toHaveURL(/\/login/);
+    await context.close();
+  });
+
   test('visiting dashboard when not logged in redirects to login', async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();

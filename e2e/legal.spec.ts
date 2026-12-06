@@ -97,8 +97,8 @@ test.describe('Legal Pages', () => {
 
     // UI: both checkboxes are shown and gate the submit button.
     await page.goto(`${baseURL}/register`);
-    const termsBox = page.getByLabel('Accept the Terms of Service and Privacy Policy');
-    const healthBox = page.getByLabel('Consent to health data processing');
+    const termsBox = page.getByRole('checkbox', { name: 'Accept the Terms of Service and Privacy Policy' });
+    const healthBox = page.getByRole('checkbox', { name: 'Consent to health data processing' });
     await expect(termsBox).toBeVisible({ timeout: 10000 });
     await expect(healthBox).toBeVisible();
 
@@ -110,6 +110,8 @@ test.describe('Legal Pages', () => {
     await termsBox.check();
     await expect(submit).toBeDisabled();
     await healthBox.check();
+    await expect(termsBox).toHaveAttribute('aria-checked', 'true');
+    await expect(healthBox).toHaveAttribute('aria-checked', 'true');
     await expect(submit).toBeEnabled();
 
     // Complete registration (CAPTCHA_BYPASS accepts any non-empty answer) and
