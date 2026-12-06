@@ -89,10 +89,7 @@ func (h *V1Handler) PutPlanGoalV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, prob)
 		return
 	}
-	goal := planGoalInput{
-		TargetWeight: in.TargetWeight, PaceMode: in.PaceMode,
-		RatePerWeek: in.RatePerWeek, TargetDate: in.TargetDate,
-	}
+	goal := planGoalInput(in)
 
 	user := v1User(r)
 	tz := getUserTimezone(r, user)
