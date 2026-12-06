@@ -199,9 +199,7 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 ## SEO / Public
 
 - [x] [A] `/robots.txt` returns correct content (respects `robotsIndex` config)
-- [x] [A] `/sitemap.xml` returns valid sitemap
-- [x] [A] Landing page renders for logged-out visitors
-- [x] [A] Landing page shows feature cards and GitHub/Play Store links
+- [x] [A] `/` redirects logged-out visitors to `/login`, logged-in users to `/dashboard`
 - [x] [A] SPA routing works (direct URL to `/settings`, `/login`, etc. loads correctly)
 
 ## Removed Legal Pages

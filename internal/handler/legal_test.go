@@ -2,7 +2,6 @@ package handler
 
 import (
 	"encoding/json"
-	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,37 +10,20 @@ import (
 	"schautrack/internal/config"
 )
 
-func TestSitemapXmlEscapesRequestDerivedBaseURL(t *testing.T) {
-	h := SitemapXml(&config.Config{})
-	req := httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil)
-	req.Host = "example.test<injected>&more"
-	req.Header.Set("X-Forwarded-Proto", "https")
-	rec := httptest.NewRecorder()
+// The app has no public marketing pages, so robots.txt never advertises a
+// sitemap, and it is disallow-all unless the operator opts into indexing.
+func TestRobotsTxtHasNoSitemap(t *testing.T) {
+	for _, index := range []bool{false, true} {
+		rec := httptest.NewRecorder()
+		RobotsTxt(&config.Config{RobotsIndex: index})(rec, httptest.NewRequest(http.MethodGet, "/robots.txt", nil))
 
-	h(rec, req)
-
-	if got := rec.Header().Get("Content-Type"); got != "application/xml" {
-		t.Errorf("Content-Type = %q, want application/xml", got)
-	}
-	if body := rec.Body.String(); strings.Contains(body, "<injected>") || !strings.Contains(body, "example.test&lt;injected&gt;&amp;more") {
-		t.Errorf("request-derived URL was not XML-escaped:\n%s", body)
-	}
-
-	var sitemap struct {
-		URLs []struct {
-			Loc string `xml:"loc"`
-		} `xml:"url"`
-	}
-	if err := xml.Unmarshal(rec.Body.Bytes(), &sitemap); err != nil {
-		t.Fatalf("sitemap is not well-formed XML: %v\n%s", err, rec.Body.String())
-	}
-	// Only the app root: the imprint, privacy and terms pages were removed
-	// from the app, so the sitemap must not advertise them.
-	if len(sitemap.URLs) != 1 {
-		t.Fatalf("URL count = %d, want 1", len(sitemap.URLs))
-	}
-	if got, want := sitemap.URLs[0].Loc, "https://example.test<injected>&more/"; got != want {
-		t.Errorf("first loc = %q, want %q", got, want)
+		body := rec.Body.String()
+		if strings.Contains(strings.ToLower(body), "sitemap") {
+			t.Errorf("RobotsIndex=%v: robots.txt mentions a sitemap:\n%s", index, body)
+		}
+		if !index && body != "User-agent: *\nDisallow: /\n" {
+			t.Errorf("default robots.txt is not disallow-all:\n%s", body)
+		}
 	}
 }
 

@@ -148,9 +148,9 @@ func main() {
 	r.Use(middleware.SkipStaticAssets(middleware.AttachUser(pool)))
 	r.Use(middleware.RememberClientTimezone)
 
-	// SEO routes
+	// robots.txt: noindex unless ROBOTS_INDEX is set. There is no sitemap — the
+	// app has no public marketing pages; the project site lives elsewhere.
 	r.Get("/robots.txt", handler.RobotsTxt(cfg))
-	r.Get("/sitemap.xml", handler.SitemapXml(cfg))
 
 	// Android App Links (Digital Asset Links). 404s until a signing-cert
 	// fingerprint is configured (ANDROID_CERT_FINGERPRINTS).
@@ -548,7 +548,11 @@ func spaFallback(clientDir, publicDir string) http.Handler {
 		// the real cause (a tab holding an index.html from a previous deploy that
 		// references a since-replaced chunk) stays invisible. 404 says so plainly
 		// and lets the client recover.
-		if strings.HasPrefix(path, "assets/") {
+		//
+		// The same holds for any other missing file (a path with an extension,
+		// such as a removed /og-image.jpg or /sitemap.xml): no client route has
+		// one, so the SPA shell with a 200 would only disguise the miss.
+		if strings.HasPrefix(path, "assets/") || filepath.Ext(path) != "" {
 			http.NotFound(w, r)
 			return
 		}

@@ -4,7 +4,6 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
 import enDashboard from './locales/en/dashboard.json';
-import enLanding from './locales/en/landing.json';
 import enSettings from './locales/en/settings.json';
 
 // Endonyms shown in the language dropdown. `en` first, rest alphabetized by endonym.
@@ -28,7 +27,7 @@ type Catalog = Record<string, unknown>;
 type CatalogModule = { default: Catalog };
 
 /** The namespaces every locale ships. Exported so tests assert against one list. */
-export const NAMESPACES = ['common', 'auth', 'dashboard', 'settings', 'landing'] as const;
+export const NAMESPACES = ['common', 'auth', 'dashboard', 'settings'] as const;
 
 /**
  * English stays in the startup bundle, statically imported, and is never fetched.
@@ -39,7 +38,6 @@ const ENGLISH_CATALOGS: Record<string, Catalog> = {
   auth: enAuth,
   common: enCommon,
   dashboard: enDashboard,
-  landing: enLanding,
   settings: enSettings,
 };
 

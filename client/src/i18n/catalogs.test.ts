@@ -23,7 +23,7 @@ for (const path in modules) {
 }
 
 const LOCALES = Object.keys(catalogs).sort();
-const NAMESPACES = ['common', 'auth', 'dashboard', 'settings', 'landing'];
+const NAMESPACES = ['common', 'auth', 'dashboard', 'settings'];
 
 /** Mirrors the runtime setup in src/i18n/index.ts (eager resources, ns list). */
 function makeI18n(lng: string): i18n {

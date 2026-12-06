@@ -51,13 +51,12 @@ test.describe('Navigation', () => {
     await context.close();
   });
 
-  test('landing page loads for unauthenticated users', async ({ browser }) => {
+  test('/ redirects unauthenticated users to login', async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
 
     await page.goto('/');
-    // Should see landing page or redirect to login
-    await expect(page.getByText(/schautrack|log in|track/i).first()).toBeVisible({ timeout: 5000 });
+    await expect(page).toHaveURL(/\/login$/, { timeout: 5000 });
 
     await context.close();
   });
