@@ -104,11 +104,13 @@ export default function Settings() {
       </PageHeader>
 
       <div className="flex flex-col gap-8 pt-4 lg:grid lg:grid-cols-[12rem_1fr] lg:gap-10 lg:pt-0">
-        <aside className="hidden lg:block">
+        {/* A plain column, not an <aside>: the app sidebar is already the page's
+            one complementary landmark (axe landmark-unique); SectionNav is a named nav. */}
+        <div className="hidden lg:block">
           <div className="sticky top-8">
             <SectionNav variant="list" pending={pending} />
           </div>
-        </aside>
+        </div>
 
         <div className="flex min-w-0 max-w-3xl flex-col gap-10 pb-8">
           <SettingsBody data={data} refresh={refresh} />
