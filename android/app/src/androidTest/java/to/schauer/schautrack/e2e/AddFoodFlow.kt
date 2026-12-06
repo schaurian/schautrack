@@ -208,7 +208,7 @@ class AddFoodFlow : E2eBase() {
         waitForTag("add-food-sheet")
         compose.onNodeWithTag("entry-name").performTextReplacement("L2 Manual")
         compose.onNodeWithTag("entry-calories").performTextReplacement("2*150+30")
-        compose.onNodeWithTag("entry-calories-preview").assertTextContains("= 330")
+        compose.onNodeWithTag("entry-calories-preview", useUnmergedTree = true).assertTextContains("= 330")
         shotAs(Mode.Light, "addfood-manual")
         compose.onNodeWithTag("entry-save").performClick()
         compose.waitUntil(15_000) { entries().any { it.name == "L2 Manual" } }
