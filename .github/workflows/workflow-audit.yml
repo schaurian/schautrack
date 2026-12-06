@@ -74,7 +74,7 @@ jobs:
           # own release schedule turns an unrelated PR red for reasons its
           # author did not introduce. Bump deliberately, re-triaging new
           # findings when you do.
-          version: "1.31.1"
+          version: "1.33.1"
 
   actionlint:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
