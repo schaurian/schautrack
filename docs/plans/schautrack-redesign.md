@@ -1,8 +1,10 @@
-# Schautrack Web Redesign (shadcn/ui, monochrome) Implementation Plan
+# Schautrack Web Redesign (shadcn/ui, light + dark themes) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development or superpowers:executing-plans to carry this plan out task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** Rebuild the whole web client on shadcn/ui with a strictly monochrome theme (black on white, white on black, red only for destructive), a new mobile-first app shell and information hierarchy, and skeleton, empty and error states everywhere. Every route and feature keeps working.
+**Goal:** Rebuild the whole web client on shadcn/ui with a coloured design system in two complete themes (light: near-black on white; dark: grey from one configurable `--dark-base`, never black), a new mobile-first app shell and information hierarchy, and skeleton, empty and error states everywhere. Every route and feature keeps working.
+
+> **Revision 2026-12-06 (owner):** "Make them light and dark." The first build of this plan shipped a black-and-white theme with red as its single hue; that is superseded. Colour is restored where it carries meaning (brand, macros, green/amber/red status, charts, the purple logo), the dark theme is dark grey from `--dark-base` (default `#1a1a1a`, "rather a dark grey design than full black, but configurable"), and the structural work (shadcn/ui, shell, layouts, states) is unchanged. The palette and its contrast table live in `docs/design/theme.md`; the sections below are updated to match.
 
 **Architecture:** One integration branch, `schautrack-redesign`, cut from `origin/main` at `6f65c38f`. First comes **Foundation**: shadcn init, tokens, the theme, the new primitives, the shell, the toast adapter, the overlay history, the whole i18n wording table, and a legacy bridge so every page still compiles. Foundation merges into the integration branch. After it, **five lanes** branch off it, each owning a disjoint set of files, and merge back with `--no-ff`. A **Final** task deletes the bridge, turns on the guard tests, runs the full gate, and opens the one PR from `schautrack-redesign` to `main`. The owner merges that PR; no agent ever merges to `main`.
 
@@ -53,8 +55,8 @@
 - No inline `<script>` (CSP `script-src 'self'`).
 - Never a native `<select>` (`TestClientUsesTheSharedSelect`).
 - Colour rules, enforced by the Final guard test, which lanes self-check with the grep in Gate recipes:
-  - No hex literal, `rgb(a)(`, Tailwind palette colour (`bg-white`, `text-green-400`, ...), `font-display`, `.surface`, or `success`/`warning`/`macro-*`/`primary`-hue tokens outside `components/ui/` and `styles/global.css`.
-  - The only colour is `destructive`.
+  - No hex literal, `rgb(a)(`, Tailwind palette colour (`bg-white`, `text-green-400`, ...), `font-display` or `.surface` outside `components/ui/` and `styles/global.css`.
+  - Colour comes from tokens only (`primary`, `success`, `warning`, `destructive`, `brand`, `macro-*`, `chart-*`, ...), so every colour has a light and a dark value.
 - Touch targets are at least 44×44 CSS px below `lg`. Use the Button/Input sizes from Task F2; never shrink them with ad-hoc `h-8`.
 - Navigation uses router `Link`/`navigate` only. No raw `<a href>` to an internal route, and no `setTimeout(navigate)`.
 - Code that navigates right after closing a `ResponsiveDialog` must `await whenHistorySettled()` first (Task F4).
@@ -107,20 +109,20 @@ grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg
 5. **Theme.** `light | dark | system`, stored in `localStorage["schautrack.theme"]`, default `system`. It is not stored on the server, because the UI has no server-side theme preference and the per-device choice is right for the Android WebView.
    - Pre-paint is a classic script `public/theme-init.js` loaded in `<head>`. It is CSP-safe because the CSP allows `script-src 'self'`, and an inline script would be blocked.
    - The toggle lives in Settings → Preferences.
-6. **Status encoding (no hue).** Every status-bearing element carries `data-status="success|warning|danger|none"`. Specs assert that attribute; for `danger` they also assert the computed colour equals the destructive token.
+6. **Status encoding (colour plus a second cue).** Every status-bearing element carries `data-status="success|warning|danger|none"` and takes the status colour. Specs assert the attribute and the computed colour of the matching token.
 
    | status | ring stroke | macro bar fill | day dot | text cue |
    |---|---|---|---|---|
-   | success (under limit / target met) | `--foreground`, solid | `bg-foreground` | solid `bg-foreground` | check icon + "x left" |
-   | warning (over, within threshold / under target) | `--foreground`, dashed `stroke-dasharray: 6 4` | `.bg-hatch` (diagonal foreground hatch) | `.bg-hatch` + 1px foreground border | triangle icon + "x over" |
+   | success (under limit / target met) | `--success`, solid | `bg-success` | `bg-success` | check icon + "x left" in `text-success` |
+   | warning (over, within threshold / under target) | `--warning`, dashed `stroke-dasharray: 6 4` | `bg-warning` | `bg-warning` | triangle icon + "x over" in `text-warning` |
    | danger (beyond threshold) | `--destructive` | `bg-destructive` | `bg-destructive` | destructive text + "x over" |
    | none (no goal) | `--muted-foreground` | `bg-muted-foreground` | — | muted text |
    | zero / no data (dots) | — | — | `bg-muted` / dashed `border-border` transparent | — |
 
    - Selected day: `ring-2 ring-foreground ring-offset-2 ring-offset-background`.
    - Today: a 2px foreground underline bar under the dot.
-   - Macros are told apart by their printed label only. All macro bars use the same style.
-   - Charts use gray shades and dash patterns (Task L4.2).
+   - Each macro has its own colour (`--macro-kcal|protein|carbs|fat|fiber|sugar`), shown as a swatch next to its label and on a goal-less ring. Bars and goal rings take the status colour, which wins over the macro colour.
+   - Charts use `--chart-1..5` and keep their dash patterns, so series still read without the hues (Task L4.1).
 7. **Dates.** Native `<input type="date">` stays for typed dates (entry form, plan target date, timeline range), restyled via the shadcn Input. Those specs `.fill()` them.
    - The dashboard day control becomes `‹ date ›`: two icon Buttons around a Popover with Calendar.
    - L1 rewrites `day-boundary.spec.ts` (its only consumer) to drive it.
@@ -140,8 +142,8 @@ grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg
     - Plan links there instead of duplicating the form. Moving the macro form to Plan would cross two lanes for little gain.
 13. **Disabled submits** (Register "Continue", "Track", "Delete my account") stay disabled, which existing specs rely on, but get a visible muted helper line saying what is missing (wording table).
 14. **Footer.** The authenticated shell has no footer. Legal links, version, GitHub and the store link render in a shared `AboutLinks` component, shown in the guest footer and in Settings → Help & about.
-15. **Logo.** It becomes a monochrome inline SVG (`components/app/Logo.tsx`, `currentColor`): a circle outline with a crossed fork and spoon, after the old mark.
-    - The PNG/WebP favicons, `logo.png`, `logo-128.webp` and `og-image.jpg` are re-rendered from `public/logo.svg` as white on black.
+15. **Logo.** An inline SVG (`components/app/Logo.tsx`): the plate with a crossed fork and spoon on the purple brand tile (`--brand`, `--brand-foreground`), as on the app icon.
+    - The PNG/WebP favicons, `logo.png`, `logo-128.webp` and `og-image.jpg` stay the purple originals from `main`; `public/logo.svg` is the same mark in purple.
     - The colour Google Play badge is replaced by an outline Button link "Get it on Google Play".
 16. **Font.** Noto Sans only. Space Grotesk, `--font-display` and the `font-display` class go.
     - Type scale:
@@ -158,80 +160,13 @@ grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg
 
 ## Design system
 
-**Tokens.** Write these exactly; they replace the whole `@theme` block in `client/src/styles/global.css`.
+**Tokens.** `client/src/styles/global.css` holds two complete themes in shadcn variable names (`background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring`, `chart-1..5`, `sidebar-*`) plus `success`, `warning`, `brand` and `macro-kcal|protein|carbs|fat|fiber|sugar`, each registered as a Tailwind colour in `@theme inline`. The full palette, the contrast table and the hand-off for the native apps are in `docs/design/theme.md`.
 
-```css
-@import "tailwindcss";
-@import "tw-animate-css";
-@custom-variant dark (&:is(.dark *));
-
-:root {
-  --radius: 0.625rem;
-  --background: #ffffff;  --foreground: #000000;
-  --card: #ffffff;        --card-foreground: #000000;
-  --popover: #ffffff;     --popover-foreground: #000000;
-  --primary: #000000;     --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;   --secondary-foreground: #000000;
-  --muted: #f5f5f5;       --muted-foreground: #737373;
-  --accent: #f5f5f5;      --accent-foreground: #000000;
-  --destructive: #dc2626; --destructive-foreground: #ffffff;
-  --border: #e5e5e5;      --input: #d4d4d4;   --ring: #000000;
-  --chart-1: #000000; --chart-2: #525252; --chart-3: #a3a3a3; --chart-4: #d4d4d4; --chart-5: #737373;
-  --sidebar: #ffffff; --sidebar-foreground: #000000; --sidebar-border: #e5e5e5;
-  --sidebar-accent: #f5f5f5; --sidebar-accent-foreground: #000000;
-  color-scheme: light;
-}
-.dark {
-  --background: #000000;  --foreground: #ffffff;
-  --card: #0a0a0a;        --card-foreground: #ffffff;
-  --popover: #0a0a0a;     --popover-foreground: #ffffff;
-  --primary: #ffffff;     --primary-foreground: #000000;
-  --secondary: #171717;   --secondary-foreground: #ffffff;
-  --muted: #171717;       --muted-foreground: #a3a3a3;
-  --accent: #171717;      --accent-foreground: #ffffff;
-  --destructive: #dc2626; --destructive-foreground: #ffffff;
-  --border: #262626;      --input: #404040;   --ring: #ffffff;
-  --chart-1: #ffffff; --chart-2: #d4d4d4; --chart-3: #737373; --chart-4: #404040; --chart-5: #a3a3a3;
-  --sidebar: #000000; --sidebar-foreground: #ffffff; --sidebar-border: #262626;
-  --sidebar-accent: #171717; --sidebar-accent-foreground: #ffffff;
-  color-scheme: dark;
-}
-@theme inline {
-  --font-sans: 'Noto Sans', system-ui, -apple-system, sans-serif;
-  --color-background: var(--background); --color-foreground: var(--foreground);
-  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border); --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
-}
-@layer base {
-  * { @apply border-border outline-ring/50; }
-  html { -webkit-tap-highlight-color: transparent; }
-  body { @apply bg-background text-foreground font-sans antialiased; }
-  ::selection { @apply bg-foreground text-background; }
-}
-@utility bg-hatch {
-  background-image: repeating-linear-gradient(135deg, var(--foreground) 0 3px, transparent 3px 7px);
-}
-```
-
-- Contrast, all at or above 4.5:1: muted text 4.74:1 on white and 8.9:1 on black; destructive 4.6:1 on black and 4.8:1 on white.
-- Foundation keeps three temporary aliases so un-migrated pages still render. All three go in Final:
-  - `--font-display: var(--font-sans)`;
-  - `--color-success`, `--color-warning` and `--color-macro-*` set to `var(--foreground)`;
-  - a `.surface` class equal to `bg-card text-card-foreground border rounded-xl`.
-- Delete everything else in the old file: gradient body, dark-only autofill/scrollbar/checkbox CSS, cyan `::selection`, `toast-replace`.
+- **Light** (`:root`): white background, `#18181b` text, sky primary `#0369a1`, green/amber/red status `#15803d`/`#b45309`/`#b91c1c`.
+- **Dark** (`.dark`): `--background: var(--dark-base)` (default `#1a1a1a`, set on `:root`), and every other surface `color-mix(in srgb, var(--dark-base), #ffffff N%)` (card 5, popover 7, muted/secondary 10, border 14, input 22). Brand and status hues are the lighter 400 shades (`#38bdf8`, `#4ade80`, `#fbbf24`, `#f87171`).
+- Every text colour is at least 4.5:1 on background, card and muted in its theme; fills are at least 3:1.
+- The browser chrome (`<meta name="theme-color">`, manifest) uses `#ffffff` and `#1a1a1a`; `lib/theme.ts` reads `--dark-base` so a changed base follows.
+- `::selection` is primary on primary-foreground. The old gradient body, dark-only autofill/scrollbar/checkbox CSS and `toast-replace` stay deleted.
 
 **Spacing and layout.**
 - 4px grid using Tailwind defaults.
@@ -475,8 +410,8 @@ Every file below belongs to exactly one owner. A file Foundation edits mechanica
 4. Regenerated `select.tsx`: re-add `data-value={value}` on the trigger (mirroring the controlled value) and on every `SelectItem`, as `e2e/fixtures/select.ts` requires.
 5. Rewrite `CLAUDE.md`:
    - Frontend Styling becomes "Tailwind v4 + shadcn/ui (`client/components.json`); tokens in `client/src/styles/global.css`".
-   - Replace "Color Scheme", "UI/UX" and "Styling Guidelines" with a short monochrome section covering the token rule, destructive as the only colour, the 44px targets, ResponsiveDialog/AlertDialog/sonner, and "no native select".
-   - Change "Things to Remember" #6 to "Keep the UI monochrome; destructive red is the only colour".
+   - Replace "Color Scheme", "UI/UX" and "Styling Guidelines" with a short "Theme (light + dark)" section covering the token rule, the two themes and `--dark-base`, colour plus a second cue for status, the 44px targets, ResponsiveDialog/AlertDialog/sonner, and "no native select".
+   - Change "Things to Remember" #6 to "Keep every colour on the theme tokens, with a light and a dark value; never pure black in dark".
    - Keep #11 (`inputmode="tel"`) and #12 (no eval) verbatim.
 
 **Tests:** U gate green (nothing behaves differently yet).
@@ -484,7 +419,7 @@ Every file below belongs to exactly one owner. A file Foundation edits mechanica
 **Commits:**
 - `refactor(web): move hand-rolled primitives to components/legacy` (the moved files plus the rewritten importers, listed explicitly from `git status --porcelain`)
 - `feat(web): add shadcn/ui components` (`client/components.json client/package.json client/package-lock.json client/src/components/ui`)
-- `docs: monochrome shadcn styling rules in CLAUDE.md` (`CLAUDE.md`)
+- `docs: shadcn theme styling rules in CLAUDE.md` (`CLAUDE.md`)
 
 ### Task F2: tokens, font, button and input sizes
 
@@ -517,7 +452,7 @@ Every file below belongs to exactly one owner. A file Foundation edits mechanica
 - New `client/src/components/ui/button.sizes.test.tsx`: render `<Button>` and `<Button size="icon">` and assert the class lists contain `h-11` and `size-11`.
 
 **MUTATION (not run):** change `icon: 'size-11 lg:size-9'` to `'size-9'` → `button.sizes.test.tsx` fails (and `mobile-touch-targets.spec` in L1).
-**Commit:** `feat(web): monochrome tokens, Noto Sans only, 44px touch sizes` (the files above, explicitly)
+**Commit:** `feat(web): theme tokens, Noto Sans only, 44px touch sizes` (the files above, explicitly)
 
 ### Task F3: theme (pre-paint, provider, toggle) and status encoding
 
@@ -563,17 +498,20 @@ export function useThemePref(): [ThemePref, (p: ThemePref) => void]; // useSyncE
 ```ts
 export type Status = 'success' | 'warning' | 'danger' | 'none';
 export function toStatus(statusClass: string): Status;  // 'macro-stat--success'→'success', …, ''→'none'
-export const STATUS_BAR: Record<Status, string>;        // 'bg-foreground' | 'bg-hatch' | 'bg-destructive' | 'bg-muted-foreground'
-export const STATUS_TEXT: Record<Status, string>;       // 'text-foreground' | 'text-foreground' | 'text-destructive' | 'text-muted-foreground'
+export const STATUS_BAR: Record<Status, string>;        // 'bg-success' | 'bg-warning' | 'bg-destructive' | 'bg-muted-foreground'
+export const STATUS_TEXT: Record<Status, string>;       // 'text-success' | 'text-warning' | 'text-destructive' | 'text-muted-foreground'
 export const STATUS_STROKE: Record<Status, { stroke: string; dasharray?: string }>;
-                                                        // success {var(--foreground)}, warning {var(--foreground),'6 4'},
+                                                        // success {var(--success)}, warning {var(--warning),'6 4'},
                                                         // danger {var(--destructive)}, none {var(--muted-foreground)}
+export const STATUS_BADGE: Record<Status, string>;      // outline badge border + text in the status colour
 export type DotStatus = 'under' | 'over' | 'over_threshold' | 'zero' | 'none';
-export const DOT_CLASS: Record<DotStatus, string>;      // 'bg-foreground' | 'bg-hatch border border-foreground' |
+export const DOT_CLASS: Record<DotStatus, string>;      // 'bg-success' | 'bg-warning' |
                                                         // 'bg-destructive' | 'bg-muted' | 'border border-dashed border-border'
+export const MACRO_SWATCH: Record<string, string>;      // 'bg-macro-<key>'
+export const MACRO_STROKE: Record<string, string>;      // 'var(--macro-<key>)'
 ```
 
-**`lib/ring.ts`:** `ringColor` is replaced by `ringStroke(statusClass: string): { stroke: string; dasharray?: string }`, delegating to `STATUS_STROKE`. `ringProgress` is unchanged. `Ring.tsx` takes `{ value, size, stroke, dasharray, status }`, renders `data-status`, and has no glow or `rgba`.
+**`lib/ring.ts`:** `ringColor` is replaced by `ringStroke(statusClass: string, macroKey?: string): { stroke: string; dasharray?: string }`, delegating to `STATUS_STROKE`, or to `MACRO_STROKE` when there is no status. `ringProgress` is unchanged. `Ring.tsx` takes `{ value, size, stroke, dasharray, status }`, renders `data-status`, and has no glow or `rgba`.
 
 **Tests:**
 - `theme.test.ts`:
@@ -586,7 +524,7 @@ export const DOT_CLASS: Record<DotStatus, string>;      // 'bg-foreground' | 'bg
 - `ring.test.ts`: rewritten for `ringStroke`.
 
 **MUTATION (not run):** in `watchSystemTheme`, drop the `pref === 'system'` check → the "light stays light" case fails.
-**Commit:** `feat(web): light/dark/system theme with CSP-safe pre-paint and monochrome status encoding`
+**Commit:** `feat(web): light/dark/system theme with CSP-safe pre-paint and coloured status encoding`
 
 ### Task F4: overlay layer (ResponsiveDialog, history, toasts)
 
@@ -815,7 +753,7 @@ export default function AddFoodDrawer(p: AddFoodDrawerProps): JSX.Element;
 **MUTATION (not run):** remove the `*` route → `redesign-shell` (3) fails.
 
 **Commits:**
-- `feat(web): app shell, page patterns, 404, monochrome logo`
+- `feat(web): app shell, page patterns, 404, logo`
 - `feat(i18n): seed redesign wording in all locales`
 - `test(e2e): shell, theme and back-closes-overlay coverage`
 
@@ -906,7 +844,7 @@ export function useDashboardParams(todayStr: string | undefined, selfId: number 
 - **TodayPanel:**
   - Ring uses `ringStroke` and `data-status`. The delta text gets a status icon and colour from `STATUS_TEXT`.
   - Macro rows: label, `Progress`-style bar from `STATUS_BAR`, and the value `x / goal g`.
-  - Remove the rgba over-goal hatch and use `bg-hatch`.
+  - Remove the rgba over-goal hatch; the bar takes the status colour and the label a macro swatch.
   - For a linked user, a macro not in their shares renders `ui.notShared` muted text instead of a bar.
 - **EntryList:**
   - One row per entry: name (or muted `entryRow.untitled`), time, and kcal on the right (`data-testid="entry-calories"` kept).
@@ -1103,7 +1041,7 @@ Also port the existing EntryForm, SavedFoodsRow and SavedFoodsModal tests, and d
 - `Plan.test.tsx`: with no metrics, the setup card renders and no chart.
 
 **MUTATION (not run):** `dot` → `true` on Actual → the "one marker" count fails.
-**Commit:** `feat(web): Plan leads with setup or progress; recharts monochrome chart`
+**Commit:** `feat(web): Plan leads with setup or progress; recharts chart`
 
 ### Task L4.2: Admin as tabs and a table
 
@@ -1150,7 +1088,7 @@ Also port the existing EntryForm, SavedFoodsRow and SavedFoodsModal tests, and d
 - `two-factor.spec.ts` login-step selectors are owned by L3. L5 keeps the Login 2FA step's accessible names unchanged.
 
 **MUTATION (not run):** remove `role="alert"` from the Login error → the `auth.spec` case fails.
-**Commit:** `feat(web): monochrome landing, centred auth cards, legal typography`
+**Commit:** `feat(web): landing, centred auth cards, legal typography`
 
 ---
 
@@ -1161,16 +1099,16 @@ Also port the existing EntryForm, SavedFoodsRow and SavedFoodsModal tests, and d
 **Guards** (added to `client_controls_test.go`, reusing `stripComments` and the WalkDir pattern):
 ```go
 // TestClientHasNoLegacyImports: no file under client/src imports "@/components/legacy".
-// TestClientIsMonochrome: outside client/src/components/ui/ and client/src/styles/, no match of
+// TestClientUsesThemeTokens: outside client/src/components/ui/ and client/src/styles/, no match of
 var hueLiteral = regexp.MustCompile(
   `#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|` +
   `\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-` +
   `(?:white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|` +
-  `\bfont-display\b|\bsurface\b|\b(?:bg|text|border|ring|fill|stroke)-(?:success|warning|macro-[a-z]+)\b`)
-// allowlist (file → reason): client/src/lib/theme.ts (theme-color #ffffff/#000000),
+  `\bfont-display\b|\bsurface\b`)
+// allowlist (file → reason): client/src/lib/theme.ts (theme-color #ffffff, #1a1a1a fallback for --dark-base),
 // client/src/pages/Settings/TwoFactorSettings.tsx (QR must be dark-on-light), and Register/Login only if L5 added the captcha tile.
 ```
-- Table tests for the regex. Must match: `bg-[#0ea5e9]`, `'#a855f7'`, `rgba(0,0,0,.4)`, `text-green-400`, `bg-success`, `font-display`, `className="surface p-4"`. Must not match: `'macro-stat--success'`, `'#goals'`, `href="#root"`, `bg-foreground`, `text-destructive`, `bg-hatch`, `surfaceArea`.
+- Table tests for the regex. Must match: `bg-[#0ea5e9]`, `'#a855f7'`, `rgba(0,0,0,.4)`, `text-green-400`, `font-display`, `className="surface p-4"`. Must not match: `bg-success`, `text-macro-protein`, `var(--chart-2)`, `'macro-stat--success'`, `'#goals'`, `href="#root"`, `bg-foreground`, `text-destructive`, `surfaceArea`.
 - Remove `--font-display`, the `--color-success`/`--color-warning`/`--color-macro-*` aliases and `.surface` from `global.css`.
 
 **Whole gate (Final port digit 9):**
@@ -1191,5 +1129,5 @@ var hueLiteral = regexp.MustCompile(
 - [ ] Screenshots attached for dashboard, add food, settings and account (light and dark, 390 and 1280).
 - [ ] PR body ends with the Claude Code attribution line.
 
-**MUTATION (MUST-RUN, guard):** re-add `className="surface p-4"` to `Dashboard.tsx` → `TestClientIsMonochrome` fails with that file and line.
-**Commit:** `refactor(web): drop the legacy bridge; monochrome and legacy guards on`
+**MUTATION (MUST-RUN, guard):** re-add `className="surface p-4"` to `Dashboard.tsx` → `TestClientUsesThemeTokens` fails with that file and line.
+**Commit:** `refactor(web): drop the legacy bridge; theme-token and legacy guards on`

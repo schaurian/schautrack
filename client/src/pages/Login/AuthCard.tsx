@@ -123,7 +123,7 @@ export function TextField<T extends FieldValues>({
 /**
  * The server's captcha SVG is an opaque navy tile with pastel glyphs. Rendered
  * grayscale, and inverted in light mode, it reads as dark-on-light or
- * light-on-dark like everything else, with no hue and no colour tile.
+ * light-on-dark like the page around it instead of a navy tile on white.
  */
 export function CaptchaImage({ svg, alt }: { svg: string; alt: string }) {
   return (

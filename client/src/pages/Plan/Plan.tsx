@@ -7,6 +7,7 @@ import { useRequireAuth } from '@/hooks/useAuth';
 import { getPlan, applyBudget } from '@/api/plan';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/utils';
+import { STATUS_BADGE, type Status } from '@/lib/status';
 import { formatDay, formatDecimal } from '@/lib/format';
 import { PageHeader } from '@/components/app/PageHeader';
 import { ErrorState } from '@/components/app/ErrorState';
@@ -22,7 +23,6 @@ import PlanChart from './PlanChart';
 import PlanSetupCard from './PlanSetupCard';
 
 /** The no-hue status encoding shared with the dashboard (plan, decided question 6). */
-type Status = 'success' | 'warning' | 'danger' | 'none';
 
 const BMI_STATUS: Record<string, Status> = {
   underweight: 'warning',
@@ -51,14 +51,14 @@ const TREND_STATUS: Record<string, Status> = {
   insufficient_data: 'none',
 };
 
-/** Status as shape and icon, never as green/yellow; only danger takes the destructive colour. */
+/** Status as colour, icon and text: green on track, amber off pace, red the wrong way. */
 function StatusBadge({ status, children }: { status: Status; children: ReactNode }) {
   const Icon = status === 'success' ? Check : status === 'warning' ? TriangleAlert : status === 'danger' ? AlertCircle : Minus;
   return (
     <Badge
       data-status={status}
-      variant={status === 'success' ? 'secondary' : 'outline'}
-      className={cn(status === 'danger' && 'border-destructive text-destructive', status === 'none' && 'text-muted-foreground')}
+      variant="outline"
+      className={STATUS_BADGE[status]}
     >
       <Icon aria-hidden="true" />
       {children}

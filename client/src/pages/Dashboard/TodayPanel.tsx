@@ -4,7 +4,7 @@ import { Check, TriangleAlert } from 'lucide-react';
 import type { MacroStatus } from '@/types';
 import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
 import { ringProgress } from '@/lib/ring';
-import { STATUS_BAR, STATUS_TEXT, toStatus, type Status } from '@/lib/status';
+import { MACRO_SWATCH, STATUS_BAR, STATUS_TEXT, toStatus, type Status } from '@/lib/status';
 import { Ring } from '@/components/ui/Ring';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -56,6 +56,16 @@ function StatusIcon({ status }: { status: Status }) {
   return null;
 }
 
+/** The macro's name with its identity swatch; the bar below carries the status. */
+function MacroLabel({ macroKey, label }: { macroKey: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5 font-medium">
+      <span aria-hidden="true" data-testid={`macro-swatch-${macroKey}`} className={cn('size-2.5 shrink-0 rounded-full', MACRO_SWATCH[macroKey] ?? 'bg-muted-foreground')} />
+      {label}
+    </span>
+  );
+}
+
 function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, shared }: {
   macroKey: string;
   label: string;
@@ -81,7 +91,7 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
   if (!shared) {
     return (
       <div className="flex items-baseline justify-between gap-2 text-sm" data-status="none" data-testid={`macro-row-${macroKey}`}>
-        <span className="font-medium">{label}</span>
+        <MacroLabel macroKey={macroKey} label={label} />
         <span className="text-muted-foreground">{t('ui.notShared')}</span>
       </div>
     );
@@ -101,7 +111,7 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
       title={status.statusText || undefined}
     >
       <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="font-medium">{label}</span>
+        <MacroLabel macroKey={macroKey} label={label} />
         <span className="tabular-nums">
           <span className="font-semibold">{value}</span>
           <span className="text-muted-foreground">{hasGoal ? ` / ${goal} g` : ' g'}</span>

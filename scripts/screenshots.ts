@@ -73,11 +73,14 @@ async function composeHero(browser: Browser) {
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { width: 1600px; height: 900px; background: #000; display: grid; place-items: center; }
-    /* Monochrome, like the app: a flat black stage with a faint neutral lift. */
+    body { width: 1600px; height: 900px; background: #1a1a1a; display: grid; place-items: center; }
+    /* The dark theme's grey stage, lit by the brand sky and purple. */
     .stage {
       position: relative; width: 1600px; height: 900px; overflow: hidden;
-      background: radial-gradient(circle at 70% 20%, #1a1a1a, #000 60%);
+      background:
+        radial-gradient(circle at 85% 0%, rgba(168, 85, 247, 0.16), transparent 45%),
+        radial-gradient(circle at 10% 90%, rgba(14, 165, 233, 0.12), transparent 45%),
+        #1a1a1a;
     }
     .desktop {
       position: absolute; right: 60px; top: 130px; width: 1010px; height: 616px;

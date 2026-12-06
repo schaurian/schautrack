@@ -72,17 +72,19 @@ describe('TodayPanel remaining/over feedback', () => {
     expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-destructive');
   });
 
-  it('hatches a macro over its limit but within the threshold (warning)', () => {
+  it('fills a macro over its limit but within the threshold in amber (warning)', () => {
     renderPanel({ total: 1720, goal: 2200, protein: 115 });
     expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'warning');
-    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-hatch');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-warning');
+    expect(screen.getByTestId('macro-delta-protein')).toHaveClass('text-warning');
   });
 
   it('shows grams left with a solid bar under the limit', () => {
     renderPanel({ total: 1720, goal: 2200, protein: 86 });
     expect(screen.getByTestId('macro-delta-protein')).toHaveTextContent('24 left');
     expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'success');
-    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-foreground');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-success');
+    expect(screen.getByTestId('macro-swatch-protein')).toHaveClass('bg-macro-protein');
   });
 
   it('says "to go" for a target not yet reached', () => {

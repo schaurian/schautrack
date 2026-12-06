@@ -256,7 +256,7 @@ export default function Login() {
               <Button type="button" variant="outline" className="w-full"
                 onClick={() => { window.location.href = '/auth/oidc/login'; }}>
                 {authInfo.oidc.logo && (
-                  <img src={authInfo.oidc.logo} alt="" className="size-5 grayscale"
+                  <img src={authInfo.oidc.logo} alt="" className="size-5"
                     onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
                 )}
                 {t('login.signInWithProvider', { provider: authInfo.oidc.label })}

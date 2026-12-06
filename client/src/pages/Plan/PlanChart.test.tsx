@@ -82,7 +82,7 @@ describe('PlanChart "today" uses the stored zone', () => {
   });
 });
 
-describe('PlanChart series (monochrome recharts)', () => {
+describe('PlanChart series (recharts)', () => {
   const props = {
     weightUnit: 'kg',
     initialSize: SIZE,

@@ -9,7 +9,18 @@ export type ThemePref = 'light' | 'dark' | 'system';
 export const THEME_KEY = 'schautrack.theme';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
-const BACKGROUND = { light: '#ffffff', dark: '#000000' } as const;
+const LIGHT_BACKGROUND = '#ffffff';
+/** The dark theme's grey; global.css's --dark-base wins when it is set. */
+const DARK_BACKGROUND = '#1a1a1a';
+
+/** The browser-chrome colour for a theme: the page background it sits on. */
+function background(theme: 'light' | 'dark'): string {
+  if (theme === 'light') return LIGHT_BACKGROUND;
+  const base = typeof getComputedStyle === 'function'
+    ? getComputedStyle(document.documentElement).getPropertyValue('--dark-base').trim()
+    : '';
+  return base || DARK_BACKGROUND;
+}
 
 const listeners = new Set<() => void>();
 
@@ -41,9 +52,9 @@ export function applyTheme(pref: ThemePref): void {
   // 'system' each goes back to its own scheme's colour.
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     if (pref === 'system') {
-      meta.content = meta.media.includes('dark') ? BACKGROUND.dark : BACKGROUND.light;
+      meta.content = background(meta.media.includes('dark') ? 'dark' : 'light');
     } else {
-      meta.content = BACKGROUND[resolved];
+      meta.content = background(resolved);
     }
   }
 }

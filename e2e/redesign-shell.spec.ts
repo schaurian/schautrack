@@ -1,7 +1,7 @@
 import { test, expect, type Browser } from '@playwright/test';
 import { createIsolatedUser, detectAdminEmail, loginUser, psql } from './fixtures/helpers';
 
-// The redesigned shell: monochrome light/dark theme with a pre-paint that
+// The redesigned shell: light and dark themes with a pre-paint that
 // follows the OS unless the user chose, a 404 route, phone Back closing an
 // overlay instead of leaving the page, and no Admin tab on phones.
 
@@ -9,13 +9,18 @@ const guest = (browser: Browser, colorScheme: 'light' | 'dark') =>
   browser.newContext({ storageState: { cookies: [], origins: [] }, colorScheme });
 
 test.describe('Redesign shell', () => {
-  test('(1) follows the OS colour scheme: black on white, white on black', async ({ browser }) => {
-    for (const [scheme, bg, dark] of [['dark', 'rgb(0, 0, 0)', true], ['light', 'rgb(255, 255, 255)', false]] as const) {
+  test('(1) follows the OS colour scheme: white in light, dark grey (never black) in dark', async ({ browser }) => {
+    for (const [scheme, bg, dark] of [['dark', 'rgb(26, 26, 26)', true], ['light', 'rgb(255, 255, 255)', false]] as const) {
       const context = await guest(browser, scheme);
       const page = await context.newPage();
       await page.goto('/');
       await expect(page.locator('html')).toHaveClass(dark ? /\bdark\b/ : /^(?!.*\bdark\b).*$/);
       expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(bg);
+      if (dark) {
+        // One variable drives the dark surfaces: change it and the page follows.
+        await page.evaluate(() => document.documentElement.style.setProperty('--dark-base', '#2a2a2a'));
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(42, 42, 42)');
+      }
       await context.close();
     }
   });

@@ -4,17 +4,17 @@ import { ringProgress, ringStroke } from '@/lib/ring';
 import { toStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
-// SVG progress ring, monochrome. The status is the stroke (lib/status.ts):
-// solid foreground when on track, dashed foreground when over within the
-// threshold, destructive beyond it, muted without a goal. `stroke`/`dasharray`
+// SVG progress ring. The status is the stroke (lib/status.ts): solid success
+// green when on track, dashed warning amber when over within the threshold,
+// destructive red beyond it; without a status it takes the macro's colour. `stroke`/`dasharray`
 // override the status stroke. Without a goal there is no progress semantics,
 // just a hairline circle with the value. `delay` staggers the sweep-in.
-export function Ring({ value, goal, unit, label, status, size = 76, delay = 0, stroke, dasharray }: {
+export function Ring({ value, goal, unit, label, macroKey, status, size = 76, delay = 0, stroke, dasharray }: {
   value: number;
   goal: number | null;
   unit: string;
   label: string;
-  /** Kept for callers; macros are told apart by their label only. */
+  /** The macro's own colour is used while there is no status. */
   macroKey?: string;
   status: MacroStatus;
   size?: number;
@@ -24,7 +24,7 @@ export function Ring({ value, goal, unit, label, status, size = 76, delay = 0, s
 }) {
   const hasGoal = goal != null && goal > 0;
   const pct = hasGoal ? ringProgress(value, goal) : 0;
-  const statusStroke = ringStroke(status.statusClass);
+  const statusStroke = ringStroke(status.statusClass, macroKey);
   const color = stroke ?? statusStroke.stroke;
   const dash = dasharray ?? statusStroke.dasharray;
   const large = size >= 90;

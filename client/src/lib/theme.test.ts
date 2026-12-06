@@ -12,13 +12,15 @@ const root = {
 };
 const metas = [
   { media: '(prefers-color-scheme: light)', content: '#ffffff' },
-  { media: '(prefers-color-scheme: dark)', content: '#000000' },
+  { media: '(prefers-color-scheme: dark)', content: '#1a1a1a' },
 ];
+const cssVars = new Map<string, string>();
 
 beforeEach(() => {
   dark = false;
   mqListeners = [];
   store.clear();
+  cssVars.clear();
   classes.clear();
   root.style.colorScheme = '';
   vi.stubGlobal('window', {
@@ -35,6 +37,7 @@ beforeEach(() => {
     removeEventListener: () => {},
   });
   vi.stubGlobal('document', { documentElement: root, querySelectorAll: () => metas });
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (k: string) => cssVars.get(k) ?? '' }));
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,13 +69,22 @@ describe('theme', () => {
     applyTheme('dark');
     expect(classes.has('dark')).toBe(true);
     expect(root.style.colorScheme).toBe('dark');
-    expect(metas.map((m) => m.content)).toEqual(['#000000', '#000000']);
+    expect(metas.map((m) => m.content)).toEqual(['#1a1a1a', '#1a1a1a']);
     applyTheme('light');
     expect(classes.has('dark')).toBe(false);
     expect(root.style.colorScheme).toBe('light');
     expect(metas.map((m) => m.content)).toEqual(['#ffffff', '#ffffff']);
     applyTheme('system');
-    expect(metas.map((m) => m.content)).toEqual(['#ffffff', '#000000']);
+    expect(metas.map((m) => m.content)).toEqual(['#ffffff', '#1a1a1a']);
+  });
+
+  it('paints the dark browser chrome in the configured --dark-base', async () => {
+    const { applyTheme } = await load();
+    cssVars.set('--dark-base', ' #262626');
+    applyTheme('dark');
+    expect(metas.map((m) => m.content)).toEqual(['#262626', '#262626']);
+    applyTheme('system');
+    expect(metas.map((m) => m.content)).toEqual(['#ffffff', '#262626']);
   });
 
   it('persists the preference', async () => {

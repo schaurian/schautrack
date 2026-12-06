@@ -8,17 +8,18 @@ import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
 // fill, warning a hatch / dashed stroke, and only danger uses the destructive
 // colour. Both wrappers are <div role="img" aria-label="<Label>: <value> / <goal> <unit>">.
 
-/** The computed colour of the destructive token, read from a probe element. */
-async function destructiveColor(page: import('@playwright/test').Page): Promise<string> {
-  return page.evaluate(() => {
+/** The computed colour of a background token class, read from a probe element. */
+async function tokenColor(page: import('@playwright/test').Page, cls: string): Promise<string> {
+  return page.evaluate((c) => {
     const probe = document.createElement('div');
-    probe.className = 'bg-destructive';
+    probe.className = c;
     document.body.append(probe);
-    const c = getComputedStyle(probe).backgroundColor;
+    const colour = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return c;
-  });
+    return colour;
+  }, cls);
 }
+const destructiveColor = (page: import('@playwright/test').Page) => tokenColor(page, 'bg-destructive');
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'UTC' });
 
@@ -49,7 +50,7 @@ test.describe('Macro Status Colors', () => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${limitUser.id}`);
   });
 
-  test('target mode: over goal shows success (solid, not destructive) on the protein bar', async ({ browser }) => {
+  test('target mode: over goal shows success (green, not destructive) on the protein bar', async ({ browser }) => {
     // Insert entry directly to guarantee protein=120 is recorded (avoids form input fragility)
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, protein_g, entry_name)
           VALUES (${targetUser.id}, '${TODAY}', 500, 120, 'High protein meal')`);
@@ -63,12 +64,13 @@ test.describe('Macro Status Colors', () => {
     await expect(proteinBar).toBeVisible({ timeout: 10000 });
     await expect(proteinBar).toHaveAttribute('aria-label', /^Protein: 120 \/ 100 g, \+20 over$/, { timeout: 8000 });
 
-    // In target mode, protein=120 >= goal=100 → success → solid foreground fill
+    // In target mode, protein=120 >= goal=100 → success → success-green fill
     await expect(proteinBar).toHaveAttribute('data-status', 'success');
     const proteinFill = page.getByTestId('macro-bar-protein');
     await expect(proteinFill).toBeVisible();
-    await expect(proteinFill).toHaveClass(/\bbg-foreground\b/);
+    await expect(proteinFill).toHaveClass(/\bbg-success\b/);
     const fill = await proteinFill.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fill).toBe(await tokenColor(page, 'bg-success'));
     expect(fill).not.toBe(await destructiveColor(page));
 
     await ctx.close();

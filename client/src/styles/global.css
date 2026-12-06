@@ -3,34 +3,62 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* The one knob for the dark theme: every dark surface is mixed from it.
+     Override it (here, or on <html> at runtime) to make dark lighter or deeper;
+     keep it a dark grey, never pure black. */
+  --dark-base: #1a1a1a;
   --radius: 0.625rem;
-  --background: #ffffff;  --foreground: #000000;
-  --card: #ffffff;        --card-foreground: #000000;
-  --popover: #ffffff;     --popover-foreground: #000000;
-  --primary: #000000;     --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;   --secondary-foreground: #000000;
-  --muted: #f5f5f5;       --muted-foreground: #737373;
-  --accent: #f5f5f5;      --accent-foreground: #000000;
-  --destructive: #dc2626; --destructive-foreground: #ffffff;
-  --border: #e5e5e5;      --input: #d4d4d4;   --ring: #000000;
-  --chart-1: #000000; --chart-2: #525252; --chart-3: #a3a3a3; --chart-4: #d4d4d4; --chart-5: #737373;
-  --sidebar: #ffffff; --sidebar-foreground: #000000; --sidebar-border: #e5e5e5;
-  --sidebar-accent: #f5f5f5; --sidebar-accent-foreground: #000000;
+  /* Light: near-white surfaces, near-black text, sky-blue brand. */
+  --background: #ffffff;  --foreground: #18181b;
+  --card: #ffffff;        --card-foreground: #18181b;
+  --popover: #ffffff;     --popover-foreground: #18181b;
+  --primary: #0369a1;     --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;   --secondary-foreground: #18181b;
+  --muted: #f4f4f5;       --muted-foreground: #52525b;
+  --accent: #e0f2fe;      --accent-foreground: #0c4a6e;
+  --destructive: #b91c1c; --destructive-foreground: #ffffff;
+  --success: #15803d;     --success-foreground: #ffffff;
+  --warning: #b45309;     --warning-foreground: #ffffff;
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  --border: #e4e4e7;      --input: #d4d4d8;   --ring: #0284c7;
+  --macro-kcal: #4f46e5; --macro-protein: #0e7490; --macro-carbs: #7c3aed;
+  --macro-fat: #c2410c;  --macro-fiber: #4d7c0f;   --macro-sugar: #be185d;
+  --chart-1: #0369a1; --chart-2: #9333ea; --chart-3: #15803d; --chart-4: #b45309; --chart-5: #be185d;
+  --sidebar: #fafafa; --sidebar-foreground: #18181b; --sidebar-border: #e4e4e7;
+  --sidebar-accent: #e0f2fe; --sidebar-accent-foreground: #0c4a6e;
   color-scheme: light;
 }
 .dark {
-  --background: #000000;  --foreground: #ffffff;
-  --card: #0a0a0a;        --card-foreground: #ffffff;
-  --popover: #0a0a0a;     --popover-foreground: #ffffff;
-  --primary: #ffffff;     --primary-foreground: #000000;
-  --secondary: #171717;   --secondary-foreground: #ffffff;
-  --muted: #171717;       --muted-foreground: #a3a3a3;
-  --accent: #171717;      --accent-foreground: #ffffff;
-  --destructive: #dc2626; --destructive-foreground: #ffffff;
-  --border: #262626;      --input: #404040;   --ring: #ffffff;
-  --chart-1: #ffffff; --chart-2: #d4d4d4; --chart-3: #737373; --chart-4: #404040; --chart-5: #a3a3a3;
-  --sidebar: #000000; --sidebar-foreground: #ffffff; --sidebar-border: #262626;
-  --sidebar-accent: #171717; --sidebar-accent-foreground: #ffffff;
+  /* Dark: grey surfaces stepped up from --dark-base, brand hues lightened so
+     they hold contrast on grey. */
+  --background: var(--dark-base);
+  --foreground: #ededed;
+  --card: color-mix(in srgb, var(--dark-base), #ffffff 5%);
+  --card-foreground: #ededed;
+  --popover: color-mix(in srgb, var(--dark-base), #ffffff 7%);
+  --popover-foreground: #ededed;
+  --primary: #38bdf8;     --primary-foreground: #082f49;
+  --secondary: color-mix(in srgb, var(--dark-base), #ffffff 10%);
+  --secondary-foreground: #ededed;
+  --muted: color-mix(in srgb, var(--dark-base), #ffffff 10%);
+  --muted-foreground: #a3a3a3;
+  --accent: color-mix(in srgb, var(--dark-base), #38bdf8 14%);
+  --accent-foreground: #ededed;
+  --destructive: #f87171; --destructive-foreground: #450a0a;
+  --success: #4ade80;     --success-foreground: #052e16;
+  --warning: #fbbf24;     --warning-foreground: #451a03;
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  --border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
+  --input: color-mix(in srgb, var(--dark-base), #ffffff 22%);
+  --ring: #38bdf8;
+  --macro-kcal: #818cf8; --macro-protein: #22d3ee; --macro-carbs: #a78bfa;
+  --macro-fat: #fb923c;  --macro-fiber: #a3e635;   --macro-sugar: #f472b6;
+  --chart-1: #38bdf8; --chart-2: #c084fc; --chart-3: #4ade80; --chart-4: #fbbf24; --chart-5: #f472b6;
+  --sidebar: color-mix(in srgb, var(--dark-base), #ffffff 3%);
+  --sidebar-foreground: #ededed;
+  --sidebar-border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
+  --sidebar-accent: color-mix(in srgb, var(--dark-base), #38bdf8 14%);
+  --sidebar-accent-foreground: #ededed;
   color-scheme: dark;
 }
 @theme inline {
@@ -43,6 +71,12 @@
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success); --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning); --color-warning-foreground: var(--warning-foreground);
+  --color-brand: var(--brand); --color-brand-foreground: var(--brand-foreground);
+  --color-macro-kcal: var(--macro-kcal); --color-macro-protein: var(--macro-protein);
+  --color-macro-carbs: var(--macro-carbs); --color-macro-fat: var(--macro-fat);
+  --color-macro-fiber: var(--macro-fiber); --color-macro-sugar: var(--macro-sugar);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
@@ -56,10 +90,7 @@
   * { @apply border-border outline-ring/50; }
   html { -webkit-tap-highlight-color: transparent; }
   body { @apply bg-background text-foreground font-sans antialiased; }
-  ::selection { @apply bg-foreground text-background; }
-}
-@utility bg-hatch {
-  background-image: repeating-linear-gradient(135deg, var(--foreground) 0 3px, transparent 3px 7px);
+  ::selection { @apply bg-primary text-primary-foreground; }
 }
 
 @layer base {

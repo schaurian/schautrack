@@ -205,21 +205,22 @@ func TestClientSrcIsWhereWeThinkItIs(t *testing.T) {
 	}
 }
 
-// hueLiteral matches a colour that bypasses the monochrome tokens: a hex
-// literal, rgb()/rgba(), a Tailwind palette colour, the retired display font,
-// the retired .surface class, or a hue-named status/macro token. The only
-// colour the redesign allows is `destructive`, and it is a token, so it never
-// matches. See CLAUDE.md "Monochrome UI".
+// hueLiteral matches a colour that bypasses the theme tokens: a hex literal,
+// rgb()/rgba(), a Tailwind palette colour, the retired display font or the
+// retired .surface class. Colour itself is fine as long as it is a token
+// (`primary`, `success`, `warning`, `destructive`, `macro-*`, `chart-*`, ...):
+// tokens are what give it a light and a dark value. See CLAUDE.md "Theme".
 var hueLiteral = regexp.MustCompile(
 	`#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|` +
 		`\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-` +
 		`(?:white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|` +
-		`\bfont-display\b|\bsurface\b|\b(?:bg|text|border|ring|fill|stroke)-(?:success|warning|macro-[a-z]+)\b`)
+		`\bfont-display\b|\bsurface\b`)
 
-// monochromeAllowlist names the only files outside components/ui/ that may
+// themeTokenAllowlist names the only files outside components/ui/ that may
 // hold a literal colour, each with the reason it has to.
-var monochromeAllowlist = map[string]string{
-	"lib/theme.ts": "writes the <meta name=theme-color> values (#ffffff/#000000); " +
+var themeTokenAllowlist = map[string]string{
+	"lib/theme.ts": "writes the <meta name=theme-color> values (#ffffff, and #1a1a1a as the " +
+		"fallback for --dark-base); " +
 		"the browser chrome reads a literal colour, not a CSS variable",
 	"pages/Settings/TwoFactorSettings.tsx": "the 2FA QR code must stay dark-on-light " +
 		"in dark mode too, or authenticator apps cannot scan it",
@@ -283,30 +284,30 @@ func walkClientSource(t *testing.T, fn func(rel, src string)) {
 	}
 }
 
-// TestClientIsMonochrome keeps the redesign monochrome: black on white, white
-// on black, destructive red the only colour. A hex or palette class slipped
-// into a page renders fine and passes every behavioural test, which is how the
-// pre-redesign UI ended up with eleven accent colours.
-func TestClientIsMonochrome(t *testing.T) {
+// TestClientUsesThemeTokens keeps every colour on the theme tokens, so each one
+// has a light and a dark value. A hex or palette class slipped into a page
+// renders fine in one theme and passes every behavioural test, which is how
+// the pre-redesign UI ended up with eleven ad-hoc accent colours.
+func TestClientUsesThemeTokens(t *testing.T) {
 	used := map[string]bool{}
 	walkClientSource(t, func(rel, src string) {
 		lines := findHueLiterals(src)
 		if len(lines) == 0 {
 			return
 		}
-		if _, ok := monochromeAllowlist[rel]; ok {
+		if _, ok := themeTokenAllowlist[rel]; ok {
 			used[rel] = true
 			return
 		}
 		for _, line := range lines {
 			t.Errorf("client/src/%s:%d uses a literal colour or retired style; use the "+
-				"tokens in client/src/styles/global.css (see CLAUDE.md \"Monochrome UI\")", rel, line)
+				"tokens in client/src/styles/global.css (see CLAUDE.md \"Theme\")", rel, line)
 		}
 	})
 	// A stale entry would silently exempt whatever lands in that file next.
-	for rel := range monochromeAllowlist {
+	for rel := range themeTokenAllowlist {
 		if !used[rel] {
-			t.Errorf("client/src/%s is allowlisted in monochromeAllowlist but holds no colour "+
+			t.Errorf("client/src/%s is allowlisted in themeTokenAllowlist but holds no colour "+
 				"literal any more; remove the entry", rel)
 		}
 	}
@@ -332,7 +333,7 @@ func TestClientHasNoLegacyImports(t *testing.T) {
 	})
 }
 
-// TestHueLiteralDetection pins the monochrome matcher with inline fixtures, so
+// TestHueLiteralDetection pins the colour-literal matcher with inline fixtures, so
 // a broken regex cannot turn the guard above into a no-op.
 func TestHueLiteralDetection(t *testing.T) {
 	cases := []struct {
@@ -343,11 +344,13 @@ func TestHueLiteralDetection(t *testing.T) {
 		{`const c = '#a855f7'`, true},
 		{`style={{ color: 'rgba(0,0,0,.4)' }}`, true},
 		{`className="text-green-400"`, true},
-		{`className="bg-success"`, true},
+		{`className="bg-success"`, false},
+		{`className="text-macro-protein"`, false},
+		{`stroke="var(--chart-2)"`, false},
 		{`className="font-display"`, true},
 		{`className="surface p-4"`, true},
 		{`className="bg-white/50"`, true},
-		{`className="border-macro-kcal/20"`, true},
+		{`className="border-macro-kcal/20"`, false},
 		{`const cls = 'macro-stat--success'`, false},
 		{`navigate('/settings#goals')`, false},
 		{`<a href="#root">`, false},

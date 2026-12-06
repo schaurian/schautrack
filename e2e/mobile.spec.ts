@@ -74,7 +74,7 @@ test.describe('Mobile Viewport', () => {
     await loginAndGo(page);
 
     // Bottom tab bar replaced the old hamburger drawer.
-    // Active: aria-current plus foreground text in semibold (monochrome; no accent hue).
+    // Active: aria-current plus semibold text.
     const todayTab = page.getByRole('link', { name: 'Today' });
     await expect(todayTab).toBeVisible();
     await expect(todayTab).toHaveAttribute('aria-current', 'page');

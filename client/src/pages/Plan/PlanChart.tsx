@@ -46,9 +46,8 @@ const DAY_MS = 86_400_000;
 const FULL_SIZE = { width: 640, height: 260 };
 const SPARK_SIZE = { width: 240, height: 64 };
 
-// Monochrome encoding (plan: "Charts use gray shades and dash patterns").
-// The series are told apart by line style first and gray level second, so
-// they still read in print or for a reader who cannot see the shades.
+// Each series has its own chart colour and its own line style, so the series
+// still read in print or for a reader who cannot tell the hues apart.
 const STROKE = {
   actual: 'var(--chart-1)',
   plan: 'var(--chart-2)',

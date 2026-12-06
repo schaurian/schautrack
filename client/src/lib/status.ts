@@ -1,7 +1,8 @@
-// The single source of the monochrome status encoding (no hue): fill, hatch,
-// dash pattern and text weight say what green/amber/red used to. Destructive red
-// is reserved for "beyond threshold". Status-bearing elements also carry
-// data-status so tests and assistive styling can key on it.
+// The single source of the status colours: green when on goal, amber when near
+// (over within the threshold, or under a target), red beyond the threshold.
+// Colour is never the only cue: deltas carry a check/triangle icon and text,
+// the near ring is dashed, and status-bearing elements carry data-status so
+// tests and assistive styling can key on it.
 
 export type Status = 'success' | 'warning' | 'danger' | 'none';
 
@@ -17,32 +18,59 @@ export function toStatus(statusClass: string): Status {
 }
 
 export const STATUS_BAR: Record<Status, string> = {
-  success: 'bg-foreground',
-  warning: 'bg-hatch',
+  success: 'bg-success',
+  warning: 'bg-warning',
   danger: 'bg-destructive',
   none: 'bg-muted-foreground',
 };
 
 export const STATUS_TEXT: Record<Status, string> = {
-  success: 'text-foreground',
-  warning: 'text-foreground',
+  success: 'text-success',
+  warning: 'text-warning',
   danger: 'text-destructive',
   none: 'text-muted-foreground',
 };
 
 export const STATUS_STROKE: Record<Status, { stroke: string; dasharray?: string }> = {
-  success: { stroke: 'var(--foreground)' },
-  warning: { stroke: 'var(--foreground)', dasharray: '6 4' },
+  success: { stroke: 'var(--success)' },
+  warning: { stroke: 'var(--warning)', dasharray: '6 4' },
   danger: { stroke: 'var(--destructive)' },
   none: { stroke: 'var(--muted-foreground)' },
+};
+
+/** An outline badge in the status colour (Plan's trend and category badges). */
+export const STATUS_BADGE: Record<Status, string> = {
+  success: 'border-success text-success',
+  warning: 'border-warning text-warning',
+  danger: 'border-destructive text-destructive',
+  none: 'text-muted-foreground',
 };
 
 export type DotStatus = 'under' | 'over' | 'over_threshold' | 'zero' | 'none';
 
 export const DOT_CLASS: Record<DotStatus, string> = {
-  under: 'bg-foreground',
-  over: 'bg-hatch border border-foreground',
+  under: 'bg-success',
+  over: 'bg-warning',
   over_threshold: 'bg-destructive',
   zero: 'bg-muted',
   none: 'border border-dashed border-border',
+};
+
+/** Each macro's identity colour (legend swatches, entry chips, a goal-less ring). */
+export const MACRO_SWATCH: Record<string, string> = {
+  kcal: 'bg-macro-kcal',
+  protein: 'bg-macro-protein',
+  carbs: 'bg-macro-carbs',
+  fat: 'bg-macro-fat',
+  fiber: 'bg-macro-fiber',
+  sugar: 'bg-macro-sugar',
+};
+
+export const MACRO_STROKE: Record<string, string> = {
+  kcal: 'var(--macro-kcal)',
+  protein: 'var(--macro-protein)',
+  carbs: 'var(--macro-carbs)',
+  fat: 'var(--macro-fat)',
+  fiber: 'var(--macro-fiber)',
+  sugar: 'var(--macro-sugar)',
 };

@@ -5,6 +5,7 @@ import { getPlan } from '@/api/plan';
 import { ChevronRight } from 'lucide-react';
 import { formatDecimal } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
+import { STATUS_BADGE, type Status } from '@/lib/status';
 import PlanChart from '../Plan/PlanChart';
 
 interface Props {
@@ -21,15 +22,15 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
   // the field.
   const weightUnit = data?.unit || contextUnit;
 
-  // Trend labels mirror Plan.tsx (not exported there). Monochrome: only a trend
-  // going the wrong way is destructive; the rest differ by fill.
-  const TREND_STATUS: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }> = {
-    ahead: { label: t('plan.card.trend.ahead'), variant: 'default' },
-    on_track: { label: t('plan.card.trend.onTrack'), variant: 'default' },
-    behind: { label: t('plan.card.trend.behind'), variant: 'outline' },
-    stalled: { label: t('plan.card.trend.stalled'), variant: 'outline' },
-    wrong_direction: { label: t('plan.card.trend.wrongDirection'), variant: 'destructive' },
-    insufficient_data: { label: t('plan.card.trend.insufficientData'), variant: 'secondary' },
+  // Trend labels mirror Plan.tsx (not exported there), in the status colours:
+  // green on track, amber off pace, red the wrong way.
+  const TREND_STATUS: Record<string, { label: string; status: Status }> = {
+    ahead: { label: t('plan.card.trend.ahead'), status: 'success' },
+    on_track: { label: t('plan.card.trend.onTrack'), status: 'success' },
+    behind: { label: t('plan.card.trend.behind'), status: 'warning' },
+    stalled: { label: t('plan.card.trend.stalled'), status: 'warning' },
+    wrong_direction: { label: t('plan.card.trend.wrongDirection'), status: 'danger' },
+    insufficient_data: { label: t('plan.card.trend.insufficientData'), status: 'none' },
   };
 
   if (data?.goal?.status !== 'active') return null;
@@ -56,7 +57,7 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
         <div className="flex items-center justify-between gap-2">
           <h2 id="plan-card-heading" className="text-base font-semibold">{t('plan.card.title')}</h2>
           <div className="flex items-center gap-1">
-            {trend && <Badge variant={trend.variant}>{trend.label}</Badge>}
+            {trend && <Badge variant="outline" data-status={trend.status} className={STATUS_BADGE[trend.status]}>{trend.label}</Badge>}
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
           </div>
         </div>

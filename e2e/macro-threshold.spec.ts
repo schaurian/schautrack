@@ -1,17 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/helpers';
 
-/** The computed colour of the destructive token, read from a probe element. */
-async function destructiveColor(page: import('@playwright/test').Page): Promise<string> {
-  return page.evaluate(() => {
+/** The computed colour of a background token class, read from a probe element. */
+async function tokenColor(page: import('@playwright/test').Page, cls: string): Promise<string> {
+  return page.evaluate((c) => {
     const probe = document.createElement('div');
-    probe.className = 'bg-destructive';
+    probe.className = c;
     document.body.append(probe);
-    const c = getComputedStyle(probe).backgroundColor;
+    const colour = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return c;
-  });
+    return colour;
+  }, cls);
 }
+const destructiveColor = (page: import('@playwright/test').Page) => tokenColor(page, 'bg-destructive');
 
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 let user: { email: string; password: string; id: string };
@@ -111,10 +112,11 @@ test.describe.serial('Macro Threshold', () => {
     );
     const finalLabel = await finalDot.getAttribute('aria-label');
     expect(finalLabel).not.toMatch(/well over goal/);
-    // Over within the threshold is a warning: hatched, never destructive.
+    // Over within the threshold is a warning: amber, never destructive.
     await expect(finalDot).toHaveAttribute('data-status', 'warning');
-    await expect(finalDot.locator('span').first()).toHaveClass(/\bbg-hatch\b/);
+    await expect(finalDot.locator('span').first()).toHaveClass(/\bbg-warning\b/);
     const square = await finalDot.locator('span').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(square).toBe(await tokenColor(page, 'bg-warning'));
     expect(square).not.toBe(await destructiveColor(page));
 
     await ctx.close();
@@ -149,7 +151,7 @@ test.describe.serial('Macro Threshold', () => {
     // TodayPanel renders one bar per macro (Dashboard/TodayPanel.tsx MacroRow):
     // a wrapper div[role=img] with the accessible name and data-status, and a
     // fill whose class comes from lib/status.ts.
-    // target mode + total(200) >= goal(150) → macro-stat--success → solid fill.
+    // target mode + total(200) >= goal(150) → macro-stat--success → green fill.
     const proteinBar = page.getByRole('img', { name: /^Protein:/ }).first();
     await expect(proteinBar).toBeVisible({ timeout: 10000 });
     await expect(proteinBar).toHaveAttribute('aria-label', /^Protein: 200 \/ 150 g, \+50 over$/, { timeout: 10000 });
@@ -157,8 +159,9 @@ test.describe.serial('Macro Threshold', () => {
     await expect(proteinBar).toHaveAttribute('data-status', 'success');
     const proteinFill = page.getByTestId('macro-bar-protein');
     await expect(proteinFill).toBeVisible();
-    await expect(proteinFill).toHaveClass(/\bbg-foreground\b/);
+    await expect(proteinFill).toHaveClass(/\bbg-success\b/);
     const fillColor = await proteinFill.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(fillColor).toBe(await tokenColor(page, 'bg-success'));
     expect(fillColor).not.toBe(await destructiveColor(page));
 
     await ctx.close();

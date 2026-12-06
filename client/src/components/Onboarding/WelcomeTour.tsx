@@ -17,7 +17,7 @@ import { StreakArt, LogArt, DayArt, PlanArt, ShareArt } from './tourArt';
  *
  * The progress indicator is the app's own activity ring rather than a row of
  * dots: the tour teaches "progress toward a goal is a ring that fills" while
- * you read about it. Monochrome, like the rest of the app.
+ * you read about it.
  */
 
 interface Step {

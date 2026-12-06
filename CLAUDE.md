@@ -96,20 +96,26 @@ schautrack/
 
 ## Design Decisions
 
-### Monochrome UI
+### Theme (light + dark)
 - **Tokens only.** Colours come from the CSS variables in `client/src/styles/global.css`
-  (`background`, `foreground`, `card`, `muted`, `border`, `primary`, ...). No hex, `rgb()`
-  or Tailwind palette colour (`bg-white`, `text-green-400`) outside `components/ui/` and
-  `styles/`. Light is black on white, dark is white on black; `.dark` on `<html>` switches
-  them (`lib/theme.ts`, pre-painted by `public/theme-init.js`).
-- **Destructive red is the only colour.** Status is shown by fill, hatch (`bg-hatch`),
-  dash patterns, icons and text (`lib/status.ts`), plus a `data-status` attribute.
+  (shadcn names `background`, `foreground`, `card`, `muted`, `border`, `primary`, `accent`,
+  `destructive`, `ring`, `chart-1..5`, plus `success`, `warning`, `brand`, `macro-*`). No hex,
+  `rgb()` or Tailwind palette colour (`bg-white`, `text-green-400`) outside `components/ui/`
+  and `styles/`. Full palette and contrast table: `docs/design/theme.md`.
+- **Two themes.** Light is near-black on white with a sky-blue primary. Dark is grey, never
+  black: every dark surface is mixed from one variable, `--dark-base` (default `#1a1a1a`).
+  `.dark` on `<html>` switches them; the default follows the OS, with a Light/Dark/System
+  toggle in Settings (`lib/theme.ts`, pre-painted by `public/theme-init.js`).
+- **Colour carries meaning, never alone.** Status is green/amber/red (`success`, `warning`,
+  `destructive`) from `lib/status.ts`, always with a `data-status` attribute and an icon or
+  text cue (the near ring is also dashed). Each macro has its own `macro-*` colour (swatch,
+  goal-less ring); a status colour wins over the macro colour.
 - **Touch targets** are at least 44x44 CSS px below `lg`: use the `Button`/`Input` sizes
   from `components/ui/`, never an ad-hoc `h-8`.
 - **Overlays:** `components/app/ResponsiveDialog` (drawer below 768px, dialog above; phone
   Back closes it), `AlertDialog` instead of `confirm()`, toasts via `toastStore` (sonner).
 - **Never use a native `<select>`** (see Styling Guidelines).
-- **Guards:** `internal/ui` `TestClientIsMonochrome` (allowlist with reasons in the test) and
+- **Guards:** `internal/ui` `TestClientUsesThemeTokens` (allowlist with reasons in the test) and
   `TestClientHasNoLegacyImports` fail the Go test run on a colour literal or a revived
   `components/legacy`.
 
@@ -455,7 +461,7 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 3. **Always** test Docker builds after structural changes
 4. **Use** Kaniko for CI builds (not Docker-in-Docker)
 5. **Keep** backend code in `cmd/` and `internal/` directories
-6. **Keep** the UI monochrome; destructive red is the only colour
+6. **Keep** every colour on the theme tokens, with a light and a dark value; never pure black in dark
 7. **Never** auto-push to staging or main - user handles deployments
 8. **Never** commit directly to main - always commit to staging first, then merge to main
 9. **Footer quote:** "One day at a time"

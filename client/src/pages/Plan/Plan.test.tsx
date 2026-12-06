@@ -129,12 +129,12 @@ describe('Plan setup', () => {
     expect(screen.getByRole('button', { name: /Your Details/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('encodes status without hue: "On track" is a secondary badge with data-status', async () => {
+  it('colours status: "On track" is a success-coloured badge with data-status', async () => {
     vi.mocked(getPlan).mockResolvedValue(PLAN);
     renderPlan();
     const badge = (await screen.findByText('On track')).closest('[data-slot="badge"]');
     expect(badge).toHaveAttribute('data-status', 'success');
-    expect(badge).toHaveAttribute('data-variant', 'secondary');
+    expect(badge).toHaveClass('text-success', 'border-success');
   });
 });
 

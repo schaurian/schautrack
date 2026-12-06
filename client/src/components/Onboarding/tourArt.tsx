@@ -2,21 +2,21 @@
  * Illustrations for the welcome tour.
  *
  * Each scene is a miniature of the real interface it describes — the same day
- * dots, the same activity ring — rather than a generic icon. Grayscale, like
- * the app: foreground, chart grays and the muted fill, from the theme tokens. Someone who reads the tour should recognise the shapes when they land
+ * dots, the same activity ring — rather than a generic icon. In the app's
+ * colours: macro, status and chart tokens from the theme. Someone who reads the tour should recognise the shapes when they land
  * on the dashboard.
  *
  * Deliberately text-free: art that carries no words never needs translating,
  * and never breaks when a locale's string is twice as long.
  */
 
-const KCAL = 'var(--foreground)';
-const PROTEIN = 'var(--chart-2)';
-const CARBS = 'var(--chart-2)';
-const FAT = 'var(--chart-3)';
-const FIBER = 'var(--foreground)';
-const SUCCESS = 'var(--foreground)';
-const WARNING = 'var(--chart-3)';
+const KCAL = 'var(--macro-kcal)';
+const PROTEIN = 'var(--macro-protein)';
+const CARBS = 'var(--macro-carbs)';
+const FAT = 'var(--macro-fat)';
+const FIBER = 'var(--macro-fiber)';
+const SUCCESS = 'var(--success)';
+const WARNING = 'var(--warning)';
 
 const HAIRLINE = 'var(--border)';
 const FILL_FAINT = 'var(--muted)';
@@ -48,15 +48,14 @@ type StreakDay = 'zero' | 'success' | 'warning';
 
 /**
  * A streak dot in the dashboard's status encoding (lib/status DOT_CLASS):
- * logged = solid foreground, over = diagonal hatch with a foreground border,
- * nothing logged = dashed hairline outline. No hue and no opacity fade, so the
- * row reads the same way the real timeline does.
+ * on goal = success green, over = warning amber, nothing logged = dashed
+ * hairline outline, so the row reads the same way the real timeline does.
  */
 function StreakDot({ x, y, size, status }: { x: number; y: number; size: number; status: StreakDay }) {
   if (status === 'success') return <rect x={x} y={y} width={size} height={size} rx={9} fill={SUCCESS} />;
   if (status === 'warning') {
     return (
-      <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={9} fill="url(#tour-hatch)" stroke={KCAL} strokeWidth={1} />
+      <rect x={x} y={y} width={size} height={size} rx={9} fill={WARNING} />
     );
   }
   return (
@@ -69,11 +68,6 @@ export function StreakArt() {
   const days: StreakDay[] = ['zero', 'success', 'success', 'warning', 'success', 'success'];
   return (
     <Scene>
-      <defs>
-        <pattern id="tour-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="3" height="7" fill={KCAL} />
-        </pattern>
-      </defs>
       {days.map((status, i) => (
         <StreakDot key={i} x={16 + i * 43} y={53} size={26} status={status} />
       ))}
