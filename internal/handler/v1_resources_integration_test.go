@@ -578,7 +578,7 @@ func TestV1MeDailyGoalIsTheAppsCalorieGoal(t *testing.T) {
 	var me v1Me
 	decodeJSON(t, e.get("/api/v1/me", token), &me)
 	if me.User.DailyGoal == nil || *me.User.DailyGoal != 1800 {
-		t.Fatalf("GET /me daily_goal = %v, want the macro_goals calorie goal 1800", me.User.DailyGoal)
+		t.Fatalf("GET /me daily_goal = %v, want the macro_goals calorie goal 1800", show(me.User.DailyGoal))
 	}
 
 	appGoal := func() *int {
@@ -599,10 +599,10 @@ func TestV1MeDailyGoalIsTheAppsCalorieGoal(t *testing.T) {
 	}
 	decodeJSON(t, rec, &me)
 	if me.User.DailyGoal == nil || *me.User.DailyGoal != 2100 {
-		t.Errorf("PATCH response daily_goal = %v, want 2100", me.User.DailyGoal)
+		t.Errorf("PATCH response daily_goal = %v, want 2100", show(me.User.DailyGoal))
 	}
 	if g := appGoal(); g == nil || *g != 2100 {
-		t.Errorf("the app's calorie goal after PATCH = %v, want 2100", g)
+		t.Errorf("the app's calorie goal after PATCH = %v, want 2100", show(g))
 	}
 	var protein float64
 	if err := e.Pool.QueryRow(e.Ctx, `SELECT (macro_goals->>'protein')::float FROM users WHERE id = $1`, e.UserID).Scan(&protein); err != nil || protein != 120 {
@@ -616,6 +616,14 @@ func TestV1MeDailyGoalIsTheAppsCalorieGoal(t *testing.T) {
 	if g := appGoal(); g != nil {
 		t.Errorf("the app's calorie goal after clearing = %d, want none", *g)
 	}
+}
+
+// show renders an optional int for a failure message (a bare %v prints the pointer).
+func show(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }
 
 // TestV1MeNeedsNoScopeButPatchDoes is invariant #5's neighbour: reading who you
