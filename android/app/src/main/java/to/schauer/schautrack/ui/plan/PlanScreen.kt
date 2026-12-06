@@ -1,6 +1,5 @@
 package to.schauer.schautrack.ui.plan
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -74,6 +74,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.design.StToggleGroup
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Tab
+import to.schauer.schautrack.ui.today.DayPickerDialog
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.weight.WeightHistorySheet
@@ -587,7 +588,6 @@ private fun MetricsCard(plan: Plan, setup: Boolean, clearing: Boolean, onEdit: (
 private fun GoalSheet(s: PlanState, today: LocalDate, vm: PlanViewModel) {
     val d = s.goalDraft
     val c = LocalStColors.current
-    val context = LocalContext.current
     StSheet(
         onDismissRequest = vm::closeSheet, title = stringResource(R.string.dashboard__plan_goalform_title), testTag = "plan-goal-sheet",
         footer = {
@@ -624,18 +624,21 @@ private fun GoalSheet(s: PlanState, today: LocalDate, vm: PlanViewModel) {
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StLabel(stringResource(R.string.dashboard__plan_goalform_targetdatelabel))
+                var picking by remember { mutableStateOf(false) }
                 StButton(
                     d.date.ifEmpty { AppText.DATE_PLACEHOLDER }.let { runCatching { fmtDay(it) }.getOrDefault(it) },
-                    onClick = {
-                        val start = runCatching { LocalDate.parse(d.date) }.getOrNull() ?: today.plusWeeks(12)
-                        DatePickerDialog(context, { _, y, mo, day ->
-                            vm.editGoal { it.copy(date = LocalDate.of(y, mo + 1, day).toString()) }
-                        }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
-                            datePicker.minDate = today.plusDays(1).toEpochDay() * 86_400_000L
-                        }.show()
-                    },
+                    onClick = { picking = true },
                     modifier = Modifier.fillMaxWidth().testTag("goal-target-date"), variant = StButtonVariant.Outline, icon = LucideIcons.CalendarDays,
                 )
+                if (picking) {
+                    // A target date is in the future: from the day after the server's today.
+                    val start = runCatching { LocalDate.parse(d.date) }.getOrNull() ?: today.plusWeeks(12)
+                    DayPickerDialog(
+                        initial = start, max = null, min = today.plusDays(1),
+                        onPick = { day -> picking = false; vm.editGoal { it.copy(date = day.toString()) } },
+                        onDismiss = { picking = false },
+                    )
+                }
             }
         }
         if (!(s.plan?.metrics?.complete ?: true)) {

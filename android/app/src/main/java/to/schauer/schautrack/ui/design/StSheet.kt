@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -59,6 +60,18 @@ import to.schauer.schautrack.ui.theme.StRadius
  */
 fun secureSheetPolicy(secure: Boolean, debug: Boolean): SecureFlagPolicy =
     if (secure && !debug) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
+
+/**
+ * Where a toast inside a sheet goes so it never covers an action: above the
+ * footer when there is one (the toast is lifted by its height), else the body
+ * gets the toast's height as room at its end, so the last row (the barcode
+ * result's Add entry, for one) sits above the toast. Returns (lift, room).
+ */
+fun sheetToastClearance(footerHeight: Dp?, toastHeight: Dp, toastShown: Boolean): Pair<Dp, Dp> = when {
+    footerHeight != null -> footerHeight to 0.dp
+    toastShown -> 0.dp to toastHeight
+    else -> 0.dp to 0.dp
+}
 
 /** Below this width a sheet is a bottom drawer, from it a centred dialog (Decided question 6). */
 const val SHEET_DIALOG_MIN_WIDTH_DP = 600
@@ -97,6 +110,10 @@ fun StSheet(
     // A toast in a sheet floats just above its footer, never over the footer's action (review round 1).
     val density = androidx.compose.ui.platform.LocalDensity.current
     var footerHeight by remember { androidx.compose.runtime.mutableStateOf(0.dp) }
+    var toastHeight by remember { androidx.compose.runtime.mutableStateOf(0.dp) }
+    val (toastLift, toastRoom) = sheetToastClearance(
+        footerHeight.takeIf { footer != null }, toastHeight, toasts.current != null && toasts.isShownAt(level),
+    )
     val body: @Composable () -> Unit = {
         CompositionLocalProvider(LocalContentColor provides c.foreground) {
             Box {
@@ -106,8 +123,10 @@ fun StSheet(
                         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                             .padding(horizontal = if (wide) 24.dp else 16.dp).padding(bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
-                        content = content,
-                    )
+                    ) {
+                        content()
+                        if (toastRoom > 0.dp) Spacer(Modifier.height(toastRoom))
+                    }
                     if (footer != null) {
                         StSeparator()
                         Column(
@@ -121,7 +140,12 @@ fun StSheet(
                         )
                     }
                 }
-                StToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = if (footer != null) footerHeight else 0.dp), level)
+                StToastHost(
+                    toasts,
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = toastLift)
+                        .onSizeChanged { toastHeight = with(density) { it.height.toDp() } },
+                    level,
+                )
             }
         }
     }

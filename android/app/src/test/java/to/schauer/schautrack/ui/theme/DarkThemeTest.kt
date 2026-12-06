@@ -29,6 +29,8 @@ class DarkThemeTest {
         "surfaceContainerHighest" to surfaceContainerHighest, "primaryContainer" to primaryContainer,
         "secondaryContainer" to secondaryContainer, "tertiaryContainer" to tertiaryContainer,
         "errorContainer" to errorContainer, "inverseOnSurface" to inverseOnSurface,
+        // The strokes: field borders (input) and card borders (border).
+        "outline" to outline, "outlineVariant" to outlineVariant,
     )
 
     @Test

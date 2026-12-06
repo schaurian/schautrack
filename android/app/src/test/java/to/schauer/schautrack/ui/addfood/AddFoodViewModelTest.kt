@@ -17,6 +17,7 @@ import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.SavedFood
+import to.schauer.schautrack.data.model.SavedFoodInput
 import to.schauer.schautrack.data.model.Shares
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.fakeMe
@@ -72,6 +73,27 @@ class AddFoodViewModelTest {
 
         vm.setDate(LocalDate.parse("2027-01-01"))
         assertEquals(LocalDate.parse("2026-12-06"), vm.date.value)
+    }
+
+    // Round-2 finding 14: "Save as quick-add" is the web's button: it saves the form as a food now, without tracking.
+    @Test
+    fun `save as quick-add saves one portion as a food and tracks nothing`() {
+        val f = FakeApis()
+        val vm = vm(f)
+        vm.onForm(ManualForm(calories = "200"))
+        assertFalse("no name yet: nothing to save", vm.canSaveAsFood())
+        vm.saveAsFood()
+        assertTrue(f.foods.calls("create").isEmpty())
+
+        vm.onForm(ManualForm(name = " Granola ", calories = "2*100", macros = mapOf(Metric.Protein to "6"), quantity = "3"))
+        assertTrue(vm.canSaveAsFood())
+        vm.saveAsFood()
+        val input = f.foods.calls("create").single().args[0] as SavedFoodInput
+        assertEquals("Granola", input.name)
+        assertEquals("one portion, not times Qty", Optional.Value(200), input.calories)
+        assertEquals(Optional.Value(6), input.protein)
+        assertTrue("saving a food tracks nothing", f.entries.calls("create").isEmpty())
+        assertFalse(vm.state.value.savingFood)
     }
 
     @Test

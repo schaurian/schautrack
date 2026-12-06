@@ -1,6 +1,13 @@
 package to.schauer.schautrack.ui.design
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -228,8 +235,10 @@ fun <T> StSelect(
 }
 
 /**
- * The web's QuantityStepper: [−] [number] [+]. [value] is the typed text so the
- * caller decides parsing; the buttons step by [step] within [min]..[max].
+ * The web's QuantityStepper: one segmented control "− 3× +" (input border on a
+ * half-muted fill), not typed into. [value] is the caller's text; the buttons
+ * step by [step] within [min]..[max]; [decreaseLabel] / [increaseLabel] are
+ * what a screen reader says for them.
  */
 @Composable
 fun QuantityStepper(
@@ -238,21 +247,39 @@ fun QuantityStepper(
     modifier: Modifier = Modifier,
     step: Int = 1,
     min: Int = 1,
-    max: Int = 999,
+    max: Int = 99,
     decreaseLabel: String = "−",
     increaseLabel: String = "+",
     enabled: Boolean = true,
+    testTag: String = "quantity-stepper",
 ) {
-    val n = value.toIntOrNull()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StIconButton(LucideIcons.Minus, decreaseLabel, { onValueChange(((n ?: min) - step).coerceIn(min, max).toString()) },
-            variant = StButtonVariant.Outline, enabled = enabled && (n == null || n > min))
-        StTextField(
-            value, { t -> onValueChange(t.filter { it.isDigit() }.take(4)) }, Modifier.width(64.dp),
-            enabled = enabled, textAlign = TextAlign.Center,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    val c = LocalStColors.current
+    val n = (value.toIntOrNull() ?: min).coerceIn(min, max)
+    val shape = RoundedCornerShape(StRadius.md)
+    Row(
+        modifier.height(StSize.control).clip(shape).border(1.dp, c.input, shape).background(c.muted.copy(alpha = 0.5f)).testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepperSegment("−", decreaseLabel, enabled && n > min, "$testTag-dec") { onValueChange((n - step).coerceIn(min, max).toString()) }
+        Text(
+            "$n×", Modifier.widthIn(min = 40.dp).padding(horizontal = 4.dp).testTag("$testTag-value"),
+            textAlign = TextAlign.Center, color = c.foreground,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
         )
-        StIconButton(LucideIcons.Plus, increaseLabel, { onValueChange(((n ?: min) + step).coerceIn(min, max).toString()) },
-            variant = StButtonVariant.Outline, enabled = enabled && (n == null || n < max))
+        StepperSegment("+", increaseLabel, enabled && n < max, "$testTag-inc") { onValueChange((n + step).coerceIn(min, max).toString()) }
+    }
+}
+
+@Composable
+private fun StepperSegment(glyph: String, label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val c = LocalStColors.current
+    Box(
+        Modifier.fillMaxHeight().widthIn(min = StSize.control)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, style = MaterialTheme.typography.bodyLarge, color = c.foreground.copy(alpha = if (enabled) 0.8f else 0.3f))
     }
 }

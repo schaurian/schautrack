@@ -33,6 +33,14 @@ class StColorsTest {
         val g = darkStColors(Color(0xFF242424))
         assertEquals("#242424", g.background.toHex())
         assertEquals("#2F2F2F", g.card.toHex())
+        // Round-2 finding 12: the field and card strokes follow the chosen base too.
+        assertEquals("#333333", g.popover.toHex())
+        assertEquals("#3A3A3A", g.muted.toHex())
+        assertEquals("#434343", g.border.toHex())
+        assertEquals("#545454", g.input.toHex())
+        val black = darkStColors(Color(0xFF000000))
+        assertEquals("#242424", black.border.toHex())
+        assertEquals("#383838", black.input.toHex())
     }
 
     @Test

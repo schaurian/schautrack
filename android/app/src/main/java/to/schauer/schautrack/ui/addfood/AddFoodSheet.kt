@@ -87,7 +87,6 @@ import to.schauer.schautrack.ui.design.StAlertVariant
 import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonSize
 import to.schauer.schautrack.ui.design.StButtonVariant
-import to.schauer.schautrack.ui.design.StCheckboxRow
 import to.schauer.schautrack.ui.design.StHelperText
 import to.schauer.schautrack.ui.design.StLabel
 import to.schauer.schautrack.ui.design.StSeparator
@@ -217,7 +216,12 @@ private fun ColumnScope.ManualView(vm: AddFoodViewModel, s: AddFoodState) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StLabel(stringResource(R.string.dashboard__entries_qtylabel))
-            QuantityStepper(f.quantity, { vm.onForm(f.copy(quantity = it)) }, max = 999)
+            QuantityStepper(
+                f.quantity, { vm.onForm(f.copy(quantity = it)) }, max = MAX_QUANTITY,
+                decreaseLabel = stringResource(R.string.common__quantitystepper_decrease),
+                increaseLabel = stringResource(R.string.common__quantitystepper_increase),
+                testTag = "entry-qty",
+            )
         }
     }
     if (vm.caloriesEnabled) {
@@ -245,11 +249,16 @@ private fun ColumnScope.ManualView(vm: AddFoodViewModel, s: AddFoodState) {
         }
     }
     s.errors[AddFoodViewModel.COMPUTED]?.let { StHelperText(checkText(it, f.qty, computed = true), isError = true) }
-    EntryDateField(vm)
-    StCheckboxRow(
-        stringResource(R.string.dashboard__entries_saveasquickaddlabel), f.saveAsQuickAdd,
-        { vm.onForm(f.copy(saveAsQuickAdd = it)) }, testTag = "entry-save-quickadd",
-    )
+    // The web's row: the date on the left, an outline "Save as quick-add" (Bookmark) on the right.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        EntryDateField(vm)
+        Spacer(Modifier.weight(1f))
+        StButton(
+            stringResource(R.string.dashboard__entries_saveasquickaddlabel), vm::saveAsFood,
+            Modifier.testTag("entry-save-quickadd"), variant = StButtonVariant.Outline,
+            enabled = vm.canSaveAsFood(f), loading = s.savingFood, icon = LucideIcons.Bookmark,
+        )
+    }
 }
 
 /**
@@ -470,7 +479,12 @@ private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
         }
         s.quantityFor?.let { food ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuantityStepper(s.chipQuantity, vm::setChipQuantity, max = 99)
+                QuantityStepper(
+                    s.chipQuantity, vm::setChipQuantity, max = MAX_QUANTITY,
+                    decreaseLabel = stringResource(R.string.common__quantitystepper_decrease),
+                    increaseLabel = stringResource(R.string.common__quantitystepper_increase),
+                    testTag = "quickadd-qty",
+                )
                 val q = s.chipQuantity.toIntOrNull()?.coerceIn(1, 99) ?: 1
                 StButton(
                     pluralStringResource(R.plurals.dashboard__savedfoods_logquantitybutton, q, q),

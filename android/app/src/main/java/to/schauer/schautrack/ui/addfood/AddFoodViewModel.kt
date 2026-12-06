@@ -32,15 +32,17 @@ import kotlin.math.roundToInt
 /** The sheet's bodies; one shows at a time and Back returns to [Manual]. */
 enum class AddFoodView { Manual, Scan, Photo, Saved }
 
+/** The web's QuantityStepper range (1–99), for the form's Qty and a chip's quantity. */
+const val MAX_QUANTITY = 99
+
 /** The manual form as typed: amounts are expressions, evaluated on Track. */
 data class ManualForm(
     val name: String = "",
     val calories: String = "",
     val macros: Map<Metric, String> = emptyMap(),
     val quantity: String = "1",
-    val saveAsQuickAdd: Boolean = false,
 ) {
-    val qty: Int get() = quantity.toIntOrNull()?.coerceIn(1, 999) ?: 1
+    val qty: Int get() = quantity.toIntOrNull()?.coerceIn(1, MAX_QUANTITY) ?: 1
 }
 
 /** Saved foods of one owner: null [ownerId] = mine. */
@@ -63,6 +65,8 @@ data class AddFoodState(
     /** Field errors by "calories" or a macro's key. */
     val errors: Map<String, FieldCheck> = emptyMap(),
     val saving: Boolean = false,
+    /** "Save as quick-add" is running. */
+    val savingFood: Boolean = false,
     val ai: AiUsage = AiUsage(),
     val photo: String? = null,
     val photoContext: String = "",
@@ -271,7 +275,6 @@ class AddFoodViewModel(
                 return@launch
             }
             entryKey = newKey()
-            if (s.form.saveAsQuickAdd && s.form.name.isNotBlank()) saveFormAsFood(s.form)
             _state.update { it.copy(saving = false, form = ManualForm(), confidence = null) }
             _messages.send(AddFoodMessage.Tracked(entry.name, 1, viaSaved = false, entry = entry))
         }
@@ -294,6 +297,26 @@ class AddFoodViewModel(
             fiber = m(Metric.Fiber),
             sugar = m(Metric.Sugar),
         )
+    }
+
+    /** The web's `canSaveAsFood`: a name and something typed. */
+    fun canSaveAsFood(form: ManualForm = _state.value.form): Boolean = form.name.isNotBlank() && hasInput(form)
+
+    /**
+     * The web's "Save as quick-add" button: saves the form as a saved food at
+     * once (one portion, unscaled by Qty), without tracking anything.
+     */
+    fun saveAsFood() {
+        val s = _state.value
+        if (s.savingFood || !canSaveAsFood(s.form)) return
+        _state.update { it.copy(savingFood = true) }
+        viewModelScope.launch {
+            try {
+                saveFormAsFood(s.form)
+            } finally {
+                _state.update { it.copy(savingFood = false) }
+            }
+        }
     }
 
     private suspend fun saveFormAsFood(form: ManualForm) {
