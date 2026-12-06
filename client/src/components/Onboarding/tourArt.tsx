@@ -20,6 +20,8 @@ const WARNING = 'var(--chart-3)';
 
 const HAIRLINE = 'var(--border)';
 const FILL_FAINT = 'var(--muted)';
+const EMPTY_STROKE = 'var(--chart-3)';
+const OPEN = 'var(--background)';
 
 /** Shared frame: fixed aspect box so every step's art occupies identical space. */
 function Scene({ children }: { children: React.ReactNode }) {
@@ -42,20 +44,41 @@ function Dot({ x, y, fill, size = 30, ring }: { x: number; y: number; fill: stri
   );
 }
 
+type StreakDay = 'zero' | 'success' | 'warning';
+
+/**
+ * A streak dot in the dashboard's status encoding (lib/status DOT_CLASS):
+ * logged = solid foreground, over = diagonal hatch with a foreground border,
+ * nothing logged = dashed hairline outline. No hue and no opacity fade, so the
+ * row reads the same way the real timeline does.
+ */
+function StreakDot({ x, y, size, status }: { x: number; y: number; size: number; status: StreakDay }) {
+  if (status === 'success') return <rect x={x} y={y} width={size} height={size} rx={9} fill={SUCCESS} />;
+  if (status === 'warning') {
+    return (
+      <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={9} fill="url(#tour-hatch)" stroke={KCAL} strokeWidth={1} />
+    );
+  }
+  return (
+    <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={9} fill="none" stroke={EMPTY_STROKE} strokeWidth={1.5} strokeDasharray="4 3" />
+  );
+}
+
 /** Step 1 — the streak: a week of logged days, today still open. */
 export function StreakArt() {
-  const days = [FILL_FAINT, SUCCESS, SUCCESS, WARNING, SUCCESS, SUCCESS];
+  const days: StreakDay[] = ['zero', 'success', 'success', 'warning', 'success', 'success'];
   return (
     <Scene>
-      {/* Older days fade out, so the row reads as time running toward today
-          instead of as six equal blocks. */}
-      {days.map((fill, i) => (
-        <g key={i} opacity={0.45 + i * 0.11}>
-          <Dot x={16 + i * 43} y={53} fill={fill} size={26} />
-        </g>
+      <defs>
+        <pattern id="tour-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="3" height="7" fill={KCAL} />
+        </pattern>
+      </defs>
+      {days.map((status, i) => (
+        <StreakDot key={i} x={16 + i * 43} y={53} size={26} status={status} />
       ))}
       {/* Today: empty, ringed — the one waiting to be filled. */}
-      <Dot x={16 + 6 * 43} y={53} fill={FILL_FAINT} size={26} ring={KCAL} />
+      <Dot x={16 + 6 * 43} y={53} fill={OPEN} size={26} ring={KCAL} />
     </Scene>
   );
 }
