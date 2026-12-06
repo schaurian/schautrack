@@ -57,8 +57,10 @@ test.describe('Delete Account', () => {
     await deleteBtn.click();
     await completeStepUp(page, DELETE_PASSWORD);
 
-    // Should redirect to landing page
-    await page.waitForURL('/', { timeout: 10000 });
+    // The session is gone: the app tears down like a logout and lands on the
+    // login page, with a toast saying the account was deleted.
+    await page.waitForURL(/\/login$/, { timeout: 10000 });
+    await expect(page.getByText(/Account deleted/)).toBeVisible({ timeout: 5000 });
 
     await context.close();
 

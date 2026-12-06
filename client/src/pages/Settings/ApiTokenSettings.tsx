@@ -234,7 +234,7 @@ export default function ApiTokenSettings() {
             <ScrollArea className="h-64 rounded-md border">
               <div className="flex flex-col p-1">
                 {scopes.map((s) => (
-                  <label key={s.scope} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-accent">
+                  <label key={s.scope} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-accent/50">
                     <Checkbox className="mt-0.5" checked={selected.includes(s.scope)} onCheckedChange={() => toggleScope(s.scope)} />
                     <span className="text-sm">
                       <code className="font-mono text-xs">{s.scope}</code>

@@ -236,7 +236,7 @@ export default function TwoFactorSettings({ totpEnabled, onUpdate }: Props) {
           {regenLoading ? t('twofa.regenerating') : t('twofa.regenerateBackupCodes')}
         </LoadingButton>
         <Separator />
-        <LoadingButton type="button" variant="outline" className="w-full text-destructive hover:text-destructive" loading={loading} onClick={handleDisable}>
+        <LoadingButton type="button" variant="outline" className="w-full bg-transparent text-destructive hover:text-destructive dark:bg-transparent" loading={loading} onClick={handleDisable}>
           {t('twofa.disableButton')}
         </LoadingButton>
       </div>

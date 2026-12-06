@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '@/api/client';
 import { whenHistorySettled } from '@/hooks/useOverlayHistory';
 import { useAuthStore } from '@/stores/authStore';
+import { useDashboardStore } from '@/stores/dashboardStore';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -20,6 +22,7 @@ export default function DeleteAccount() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { clearUser } = useAuthStore();
   const addToast = useToastStore((s) => s.addToast);
   const checkboxId = useId();
@@ -31,13 +34,17 @@ export default function DeleteAccount() {
     try {
       await api('/delete', { method: 'POST' });
       addToast('success', t('deleteAccount.accountDeletedSuccess'));
-      // A step-up dialog that just closed pops its history entry; navigating
-      // before that pop lands would have it undo the navigation. Navigate
-      // before clearing the user, or the protected route would bounce to
-      // /login first.
+      // Same teardown as logout: no cached data of the deleted account may
+      // outlive it in this tab. The session is gone, so the destination is the
+      // login page — the protected route would send a cleared user there
+      // anyway, and router updates are transitions while the auth store is
+      // not, so aiming anywhere else races that redirect. A step-up dialog
+      // that just closed pops its history entry first; let that land.
       await whenHistorySettled();
-      navigate('/', { replace: true });
+      queryClient.clear();
+      useDashboardStore.getState().reset();
       clearUser();
+      navigate('/login', { replace: true });
       return;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('deleteAccount.couldNotDelete'));
