@@ -63,6 +63,29 @@ func newTaggedRepo(t *testing.T, baseTag string) string {
 	return dir
 }
 
+// commitFile commits a change to path (relative to dir) with the given
+// subject. next-version.sh only counts commits that change something outside
+// android/, so an --allow-empty commit would not count at all.
+func commitFile(t *testing.T, dir, path, subject string) {
+	t.Helper()
+	full := filepath.Join(dir, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(full, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(subject + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", path)
+	runGit(t, dir, "commit", "-q", "-m", subject)
+}
+
 // runNextVersion runs next-version.sh with dir as its working directory and
 // returns trimmed stdout.
 func runNextVersion(t *testing.T, dir string) string {
@@ -147,7 +170,7 @@ func TestNextVersionScopedAndBangCommits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := newTaggedRepo(t, "v1.2.3")
 			for _, subject := range tt.commits {
-				runGit(t, dir, "commit", "-q", "--allow-empty", "-m", subject)
+				commitFile(t, dir, "internal/change.txt", subject)
 			}
 			got := runNextVersion(t, dir)
 			if got != tt.want {
@@ -165,10 +188,24 @@ func TestNextVersionScopedAndBangCommits(t *testing.T) {
 // app's numbering instead of from the last v* tag.
 func TestNextVersionIgnoresAndroidTags(t *testing.T) {
 	dir := newTaggedRepo(t, "v1.2.3")
-	runGit(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: backend change")
-	runGit(t, dir, "commit", "-q", "--allow-empty", "-m", "chore: android release")
+	commitFile(t, dir, "internal/change.txt", "feat: backend change")
+	commitFile(t, dir, "android/app/change.txt", "chore: android release")
 	runGit(t, dir, "tag", "android-v0.7.9")
 	if got := runNextVersion(t, dir); got != "1.3.0" {
 		t.Errorf("with android-v0.7.9 as the nearest tag, next-version.sh printed %q, want %q (from v1.2.3 + feat)", got, "1.3.0")
+	}
+}
+
+// TestNextVersionIgnoresAndroidOnlyCommits pins the other half of the monorepo
+// case: the Android app's own commits (android/ only) must not bump the
+// backend. Importing schautrack-android brought 213 such commits, several of
+// them `feat:`, into main's history after v2.9.1; counted, they turned the next
+// backend release from a patch into 2.10.0.
+func TestNextVersionIgnoresAndroidOnlyCommits(t *testing.T) {
+	dir := newTaggedRepo(t, "v1.2.3")
+	commitFile(t, dir, "android/app/build.gradle", "feat(android): native app")
+	commitFile(t, dir, "internal/change.txt", "fix: backend fix")
+	if got := runNextVersion(t, dir); got != "1.2.4" {
+		t.Errorf("an android-only feat plus a backend fix: next-version.sh printed %q, want %q", got, "1.2.4")
 	}
 }

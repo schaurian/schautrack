@@ -23,8 +23,12 @@ MAJOR=$(echo "$VERSION" | cut -d. -f1)
 MINOR=$(echo "$VERSION" | cut -d. -f2)
 PATCH=$(echo "$VERSION" | cut -d. -f3)
 
-# Commit subjects since the last tag decide the bump.
-COMMITS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s" 2>/dev/null || git log --pretty=format:"%s")
+# Commit subjects since the last tag decide the bump. Commits that only touch
+# android/ are the Android app's and version it separately (android-v* tags,
+# android/scripts/bump-version.sh), so they never bump the backend. The pathspec
+# also keeps the Android repo's imported history out of the range: its merge
+# commit leaves everything outside android/ unchanged.
+COMMITS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s" -- . ':(exclude)android' 2>/dev/null || git log --pretty=format:"%s" -- . ':(exclude)android')
 
 # Each alternative carries an optional "(scope)" group so a scoped subject
 # (`feat(ai): ...`, `fix(deps): ...`) matches the same branch its unscoped form
