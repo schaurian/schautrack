@@ -838,9 +838,9 @@ jobs:
           # Generate grouped changelog with git-cliff for the range. Commits
           # that only touch android/ belong to the Android app's own releases.
           if [ -z "$PREV_TAG" ]; then
-            CHANGES=$(git-cliff --config cliff.toml --exclude-path 'android/**' --latest --strip header 2>/dev/null || echo "")
+            CHANGES=$(git-cliff --config cliff.toml --exclude-path='android/**' --latest --strip header 2>/dev/null || echo "")
           else
-            CHANGES=$(git-cliff --config cliff.toml --exclude-path 'android/**' "${PREV_TAG}..${VERSION}" --strip header 2>/dev/null || echo "")
+            CHANGES=$(git-cliff --config cliff.toml --exclude-path='android/**' "${PREV_TAG}..${VERSION}" --strip header 2>/dev/null || echo "")
           fi
 
           # Fallback to flat commit list if git-cliff produced no output
