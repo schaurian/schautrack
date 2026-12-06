@@ -135,11 +135,6 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(sets) == 0 && !meGoalsPatchSet(&in) {
-		apierr.Write(w, r, apierr.BadRequest("The request body contained no updatable fields."))
-		return
-	}
-
 	// The calorie goal under either name: goals.calories also writes the
 	// daily_goal column, which service.GetCalorieGoal falls back to — so a
 	// cleared goal reads back as cleared rather than as the old column value.
@@ -168,6 +163,13 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		// What POST /api/onboarding/complete writes: the FIRST completion is
 		// kept, so replaying the tour does not move the date.
 		sets = append(sets, "onboarding_completed_at = COALESCE(onboarding_completed_at, NOW())")
+	}
+	// Checked only now: a present but empty `features` object switches
+	// nothing, and an UPDATE with no SET list is a syntax error, not a no-op.
+	// A macro field always writes the two JSON columns below.
+	if len(sets) == 0 && !macrosTouched(&in) {
+		apierr.Write(w, r, apierr.BadRequest("The request body contained no updatable fields."))
+		return
 	}
 
 	user := v1User(r)

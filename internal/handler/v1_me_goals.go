@@ -63,14 +63,6 @@ func rawMacroGoal(mu service.MacroUser, key string) *int {
 	return &v
 }
 
-// meGoalsPatchSet reports whether a PATCH /me body touches any field of the
-// parity contract.
-func meGoalsPatchSet(in *v1SettingsPatch) bool {
-	return in.Goals != nil || in.GoalModes != nil || in.Enabled != nil ||
-		in.GoalThreshold != nil || in.AutoCalcCalories != nil || in.Features != nil ||
-		in.OnboardingCompleted != nil
-}
-
 // macrosTouched reports whether the body changes anything stored in the
 // macros_enabled / macro_goals JSON columns or the threshold beside them —
 // the settings the web's Goals form saves and broadcasts as one.
