@@ -15,7 +15,7 @@ permissions: {}
 
 jobs:
   renovate:
-    runs-on: arc-runner
+    runs-on: main-ha-schautrack
     container:
       image: renovate/renovate:44
     steps:

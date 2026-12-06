@@ -62,7 +62,7 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Both analyses finish in single-digit minutes on this tree; a wedged
     # extractor must not sit on a runner for the default 6 hours.
     timeout-minutes: 30
