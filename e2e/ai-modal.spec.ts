@@ -19,26 +19,31 @@ test.describe('AI Photo Modal', () => {
     await page.getByRole('button', { name: 'Log In' }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
 
-    await openAddFood(page);
-    const aiButton = page.locator('button[title="Estimate with AI"]');
+    const dialog = await openAddFood(page);
+    const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 15000 });
 
     await aiButton.click();
 
-    // Scoped to the AI layer: the add-food sheet holding the button is a dialog too.
-    const modal = page.locator('[data-modal-layer="scanner"]');
+    // The photo view inside Add food (the scanner layer).
+    const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('AI Calorie Estimate')).toBeVisible();
 
-    await expect(modal.getByRole('button', { name: 'Camera' })).toBeVisible();
+    await expect(modal.getByRole('radio', { name: 'Camera' })).toBeVisible();
+    await expect(modal.getByRole('radio', { name: 'Upload' })).toBeVisible();
+
+    await modal.getByRole('radio', { name: 'Upload' }).click();
+    // Upload is a labelled button over a hidden file input.
     await expect(modal.getByRole('button', { name: 'Upload' })).toBeVisible();
+    await expect(modal.locator('input[type="file"]')).toHaveCount(1);
 
-    await modal.getByRole('button', { name: 'Upload' }).click();
-    await expect(modal.locator('input[type="file"]')).toBeVisible();
-
-    // Close the modal
-    await modal.locator('button.text-destructive').click();
+    // Back leaves the photo view and keeps Add food open. Close is a ghost
+    // icon button, never a destructive one.
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(modal).not.toBeVisible({ timeout: 3000 });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('button.text-destructive, button.bg-destructive')).toHaveCount(0);
 
     await ctx.close();
   });

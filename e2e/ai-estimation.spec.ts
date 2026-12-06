@@ -36,8 +36,8 @@ test.describe('AI Photo Estimation', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    await openAddFood(page);
-    const aiButton = page.locator('button[title="Estimate with AI"]');
+    const dialog = await openAddFood(page);
+    const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 10000 });
     await ctx.close();
   });
@@ -47,17 +47,17 @@ test.describe('AI Photo Estimation', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    await openAddFood(page);
-    const aiButton = page.locator('button[title="Estimate with AI"]');
+    const dialog = await openAddFood(page);
+    const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 10000 });
     await aiButton.click();
 
-    const modal = page.locator('[data-modal-layer="scanner"]');
+    const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
     await expect(modal.getByText('AI Calorie Estimate')).toBeVisible();
 
-    await expect(modal.getByRole('button', { name: 'Camera' })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Upload' })).toBeVisible();
+    await expect(modal.getByRole('radio', { name: 'Camera' })).toBeVisible();
+    await expect(modal.getByRole('radio', { name: 'Upload' })).toBeVisible();
     await ctx.close();
   });
 
@@ -80,18 +80,19 @@ test.describe('AI Photo Estimation', () => {
 
     await loginAndGo(page);
 
-    await openAddFood(page);
-    const aiButton = page.locator('button[title="Estimate with AI"]');
+    const dialog = await openAddFood(page);
+    const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 10000 });
     await aiButton.click();
 
-    const modal = page.locator('[data-modal-layer="scanner"]');
+    const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
 
-    await modal.getByRole('button', { name: 'Upload' }).click();
+    await modal.getByRole('radio', { name: 'Upload' }).click();
 
+    // A hidden input behind the Upload button; setInputFiles needs no visibility.
     const fileInput = modal.locator('input[type="file"]');
-    await expect(fileInput).toBeVisible();
+    await expect(fileInput).toHaveCount(1);
     await fileInput.setInputFiles({
       name: 'food.png',
       mimeType: 'image/png',
@@ -103,6 +104,7 @@ test.describe('AI Photo Estimation', () => {
     await estimateBtn.click();
 
     await expect(modal).not.toBeVisible({ timeout: 10000 });
+    await expect(dialog).toBeVisible();
 
     const nameInput = page.locator('input[placeholder="Breakfast, snack..."]');
     await expect(nameInput).toHaveValue('Grilled Chicken Breast');
@@ -135,19 +137,19 @@ test.describe('AI Photo Estimation', () => {
 
     await loginAndGo(page);
 
-    await openAddFood(page);
-    const aiButton = page.locator('button[title="Estimate with AI"]');
+    const dialog = await openAddFood(page);
+    const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 10000 });
 
-    const counterBadge = aiButton.locator('span');
+    const counterBadge = aiButton.getByTestId('ai-usage-remaining');
     const initialText = await counterBadge.textContent({ timeout: 5000 }).catch(() => null);
 
     await aiButton.click();
 
-    const modal = page.locator('[data-modal-layer="scanner"]');
+    const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
 
-    await modal.getByRole('button', { name: 'Upload' }).click();
+    await modal.getByRole('radio', { name: 'Upload' }).click();
     const fileInput = modal.locator('input[type="file"]');
     await fileInput.setInputFiles({
       name: 'food.png',

@@ -8,7 +8,17 @@ import { useToastStore } from '@/stores/toastStore';
 import SavedFoodsModal from './SavedFoodsModal';
 
 // Deleting saved foods in a row must leave one delete toast — the latest —
-// like entry deletes do. Deletes are immediate; Undo re-creates the food.
+// like entry deletes do. Deletes are immediate (from the row's actions menu);
+// Undo re-creates the food.
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Opens row `index`'s actions menu and picks Delete. */
+async function deleteRow(user: User, index: number) {
+  const menus = await screen.findAllByRole('button', { name: 'More actions' });
+  await user.click(menus[index]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete saved food' }));
+}
 
 vi.mock('@/api/savedFoods', () => ({
   listSavedFoods: vi.fn(),
@@ -50,10 +60,9 @@ describe('SavedFoodsModal delete toast', () => {
       </QueryClientProvider>,
     );
 
-    const buttons = await screen.findAllByRole('button', { name: 'Delete saved food' });
-    await user.click(buttons[0]);
+    await deleteRow(user, 0);
     await waitFor(() => expect(screen.getByText('Deleted Food 1')).toBeInTheDocument());
-    await user.click(buttons[1]);
+    await deleteRow(user, 1);
     await waitFor(() => expect(deleteSavedFood).toHaveBeenCalledTimes(2));
 
     await waitFor(() => expect(screen.getByText('Deleted Food 2')).toBeInTheDocument());
@@ -81,7 +90,7 @@ describe('SavedFoodsModal delete toast', () => {
       </QueryClientProvider>,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete saved food' }));
+    await deleteRow(user, 0);
     await waitFor(() => expect(screen.getByText('Deleted Food 1')).toBeInTheDocument());
     await user.click(document.querySelector<HTMLButtonElement>('[data-sonner-toast] [data-action]')!);
 

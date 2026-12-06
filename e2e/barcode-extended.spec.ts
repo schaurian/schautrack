@@ -54,9 +54,9 @@ test.describe('Barcode Extended', () => {
 
     // Barcode button should NOT be visible. It lives in the add-food sheet, so
     // open that first — asserting against a closed sheet would pass either way.
-    await openAddFood(page);
-    const barcodeButton = page.locator('button[title="Scan barcode"]');
-    await expect(barcodeButton).not.toBeVisible({ timeout: 5000 });
+    const dialog = await openAddFood(page);
+    await expect(dialog.getByRole('group', { name: 'Ways to add' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Scan barcode' })).toHaveCount(0);
 
     // Restore
     await setAdminSetting(browser, 'enable_barcode', 'true');
@@ -84,17 +84,17 @@ test.describe('Barcode Extended', () => {
       });
     });
 
-    await openAddFood(page);
-    const barcodeButton = page.locator('button[title="Scan barcode"]');
+    const dialog = await openAddFood(page);
+    const barcodeButton = dialog.getByRole('button', { name: 'Scan barcode' });
     await expect(barcodeButton).toBeVisible({ timeout: 10000 });
     await barcodeButton.click();
 
-    // Scoped to the scanner layer: the add-food sheet is a dialog too.
-    const modal = page.locator('[data-modal-layer="scanner"]');
+    // The scanner view inside Add food.
+    const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible({ timeout: 5000 });
 
-    // Switch to Manual tab
-    await modal.getByRole('button', { name: 'Manual' }).click();
+    // Switch to Manual mode
+    await modal.getByRole('radio', { name: 'Manual' }).click();
 
     // Enter a barcode in the manual input
     const barcodeInput = modal.getByPlaceholder('Enter barcode number');
@@ -105,11 +105,13 @@ test.describe('Barcode Extended', () => {
     // Wait for result
     await expect(modal.getByText('Test Cereal Bar')).toBeVisible({ timeout: 5000 });
 
-    // Click add/use to pre-fill the form
-    const addBtn = modal.getByRole('button', { name: /add|use|track/i }).first();
-    if (await addBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await addBtn.click();
-    }
+    // Use the result: back to the form, pre-filled
+    await modal.getByRole('button', { name: 'Add Entry' }).click();
+    await expect(modal).toBeHidden();
+    // Focus stays inside Add food (back on the Scan button), not on <body>.
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim()))
+      .toBe('Scan barcode');
 
     // The entry form should be pre-filled
     const nameInput = page.locator('input[placeholder="Breakfast, snack..."]');
