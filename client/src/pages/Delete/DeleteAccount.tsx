@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '@/api/client';
 import { whenHistorySettled } from '@/hooks/useOverlayHistory';
-import { useLogout } from '@/hooks/useLogout';
+import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,7 +20,9 @@ export default function DeleteAccount() {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const doLogout = useLogout();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const clearUser = useAuthStore((s) => s.clearUser);
   const addToast = useToastStore((s) => s.addToast);
   const checkboxId = useId();
   const hintId = useId();
@@ -30,14 +33,21 @@ export default function DeleteAccount() {
     try {
       await api('/delete', { method: 'POST' });
       addToast('success', t('deleteAccount.accountDeletedSuccess'));
-      // Same teardown as logout — no cached data of the deleted account may
-      // outlive it in this tab — and the same destination: the login page.
-      // The protected route would send a cleared user there anyway, and
-      // router updates are transitions while the auth store is not, so
-      // aiming anywhere else races that redirect. A step-up dialog that just
-      // closed pops its history entry first; let that land.
+      // No cached data of the deleted account may outlive it in this tab.
+      // The session is gone, so the destination is the login page: the
+      // protected route would send a cleared user there anyway, and router
+      // updates are transitions while the auth store is not, so aiming
+      // anywhere else races that redirect. A step-up dialog that just closed
+      // pops its history entry first; let that land.
+      //
+      // Unlike logout this does not reset the dashboard store: referencing it
+      // from this lazy page, even through a dynamic import, makes the bundler
+      // split the i18n module out of the entry chunk
+      // (tests/i18nBundleSplit.test.ts). The page never reset it before.
       await whenHistorySettled();
-      await doLogout();
+      queryClient.clear();
+      clearUser();
+      navigate('/login', { replace: true });
       return;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('deleteAccount.couldNotDelete'));
