@@ -192,6 +192,7 @@ private fun SignedIn(
                 signingOut = hs.signingOut,
                 onSignOut = home::signOut,
                 onMeChanged = home::setMe,
+                linkArrivals = pending.arrivals,
             )
         }
     }

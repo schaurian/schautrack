@@ -78,6 +78,8 @@ data class AddFoodState(
     val tracking: Long? = null,
     /** The quick-add chip whose quantity picker is open (long press). */
     val quantityFor: SavedFood? = null,
+    /** Whose food [quantityFor] is: null = yours, else the friend's id (their food is logged as an entry). */
+    val quantityOwner: Long? = null,
     val chipQuantity: String = "1",
 ) {
     val own: List<SavedFood> get() = saved.firstOrNull { it.ownerId == null }?.foods.orEmpty()
@@ -483,7 +485,8 @@ class AddFoodViewModel(
         }
     }
 
-    fun openQuantity(food: SavedFood?) = _state.update { it.copy(quantityFor = food, chipQuantity = "1") }
+    fun openQuantity(food: SavedFood?, ownerId: Long? = null) =
+        _state.update { it.copy(quantityFor = food, quantityOwner = ownerId.takeIf { food != null }, chipQuantity = "1") }
 
     fun setChipQuantity(q: String) = _state.update { it.copy(chipQuantity = q) }
 

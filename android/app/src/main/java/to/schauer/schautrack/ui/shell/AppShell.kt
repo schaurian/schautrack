@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.flow.SharedFlow
+import to.schauer.schautrack.R
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.http.StepUpRequired
 import to.schauer.schautrack.data.model.Me
@@ -57,8 +60,14 @@ fun AppShell(
     signingOut: Boolean,
     onSignOut: () -> Unit,
     onMeChanged: (Me) -> Unit,
+    /** Emails of link requests that arrive while open (PendingLinks.arrivals): toasted as the web does. */
+    linkArrivals: kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
 ) {
     val toasts = remember { StToastState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(linkArrivals) {
+        linkArrivals.collect { toasts.show(context.getString(R.string.common__notifications_linkrequestwantstolink, it)) }
+    }
     val onStepUp: (StepUpRequired, () -> Unit) -> Unit = { required, retry ->
         nav.open(StepUpOverlay(required) { ok -> if (ok) retry() })
     }

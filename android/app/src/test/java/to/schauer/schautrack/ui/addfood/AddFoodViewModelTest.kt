@@ -47,6 +47,18 @@ class AddFoodViewModelTest {
 
     // ---- manual ----
 
+    // Review round 1 (row 22): a friend's chip opens the quantity picker too, and remembers whose food it is.
+    @Test
+    fun `the quantity picker keeps the owner of a shared food`() {
+        val vm = vm(FakeApis())
+        val food = SavedFood(id = 5, name = "Friend cake")
+        vm.openQuantity(food, ownerId = 77)
+        assertEquals(food, vm.state.value.quantityFor)
+        assertEquals(77L, vm.state.value.quantityOwner)
+        vm.openQuantity(null, ownerId = 77)
+        assertEquals(null, vm.state.value.quantityOwner)
+    }
+
     // Review round 1 (row 17): the form's date is the viewed day until the user picks another.
     @Test
     fun `a picked date is where the entry goes, never past the server's today`() {

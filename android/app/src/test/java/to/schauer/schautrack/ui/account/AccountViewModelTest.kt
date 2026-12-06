@@ -7,7 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import to.schauer.schautrack.data.Session
+import to.schauer.schautrack.data.auth.Pkce
 import to.schauer.schautrack.data.http.StepUpMethod
 import to.schauer.schautrack.data.http.StepUpRequired
 import to.schauer.schautrack.data.model.ApiToken
@@ -15,6 +17,7 @@ import to.schauer.schautrack.data.model.TokenList
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.ui.FakeStore
 import to.schauer.schautrack.ui.MainDispatcherRule
+import to.schauer.schautrack.ui.shell.OidcRedirect
 
 class AccountViewModelTest {
     @get:Rule val main = MainDispatcherRule()
@@ -163,5 +166,22 @@ class AccountViewModelTest {
         assertFalse(AccountGroup.Admin in accountGroups(s.copy(isAdmin = false)))
         assertTrue(AccountGroup.Admin in accountGroups(s.copy(isAdmin = true)))
         assertFalse(AccountGroup.Security in accountGroups(s.copy(user = s.user.copy(authMethod = "oidc"))))
+    }
+
+    // Review round 1 (sso-link-once): the link handoff redeems one redirect with its own verifier, once.
+    @Test
+    fun `sso link exchanges one redirect with its verifier and ignores a second`() {
+        val vm = vm()
+        val start = vm.ssoLinkUrl("to.schauer.schautrack:/oidc-done").toHttpUrl()
+        assertEquals("link", start.queryParameter("purpose"))
+        val challenge = start.queryParameter("code_challenge")!!
+        vm.ssoRedirect(OidcRedirect(code = "code-one", error = null))
+        val ex = f.auth.calls("oidcExchange")
+        assertEquals(1, ex.size)
+        assertEquals("code-one", ex[0].args[0])
+        assertEquals(challenge, Pkce.challengeOf(ex[0].args[1] as String))
+
+        vm.ssoRedirect(OidcRedirect(code = "code-two", error = null))
+        assertEquals("a second redirect must not be exchanged", 1, f.auth.calls("oidcExchange").size)
     }
 }

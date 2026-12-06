@@ -3,7 +3,10 @@ package to.schauer.schautrack.ui.shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -20,9 +23,23 @@ class PendingLinks(private val links: LinksApi) {
     private val _incoming = MutableStateFlow(0)
     val incoming: StateFlow<Int> = _incoming.asStateFlow()
 
+    /**
+     * The email of each request that arrived while the app was open (the web's
+     * "%s wants to link with you" toast). Taken from the refetched list, not
+     * from the event's payload; requests already there at start are not new.
+     */
+    private val _arrivals = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val arrivals: SharedFlow<String> = _arrivals.asSharedFlow()
+
+    private var seen: Set<Long>? = null
+
     suspend fun refresh() {
         try {
-            _incoming.value = links.links().pending.incoming.size
+            val incoming = links.links().pending.incoming
+            _incoming.value = incoming.size
+            val before = seen
+            if (before != null) incoming.filter { it.id !in before }.forEach { _arrivals.tryEmit(it.email) }
+            seen = incoming.map { it.id }.toSet()
         } catch (_: ApiException) {
             // Keep the last known count; the next event retries.
         }

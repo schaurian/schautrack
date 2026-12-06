@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.schauer.schautrack.data.model.DotReason
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.ui.addfood.FieldCheck
 
@@ -43,5 +44,13 @@ class EntryEditTest {
         assertEquals("-300", entryKcalText(-300))
         assertEquals("450", entryKcalText(450))
         assertEquals("–", entryKcalText(0))
+    }
+
+    // Review round 1 (row 12): the day dot's label names the metric and how far it missed.
+    @Test
+    fun `day dot reason is the direction and the rounded percentage`() {
+        assertEquals(DotReasonText("calories", over = true, pct = 15), dotReason(DotReason("calories", total = 2300, goal = 2000, mode = "limit")))
+        assertEquals(DotReasonText("protein", over = false, pct = 33), dotReason(DotReason("protein", total = 100, goal = 150, mode = "target")))
+        assertNull(dotReason(DotReason("fat", total = 10, goal = 0, mode = "limit")))
     }
 }

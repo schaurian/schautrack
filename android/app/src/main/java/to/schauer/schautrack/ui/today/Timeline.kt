@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.model.DayStat
+import to.schauer.schautrack.data.model.DotReason
+import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.ui.design.DayDot
 import to.schauer.schautrack.ui.design.DotStatus
 import to.schauer.schautrack.ui.design.LucideIcons
@@ -183,8 +185,11 @@ private fun ShareStrip(
 
 @Composable
 private fun dotLabel(d: DayStat, status: DotStatus): String {
+    val r = d.reason?.let(::dotReason)
+    // A missed target colours the dot like an overshoot, but is not called "over goal" (web DayDot).
     val st = stringResource(
-        when (status) {
+        if (r != null && !r.over) R.string.dashboard__daydot_status_missedtarget
+        else when (status) {
             DotStatus.Under -> R.string.dashboard__daydot_status_under
             DotStatus.Over -> R.string.dashboard__daydot_status_over
             DotStatus.OverThreshold -> R.string.dashboard__daydot_status_overthreshold
@@ -192,5 +197,23 @@ private fun dotLabel(d: DayStat, status: DotStatus): String {
             DotStatus.None -> R.string.dashboard__daydot_status_none
         },
     )
-    return "${formatDayShort(LocalDate.parse(d.date))}: $st"
+    val reason = r?.let {
+        val metric = Metric.entries.firstOrNull { m -> m.key == it.metric }
+        val name = when (metric) {
+            null -> it.metric
+            Metric.Calories -> stringResource(R.string.dashboard__entries_calorieslabel)
+            else -> macroLabel(metric)
+        }
+        stringResource(if (it.over) R.string.dashboard__daydot_reason_over else R.string.dashboard__daydot_reason_under, name, it.pct.toString())
+    }
+    return "${formatDayShort(LocalDate.parse(d.date))}: $st" + (reason?.let { ", $it" } ?: "")
+}
+
+/** The web's day-dot reason: which way the metric missed its goal, and by how many percent. */
+data class DotReasonText(val metric: String, val over: Boolean, val pct: Int)
+
+fun dotReason(r: DotReason): DotReasonText? {
+    if (r.goal <= 0) return null
+    val pct = Math.round(kotlin.math.abs(r.total - r.goal) * 100.0 / r.goal).toInt()
+    return DotReasonText(r.metric, r.total > r.goal, pct)
 }

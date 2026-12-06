@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -392,7 +393,9 @@ private fun RowScope.MethodTile(text: String, icon: androidx.compose.ui.graphics
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
-    val own = s.own.take(8)
+    // The web's mobile cut: six of your chips, then "+ more" / "− less".
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val own = if (expanded) s.own else s.own.take(QUICK_ADD_CHIPS)
     val shared = s.saved.filter { it.ownerId != null }
     if (own.isEmpty() && shared.isEmpty()) return
     val c = LocalStColors.current
@@ -421,6 +424,23 @@ private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
                     food.calories?.let { Text("$it", style = MaterialTheme.typography.bodySmall, color = c.mutedFg) }
                 }
             }
+            if (s.own.size > QUICK_ADD_CHIPS) {
+                val shape = RoundedCornerShape(StRadius.fab)
+                Box(
+                    Modifier.heightIn(min = StSize.control).clip(shape)
+                        .border(1.dp, c.border, shape)
+                        .clickable { expanded = !expanded }
+                        .semantics { stateDescription = if (expanded) "expanded" else "collapsed" }
+                        .testTag("quickadd-more")
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(if (expanded) R.string.dashboard__savedfoods_lessbutton else R.string.dashboard__savedfoods_morebutton),
+                        style = MaterialTheme.typography.labelLarge, color = c.mutedFg, maxLines = 1,
+                    )
+                }
+            }
         }
         if (shared.isNotEmpty()) {
             StHelperText(stringResource(R.string.dashboard__savedfoods_sharedheading))
@@ -430,7 +450,11 @@ private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
                     val label = stringResource(R.string.dashboard__savedfoods_chipsharedarialabel, food.name, g.ownerName.orEmpty())
                     Row(
                         Modifier.heightIn(min = StSize.control).clip(shape).border(1.dp, c.border, shape)
-                            .combinedClickable(enabled = s.tracking == null, onClick = { vm.trackSaved(food, g.ownerId) })
+                            .combinedClickable(
+                                enabled = s.tracking == null,
+                                onClick = { vm.trackSaved(food, g.ownerId) },
+                                onLongClick = { vm.openQuantity(food, g.ownerId) },
+                            )
                             .semantics { contentDescription = label }
                             .testTag("quickadd-shared-${food.id}")
                             .padding(horizontal = 12.dp),
@@ -450,12 +474,15 @@ private fun QuickAddChips(vm: AddFoodViewModel, s: AddFoodState) {
                 val q = s.chipQuantity.toIntOrNull()?.coerceIn(1, 99) ?: 1
                 StButton(
                     pluralStringResource(R.plurals.dashboard__savedfoods_logquantitybutton, q, q),
-                    { vm.trackSaved(food, null, q) }, Modifier.testTag("quickadd-log"), loading = s.tracking == food.id,
+                    { vm.trackSaved(food, s.quantityOwner, q) }, Modifier.testTag("quickadd-log"), loading = s.tracking == food.id,
                 )
             }
         }
     }
 }
+
+/** Your quick-add chips shown before "+ more" (the web's MOBILE_CHIPS). */
+private const val QUICK_ADD_CHIPS = 6
 
 // ---- Photo ----
 
