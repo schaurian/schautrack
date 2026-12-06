@@ -416,7 +416,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
               )}
             >
-              <span className="sr-only">{caloriesLabel} </span>
+              <span className="sr-only">{caloriesLabel}: </span>
               {entry.amount || '–'}
               <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </button>
@@ -521,6 +521,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                     type="button"
                     data-testid={`entry-row-macro-${key}`}
                     data-edit-field={key}
+                    aria-label={`${label} ${val != null ? val : '–'}`}
                     disabled={!canEdit}
                     onClick={() => handleEdit(key, val)}
                     onKeyDown={blockRepeat}
@@ -529,9 +530,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                       canEdit ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
                     )}
                   >
-                    <span className="sr-only">{label} </span>
-                    <span aria-hidden="true">{short} </span>
-                    {val != null ? val : '–'}
+                    {short} {val != null ? val : '–'}
                   </button>
                 )}
               </span>
