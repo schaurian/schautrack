@@ -44,7 +44,7 @@ env:
 jobs:
   fuzz:
     name: ${{ matrix.target }}
-    runs-on: ubuntu-latest
+    runs-on: main-ha-schautrack
     timeout-minutes: 20
     strategy:
       # Every target runs even when one of them finds something — a crasher in

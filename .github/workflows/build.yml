@@ -96,7 +96,7 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Without a database, every test guarded by `TEST_DATABASE_URL` skips — and
     # `go test` reports a skip as a pass. That silently disabled the tests most
     # worth running, above all
@@ -182,6 +182,16 @@ jobs:
       # detector requires it. The profile is uploaded below rather than gated on
       # a threshold: a number to look at during review, not a hurdle that makes
       # honest work fail.
+      # -race needs cgo, and cgo needs a C compiler: ubuntu-latest ships one, the
+      # main-ha runner image (actions-runner) does not, so Go silently sets
+      # CGO_ENABLED=0 and `go test -race` refuses to start. A no-op where gcc exists.
+      - name: Install a C compiler for the race detector
+        run: |
+          command -v gcc >/dev/null || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev
+          }
+
       - name: Run Go tests
         run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
         env:
@@ -276,7 +286,7 @@ jobs:
   # the tests (both take minutes, and a lint failure is usually the faster and
   # clearer of the two answers) and reports as its own check.
   lint:
-    runs-on: ${{ github.ref == 'refs/heads/staging' && 'arc-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -310,7 +320,7 @@ jobs:
   # `lint` above IS in that chain, deliberately differently: a lint failure is
   # in this repo's own code and fixable by the author who caused it.
   vuln:
-    runs-on: ${{ github.ref == 'refs/heads/staging' && 'arc-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,7 +358,7 @@ jobs:
     # Same runner reasoning as `e2e` below: this builds and runs the compose
     # stack, which the memory-limited single-slot arc-runner cannot host
     # without serialising the whole pipeline behind it.
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: test
     steps:
       - name: Checkout
@@ -360,9 +370,21 @@ jobs:
         # Test-gate cache only — see the cache-poisoning note in `test`.
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3  # zizmor: ignore[cache-poisoning]
 
-      # No Go or Node step: the script talks to the stack over HTTP and seeds
-      # its token with psql inside the db container. Everything it needs is
-      # docker, curl and uv.
+      # ubuntu-latest ships the compose plugin and Node; the main-ha runner image
+      # (actions-runner) has neither. Both steps are harmless where they exist.
+      - name: Set up Docker Compose
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+
+      - name: Setup Node
+        # npm is only the script launcher here; nothing is installed or cached.
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # No Go step: the script talks to the stack over HTTP and seeds its token
+      # with psql inside the db container. Everything else it needs is docker,
+      # curl and uv.
       - name: Run OpenAPI contract tests
         run: npm run test:contract
 
@@ -388,7 +410,7 @@ jobs:
     #     serialise every other job in the pipeline behind the longest one.
     # This repository is public, so GitHub-hosted minutes are free. Revisit if
     # the runner image or its limits change.
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: test
     # A hung browser must not sit on a runner for the default 6 hours.
     timeout-minutes: 45
@@ -432,6 +454,11 @@ jobs:
       # scripts/ shells to python3 any more — re-check before adding it back.
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      # ubuntu-latest ships the compose plugin; the main-ha runner image
+      # (actions-runner) does not. The step is harmless where it exists.
+      - name: Set up Docker Compose
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
 
       # These three steps are `npm run test:e2e` split apart on purpose.
       #
@@ -490,7 +517,7 @@ jobs:
           retention-days: 7
 
   compute-version:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # `e2e` is in this list (#457) so the release chain waits on it rather than
     # running alongside it — without that, a red E2E suite would still let
     # compute-version -> build-and-push -> create-manifest publish an image
@@ -579,7 +606,7 @@ jobs:
           fi
 
   create-tag:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Only push the git tag once the image artifact actually exists, so a build
     # failure (e.g. a client tsc error caught inside the Docker build) never
     # leaves a dangling version tag with no corresponding image or release.
@@ -644,7 +671,7 @@ jobs:
           VERSION: ${{ needs.compute-version.outputs.version }}
 
   build-and-push:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: compute-version
     # Deliberately not serialised. Two reasons:
     #   1. This is a matrix job, and one job-level concurrency group is shared by
@@ -726,7 +753,7 @@ jobs:
           retention-days: 1
 
   create-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, build-and-push]
     # Only assemble/push the multi-arch manifest for push events — PR builds
     # do not push images, so there are no digests to reference.
@@ -798,7 +825,7 @@ jobs:
           VERSION: ${{ needs.compute-version.outputs.version }}
 
   create-release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     # Runs after create-tag so the release always references a tag that was
     # pushed only after the image artifact exists (create-tag needs the
     # manifest, so this transitively runs after create-manifest too).
@@ -887,7 +914,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   publish-helm:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, create-manifest]
     # Never package/publish the chart from PR context: for PRs compute-version
     # emits an 8-char SHA that is not valid semver (helm package would reject it).
