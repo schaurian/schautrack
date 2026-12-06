@@ -6,9 +6,11 @@ import { useAuthStore } from '@/stores/authStore';
 import { stepUpPasswordTOTP, stepUpPasskeyBegin, stepUpPasskeyFinish } from '@/api/stepup';
 import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { Input } from '@/components/legacy/Input';
-import { Alert } from '@/components/legacy/Alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { LoadingButton } from '@/components/app/LoadingButton';
 import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 
 // StepUpModal is mounted globally and listens to the step-up store. When a
@@ -107,18 +109,20 @@ export default function StepUpModal() {
       description={t('stepUp.description')}
       className="md:max-w-sm"
     >
-          {error && <Alert type="error" message={error} className="mb-4" />}
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
           {noMethods && (
-            <Alert
-              type="error"
-              message={t('stepUp.noMethods')}
-              className="mb-4"
-            />
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{t('stepUp.noMethods')}</AlertDescription>
+            </Alert>
           )}
 
           {hasPasskey && (
-            <Button
+            <LoadingButton
               variant="outline"
               className="w-full"
               onClick={submitPasskey}
@@ -126,11 +130,11 @@ export default function StepUpModal() {
               disabled={loading !== null}
             >
               {t('stepUp.usePasskey')}
-            </Button>
+            </LoadingButton>
           )}
 
           {hasOIDC && authInfo?.oidc && (
-            <Button
+            <LoadingButton
               variant="outline"
               className={hasPasskey ? 'w-full mt-2' : 'w-full'}
               onClick={startOIDCStepUp}
@@ -142,7 +146,7 @@ export default function StepUpModal() {
                   onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
               )}
               {t('stepUp.continueWith', { provider: authInfo.oidc.label })}
-            </Button>
+            </LoadingButton>
           )}
 
           {hasPassword && (hasPasskey || hasOIDC) && (
@@ -170,8 +174,9 @@ export default function StepUpModal() {
                 readOnly
                 hidden
               />
+              <Label htmlFor="stepup-password">{t('stepUp.password')}</Label>
               <Input
-                label={t('stepUp.password')}
+                id="stepup-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -180,8 +185,10 @@ export default function StepUpModal() {
                 data-autofocus
               />
               {pending?.totpRequired && (
+                <>
+                <Label htmlFor="stepup-totp">{t('stepUp.totpLabel')}</Label>
                 <Input
-                  label={t('stepUp.totpLabel')}
+                  id="stepup-totp"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   inputMode="numeric"
@@ -190,18 +197,18 @@ export default function StepUpModal() {
                   required
                   autoComplete="one-time-code"
                 />
+                </>
               )}
-              <Button type="submit" className="w-full" loading={loading === 'password'} disabled={loading !== null}>
+              <LoadingButton type="submit" className="w-full" loading={loading === 'password'} disabled={loading !== null}>
                 {t('stepUp.continue')}
-              </Button>
+              </LoadingButton>
             </form>
           )}
 
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-3 w-full border border-border"
+            variant="outline"
+            className="mt-3 w-full"
             onClick={cancel}
           >
             {t('stepUp.cancel')}
