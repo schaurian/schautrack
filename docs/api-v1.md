@@ -1728,7 +1728,7 @@ The account this token belongs to.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `ai` | [`AIUsage`](#aiusage) | yes | Today's AI-estimate allowance. |
-| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set. Equals `goals.calories`; kept for older clients. |
+| `daily_goal` | `integer` or `null` | yes | Daily calorie goal, if set — the same goal the web app shows. Equals `goals.calories`; kept for older clients. |
 | `email` | `string` | yes | Account email. |
 | `enabled` | [`MacroToggles`](#macrotoggles) | yes | Which metrics are tracked. |
 | `goal_modes` | [`MacroModes`](#macromodes) | yes | How each goal is judged. |
@@ -1953,7 +1953,7 @@ Account settings to change. Omit a field to leave it alone.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `auto_calc_calories` | `boolean` |  | Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`. |
-| `daily_goal` | `integer` or `null` |  | Daily calorie goal. `null` clears it. |
+| `daily_goal` | `integer` or `null` |  | Daily calorie goal, the same one the web app edits. `null` clears it. |
 | `enabled` | [`MacroTogglesPatch`](#macrotogglespatch) |  | Metrics to switch on or off; merged into the stored ones. |
 | `features` | [`FeaturesPatch`](#featurespatch) |  | Opt-ins to switch. |
 | `goal_modes` | [`MacroModesPatch`](#macromodespatch) |  | Modes to change; merged into the stored ones. |

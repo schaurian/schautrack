@@ -6321,7 +6321,7 @@
                   "integer",
                   "null"
                 ],
-                "description": "Daily calorie goal, if set. Equals `goals.calories`; kept for older clients."
+                "description": "Daily calorie goal, if set — the same goal the web app shows. Equals `goals.calories`; kept for older clients."
               },
               "email": {
                 "type": "string",
@@ -7232,7 +7232,7 @@
               "integer",
               "null"
             ],
-            "description": "Daily calorie goal. `null` clears it.",
+            "description": "Daily calorie goal, the same one the web app edits. `null` clears it.",
             "minimum": 1,
             "maximum": 9999
           },
