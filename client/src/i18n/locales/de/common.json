@@ -21,9 +21,6 @@
   },
   "footer": {
     "tagline": "Ein Tag nach dem anderen",
-    "imprint": "Impressum",
-    "privacy": "Datenschutz",
-    "terms": "Nutzungsbedingungen",
     "androidApp": "Android-App laden",
     "updateAvailable": "Update verfügbar — klicken zum Anzeigen",
     "viewOnGithub": "Auf GitHub ansehen"

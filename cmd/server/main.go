@@ -397,10 +397,6 @@ func main() {
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail)).Get("/admin/invites", adminHandler.ListInvites)
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/invites/{id}/delete", adminHandler.DeleteInvite)
 
-	// Legal imprint SVGs
-	r.Get("/imprint/address.svg", handler.ImprintAddressSVG(settingsCache))
-	r.Get("/imprint/email.svg", handler.ImprintEmailSVG(settingsCache))
-
 	// Periodic cleanup
 	go func() {
 		ticker := time.NewTicker(15 * time.Minute)

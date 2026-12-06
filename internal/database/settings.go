@@ -77,7 +77,7 @@ func (sc *SettingsCache) GetEffectiveSetting(ctx context.Context, key string, en
 // canceled request context, which a client can trigger at will by aborting its
 // own request — we must NOT write {nil,"none"} to the cache for the full TTL,
 // or a single aborted request would, for a minute, make enable_registration,
-// the global ai_key, enable_legal, etc. read as unset for everyone. Instead we
+// the global ai_key, enable_barcode, etc. read as unset for everyone. Instead we
 // serve the stale cached value if we have one, or an uncached negative result.
 func resolveSetting(value *string, err error, cached *SettingResult) (SettingResult, bool) {
 	if err != nil {

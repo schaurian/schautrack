@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { acceptConsentIfShown } from './fixtures/consent';
+import { psql } from './fixtures/helpers';
 
 test.describe('Registration', () => {
   test('registration page loads with form', async ({ browser }) => {
@@ -12,6 +12,27 @@ test.describe('Registration', () => {
     await expect(page.getByLabel('Email')).toBeVisible({ timeout: 5000 });
     await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 
+    await context.close();
+  });
+
+  test('register form has no terms, privacy or consent step', async ({ browser }) => {
+    // A deployment that once enabled the legal pages still has this row; it
+    // must no longer bring back the consent checkboxes.
+    psql(`INSERT INTO admin_settings (key, value) VALUES ('enable_legal', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`);
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+
+    await page.goto('/register');
+    await expect(page.getByLabel('Email')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.locator('a[href="/imprint"], a[href="/privacy"], a[href="/terms"]')).toHaveCount(0);
+
+    await page.getByLabel('Email').fill('consent-free@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('test1234test');
+    await page.getByLabel('Confirm Password').fill('test1234test');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+
+    psql(`DELETE FROM admin_settings WHERE key = 'enable_legal'`);
     await context.close();
   });
 
@@ -88,10 +109,8 @@ test.describe('Registration', () => {
     await page.getByLabel('Confirm Password').fill('different');
     await expect(submitButton).toBeDisabled();
 
-    // Fix confirm password to match — and accept consent when the instance
-    // shows the legal checkboxes — now enabled
+    // Fix confirm password to match — now enabled (there is no consent step)
     await page.getByLabel('Confirm Password').fill('test1234test');
-    await acceptConsentIfShown(page);
     await expect(submitButton).toBeEnabled();
 
     await context.close();

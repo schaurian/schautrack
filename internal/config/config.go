@@ -22,11 +22,8 @@ type Config struct {
 	AndroidPackageName      string
 	AndroidCertFingerprints []string
 
-	// Legal
-	ImprintURL     string
-	ImprintAddress string
-	ImprintEmail   string
-	SupportEmail   string
+	// Support
+	SupportEmail string
 
 	// AI
 	AIProvider         string
@@ -148,10 +145,7 @@ func Load() (*Config, error) {
 		AndroidPackageName:      envOr("ANDROID_PACKAGE_NAME", "to.schauer.schautrack"),
 		AndroidCertFingerprints: parseCSV(os.Getenv("ANDROID_CERT_FINGERPRINTS")),
 
-		ImprintURL:     envOr("IMPRINT_URL", "/imprint"),
-		ImprintAddress: os.Getenv("IMPRINT_ADDRESS"),
-		ImprintEmail:   os.Getenv("IMPRINT_EMAIL"),
-		SupportEmail:   os.Getenv("SUPPORT_EMAIL"),
+		SupportEmail: os.Getenv("SUPPORT_EMAIL"),
 
 		AIProvider:         os.Getenv("AI_PROVIDER"),
 		AIKey:              os.Getenv("AI_KEY"),

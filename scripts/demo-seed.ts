@@ -229,8 +229,4 @@ const friendId = upsertUser(FRIEND_EMAIL);
 seedDemo(demoId);
 seedFriend(demoId, friendId);
 
-// Legal pages are an admin setting; the footer links look broken without them.
-psql(`INSERT INTO admin_settings (key, value) VALUES ('enable_legal', 'true')
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
-
 console.log(`demo account ready: ${DEMO_EMAIL} (id ${demoId}), friend ${FRIEND_EMAIL} (id ${friendId})`);

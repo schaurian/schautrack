@@ -17,12 +17,6 @@ export default function Footer() {
           {t('footer.tagline')}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-          <a href="/imprint" className="text-muted-foreground transition-colors hover:text-foreground">{t('footer.imprint')}</a>
-          <span className="text-muted-foreground/30">·</span>
-          <a href="/privacy" className="text-muted-foreground transition-colors hover:text-foreground">{t('footer.privacy')}</a>
-          <span className="text-muted-foreground/30">·</span>
-          <a href="/terms" className="text-muted-foreground transition-colors hover:text-foreground">{t('footer.terms')}</a>
-          <span className="text-muted-foreground/30">·</span>
           <a
             href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"
             target="_blank"

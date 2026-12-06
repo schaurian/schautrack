@@ -80,9 +80,9 @@ var envTableRow = regexp.MustCompile("^\\|\\s*`([A-Z][A-Z0-9_]*)`\\s*\\|")
 // The check is deliberately loose about *where* the variable is read: it looks
 // for the name as a string literal anywhere under internal/ or cmd/, not just
 // in config.go. Several documented variables are read outside the config
-// package on purpose — ENABLE_LEGAL in handler/legal.go, STEP_UP_TTL in
-// session/store.go, CAPTCHA_BYPASS in service/captcha.go,
-// LOGIN_CAPTCHA_GLOBAL_THRESHOLD in handler/login_failures.go — and requiring
+// package on purpose — STEP_UP_TTL in session/store.go, CAPTCHA_BYPASS in
+// service/captcha.go, LOGIN_CAPTCHA_GLOBAL_THRESHOLD in
+// handler/login_failures.go — and requiring
 // them to live in config.go would be a worse rule than the one it enforces.
 //
 // What this does NOT catch, to be explicit: a variable that is read and then

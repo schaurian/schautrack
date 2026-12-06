@@ -55,8 +55,8 @@ func TestValidBool(t *testing.T) {
 		{in: "true", ok: true},
 		{in: "false", ok: true},
 		// Comparison is exact — the settings are compared to the literal
-		// "true" string at read time (see legalPagesEnabled), so anything
-		// else would read as false.
+		// "true"/"false" strings at read time, so anything else would be
+		// misread.
 		{in: "True", ok: false, note: "exact match only"},
 		{in: "TRUE", ok: false, note: "exact match only"},
 		{in: "1", ok: false},
@@ -281,7 +281,6 @@ var (
 		"features": true,
 		"smtp":     true,
 		"security": true,
-		"legal":    true,
 		"seo":      true,
 	}
 )

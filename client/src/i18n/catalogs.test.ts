@@ -108,7 +108,7 @@ describe('optional admin section descriptions stay falsy', () => {
   // Admin.tsx does `t(key, { defaultValue: '' }) || undefined`. Sections with
   // no description must resolve to '' so nothing is rendered — an extracted
   // key-path placeholder would be truthy and leak into the UI.
-  const WITHOUT_DESCRIPTION = ['features', 'general', 'legal', 'security', 'seo'];
+  const WITHOUT_DESCRIPTION = ['features', 'general', 'security', 'seo'];
   const WITH_DESCRIPTION = ['ai', 'oidc', 'passkeys', 'smtp'];
 
   for (const lng of LOCALES) {
