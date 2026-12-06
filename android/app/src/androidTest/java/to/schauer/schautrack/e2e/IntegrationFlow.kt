@@ -90,8 +90,8 @@ class IntegrationFlow : E2eBase() {
         compose.onNodeWithTag("entry-calories").performTextReplacement("2*150+30")
         compose.onNodeWithTag("entry-calories-preview", useUnmergedTree = true).assertTextContains("= 330")
         hideKeyboard()
-        shot("addfood-manual")
-        compose.onNodeWithTag("entry-save").performScrollTo().performClick()
+        shot("seam-addfood")
+        compose.onNodeWithTag("entry-save").performClick() // the sheet's sticky footer
         waitGone(tagPrefix("add-food-sheet"))
         waitFor(hasText(ENTRY))
         waitFor(hasText("330", substring = true) and tagPrefix("entry-kcal"))
@@ -115,7 +115,7 @@ class IntegrationFlow : E2eBase() {
         hideKeyboard()
         Thread.sleep(1_500) // the 800 ms autosave debounce, then the save
         waitGone(tagPrefix("note-saving"))
-        shot("today-cards")
+        shot("seam-today-cards")
 
         // L5's Help → replay the tour → L1 shows it on Today.
         compose.onNodeWithTag("tab-settings").performClick()
@@ -132,7 +132,7 @@ class IntegrationFlow : E2eBase() {
         setTheme(Mode.Dark)
         waitForTag("today-screen")
         waitFor(hasText(ENTRY))
-        shot("today-cards")
+        shot("seam-today-cards")
 
         logout()
     }
