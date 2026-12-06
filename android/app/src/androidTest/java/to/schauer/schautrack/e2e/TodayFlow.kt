@@ -80,7 +80,14 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("timeline-toggle").performScrollTo().performClick()
         waitForTag("range-30")
         compose.onNodeWithTag("range-30").performScrollTo().performClick()
-        compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("dot-self-")).fetchSemanticsNodes().size == 30 }
+        try {
+            compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("dot-self-")).fetchSemanticsNodes().size == 30 }
+        } catch (e: Throwable) {
+            shot("debug-timeline")
+            val seen = (compose.onAllNodes(tagPrefix("dot-")).fetchSemanticsNodes() + compose.onAllNodes(tagPrefix("share-card-")).fetchSemanticsNodes())
+                .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            throw AssertionError("timeline after range 30: ${seen.size} tags ${seen.take(40)}", e)
+        }
         shot("timeline")
         compose.onAllNodes(tagPrefix("dot-self-")).onFirst().performScrollTo().performClick()
         waitForTag("back-to-today")
