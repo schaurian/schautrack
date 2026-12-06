@@ -49,7 +49,7 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, prob)
 		return
 	}
-	if prob := h.patchMeGoals(r, &in); prob != nil {
+	if prob := validateMeGoals(&in); prob != nil {
 		apierr.Write(w, r, prob)
 		return
 	}
@@ -119,17 +119,98 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(sets) == 0 {
+	if len(sets) == 0 && !meGoalsPatchSet(&in) {
 		apierr.Write(w, r, apierr.BadRequest("The request body contained no updatable fields."))
 		return
 	}
 
+	// The calorie goal under either name: goals.calories also writes the
+	// daily_goal column, which service.GetCalorieGoal falls back to — so a
+	// cleared goal reads back as cleared rather than as the old column value.
+	if in.Goals != nil && in.Goals.Calories.Set && !in.DailyGoal.Set {
+		if v := in.Goals.Calories.Value; v == nil {
+			set("daily_goal", nil)
+		} else {
+			set("daily_goal", *v)
+		}
+	}
+
+	if f := in.Features; f != nil {
+		// The same columns the session toggles write (TodosHandler,
+		// NotesHandler, WeightHandler.ToggleBodyFatEnabled).
+		if f.Todos != nil {
+			set("todos_enabled", *f.Todos)
+		}
+		if f.Notes != nil {
+			set("notes_enabled", *f.Notes)
+		}
+		if f.BodyFat != nil {
+			set("body_fat_enabled", *f.BodyFat)
+		}
+	}
+	if in.OnboardingCompleted != nil {
+		// What POST /api/onboarding/complete writes: the FIRST completion is
+		// kept, so replaying the tour does not move the date.
+		sets = append(sets, "onboarding_completed_at = COALESCE(onboarding_completed_at, NOW())")
+	}
+
 	user := v1User(r)
+	tx, err := h.Pool.Begin(r.Context())
+	if err != nil {
+		apierr.Write(w, r, dbFail("begin settings update", err))
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var broadcast map[string]any
+	if macrosTouched(&in) {
+		// Read the stored settings under a row lock: the merge must start from
+		// what is committed, not from the user row the token lookup loaded, or
+		// two concurrent PATCHes would each drop the other's change.
+		var enabledRaw, goalsRaw []byte
+		var threshold int
+		if err := tx.QueryRow(r.Context(),
+			"SELECT macros_enabled, macro_goals, goal_threshold FROM users WHERE id = $1 FOR UPDATE",
+			user.ID).Scan(&enabledRaw, &goalsRaw, &threshold); err != nil {
+			apierr.Write(w, r, dbFail("load macro settings", err))
+			return
+		}
+		enabled, goals := decodeSettingsJSON(enabledRaw), decodeSettingsJSON(goalsRaw)
+		if prob := mergeMeGoals(&in, enabled, goals); prob != nil {
+			apierr.Write(w, r, prob)
+			return
+		}
+		if in.GoalThreshold != nil {
+			threshold = *in.GoalThreshold
+			set("goal_threshold", threshold)
+		}
+		enabledJSON, err := json.Marshal(enabled)
+		if err != nil {
+			apierr.Write(w, r, dbFail("encode macros_enabled", err))
+			return
+		}
+		goalsJSON, err := json.Marshal(goals)
+		if err != nil {
+			apierr.Write(w, r, dbFail("encode macro_goals", err))
+			return
+		}
+		set("macros_enabled", enabledJSON)
+		set("macro_goals", goalsJSON)
+		broadcast = macroSettingsPayload(enabled, goals, threshold)
+	}
+
 	args = append(args, user.ID)
-	if _, err := h.Pool.Exec(r.Context(), fmt.Sprintf(
+	if _, err := tx.Exec(r.Context(), fmt.Sprintf(
 		"UPDATE users SET %s WHERE id = $%d", strings.Join(sets, ", "), len(args)), args...); err != nil {
 		apierr.Write(w, r, dbFail("update settings", err))
 		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		apierr.Write(w, r, dbFail("commit settings update", err))
+		return
+	}
+	if broadcast != nil && h.Broker != nil {
+		h.Broker.BroadcastSettingsChange(user.ID, broadcast)
 	}
 
 	// Re-read so the response reflects committed state rather than what the
@@ -139,7 +220,12 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, dbFail("reload user", err))
 		return
 	}
-	writeV1(w, http.StatusOK, h.buildMe(r, fresh))
+	me, err := h.buildMe(r, fresh)
+	if err != nil {
+		apierr.Write(w, r, dbFail("build me", err))
+		return
+	}
+	writeV1(w, http.StatusOK, me)
 }
 
 // languageList renders the supported set for an error message. Derived from
@@ -320,8 +406,9 @@ func (h *V1Handler) EstimateV1(w http.ResponseWriter, r *http.Request) {
 }
 
 // buildMe assembles the /me payload in one place so GET and PATCH cannot drift
-// apart.
-func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
+// apart. It fails only when the AI-usage lookup does: reporting a made-up
+// allowance would let the app offer estimates the cap then refuses.
+func (h *V1Handler) buildMe(r *http.Request, user *model.User) (v1Me, error) {
 	tz := user.GetTimezone()
 	if tz == "" {
 		tz = "UTC"
@@ -346,6 +433,13 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
 	// UpdateEntryV1 returns, which is exactly the confusion #344 is about.
 	mu := service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold)
 	fillMeGoals(&out, user, mu)
+	if h.AIUsage != nil {
+		ai, err := h.AIUsage(r, user)
+		if err != nil {
+			return v1Me{}, err
+		}
+		out.User.AI = ai
+	}
 	// Mirrors the nil checks BarcodeV1 and EstimateV1 make before answering
 	// feature-disabled, so /me and the endpoints cannot disagree.
 	out.Server.Features = v1ServerFeatures{
@@ -370,5 +464,5 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) v1Me {
 	}
 	out.Server.Version = h.BuildVersion
 	out.Server.Today = service.FormatDateInTz(time.Now(), tz)
-	return out
+	return out, nil
 }

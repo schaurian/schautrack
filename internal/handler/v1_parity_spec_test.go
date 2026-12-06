@@ -17,15 +17,15 @@ import (
 )
 
 // The parity contract (B1): the routes exist, are scoped and documented, and
-// answer 501 until B2/B3 fill them in. These tests drive the REAL route table
+// answer 501 until B2/B3 fill them in. B2's routes (/days, save-as-food,
+// /events) and the PATCH /me goal fields are implemented; their behaviour is
+// tested in v1_{days,save_as_food,events,me_goals}_test.go. These tests drive the REAL route table
 // through MountAPIV1 with the stub Auth, so what they assert about scopes is
 // what production serves.
 
-// parityRoutes is every route B1 adds, with the method and a concrete path.
+// parityRoutes is every route B1 adds that still answers 501, with the method
+// and a concrete path.
 var parityRoutes = []struct{ method, path string }{
-	{http.MethodGet, "/days?from=2026-11-01&to=2026-11-03"},
-	{http.MethodPost, "/entries/1/save-as-food"},
-	{http.MethodGet, "/events"},
 	{http.MethodPost, "/link-requests"},
 	{http.MethodPost, "/link-requests/1/accept"},
 	{http.MethodDelete, "/link-requests/1"},
@@ -99,21 +99,27 @@ func TestParityRoutesAnswerNotImplemented(t *testing.T) {
 	}
 }
 
-// The parity half of PATCH /me answers 501 rather than a 200 that silently
-// dropped the goals. A body without those fields is not affected: it fails
-// later, on the database, which the stub router does not have.
-func TestPatchMeParityFieldsAnswerNotImplemented(t *testing.T) {
-	for _, body := range []string{
-		`{"goals":{"fat":70}}`,
-		`{"goal_modes":{"protein":"limit"}}`,
-		`{"enabled":{"carbs":false}}`,
-		`{"goal_threshold":15}`,
-		`{"auto_calc_calories":true}`,
-		`{"features":{"notes":true}}`,
-		`{"onboarding_completed":true}`,
-		`{"timezone":"Europe/Berlin","goals":{"calories":1800}}`,
+// The parity half of PATCH /me is validated before anything touches the
+// database (the stub router has none): every bad value is a 422 naming it.
+func TestPatchMeParityFieldsAreValidatedFirst(t *testing.T) {
+	for body, param := range map[string]string{
+		`{"goals":{"fat":0}}`:                          "goals.fat",
+		`{"goals":{"calories":10000}}`:                 "goals.calories",
+		`{"goal_modes":{"protein":"max"}}`:             "goal_modes.protein",
+		`{"goal_modes":{"protein":null}}`:              "goal_modes.protein",
+		`{"enabled":{"carbs":null}}`:                   "enabled.carbs",
+		`{"goal_threshold":100}`:                       "goal_threshold",
+		`{"onboarding_completed":false}`:               "onboarding_completed",
+		`{"daily_goal":1800,"goals":{"calories":2000}}`: "goals.calories",
 	} {
-		requireNotImplemented(t, serveParity(t, http.MethodPatch, "/me", body, service.ScopeSettingsWrite), body)
+		rec := serveParity(t, http.MethodPatch, "/me", body, service.ScopeSettingsWrite)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: status %d, want 422 (%s)", body, rec.Code, rec.Body.String())
+			continue
+		}
+		if !strings.Contains(rec.Body.String(), `"name":"`+param+`"`) {
+			t.Errorf("%s: the 422 does not name %s: %s", body, param, rec.Body.String())
+		}
 	}
 }
 
@@ -159,8 +165,12 @@ func TestParityTwoScopeRoutes(t *testing.T) {
 		"save-as-food with foods:write only", service.ScopeEntriesRead)
 	requireForbidden(t, serveParity(t, http.MethodPost, "/entries/1/save-as-food", "", service.ScopeEntriesWrite),
 		"save-as-food with entries:write only", service.ScopeFoodsWrite)
-	requireNotImplemented(t, serveParity(t, http.MethodPost, "/entries/1/save-as-food", "",
-		service.ScopeFoodsWrite, service.ScopeEntriesRead), "save-as-food with both")
+	// With both it reaches the handler, whose own validation answers (the
+	// stub router has no database to look an entry up in).
+	if rec := serveParity(t, http.MethodPost, "/entries/0/save-as-food", "",
+		service.ScopeFoodsWrite, service.ScopeEntriesRead); rec.Code != http.StatusBadRequest {
+		t.Errorf("save-as-food with both: status %d, want the handler's 400 for id 0 (%s)", rec.Code, rec.Body.String())
+	}
 
 	// The spec says the same thing the router enforces.
 	doc := openapi.Build("", "")
@@ -178,7 +188,10 @@ func TestParityTwoScopeRoutes(t *testing.T) {
 // /events and /days are reachable with the scopes the contract names: any
 // token for the stream, entries:read for the days.
 func TestParityReadScopes(t *testing.T) {
-	requireNotImplemented(t, serveParity(t, http.MethodGet, "/events", "", service.ScopeTodosRead), "/events with todos:read")
+	// Any token reaches the stream handler; without a broker it says so.
+	if rec := serveParity(t, http.MethodGet, "/events", "", service.ScopeTodosRead); rec.Code != http.StatusNotFound {
+		t.Errorf("/events with todos:read: status %d, want the handler's 404 feature-disabled", rec.Code)
+	}
 	requireForbidden(t, serveParity(t, http.MethodGet, "/days?from=2026-11-01&to=2026-11-01", "", service.ScopeWeightRead),
 		"/days with weight:read", service.ScopeEntriesRead)
 }
@@ -330,9 +343,6 @@ func TestFillMeGoals(t *testing.T) {
 // Whoever implements a route deletes its entry here, which puts it back under
 // those tables. TestParityStubsAreRealRoutes keeps the list honest.
 var v1ParityStubs = map[string]bool{
-	"GET /days":                       true, // B2
-	"POST /entries/{id}/save-as-food": true, // B2
-	"GET /events":                     true, // B2
 	"POST /link-requests":             true, // B3
 	"POST /link-requests/{id}/accept": true, // B3
 	"DELETE /link-requests/{id}":      true, // B3

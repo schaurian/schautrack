@@ -124,7 +124,12 @@ type v1Features struct {
 // a client discovers which scopes it holds, which it must be able to do before
 // it knows whether any other call would succeed.
 func (h *V1Handler) Me(w http.ResponseWriter, r *http.Request) {
-	writeV1(w, http.StatusOK, h.buildMe(r, v1User(r)))
+	me, err := h.buildMe(r, v1User(r))
+	if err != nil {
+		apierr.Write(w, r, dbFail("build me", err))
+		return
+	}
+	writeV1(w, http.StatusOK, me)
 }
 
 // --- Notes ----------------------------------------------------------------
