@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schautrack: a self-hostable, open-source nutrition tracker</title>
+<meta name="description" content="Schautrack is a self-hostable, open-source nutrition tracker: log calories, macros and weight, set goals, and share progress with friends.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://schautrack.com/">
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #FFFFFF; --ink: #000000; --muted: #555555; --line: #DDDDDD; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000000; --ink: #FFFFFF; --muted: #AAAAAA; --line: #333333; } }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--ink); }
+  body {
+    margin: 0 auto; max-width: 40rem; min-height: 100vh; padding: 15vh 24px 48px;
+    display: flex; flex-direction: column;
+    font: 1.125rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { margin: 0; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; letter-spacing: -0.03em; font-weight: 800; }
+  p { margin: 20px 0 0; }
+  .lede { font-size: 1.25rem; }
+  .muted { color: var(--muted); }
+  .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; padding: 0; list-style: none; }
+  a { color: var(--ink); }
+  .button {
+    display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px;
+    border: 2px solid var(--ink); border-radius: 8px; font-weight: 650; text-decoration: none;
+  }
+  .button-solid { background: var(--ink); color: var(--bg); }
+  .button:hover { text-decoration: underline; }
+  footer { margin-top: auto; padding-top: 64px; border-top: 1px solid var(--line); font-size: 0.9375rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Schautrack</h1>
+  <p class="lede">A self-hostable, open-source nutrition tracker: log calories, macros and weight, set goals, and share progress with friends.</p>
+  <p class="muted">Run it on your own server with Docker Compose or the Helm chart. Optional AI estimates nutrition from food photos, with OpenAI, Claude, Gemini or a local Ollama model.</p>
+  <ul class="links">
+    <li><a class="button button-solid" href="https://github.com/schaurian/schautrack">Source on GitHub</a></li>
+    <li><a class="button" href="https://github.com/schaurian/schautrack/releases">Releases</a></li>
+  </ul>
+</main>
+<footer class="muted">Open source under the <a href="https://github.com/schaurian/schautrack/blob/main/LICENSE">AGPL-3.0</a>.</footer>
+</body>
+</html>
