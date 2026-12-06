@@ -1,7 +1,9 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { LegalPage } from './LegalPage';
 
+// The imprint links stay plain anchors on purpose: importing react-router into
+// the lazy Legal chunks makes Rolldown split i18n out of the entry chunk, which
+// tests/i18nBundleSplit.test.ts forbids (English must ship in the entry).
 export default function Privacy() {
   const { t } = useTranslation('landing');
 
@@ -14,7 +16,7 @@ export default function Privacy() {
         <Trans
           t={t}
           i18nKey="privacy.controller.body"
-          components={{ linkImprint: <Link to="/imprint" /> }}
+          components={{ linkImprint: <a href="/imprint" /> }}
         />
       </p>
 
@@ -120,7 +122,7 @@ export default function Privacy() {
         <Trans
           t={t}
           i18nKey="privacy.rights.body1"
-          components={{ linkImprint: <Link to="/imprint" /> }}
+          components={{ linkImprint: <a href="/imprint" /> }}
         />
       </p>
       <p>
