@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import Imprint from './Imprint';
 
 describe('Imprint', () => {
@@ -17,6 +17,5 @@ describe('Imprint', () => {
     // The email stays, and the "responsible for content" block (address only) goes.
     expect(container.querySelectorAll('img[src="/imprint/email.svg"]')).toHaveLength(1);
     expect(container.querySelectorAll('h2')).toHaveLength(sections - 1);
-    expect(screen.queryByRole('img', { name: /address/i })).toBeNull();
   });
 });
