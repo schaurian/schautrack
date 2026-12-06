@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "baseBranches": ["staging"],
+  "baseBranches": ["main"],
   "timezone": "Europe/Berlin",
   "labels": ["dependencies"],
   "prHourlyLimit": 0,

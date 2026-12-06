@@ -14,7 +14,7 @@ jobs:
     env:
       PACKAGE: schautrack
       OWNER: ${{ github.repository_owner }}
-      KEEP_STAGING: 5
+      KEEP_STAGING: 10
       KEEP_SHA_DAYS: 7
     steps:
       # The main-ha runner image (actions-runner) has no gh CLI; Ubuntu's own
@@ -78,9 +78,11 @@ jobs:
             COUNT=$(echo "$VERSIONS" | jq length)
             [ "$COUNT" -eq 0 ] && break
 
-            # Filter to staging-tagged versions
+            # Filter to staging builds: main's sha-<8> images (what
+            # staging.schautrack.com runs since the single-trunk switch) and the
+            # old staging-<run> images from the retired staging branch.
             STAGING=$(echo "$VERSIONS" | jq \
-              '[.[] | select(.metadata.container.tags | any(startswith("staging-")))]')
+              '[.[] | select(.metadata.container.tags | any(startswith("staging-") or startswith("sha-")))]')
             ALL_STAGING=$(echo "$ALL_STAGING $STAGING" | jq -s 'add')
 
             [ "$COUNT" -lt 100 ] && break

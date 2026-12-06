@@ -1,6 +1,15 @@
 name: Build and Push
 
+# Single trunk (2026-12-06): `main` is the only integration branch.
+#   - push to main   -> image sha-<8> + `main`, chart 0.0.<run>; staging.schautrack.com
+#                       follows that chart range by itself (ArgoCD registry poll).
+#   - Run workflow (workflow_dispatch) on main -> the RELEASE: next version from
+#                       scripts/next-version.sh, multi-arch image + `latest`, chart
+#                       <version>, git tag and GitHub release. Never automatic.
+#   - push of a v* tag -> rebuilds that version's image and chart (no new tag).
+# Production is pinned in the k8s repo, so neither path deploys it.
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -33,7 +42,6 @@ on:
   pull_request:
     branches:
       - main
-      - staging
     paths:
       - 'Dockerfile'
       - 'go.mod'
@@ -69,7 +77,8 @@ on:
 # Keying on the commit gives every pushed commit its own run, which can never be
 # evicted. The serialisation the old group was reaching for now lives on the
 # individual jobs that mutate shared state — see the `concurrency:` blocks on
-# create-tag (git tags) and publish-helm (gh-pages). test / compute-version / build-and-push / create-manifest are
+# create-tag (git tags). test / compute-version / build-and-push /
+# create-manifest / publish-helm (per-version OCI pushes) are
 # deliberately NOT serialised; each of those explains why at the job.
 #
 # Pull requests keep one group per PR and DO cancel in progress: a superseded PR
@@ -81,8 +90,8 @@ concurrency:
 
 # Read-only GITHUB_TOKEN by default. Without this block every job inherits the
 # repository default grant, which is far more than a test job needs. The jobs
-# that actually write — create-tag / create-release / publish-helm
-# push to the repo, build-and-push / create-manifest push
+# that actually write — create-tag / create-release push to the repo,
+# build-and-push / create-manifest / publish-helm push
 # packages — each carry their own explicit `permissions:` block, which
 # overrides this one; everything else only checks out code.
 permissions:
@@ -128,7 +137,7 @@ jobs:
           # Non-pushing jobs drop the workflow token from .git/config once the
           # checkout ends (zizmor: artipacked) — a compromised later step
           # should not find credentials lying on disk. The checkouts that DO
-          # push (the release tag in create-tag, gh-pages in publish-helm, the
+          # push (the release tag in create-tag, the
           # tag fetch in create-release) keep the default and say so inline.
           persist-credentials: false
 
@@ -554,15 +563,22 @@ jobs:
             exit 0
           fi
 
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            # A release is ALWAYS a deliberate "Run workflow" on main, never a
+            # side effect of a merge.
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Releases are cut from main only (got $GITHUB_REF)."
+              exit 1
+            fi
             # Shared with create-tag, which re-runs it under the tag lock to
             # verify nothing moved in between (#402).
             NEW_VERSION=$(sh scripts/next-version.sh)
             echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=true" >> "$GITHUB_OUTPUT"
 
-          elif [[ "$GITHUB_REF" == "refs/heads/staging" ]]; then
-            VERSION="staging-${{ github.run_number }}"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            # Every merge to main: a staging build, never a release.
+            VERSION="sha-${GITHUB_SHA::8}"
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=false" >> "$GITHUB_OUTPUT"
 
@@ -571,6 +587,8 @@ jobs:
             echo "version=$VERSION" >> "$GITHUB_OUTPUT"
             echo "should_tag=false" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          EVENT: ${{ github.event_name }}
 
       - name: Determine build platforms
         id: platforms
@@ -595,13 +613,16 @@ jobs:
           # for this image — the Go binary is CGO_ENABLED=0 static and the client
           # build is arch-agnostic — but it is not empty. A native npm addon, or
           # a base image without an arm64 tag, would be caught one merge later
-          # than before. If that ever bites, build both on staging too rather
+          # than before. If that ever bites, build both on main pushes too rather
           # than reverting to both on every PR.
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+          # Releases only: a dispatched release run, or a v* tag rebuild.
+          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
             echo 'platforms=["linux/amd64","linux/arm64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'platforms=["linux/amd64"]' >> "$GITHUB_OUTPUT"
           fi
+        env:
+          EVENT: ${{ github.event_name }}
 
   create-tag:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
@@ -724,7 +745,7 @@ jobs:
             BUILD_VERSION=${{ needs.compute-version.outputs.version }}
           # Build on every event (validates the image compiles, incl. client tsc),
           # but only push to the registry for push events — never from PR context.
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # Disable SLSA provenance / SBOM attestations. They are pushed as
@@ -734,7 +755,7 @@ jobs:
           sbom: false
 
       - name: Export digest
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p /tmp/digests
           touch "/tmp/digests/${DIGEST#sha256:}"
@@ -742,7 +763,7 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
 
       - name: Upload digest
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ strategy.job-index }}
@@ -753,11 +774,11 @@ jobs:
   create-manifest:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, build-and-push]
-    # Only assemble/push the multi-arch manifest for push events — PR builds
-    # do not push images, so there are no digests to reference.
-    if: github.event_name == 'push'
-    # Deliberately not serialised: on staging the tag it writes is unique per run
-    # (staging-<run_number>), and the digests it consumes are this run's own
+    # Only assemble/push the multi-arch manifest for push / release runs — PR
+    # builds do not push images, so there are no digests to reference.
+    if: github.event_name != 'pull_request'
+    # Deliberately not serialised: on main the tag it writes is unique per commit
+    # (sha-<8>; the moving `main` tag is last-writer-wins and only informational), and the digests it consumes are this run's own
     # upload-artifact output, so concurrent runs have nothing to contend over.
     permissions:
       contents: read
@@ -792,9 +813,12 @@ jobs:
           TAGS=()
           TAGS+=("${REGISTRY}/${IMAGE_NAME}:${VERSION}")
 
-          # Add 'latest' tag only for main branch non-staging releases
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]] && [[ ! "$VERSION" =~ ^staging- ]]; then
+          # 'latest' only for a release (dispatched release run or v* tag);
+          # 'main' for every main build, which is what staging runs.
+          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
             TAGS+=("${REGISTRY}/${IMAGE_NAME}:latest")
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            TAGS+=("${REGISTRY}/${IMAGE_NAME}:main")
           fi
 
           # Build list of image references from digests
@@ -814,6 +838,7 @@ jobs:
           done
         env:
           VERSION: ${{ needs.compute-version.outputs.version }}
+          EVENT: ${{ github.event_name }}
 
       - name: Inspect image
         run: |
@@ -917,147 +942,57 @@ jobs:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: [compute-version, create-manifest]
     # Never package/publish the chart from PR context: for PRs compute-version
-    # emits an 8-char SHA that is not valid semver (helm package would reject it),
-    # and gh-pages must only be written by push events on main/staging.
-    if: github.event_name == 'push'
-    # gh-pages is a single branch mutated by a plain `git push` with no rebase or
-    # retry, so two concurrent publishes mean one push is rejected
-    # non-fast-forward and that chart is lost. The group is repository-wide, not
-    # per-ref, because `main` and `staging` write different directories of the
-    # SAME branch — a collision the old per-ref workflow-level group never
-    # covered.
-    # Left on the default `queue: single`, so at most one publish is pending and
-    # a merge burst collapses to the newest chart. That is deliberate: the steps
-    # below `rm -f *.tgz` and re-index (last writer wins) while ArgoCD resolves
-    # `>=0.0.1` to the highest version, so publishing every chart in a burst
-    # would risk leaving the highest index entry pointing at a deleted file —
-    # GitHub does not guarantee queue ordering. Fix issue #405 before switching
-    # this to `queue: max`.
-    concurrency:
-      group: build-gh-pages
-      cancel-in-progress: false
+    # emits an 8-char SHA that is not valid semver (helm package would reject it).
+    if: github.event_name != 'pull_request'
+    # The chart is published as an OCI artifact to oci://ghcr.io/schaurian/charts
+    # (package `charts/schautrack`), next to the image. It used to be a classic
+    # Helm repo on the gh-pages branch behind helm.schautrack.com; that host is
+    # gone and gh-pages now serves the schautrack.com website, so nothing may
+    # write chart files into it any more.
+    #
+    # Both channels share one OCI repository and are told apart by version:
+    # every push to main publishes 0.0.<run_number> (appVersion sha-<8>), a
+    # release run publishes the release version (e.g. 2.9.2). staging.schautrack.com
+    # selects ">=0.0.1 <1.0.0" and polls the registry (~3 min), so a merge to
+    # main deploys to staging with no nudge job. 0.0.N is deliberately NOT a
+    # prerelease: a plain range then matches it and can never reach a 2.x
+    # release. production.schautrack.com is pinned in the k8s repo and is
+    # bumped by hand.
+    # OCI pushes are per version, so concurrent publishes cannot clobber each
+    # other the way gh-pages index rewrites could.
     permissions:
-      contents: write
+      contents: read
+      packages: write
     steps:
-      # This checkout only feeds `helm package`; the push happens from the
-      # separate gh-pages checkout below, which keeps its own credentials.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-
-      - name: Configure Git
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Install Helm
         uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
 
-      - name: Determine channel
-        id: channel
-        run: |
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-            echo "channel=stable" >> "$GITHUB_OUTPUT"
-            echo "path=." >> "$GITHUB_OUTPUT"
-          else
-            echo "channel=staging" >> "$GITHUB_OUTPUT"
-            echo "path=staging" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Update chart versions
         run: |
-          # Update appVersion to match container version
+          # The image tag the chart deploys by default.
           sed -i "s/^appVersion: .*/appVersion: \"${APP_VERSION}\"/" helm/schautrack/Chart.yaml
-
-          # Calculate chart version
-          if [[ "$GITHUB_REF" == "refs/heads/staging" ]]; then
-            # For staging: use 0.0.N format (e.g., 0.0.84)
-            # This avoids prerelease format which helm search hides by default
-            CHART_VERSION="0.0.${{ github.run_number }}"
-            sed -i "s/^version: .*/version: ${CHART_VERSION}/" helm/schautrack/Chart.yaml
+          if [[ "$EVENT" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            # 0.0.N, not a prerelease: a plain range then matches it.
+            sed -i "s/^version: .*/version: 0.0.${RUN_NUMBER}/" helm/schautrack/Chart.yaml
           else
             sed -i "s/^version: .*/version: ${APP_VERSION}/" helm/schautrack/Chart.yaml
           fi
-
-          echo "Updated Chart.yaml:"
           cat helm/schautrack/Chart.yaml
         env:
           APP_VERSION: ${{ needs.compute-version.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+          EVENT: ${{ github.event_name }}
 
-      - name: Package Helm chart
+      - name: Package and push the chart to GHCR
         run: |
           mkdir -p .helm-packages
           helm package helm/schautrack -d .helm-packages
-
-      - name: Checkout gh-pages
-        # Keeps the default persist-credentials: the `Push to gh-pages` step
-        # pushes (and rebase-retries) through this checkout's token.
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1  # zizmor: ignore[artipacked]
-        with:
-          ref: gh-pages
-          path: gh-pages
-
-      - name: Update Helm repo
-        run: |
-          CHANNEL_PATH="gh-pages/${CHANNEL_DIR}"
-          mkdir -p "$CHANNEL_PATH"
-
-          # Ensure .nojekyll exists to prevent Jekyll processing
-          touch gh-pages/.nojekyll
-
-          # Remove stale .tgz files to prevent cross-channel contamination
-          # (helm repo index scans all .tgz in the directory and adds them to the index)
-          rm -f "$CHANNEL_PATH"/*.tgz
-
-          # Copy only the new package
-          cp .helm-packages/*.tgz "$CHANNEL_PATH/"
-
-          # Update or create index (--merge preserves previous valid entries)
-          if [ -f "$CHANNEL_PATH/index.yaml" ]; then
-            helm repo index "$CHANNEL_PATH" --url "https://helm.schautrack.com/${CHANNEL_DIR}" --merge "$CHANNEL_PATH/index.yaml"
-          else
-            helm repo index "$CHANNEL_PATH" --url "https://helm.schautrack.com/${CHANNEL_DIR}"
-          fi
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push .helm-packages/schautrack-*.tgz oci://ghcr.io/schaurian/charts
         env:
-          CHANNEL_DIR: ${{ steps.channel.outputs.path }}
-
-      - name: Push to gh-pages
-        run: |
-          cd gh-pages
-          git add .
-          git commit -m "Update Helm chart (${CHANNEL}) - appVersion ${APP_VERSION}" || exit 0
-
-          # Rebase and retry (#405). gh-pages is ONE branch shared by both
-          # channels: main writes / and staging writes /staging/. Two
-          # publish-helm jobs therefore start from the same gh-pages commit and
-          # the second plain `git push` is rejected non-fast-forward — losing
-          # that chart entirely, with the job red for a reason that has nothing
-          # to do with the chart it built.
-          #
-          # The two channels touch disjoint directories, so a rebase resolves
-          # cleanly; there is no content conflict to reason about, only a race
-          # on the branch tip. Retrying with a fresh fetch each time is the
-          # whole fix.
-          for attempt in 1 2 3 4 5; do
-            if git push; then
-              echo "pushed the chart on attempt $attempt"
-              exit 0
-            fi
-            echo "push rejected (attempt $attempt), rebasing onto the current gh-pages tip"
-            git fetch origin gh-pages
-            # --rebase keeps our single commit on top; a conflict here would
-            # mean both channels wrote the same file, which the directory split
-            # makes impossible, so failing loudly is right.
-            git rebase origin/gh-pages || {
-              echo "::error::gh-pages rebase hit a conflict — both channels wrote the same path"
-              exit 1
-            }
-            sleep $((attempt * 3))
-          done
-          echo "::error::could not push the Helm chart after 5 attempts"
-          exit 1
-        env:
-          CHANNEL: ${{ steps.channel.outputs.channel }}
-          APP_VERSION: ${{ needs.compute-version.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

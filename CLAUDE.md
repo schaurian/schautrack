@@ -146,7 +146,7 @@ schautrack/
 ### GitHub Actions
 - **Workflow:** `.github/workflows/build.yml`
 - **Registry:** GitHub Container Registry (ghcr.io)
-- **Architectures:** linux/amd64 everywhere; linux/arm64 **only on `main`**. arm64 runs under QEMU and is the slowest job in the workflow (~5m40s vs ~1m20s for amd64), so PRs, `staging` and feature branches build amd64 only. Released images are still multi-arch.
+- **Architectures:** linux/amd64 everywhere; linux/arm64 **only for releases** (a dispatched release run or a `v*` tag). arm64 runs under QEMU and is the slowest job in the workflow (~5m40s vs ~1m20s for amd64), so PRs and main pushes build amd64 only. Released images are still multi-arch.
 
 ### Automatic Versioning (Conventional Commits)
 The CI automatically computes semantic versions based on commit message prefixes:
@@ -155,21 +155,24 @@ The CI automatically computes semantic versions based on commit message prefixes
 - `fix:` or `patch:` or `chore:` or `docs:` or `refactor:` → **Patch** bump (x.y.Z)
 - No recognized prefix → defaults to **Patch** bump
 
-**Important:** Tags are created automatically by CI on main branch - do NOT create version tags manually.
+**Important:** Release tags are created by CI, but only when someone runs the *Build and Push* workflow by hand on `main` (workflow_dispatch). A merge to `main` never tags or releases. Do NOT create version tags manually.
 
 ### Branch Behavior
-- `main`: Auto-creates semver tag (vX.Y.Z), builds container with version + `latest` tags, creates GitHub Release, publishes Helm chart to stable channel
-- `staging`: no longer builds or publishes on push (the staging environment was shut down with the hosted instance on 2026-11-22)
-- Other branches/PRs: Builds with commit SHA only
+Single trunk since 2026-12-06: `main` is the only integration branch; the `staging` branch is retired.
+- push to `main`: builds `ghcr.io/schaurian/schautrack:sha-<8>` (+ moving `main` tag) and publishes the chart `oci://ghcr.io/schaurian/charts/schautrack` as `0.0.<run>` (appVersion `sha-<8>`). ArgoCD `schautrack-staging` tracks `>=0.0.1 <1.0.0`, so https://staging.schautrack.com rolls to it by itself (registry poll, ~3 min). Docs-only pushes outside build.yml's `paths:` filter build nothing.
+- *Run workflow* on `main` (workflow_dispatch) = the release: next semver from the commits, multi-arch image + `latest`, chart `<version>`, git tag `vX.Y.Z`, GitHub Release. Production is pinned in the k8s repo and bumped by hand.
+- `v*` tag push: rebuilds that version's image and chart (no new tag or release)
+- PRs: build and test with the commit SHA only, push nothing
+- Never put `[skip ci]` on a merge to `main`: it skips the staging deploy.
 
 ### Jobs
 1. `test`: Runs `go test ./...` (gates the pipeline)
 2. `compute-version`: Analyzes commits and calculates next version
-3. `create-tag`: Creates git tag on main (automatic)
+3. `create-tag`: Creates the git tag (release runs only)
 4. `build-and-push`: Builds multi-arch container images
 5. `create-manifest`: Creates multi-arch manifest
 6. `create-release`: Creates GitHub Release with changelog
-7. `publish-helm`: Publishes Helm chart to gh-pages
+7. `publish-helm`: Publishes the Helm chart to oci://ghcr.io/schaurian/charts (0.0.<run> on main pushes, the release version on releases)
 
 ## Android App
 
@@ -363,11 +366,7 @@ AI Configuration (Global Fallbacks):
 ## Development Workflow
 
 ### Branch Strategy
-**IMPORTANT:** Never commit directly to `main`. Always work in the `staging` branch:
-1. Make all changes and commits on the `staging` branch
-2. Push to `staging` for testing
-3. Once verified, merge `staging` into `main` and push
-4. **Always switch back to `staging` after pushing to main**: `git checkout staging`
+**IMPORTANT:** Never commit directly to `main`. Work on a feature branch off `main` and open a PR against `main`. The `staging` branch is retired (2026-12-06); do not base work on it.
 
 ### Local Development
 ```bash
@@ -380,12 +379,12 @@ docker compose -f compose.dev.yml up -d --build
 - Tests: `go test ./...`
 
 ### Deployment
-1. Push to `staging` branch to test on staging environment
-2. Once staging is verified, merge to `main`: `git checkout main && git merge staging --no-edit && git push origin main`
-3. CI automatically creates semver tags and builds containers
-4. Deploy using tagged container images
+1. Merge a PR to `main`: CI builds `sha-<8>` and staging.schautrack.com deploys it by itself
+2. Verify on staging
+3. Release: run *Build and Push* by hand on `main` (creates `vX.Y.Z`, the image, the chart and the GitHub Release)
+4. Production: bump `schautrack-prod` in the k8s repo by hand
 
-**IMPORTANT:** Never auto-push to staging or main. The user handles all deployments manually.
+**IMPORTANT:** Never push directly to main, and never cut a release or touch production without the user's go-ahead.
 
 ## Code Patterns
 
@@ -424,8 +423,8 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 6. Create/update React components in `client/src/`
 7. **Write tests** for any new or changed logic (see Testing below)
 8. Test locally with `docker compose up -d --build`
-9. Push to staging for integration testing
-10. Merge to main when ready
+9. Open a PR against `main`; once merged, check it on staging.schautrack.com
+10. Releases are cut by hand (see Deployment)
 
 ### Testing
 **Always write tests** when adding or changing functionality. Tests use Go's standard `testing` package and run with `go test ./...`.
@@ -476,8 +475,8 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 4. **Use** Kaniko for CI builds (not Docker-in-Docker)
 5. **Keep** backend code in `cmd/` and `internal/` directories
 6. **Keep** every colour on the theme tokens, with a light and a dark value; never pure black in dark
-7. **Never** auto-push to staging or main - user handles deployments
-8. **Never** commit directly to main - always commit to staging first, then merge to main
+7. **Never** push directly to main or cut a release - user handles releases and production
+8. **Never** commit directly to main - always a feature branch and a PR against main
 9. **Footer quote:** "One day at a time"
 10. **Always** write tests for new or changed logic
 11. **Never** change the calorie input `inputmode` — it must stay `inputmode="tel"` to show the numeric keypad on mobile
