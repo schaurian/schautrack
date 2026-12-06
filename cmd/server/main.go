@@ -213,6 +213,11 @@ func main() {
 	if oidcHandler != nil {
 		r.Get("/auth/oidc/login", oidcHandler.Login)
 		r.Get("/auth/oidc/callback", oidcHandler.Callback)
+		// The app handoff's confirm page: login and link wait for the user's
+		// Continue (handler/oidc_app_confirm.go). The form carries its own
+		// single-use token bound to the browser session.
+		r.Get(handler.OIDCAppConfirmPath, oidcHandler.AppConfirmPage)
+		r.Post(handler.OIDCAppConfirmPath, oidcHandler.AppConfirm)
 		// Step-up via OIDC re-auth — only path that doesn't need RequireLocalAuth
 		// because it's literally for users whose only auth method is OIDC.
 		r.With(middleware.RequireLogin).Get("/auth/oidc/step-up", oidcHandler.StepUpInit)

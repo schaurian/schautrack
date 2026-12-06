@@ -86,7 +86,7 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	// A web flow supersedes any abandoned app flow in this browser, so its
 	// callback can never turn into an app-code redirect.
-	sess.Delete(oidcAppSessionKey)
+	clearOIDCAppState(sess)
 
 	// Check if this is a link operation (user already logged in)
 	user := middleware.GetCurrentUser(r)
@@ -159,7 +159,7 @@ func (h *OIDCHandler) StepUpInit(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	sess.Set("oidc_intent", "step_up")
 	sess.Set("oidc_step_up_next", next)
-	sess.Delete(oidcAppSessionKey)
+	clearOIDCAppState(sess)
 
 	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
 	http.Redirect(w, r, url, http.StatusFound)
@@ -176,7 +176,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_state")
 	sess.Delete("oidc_nonce")
 	sess.Delete("oidc_intent")
-	sess.Delete(oidcAppSessionKey)
+	clearOIDCAppState(sess)
 
 	if r.URL.Query().Get("state") != savedState || savedState == "" {
 		http.Redirect(w, r, "/login?error=invalid_state", http.StatusFound)
@@ -230,7 +230,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
 
 	if app != nil {
-		h.handleAppCallback(w, r, app, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
+		h.appCallbackConfirm(w, r, sess, app, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
 		return
 	}
 
