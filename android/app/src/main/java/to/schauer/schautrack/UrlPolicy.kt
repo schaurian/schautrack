@@ -65,4 +65,18 @@ internal object UrlPolicy {
         val lastHost = Uri.parse(last).host ?: return null
         return if (lastHost == serverHost) last else null
     }
+
+    /**
+     * The server URL to use given the stored preference. The old WebView build
+     * stored `https://schautrack.com`; that host is now only the project website,
+     * so it (and an unset value) maps to [default], the hosted production
+     * instance. Any other stored URL — a self-hosted server — is kept.
+     */
+    fun effectiveServerUrl(stored: String?, default: String): String {
+        val s = stored?.trim()?.trimEnd('/')
+        if (s.isNullOrEmpty()) return default
+        val host = Uri.parse(s).host?.lowercase()
+        if (host == "schautrack.com" || host == "www.schautrack.com") return default
+        return s
+    }
 }

@@ -1,6 +1,8 @@
 plugins {
     id("com.android.application")
     id("com.github.triplet.play")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // Version name/code are supplied by CI (VERSION_NAME / VERSION_CODE); fall back
@@ -18,6 +20,8 @@ def resolvedVersionCode = {
 android {
     namespace = "to.schauer.schautrack"
     compileSdk = 37
+    // Compose 1.13 needs the 37.1+ platform.
+    compileSdkMinor = 2
 
     defaultConfig {
         minSdk = 24
@@ -26,7 +30,9 @@ android {
         versionName = resolvedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "DEFAULT_SERVER", "\"https://schautrack.com\"")
+        // Hosted production instance; schautrack.com itself is only the website now.
+        // Self-hosted servers are entered on the login screen.
+        buildConfigField("String", "DEFAULT_SERVER", "\"https://production.schautrack.com\"")
     }
 
     flavorDimensions += "env"
@@ -85,10 +91,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time on minSdk 24.
+        coreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         viewBinding = true
         buildConfig = true
+        compose = true
     }
     testOptions {
         unitTests {
@@ -181,6 +190,23 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
 
+    // Native app: Compose UI, OkHttp + kotlinx.serialization against /api/v1.
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
