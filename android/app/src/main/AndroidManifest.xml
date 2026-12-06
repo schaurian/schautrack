@@ -22,12 +22,32 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The OIDC handoff's redirect (RFC 8252 private-use scheme, PKCE):
+                 <applicationId>:/oidc-done?code=… OidcRedirectBus re-checks the
+                 scheme and path, since any app can send this intent. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:path="/oidc-done" />
+            </intent-filter>
+            <!-- Invite links (https://<hosted server>/register?invite=CODE) open Register. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="production.schautrack.com" />
+                <data android:host="staging.schautrack.com" />
+                <data android:path="/register" />
             </intent-filter>
         </activity>
 

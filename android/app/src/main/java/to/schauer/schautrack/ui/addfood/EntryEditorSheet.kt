@@ -1,4 +1,4 @@
-package to.schauer.schautrack.ui.day
+package to.schauer.schautrack.ui.addfood
 
 import android.Manifest
 import android.content.pm.PackageManager
