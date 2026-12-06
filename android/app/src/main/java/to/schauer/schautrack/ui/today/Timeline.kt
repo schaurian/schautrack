@@ -76,19 +76,22 @@ internal fun Timeline(s: TodayState, vm: TodayViewModel) {
             )
         }
         if (!open) return@StCard
-        val items = RANGE_PRESETS.map { it to pluralStringResource(R.plurals.dashboard__dashboard_rangedays, it, it.toString()) } +
-            (CUSTOM to stringResource(R.string.dashboard__dashboard_customrangebutton))
+        // The presets fill one row; Custom sits on the next, as the web's wrapping group does at 390px.
+        val customOn = showCustom || s.rangePreset == null
         StToggleGroup(
-            selected = if (showCustom || s.rangePreset == null) CUSTOM else s.rangePreset,
-            items = items,
+            selected = if (customOn) null else s.rangePreset,
+            items = RANGE_PRESETS.map { it to pluralStringResource(R.plurals.dashboard__dashboard_rangedays, it, it.toString()) },
             onSelect = { v ->
-                if (v == CUSTOM) showCustom = true
-                else {
-                    showCustom = false
-                    vm.setRange(v)
-                }
+                showCustom = false
+                vm.setRange(v)
             },
             modifier = Modifier.fillMaxWidth(), fill = true, testTagPrefix = "range",
+        )
+        StToggleGroup(
+            selected = if (customOn) CUSTOM else null,
+            items = listOf(CUSTOM to stringResource(R.string.dashboard__dashboard_customrangebutton)),
+            onSelect = { showCustom = true },
+            testTagPrefix = "range",
         )
         if (showCustom) CustomRange(from, to, s.today) { a, b -> vm.setCustomRange(a, b) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
