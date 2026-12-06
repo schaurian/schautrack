@@ -60,6 +60,7 @@ export default function DayHeader({ date, todayStr, setDate, onAddFood, children
                   className="px-2 tabular-nums"
                   aria-label={t('dayHeader.pickDate', { date: label })}
                   data-testid="day-picker-trigger"
+                  data-date={date}
                 >
                   <CalendarDays className="text-muted-foreground" aria-hidden="true" />
                   <span>{label}</span>

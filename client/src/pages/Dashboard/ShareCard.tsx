@@ -104,7 +104,10 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, onDo
           bunch the dots to the left on wide screens. The negative margins put
           the outer squares where they sat before the 44px hit areas: 4px in
           from the sides and 8px from the top and bottom. */}
-      <div className="-mx-[7px] -my-[3px] grid grid-cols-[repeat(auto-fit,44px)] justify-between">
+      {/* A dot picks person and day in one update; it must not also bubble up
+          to the card's own "switch person" click, whose separate URL update
+          would land on the stale query string and drop the day. */}
+      <div className="-mx-[7px] -my-[3px] grid grid-cols-[repeat(auto-fit,44px)] justify-between" onClick={(e) => e.stopPropagation()}>
         {view.dailyStats.map((stat) => (
           <DayDot
             key={stat.date}

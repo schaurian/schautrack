@@ -22,11 +22,17 @@ test.describe('Timeline', () => {
     }
   }
 
-  // The redesign collapsed the range presets behind the "Nd ▾" toggle on the
-  // Timeline section label — open it before clicking presets/Custom.
+  // The history strip (range presets + day squares) is a collapsible section:
+  // open at lg, collapsed below it. Open it if it is closed.
   async function openRangePicker(page: import('@playwright/test').Page) {
-    await page.locator('button[aria-expanded="false"]').first().click();
+    const show = page.getByRole('button', { name: 'Show history' });
+    const hide = page.getByRole('button', { name: 'Hide history' });
+    await expect(show.or(hide)).toBeVisible({ timeout: 15000 });
+    if (await show.isVisible()) await show.click();
+    await expect(hide).toHaveAttribute('aria-expanded', 'true');
   }
+  const preset = (page: import('@playwright/test').Page, name: string) =>
+    page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name, exact: true });
 
   test('range preset buttons switch the timeline', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -35,18 +41,16 @@ test.describe('Timeline', () => {
 
     // Click 7d
     await openRangePicker(page);
-    await page.locator('button').filter({ hasText: '7d' }).click();
-    await page.waitForTimeout(500);
-
-    // Share card should still be visible
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    await preset(page, '7d').click();
+    await expect(preset(page, '7d')).toHaveAttribute('aria-checked', 'true');
+    const card = page.getByTestId('share-card').first();
+    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(7);
 
     // Click 30d
-    await openRangePicker(page);
-    await page.locator('button').filter({ hasText: '30d' }).click();
-    await page.waitForTimeout(500);
-
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    await preset(page, '30d').click();
+    await expect(preset(page, '30d')).toHaveAttribute('aria-checked', 'true');
+    await expect(preset(page, '7d')).toHaveAttribute('aria-checked', 'false');
+    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(30);
 
     await ctx.close();
   });
@@ -56,17 +60,17 @@ test.describe('Timeline', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    // Day dots have aria-label with dates
-    const dots = page.locator('button[aria-label*="2026"]');
-    const count = await dots.count();
+    await openRangePicker(page);
+    // Day dots have aria-label "YYYY-MM-DD: status"
+    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]');
+    await expect(dots.nth(1)).toBeVisible({ timeout: 10000 });
+    const dotDate = (await dots.nth(0).getAttribute('aria-label'))!.split(':')[0].trim();
+    await dots.nth(0).click();
 
-    if (count >= 2) {
-      await dots.nth(1).click();
-
-      // The date span in the Entries header should show the selected date
-      const dateSpan = page.locator('span').filter({ hasText: /\d{4}-\d{2}-\d{2}/ });
-      await expect(dateSpan).toBeVisible({ timeout: 5000 });
-    }
+    // The day lives in the URL, and the day control shows it.
+    await expect(page).toHaveURL(new RegExp(`[?&]date=${dotDate}`));
+    await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', dotDate);
+    await expect(dots.nth(0)).toHaveAttribute('aria-pressed', 'true');
 
     await ctx.close();
   });
@@ -77,12 +81,11 @@ test.describe('Timeline', () => {
     await loginAndGo(page);
 
     await openRangePicker(page);
-    await page.locator('button').filter({ hasText: 'Custom' }).click();
+    await preset(page, 'Custom').click();
 
-    // Date inputs and Apply button should appear
-    const dateInputs = page.locator('input[type="date"]');
-    // At least 3 date inputs (page-header date + 2 custom range)
-    await expect(dateInputs.nth(1)).toBeVisible({ timeout: 3000 });
+    // The start/end inputs and Apply appear
+    await expect(page.getByTestId('range-start')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByTestId('range-end')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Apply' })).toBeVisible();
 
     await ctx.close();
@@ -95,11 +98,11 @@ test.describe('Timeline', () => {
 
     // Use a 30-day range so there are more dots to click
     await openRangePicker(page);
-    await page.locator('button').filter({ hasText: '30d' }).click();
-    await page.waitForTimeout(500);
+    await preset(page, '30d').click();
+    await expect(preset(page, '30d')).toHaveAttribute('aria-checked', 'true');
 
     // Day dots use aria-label="YYYY-MM-DD: status"
-    const dots = page.locator('button[aria-label*="-"]').filter({ hasNot: page.locator('svg') });
+    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]');
     const count = await dots.count();
 
     if (count < 2) {
@@ -122,8 +125,8 @@ test.describe('Timeline', () => {
     if (dotDate) {
       const [y, m, d] = dotDate.split('-').map(Number);
       const shown = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(y, m - 1, d));
-      const dateDisplay = page.locator('span').filter({ hasText: `${shown} — ` });
-      await expect(dateDisplay).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText(`${shown} — You`, { exact: true })).toBeVisible({ timeout: 5000 });
+      await expect(page.getByTestId('day-picker-trigger')).toContainText(shown);
     }
 
     await ctx.close();
@@ -143,31 +146,17 @@ test.describe('Timeline', () => {
     const endStr = fmt(today);
 
     await openRangePicker(page);
-    await page.locator('button').filter({ hasText: 'Custom' }).click();
+    await preset(page, 'Custom').click();
 
-    // The two custom date inputs appear inside the custom range panel (not the entry form)
-    // Use the 2nd and 3rd date inputs (index 1 and 2); index 0 is the page-header date
-    const dateInputs = page.locator('input[type="date"]');
-    await expect(dateInputs.nth(1)).toBeVisible({ timeout: 3000 });
-
-    await dateInputs.nth(1).fill(startStr);
-    await dateInputs.nth(2).fill(endStr);
-
+    await page.getByTestId('range-start').fill(startStr);
+    await page.getByTestId('range-end').fill(endStr);
     await page.getByRole('button', { name: 'Apply' }).click();
-    await page.waitForTimeout(500);
 
-    // The Custom button should remain highlighted (active state)
-    const customBtn = page.locator('button').filter({ hasText: 'Custom' });
-    await expect(customBtn).toBeVisible();
-
-    // Dots for the selected range should be visible; check for a dot matching start date
-    const startDot = page.locator(`button[aria-label^="${startStr}:"]`);
-    if (await startDot.count() > 0) {
-      await expect(startDot.first()).toBeVisible({ timeout: 5000 });
-    }
-
-    // The share card for the user should still be rendered
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    // Custom stays the active choice, and the strip now spans exactly that range
+    await expect(preset(page, 'Custom')).toHaveAttribute('aria-checked', 'true');
+    const card = page.getByTestId('share-card').first();
+    await expect(card.locator(`button[aria-label^="${startStr}:"]`)).toBeVisible({ timeout: 5000 });
+    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(14);
 
     await ctx.close();
   });

@@ -68,10 +68,10 @@ test.describe('Linked User Timezone Display', () => {
 
     await expect(creatorLabel).toBeVisible({ timeout: 20000 });
 
-    // Range presets sit behind the "Nd ▾" toggle in the Timeline header.
-    await page.getByRole('button', { name: /^\d+d/, expanded: false }).first().click();
-    await page.getByRole('button', { name: '30d', exact: true }).click();
-    await page.waitForTimeout(500);
+    // The history strip is open at lg (and collapsed below it); choose 30d.
+    const showHistory = page.getByRole('button', { name: 'Show history' });
+    if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
+    await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
 
     // Click the creator's dot for the entry date. DayDot renders
     // <button aria-label="{date}: {status}, …">.
@@ -86,17 +86,14 @@ test.describe('Linked User Timezone Display', () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(300);
 
-    // The creator's entry should be visible (read-only button, disabled but present)
-    // Use filter to allow disabled buttons
-    const entryName = page.locator('button').filter({ hasText: ENTRY_NAME }).first();
-    await entryName.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
-    await expect(entryName).toBeVisible({ timeout: 10000 });
+    // The creator's entry should be visible (read-only row)
+    const row = page.locator('[data-entry-row]').filter({ hasText: ENTRY_NAME });
+    await row.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    await expect(row).toBeVisible({ timeout: 10000 });
 
-    // The time cell is the span right after the span wrapping the name button
-    // (EntryList.tsx); neither carries a testid, so anchor on the name button.
     // Viewing a linked user shows the CREATOR's timezone: UTC 20:00 → LA 13:00
     // (12:00 outside DST), never the viewer's 20:00 UTC.
-    const timeCell = entryName.locator('xpath=../following-sibling::span[1]');
+    const timeCell = row.getByTestId('entry-time');
     await expect(timeCell).toHaveText(/^1[23]:\d{2}$/, { timeout: 5000 });
 
     await ctx.close();

@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 import { createIsolatedUser, psql } from './fixtures/helpers';
 
 // Desktop used to get an always-open inline entry form while mobile got the FAB
-// and a sheet. There is one flow now, so these mirror the mobile-shell specs at
-// desktop width: the form is reachable only through the FAB, and the FAB has to
-// survive the same toast collision it does on mobile.
+// and a sheet. There is one flow now: at lg the FAB is hidden and the header's
+// "Add food" button (same name, same dialog) opens it, so only one is ever
+// visible. The toast must not cover that header button.
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 };
 let user: { email: string; password: string; id: string };
@@ -30,13 +30,17 @@ test.describe('Desktop shell', () => {
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 
-  test('the entry form is behind the FAB, not inline on the page', async ({ browser }) => {
+  test('the entry form is behind the header Add food button, not inline on the page', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: DESKTOP_VIEWPORT });
     const page = await ctx.newPage();
     await login(page);
 
     const fab = page.getByRole('button', { name: 'Add food' });
     await expect(fab).toBeVisible({ timeout: 15000 });
+    // The one visible Add food is the header's; the FAB is lg:hidden.
+    await expect(fab).not.toHaveAttribute('data-fab');
+    await expect(page.locator('[data-fab]')).toBeHidden();
+    expect(await fab.evaluate((el) => !!el.closest('header'))).toBe(true);
     // Nothing of the form is on the page until the sheet is opened.
     await expect(page.locator('input[placeholder="Breakfast, snack..."]')).toHaveCount(0);
 
@@ -53,7 +57,7 @@ test.describe('Desktop shell', () => {
     await ctx.close();
   });
 
-  test('FAB opens the sheet and tracks an entry', async ({ browser }) => {
+  test('the header button opens the dialog and tracks an entry', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: DESKTOP_VIEWPORT });
     const page = await ctx.newPage();
     await login(page);
@@ -74,10 +78,9 @@ test.describe('Desktop shell', () => {
     await ctx.close();
   });
 
-  test('the undo toast clears the FAB', async ({ browser }) => {
-    // Same collision as on mobile: both are fixed bottom-right and the toast
-    // paints above the FAB (z-200 vs z-60), so at equal offsets Undo would land
-    // on top of the + button.
+  test('the undo toast does not cover the header Add food button', async ({ browser }) => {
+    // The toast sits bottom-centre, the button top-right: they must never meet,
+    // so Add food stays tappable while Undo is offered.
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: DESKTOP_VIEWPORT });
     const page = await ctx.newPage();
     await login(page);
@@ -89,7 +92,8 @@ test.describe('Desktop shell', () => {
     await dialog.getByRole('button', { name: 'Track' }).click();
     await expect(page.getByText('Desktop undo overlap')).toBeVisible({ timeout: 10000 });
 
-    await page.getByRole('button', { name: 'Delete entry' }).first().click();
+    await page.getByRole('button', { name: 'Entry actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Delete entry' }).click();
     // Scope Undo to the toast and match its label exactly. Accessible-name
     // matching is substring-based and case-insensitive, so a bare
     // `{ name: 'Undo' }` on the page also matches the entry button named
@@ -101,16 +105,18 @@ test.describe('Desktop shell', () => {
     const undo = toast.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeVisible({ timeout: 10000 });
 
-    const fabBox = await page.getByRole('button', { name: 'Add food' }).boundingBox();
-    expect(fabBox).not.toBeNull();
-    // Measured once the toast has slid in: mid-animation it is still on its
-    // way up from the bottom edge.
-    await expect
-      .poll(async () => { const b = await toast.boundingBox(); return b ? b.y + b.height : Infinity; })
-      .toBeLessThanOrEqual(fabBox!.y);
+    const addBox = await page.getByRole('button', { name: 'Add food' }).boundingBox();
+    expect(addBox).not.toBeNull();
+    // Measured once the toast has slid in: mid-animation it is still moving.
+    await expect.poll(async () => (await toast.boundingBox())?.y ?? -1).toBeGreaterThan(addBox!.y + addBox!.height);
     const toastBox = await toast.boundingBox();
     expect(toastBox).not.toBeNull();
-    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(fabBox!.y);
+    const overlaps = toastBox!.x < addBox!.x + addBox!.width && addBox!.x < toastBox!.x + toastBox!.width
+      && toastBox!.y < addBox!.y + addBox!.height && addBox!.y < toastBox!.y + toastBox!.height;
+    expect(overlaps, 'toast overlaps the header Add food button').toBe(false);
+    // And the button still takes a click while the toast is up.
+    await page.getByRole('button', { name: 'Add food' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add food' })).toBeVisible();
 
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
     await ctx.close();

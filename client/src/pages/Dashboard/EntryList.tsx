@@ -365,7 +365,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             <button
               type="button"
               className={cn(
-                '-ml-2 w-full truncate rounded-md border border-transparent px-2 py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'w-full truncate rounded-md border border-transparent px-2 py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                 canEdit ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
                 !entry.name && 'text-muted-foreground',
               )}
@@ -385,12 +385,21 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             {t('entries.savedLabel')}
           </span>
         )}
-        <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{entry.time}</span>
+        <span data-testid="entry-time" className="shrink-0 text-sm text-muted-foreground tabular-nums">{entry.time}</span>
         {caloriesEnabled && (
           editing === 'amount' ? (
-            <span className="inline-flex shrink-0 items-baseline gap-1 text-base font-semibold tabular-nums">
-              <InlineEditInput
-                className="w-[6ch] px-1.5 py-0.5 text-right aria-invalid:border-destructive"
+            // Same box as the button below (padding, 1px border, type), so the
+            // value turns into an input without moving anything but the ring.
+            <span
+              data-kcal=""
+              className={cn(
+                'inline-flex shrink-0 items-baseline rounded-md border px-1.5 py-0.5 text-base font-semibold tabular-nums',
+                editError ? 'border-destructive' : 'border-ring',
+              )}
+            >
+              <input
+                className="min-w-0 border-0 bg-transparent p-0 text-right outline-none [font:inherit] [letter-spacing:inherit]"
+                style={{ width: `${Math.max(1, editValue.length)}ch` }}
                 value={editValue}
                 onChange={(e) => handleEditChange(e.target.value)}
                 onBlur={handleSave}
@@ -401,23 +410,24 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 aria-describedby={editError ? editErrorId : undefined}
                 aria-label={editAriaLabel('amount')}
               />
-              <span className="text-xs font-normal text-muted-foreground">kcal</span>
+              <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </span>
           ) : (
             <button
               type="button"
               data-testid="entry-kcal"
+              data-kcal=""
               data-edit-field="amount"
+              aria-label={`${caloriesLabel} ${entry.amount || '–'} kcal`}
               disabled={!kcalEditable}
               onClick={() => kcalEditable && handleEdit('amount', entry.amount)}
               onKeyDown={blockRepeat}
               className={cn(
-                'shrink-0 rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'inline-flex shrink-0 items-baseline rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                 kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
               )}
             >
-              <span className="sr-only">{caloriesLabel}: </span>
-              {entry.amount || '–'}
+              <span data-value="">{entry.amount || '–'}</span>
               <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </button>
           )

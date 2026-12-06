@@ -9,7 +9,8 @@ import { createIsolatedUser, openAddFood, psql } from './fixtures/helpers';
  * Regression: every inline editor hard-coded its own `text-sm` input while the
  * text it replaced was styled differently (entry name 15px/600 -> 14px/400,
  * share-card label 500 -> 400, ...), and the editing macro pill was a larger
- * rounded-full pill (row +4px, neighbours pushed ~12px right). The shared
+ * rounded-full pill (row +4px, neighbours pushed ~12px right).
+ * (The entry's calories value now sits at the end of the row, before its menu.) The shared
  * InlineEditInput now inherits its font from a wrapper common to both modes.
  * jsdom computes no Tailwind styles, so this has to be a browser test.
  */
@@ -120,24 +121,25 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await expectSeamlessEdit(page, page.getByRole('button', { name: ENTRY, exact: true }), ENTRY);
       await page.keyboard.press('Escape');
 
-      // --- calories pill: same box, neighbour pill does not move ---
-      // Boxes are taken relative to the pill row, so a scroll on click cancels out.
+      // --- calories value: same box, the row and its menu do not move ---
+      // Boxes are taken relative to the entry's top line, so a scroll on click cancels out.
       const kcal = page.getByRole('button', { name: /^Calories\b/ }).first();
       await kcal.scrollIntoViewIfNeeded();
       // A handle, not a locator: the locator would re-resolve through the
       // Calories button, which no longer exists once it has become an input.
-      const pillRow = await kcal.evaluateHandle((el) => el.parentElement as HTMLElement);
-      const boxes = () => pillRow.evaluate((row) => {
+      const line = await kcal.evaluateHandle((el) => el.parentElement as HTMLElement);
+      const boxes = () => line.evaluate((row) => {
         const o = row.getBoundingClientRect();
-        const [kcalPill, proteinPill] = [row.children[0], row.children[1]].map((c) => c.getBoundingClientRect());
+        const box = row.querySelector('[data-kcal]')!.getBoundingClientRect();
+        const menu = row.querySelector('[data-entry-actions]')!.getBoundingClientRect();
         return {
           rowHeight: o.height,
-          kcal: { x: kcalPill.x - o.x, y: kcalPill.y - o.y, w: kcalPill.width, h: kcalPill.height },
-          protein: { x: proteinPill.x - o.x, y: proteinPill.y - o.y },
+          kcal: { x: box.x - o.x, y: box.y - o.y, w: box.width, h: box.height },
+          menu: { x: menu.x - o.x, y: menu.y - o.y },
         };
       });
       const before = await boxes();
-      const valueBefore = await metrics(kcal.locator('span.font-bold'));
+      const valueBefore = await metrics(kcal.locator('[data-value]'));
 
       await kcal.click();
       const kcalInput = page.locator('input:focus');
@@ -146,11 +148,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       expect(round(during.rowHeight)).toBe(round(before.rowHeight));
       expect(round(during.kcal.h)).toBe(round(before.kcal.h));
       expect(round(during.kcal.y)).toBe(round(before.kcal.y));
-      expect(round(during.protein.y)).toBe(round(before.protein.y));
-      // The pill may widen by the caret slack of the `ch`-sized input, but not
-      // by a whole extra padding/radius change as before (~12px).
+      expect(round(during.menu.y)).toBe(round(before.menu.y));
+      // The value box may widen by the caret slack of the `ch`-sized input, but
+      // nothing beside it shifts by more than that.
       expect(Math.abs(during.kcal.w - before.kcal.w)).toBeLessThanOrEqual(4);
-      expect(Math.abs(during.protein.x - before.protein.x)).toBeLessThanOrEqual(4);
+      expect(Math.abs(during.menu.x - before.menu.x)).toBeLessThanOrEqual(4);
 
       const valueDuring = await metrics(kcalInput);
       expect({ ...valueDuring, height: 0, textX: 0, textY: 0 }).toEqual({ ...valueBefore, height: 0, textX: 0, textY: 0 });
@@ -159,6 +161,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
     test('share-card label', async ({ page }) => {
       await login(page);
+      // Below lg the history strip starts collapsed.
+      const show = page.getByRole('button', { name: 'Show history' });
+      if (await show.isVisible({ timeout: 5000 }).catch(() => false)) await show.click();
       const card = page.getByTestId('share-card').filter({ hasText: LINK_LABEL });
       const labelButton = card.getByRole('button', { name: `Edit label for ${LINK_LABEL}` });
       await expectSeamlessEdit(page, labelButton, LINK_LABEL);
