@@ -352,6 +352,7 @@ var pathParams = map[string]string{
 	"{id}":   "1",
 	"{date}": "2026-08-05",
 	"{code}": "4006381333931",
+	"{user_id}": "2",
 }
 
 func concretePath(t *testing.T, pattern string) string {
