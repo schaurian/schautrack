@@ -10,7 +10,7 @@
 - Existing: React 19, Vite 8, TypeScript 7, React Router 8, TanStack Query 5, Zustand 5, Tailwind v4, tw-animate-css, class-variance-authority, clsx, tailwind-merge, lucide-react.
 - New: shadcn/ui ("new-york" style, `neutral` base, CSS variables), the `radix-ui` umbrella package, `vaul` (drawer), `sonner` (toast), `react-day-picker` and `date-fns` (calendar), `recharts` (chart), `cmdk` (command), and `react-hook-form` with `zod` and `@hookform/resolvers` (form).
 - Font: Noto Sans only, self-hosted via `@fontsource/noto-sans`.
-- Gates and tests: Vitest, Playwright 1.59 and Go `internal/ui` guard tests. All of them run on w0.
+- Gates and tests: Vitest, Playwright 1.64.1 and Go `internal/ui` guard tests. All of them run on w0.
 
 **Spec:** this document. The inputs were three read-only audits at `6f65c38f`. Their screenshots are the "before" baseline: `w0:/mnt/build/scratch/audit-visual-redesign/auditvis-shots/` (`{m|d}-{light|dark}-<page>.png`, m = 390px, d = 1280px) and `w0:/mnt/build/scratch/redesign-audit-ia-nav/shots{,2,3}/`. The capture script is `w0:/mnt/build/scratch/audit-visual-redesign/auditvis-capture.ts`. Its `BASE` constant is hard-coded to `http://localhost:3091`; change it to your lane's port.
 
@@ -82,7 +82,7 @@ ssh w0 'cd /mnt/build/scratch/schautrack-redesign-<slug>/repo && timeout 900 doc
 #   services:
 #     web:     { ports: !override ["127.0.0.1:331<P>:3000"], environment: ["PASSKEYS_RP_ORIGINS=http://localhost:331<P>"] }
 #     mailpit: { ports: !override ["127.0.0.1:831<P>:8025"] }
-ssh w0 'cd /mnt/build/scratch/schautrack-redesign-<slug>/repo && export COMPOSE_PROJECT_NAME=st-<slug> && docker compose -f compose.test.yml -f ../override.yml down -v; timeout 1200 docker compose -f compose.test.yml -f ../override.yml up -d --build --wait && timeout 2400 docker run --rm --network host --group-add "$(getent group docker | cut -d: -f3)" --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/npmc -e COMPOSE_PROJECT_NAME=st-<slug> -e E2E_BASE_URL=http://localhost:331<P> -e MAILPIT_URL=http://localhost:831<P> -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/docker:/usr/bin/docker:ro -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.59.1-noble sh -c "npm ci --no-audit --no-fund && npx tsx e2e/setup-test-user.ts && npx playwright test <spec files> --reporter=line --workers=2"; echo "EXIT=$?"; docker compose -f compose.test.yml -f ../override.yml down -v'
+ssh w0 'cd /mnt/build/scratch/schautrack-redesign-<slug>/repo && export COMPOSE_PROJECT_NAME=st-<slug> && docker compose -f compose.test.yml -f ../override.yml down -v; timeout 1200 docker compose -f compose.test.yml -f ../override.yml up -d --build --wait && timeout 2400 docker run --rm --network host --group-add "$(getent group docker | cut -d: -f3)" --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/npmc -e COMPOSE_PROJECT_NAME=st-<slug> -e E2E_BASE_URL=http://localhost:331<P> -e MAILPIT_URL=http://localhost:831<P> -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/docker:/usr/bin/docker:ro -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm ci --no-audit --no-fund && npx tsx e2e/setup-test-user.ts && npx playwright test <spec files> --reporter=line --workers=2"; echo "EXIT=$?"; docker compose -f compose.test.yml -f ../override.yml down -v'
 
 # S — screenshots: copy auditvis-capture.ts to ../shots-<slug>.ts, set BASE to http://localhost:331<P>, keep only
 #     the lane's pages, run it in the same playwright container (with the stack from E still up, i.e. run S before the down),
@@ -90,7 +90,7 @@ ssh w0 'cd /mnt/build/scratch/schautrack-redesign-<slug>/repo && export COMPOSE_
 #     (needs E2E_BASE_URL as above). Output names: {m|d}-{light|dark}-<page>[-<state>].png at 390x844 and 1280x900.
 
 # Colour self-check (run on w5; it is a grep, not a build). Must print nothing for the lane's own files:
-grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-(white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|font-display|\bsurface\b|-(success|warning|macro-[a-z]+)\b|components/legacy" <lane files>
+grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-(white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|font-display|\bsurface\b|\b(bg|text|border|ring|fill|stroke)-(success|warning|macro-[a-z]+)\b|components/legacy" <lane files>
 ```
 
 ## Decided questions
@@ -153,7 +153,8 @@ grep -nE "#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|\b(bg
       - hero numbers `text-4xl font-semibold tabular-nums`.
     - Labels are sentence case, never uppercase-tracked eyebrows.
 17. **Calendar.** shadcn Calendar is used only in the dashboard date popover. **Command** (cmdk) is used for the user search in Admin → Users. **Chart** (recharts) is used for PlanChart and the dashboard weight sparkline.
-18. **shadcn Form.** If the current registry no longer serves `form`, use `field` with react-hook-form and record it in the commit message. Forms move to `Form`/`FormField`/`FormMessage` where a lane rewrites them; the API calls stay identical.
+18. **Length.** The plan runs to about 1,150 lines against the ~1,000 target: the brief asked for tokens, wireframes and a wording table in the plan itself, and those are the decisions. Behaviour elsewhere is stated, not coded.
+19. **shadcn Form.** If the current registry no longer serves `form`, use `field` with react-hook-form and record it in the commit message. Forms move to `Form`/`FormField`/`FormMessage` where a lane rewrites them; the API calls stay identical.
 
 ## Design system
 
@@ -391,118 +392,55 @@ ACCOUNT — mobile                               SETTINGS — mobile (desktop: s
 | auth | deleteFlow.cancel | Cancel |
 | auth | deleteFlow.hint | Tick the box to confirm. |
 | auth | registerFlow.hint | Fill in every field and accept both terms to continue. |
+| common | ui.on | On |
+| common | ui.off | Off |
+| dashboard | addFood.date | Date |
+| settings | accountSections.notLinked | Not linked |
+| settings | accountSections.passkeyCount_one | {{count}} passkey |
+| settings | accountSections.passkeyCount_other | {{count}} passkeys |
+| settings | twofaSteps.scan | Scan the QR code |
+| settings | twofaSteps.confirm | Enter the code from your app |
+| settings | twofaSteps.backup | Save your backup codes |
+| settings | adminBadges.env | ENV |
+| settings | adminBadges.restart | Restart required |
+| settings | adminBadges.dangerous | Dangerous |
+
+Reuse existing keys where they fit: `auth:login.or` / `common:stepUp.or` ("or"), `dashboard:entries.saveAsQuickAddLabel`, `settings:link.linked`, `settings:twofa.backupCodesTitle`. Plural keys get every CLDR form a locale needs (pl: `_one`/`_few`/`_many`/`_other`).
 
 ## File map
 
-Every file under `client/`, `e2e/`, `public/` and `internal/ui/` that this redesign touches belongs to exactly one owner. A file Foundation edits mechanically (the legacy import rewrite, the toast selector) is then owned by the lane listed. Files not listed are frozen: `client/src/api/**`, `client/src/lib/**` except where listed, `client/src/types/**`, `client/src/i18n/index.ts`, all specs not listed, and `e2e/fixtures/**`.
+Every file below belongs to exactly one owner. A file Foundation edits mechanically (legacy import rewrite, toast selector, footer measurement) is afterwards owned by the lane listed. Files not listed are frozen: `client/src/api/**`, `client/src/lib/**` except where listed, `client/src/types/**`, `client/src/hooks/**` except where listed, `client/src/stores/**` except where listed, `client/src/i18n/index.ts`, `e2e/fixtures/**`, and every spec not listed (Final owns any frozen spec the redesign breaks). Directory-relative names below are under the path given at the start of the line.
 
 **F — Foundation** (`redesign/foundation`)
-- Docs and build:
-  - `CLAUDE.md`
-  - `client/components.json` (new)
-  - `client/package.json`, `client/package-lock.json`, `client/index.html`
-- Public assets:
-  - New: `public/theme-init.js`, `public/logo.svg`
-  - Re-rendered: `public/logo.png`, `public/logo-128.webp`, `public/favicon-16.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`, `public/og-image.jpg`
-  - `public/manifest.webmanifest`
-- App entry and routing: `client/src/main.tsx`, `client/src/App.tsx`, `client/src/router.tsx`
-- Styles: `client/src/styles/global.css`, `client/src/styles/fonts.css`
-- Components:
-  - `client/src/components/ui/**` (generated + the four kept custom files)
-  - `client/src/components/legacy/**` (new; moved files)
-  - `client/src/components/app/**` (new)
-  - `client/src/components/Layout/**`
-  - `client/src/components/Onboarding/**`
-  - `client/src/components/StepUpModal.tsx`
-  - `client/src/components/ErrorBoundary.tsx`, `client/src/components/ErrorBoundary.test.tsx`
-- Hooks and lib:
-  - `client/src/hooks/useOverlayHistory.ts` and `.test.ts`
-  - `client/src/hooks/useMediaQuery.ts`
-  - `client/src/lib/theme.ts` and `.test.ts`
-  - `client/src/lib/status.ts` and `.test.ts`
-  - `client/src/lib/ring.ts`, `client/src/lib/ring.test.ts`
-- Stores: `client/src/stores/toastStore.ts`, `client/src/stores/toastStore.test.ts`
-- i18n: `client/src/i18n/locales/**`
-- Pages:
-  - `client/src/pages/NotFound/NotFound.tsx` (new)
-  - `client/src/pages/Dashboard/AddFoodDrawer.tsx` (new; extracted verbatim from `Dashboard.tsx`, then owned by L2)
-  - Note: `Dashboard.tsx` is edited once in F to render it and is then owned by L1.
-- Tests outside `src`: `client/tests/fonts.test.ts`
-- Go: `internal/ui/client_controls_test.go`
-- E2E specs:
-  - `e2e/navigation.spec.ts`, `e2e/error-handling.spec.ts`, `e2e/onboarding.spec.ts`
-  - `e2e/redesign-shell.spec.ts` (new)
-  - Mechanical edits: the toast selector in `e2e/desktop-shell.spec.ts` and `e2e/mobile-shell.spec.ts`, and the footer parts of `e2e/mobile-touch-targets.spec.ts`
+- Root/build: `CLAUDE.md`, `client/components.json` (new), `client/package.json`, `client/package-lock.json`, `client/index.html`, `client/tests/fonts.test.ts`, `internal/ui/client_controls_test.go`.
+- `public/`: `theme-init.js` (new), `logo.svg` (new), `logo.png`, `logo-128.webp`, `favicon-16.png`, `favicon-32.png`, `apple-touch-icon.png`, `og-image.jpg`, `manifest.webmanifest`.
+- `client/src/`: `main.tsx`, `App.tsx`, `router.tsx`, `styles/global.css`, `styles/fonts.css`, `i18n/locales/**`, `pages/NotFound/NotFound.tsx` (new), `pages/Dashboard/AddFoodDrawer.tsx` (new, extracted; then L2's).
+- `client/src/components/`: `ui/**` (generated + `Ring.tsx`, `QuantityStepper.tsx`, `QuantityStepper.test.tsx`, `InlineEditInput.tsx`, `TimePicker.tsx`), `legacy/**` (new, moved), `app/**` (new), `Layout/**`, `Onboarding/**`, `StepUpModal.tsx`, `ErrorBoundary.tsx`, `ErrorBoundary.test.tsx`.
+- `client/src/`: `hooks/useOverlayHistory.ts`, `hooks/useOverlayHistory.test.ts`, `hooks/useMediaQuery.ts`, `lib/theme.ts`, `lib/theme.test.ts`, `lib/status.ts`, `lib/status.test.ts`, `lib/ring.ts`, `lib/ring.test.ts`, `stores/toastStore.ts`, `stores/toastStore.test.ts`.
+- `e2e/`: `navigation.spec.ts`, `error-handling.spec.ts`, `onboarding.spec.ts`, `redesign-shell.spec.ts` (new).
 
 **L1 — dashboard-day** (`redesign/dashboard-day`)
-- `client/src/pages/Dashboard/`:
-  - `Dashboard.tsx`, `Dashboard.test.tsx`
-  - `TodayPanel.tsx`, `TodayPanel.test.tsx`
-  - `EntryList.tsx`, `EntryList.test.tsx`, `EntryList.focus.test.tsx`, `EntryList.inlineEdit.test.tsx`
-  - `Timeline.tsx`, `Timeline.test.tsx`
-  - `DayDot.tsx`, `DayDot.test.tsx`
-  - `ShareCard.tsx`, `TodoList.tsx`, `NoteEditor.tsx`
-  - `WeightRow.tsx`, `WeightRow.test.tsx`
-  - `PlanCard.tsx`
-  - `GoalPromptCard.tsx`, `GoalPromptCard.test.tsx`
-  - `viewLabel.ts`
-  - New: `DayHeader.tsx`, `ViewSwitcher.tsx`, `useDashboardParams.ts`, `useDashboardParams.test.tsx`, `DashboardSkeleton.tsx`
-- `client/src/stores/dashboardStore.ts`
-- `client/src/hooks/useDayRollover.ts`, `client/src/hooks/useDayRollover.test.tsx`
-- `client/src/lib/macros.ts`, `client/src/lib/macros.test.ts`
-- E2E specs in `e2e/`:
-  - Dashboard and day: `dashboard-state`, `dashboard-goal`, `day-boundary`, `timezone`, `mobile`, `mobile-touch-targets`
-  - Entries: `entries`, `entry-cards`, `entry-edit`, `entry-macros`, `macro-colors`, `macro-threshold`
-  - Cards: `timeline`, `todos`, `todo-persistence`, `notes`, `weight`, `bodyfat`
-  - Links and sharing: `linked-user-data`, `linked-timezone`, `linked-sse`, `sse-realtime`, `share-card`
+- `client/src/pages/Dashboard/`: `Dashboard.tsx`, `Dashboard.test.tsx`, `TodayPanel.tsx`, `TodayPanel.test.tsx`, `EntryList.tsx`, `EntryList.test.tsx`, `EntryList.focus.test.tsx`, `EntryList.inlineEdit.test.tsx`, `Timeline.tsx`, `Timeline.test.tsx`, `DayDot.tsx`, `DayDot.test.tsx`, `ShareCard.tsx`, `TodoList.tsx`, `NoteEditor.tsx`, `WeightRow.tsx`, `WeightRow.test.tsx`, `PlanCard.tsx`, `GoalPromptCard.tsx`, `GoalPromptCard.test.tsx`, `viewLabel.ts`; new `DayHeader.tsx`, `ViewSwitcher.tsx`, `useDashboardParams.ts`, `useDashboardParams.test.tsx`, `DashboardSkeleton.tsx`.
+- `client/src/`: `stores/dashboardStore.ts`, `hooks/useDayRollover.ts`, `hooks/useDayRollover.test.tsx`, `lib/macros.ts`, `lib/macros.test.ts`.
+- `e2e/` specs: `dashboard-state`, `dashboard-goal`, `day-boundary`, `timezone`, `mobile`, `mobile-touch-targets`, `desktop-shell`, `inline-edit-typography`, `entries`, `entry-cards`, `entry-edit`, `entry-macros`, `macro-colors`, `macro-threshold`, `timeline`, `todos`, `todo-persistence`, `notes`, `weight`, `bodyfat`, `linked-user-data`, `linked-timezone`, `linked-sse`, `sse-realtime`, `share-card`.
 
 **L2 — dashboard-add** (`redesign/dashboard-add`)
-- `client/src/pages/Dashboard/`:
-  - `AddFoodDrawer.tsx`
-  - `EntryForm.tsx`, `EntryForm.test.tsx`
-  - `SavedFoodsRow.tsx`, `SavedFoodsRow.test.tsx`
-  - `SavedFoodsModal.tsx`, `SavedFoodsModal.test.tsx`, `SavedFoodsModal.values.test.tsx`
-  - `AIPhotoModal.tsx`, `BarcodeScanModal.tsx`
-  - New: `AddFoodDrawer.test.tsx`
-- E2E specs in `e2e/`: `mobile-shell`, `desktop-shell`, `entry-form`, `barcode`, `barcode-extended`, `ai-modal`, `ai-estimation`, `saved-food-undo`, `shared-quick-adds`
+- `client/src/pages/Dashboard/`: `AddFoodDrawer.tsx`, `EntryForm.tsx`, `EntryForm.test.tsx`, `SavedFoodsRow.tsx`, `SavedFoodsRow.test.tsx`, `SavedFoodsModal.tsx`, `SavedFoodsModal.test.tsx`, `SavedFoodsModal.values.test.tsx`, `AIPhotoModal.tsx`, `BarcodeScanModal.tsx`; new `AddFoodDrawer.test.tsx`.
+- `e2e/` specs: `mobile-shell`, `entry-form`, `barcode`, `barcode-extended`, `ai-modal`, `ai-estimation`, `saved-food-undo`, `shared-quick-adds`.
 
 **L3 — settings-account** (`redesign/settings-account`)
-- Pages:
-  - `client/src/pages/Settings/**` (all 19 files, including `MacroSettings.test.tsx`)
-  - `client/src/pages/Account/**`
-  - `client/src/pages/Delete/**`
-  - `client/src/pages/VerifyEmailChange/**`
-- E2E specs in `e2e/`:
-  - Settings: `settings`, `settings-extra`, `macros-settings`, `language-switch`
-  - Sharing: `account-linking`, `link-sharing`
-  - Security: `api-tokens`, `two-factor`, `reset-2fa`, `passkey`, `password`, `stepup`
-  - Account data: `email-change`, `data-export-import`, `delete-account`
+- `client/src/pages/`: `Settings/**` (all 19 files + new `OIDCSettings.test.tsx`), `Account/**`, `Delete/**`, `VerifyEmailChange/**`.
+- `e2e/` specs: `settings`, `settings-extra`, `macros-settings`, `language-switch`, `account-linking`, `link-sharing`, `api-tokens`, `two-factor`, `reset-2fa`, `passkey`, `password`, `stepup`, `email-change`, `data-export-import`, `delete-account`.
 
 **L4 — plan-admin** (`redesign/plan-admin`)
-- Plan: `client/src/pages/Plan/**`, including the new `PlanSetupCard.tsx`
-- Admin: `client/src/pages/Admin/**`
-- Lib: `client/src/lib/chartScale.ts`, `client/src/lib/chartScale.test.ts`
-- E2E specs in `e2e/`: `plan`, `admin`, `admin-last-login`, `invite-code`
+- `client/src/pages/Plan/**` (+ new `PlanSetupCard.tsx`), `client/src/pages/Admin/**` (+ new `AdminUsers.tsx`, `AdminInvites.tsx`, `AdminSettings.tsx`), `client/src/lib/chartScale.ts`, `client/src/lib/chartScale.test.ts`.
+- `e2e/` specs: `plan`, `admin`, `admin-last-login`, `invite-code`.
 
 **L5 — public** (`redesign/public`)
-- Pages, all under `client/src/pages/`:
-  - `Landing/**`
-  - `Login/**`
-  - `Register/**`
-  - `ForgotPassword/**`
-  - `ResetPassword/**`
-  - `VerifyEmail/**`
-  - `Legal/**`
-- `public/google-play-badge.png` (delete)
-- E2E specs in `e2e/`: `auth`, `register`, `legal`, `seo-public`, `forgot-password`, `email-verification`, `captcha`, `session-expiry`, `sitemap`
+- `client/src/pages/`: `Landing/**`, `Login/**`, `Register/**`, `ForgotPassword/**`, `ResetPassword/**`, `VerifyEmail/**`, `Legal/**`; `public/google-play-badge.png` (delete).
+- `e2e/` specs: `auth`, `register`, `legal`, `seo-public`, `forgot-password`, `email-verification`, `captcha`, `session-expiry`, `sitemap`.
 
-**Final** (on `schautrack-redesign`)
-- Delete `client/src/components/legacy/**`.
-- Global CSS aliases in `client/src/styles/global.css`.
-- `internal/ui/client_controls_test.go` (guards on)
-- E2E: `e2e/a11y.spec.ts`
-- Screenshots: `scripts/screenshots.ts`, `docs/screenshots/*.png`
-- README screenshot references, if their names change
+**Final** (on `schautrack-redesign`): delete `client/src/components/legacy/**`; the alias removal in `client/src/styles/global.css`; `internal/ui/client_controls_test.go` (guards on); `e2e/a11y.spec.ts` and any frozen spec the redesign breaks; `scripts/screenshots.ts`; `docs/screenshots/*.png`; README screenshot references if names change.
 
 ---
 
@@ -800,7 +738,7 @@ removeToast: (id: string | number) => toast.dismiss(id),
 - Other components: `client/src/components/ErrorBoundary.tsx`, `client/src/components/ErrorBoundary.test.tsx`, `client/src/components/Onboarding/{WelcomeTour,tourArt}.tsx`, `client/src/components/Onboarding/WelcomeTour.test.tsx`
 - Public: `public/logo.svg` and the re-rendered images
 - i18n: `client/src/i18n/locales/**`
-- E2E: `e2e/navigation.spec.ts`, `e2e/error-handling.spec.ts`, `e2e/onboarding.spec.ts`, `e2e/redesign-shell.spec.ts`, the footer parts of `e2e/mobile-touch-targets.spec.ts`
+- E2E: `e2e/navigation.spec.ts`, `e2e/error-handling.spec.ts`, `e2e/onboarding.spec.ts`, `e2e/redesign-shell.spec.ts`, the footer parts of `e2e/mobile-touch-targets.spec.ts` (afterwards L1's)
 
 **Contracts:**
 ```ts
@@ -865,12 +803,12 @@ export default function AddFoodDrawer(p: AddFoodDrawerProps): JSX.Element;
   - (1) `colorScheme: 'dark'` gives `<html class="dark">` and a computed body background of `rgb(0, 0, 0)`; `'light'` gives `rgb(255, 255, 255)`.
   - (2) `localStorage['schautrack.theme']='light'` under a dark colorScheme stays light after a reload, with no `.dark` at first paint (`page.evaluate` in `addInitScript` order).
   - (3) `/nope` shows the heading "Page not found", logged in and out.
-  - (4) At 390px: open Add food, `page.goBack()`, and the dialog is hidden while the URL is still `/dashboard`.
+  - (4) At 390px, a freshly registered user (the welcome tour opens on `ResponsiveDialog`): `page.goBack()` hides the tour while the URL stays `/dashboard`. Add food is still the legacy Sheet in F, so its Back case belongs to L2's `mobile-shell.spec.ts`.
   - (5) Admin at 390px: the bottom nav has no Admin link; Account has the "Open the admin panel" link (seeded key; L3 renders it, so F asserts only the bottom nav and leaves the Account half to L3's `settings-extra.spec.ts`).
 
 **Tests:**
 - `WelcomeTour.test.tsx`: the last-step navigation awaits settle. Mock `whenHistorySettled` with a deferred promise and assert `navigate` is not called before it resolves.
-- E2E for F: run E with `navigation`, `error-handling`, `onboarding`, `redesign-shell`, `mobile-shell`, `desktop-shell` and `mobile-touch-targets` (the last three only to prove the F edits).
+- E2E for F: run E with `navigation`, `error-handling`, `onboarding`, `redesign-shell`, `mobile-shell`, `desktop-shell`, `mobile-touch-targets` and `inline-edit-typography` (the last four only to prove the F edits).
 
 **MUTATION (MUST-RUN, privacy/IA):** in BottomNav add back `...(isAdmin ? [admin] : [])` → `navigation.spec` "bottom nav order for an admin" fails. The spec asserts the exact array, so a fifth link changes it.
 
@@ -989,6 +927,7 @@ export function useDashboardParams(todayStr: string | undefined, selfId: number 
 - **NoteEditor:** a row with the first line of the note. Edit opens a `ResponsiveDialog` with a Textarea (placeholder "Write a note" kept) and Save. Autosave is removed in favour of the explicit Save.
 - **GoalPromptCard:** solid "Set goal" → `/settings#goals` via `Link`, and `ghost` "Not now". The test ids are kept.
 - **macro-colors / macro-threshold specs:** assert `data-status` (`success` / `warning` / `danger`). For `danger`, also assert the computed `background-color` equals the computed colour of an element with `bg-destructive`. No literal rgb for green.
+- **desktop-shell:** at 1280 the FAB is `lg:hidden`; its cases drive the header "Add food" button instead (same accessible name). `data-fab` stays on the FAB only; "the undo toast clears the FAB" becomes "the toast does not cover the header Add food button".
 - **mobile-touch-targets:**
   - Keep every assertion and add the row menu trigger to the 44px list.
   - The "8px gap between save-as-quick-add and delete" case is retired, since both are now inside one menu.
@@ -1060,6 +999,7 @@ type ScanResult = { calories: number; name: string; macros?: Record<string, numb
   1. `[data-modal-layer="scanner"]` is visible inside `getByRole('dialog',{name:'Add food'})`.
   2. After Escape (and, in a second case, `page.goBack()`), the scanner is gone, the dialog is still visible, and the Name field still holds the typed text. A second Escape closes the dialog.
 - The z-index comparisons are deleted.
+- New case: at 390px, open Add food (log view), `page.goBack()`; the dialog is hidden and the URL is still `/dashboard`.
 
 **Tests:** `AddFoodDrawer.test.tsx`:
 - (a) Type a name, open Scan, press Escape → the dialog is open, the view is `log`, and the name is kept.
@@ -1226,11 +1166,11 @@ var hueLiteral = regexp.MustCompile(
   `#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|\[#[0-9a-fA-F]{3,4}\]|rgba?\(|` +
   `\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|shadow|decoration)-` +
   `(?:white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b|` +
-  `\bfont-display\b|\bsurface\b|-(?:success|warning|macro-[a-z]+)\b`)
+  `\bfont-display\b|\bsurface\b|\b(?:bg|text|border|ring|fill|stroke)-(?:success|warning|macro-[a-z]+)\b`)
 // allowlist (file → reason): client/src/lib/theme.ts (theme-color #ffffff/#000000),
 // client/src/pages/Settings/TwoFactorSettings.tsx (QR must be dark-on-light), and Register/Login only if L5 added the captcha tile.
 ```
-- Table tests for the regex. Must match: `bg-[#0ea5e9]`, `'#a855f7'`, `rgba(0,0,0,.4)`, `text-green-400`, `bg-success`, `font-display`, `className="surface p-4"`. Must not match: `'#goals'`, `href="#root"`, `bg-foreground`, `text-destructive`, `bg-hatch`, `surfaceArea`.
+- Table tests for the regex. Must match: `bg-[#0ea5e9]`, `'#a855f7'`, `rgba(0,0,0,.4)`, `text-green-400`, `bg-success`, `font-display`, `className="surface p-4"`. Must not match: `'macro-stat--success'`, `'#goals'`, `href="#root"`, `bg-foreground`, `text-destructive`, `bg-hatch`, `surfaceArea`.
 - Remove `--font-display`, the `--color-success`/`--color-warning`/`--color-macro-*` aliases and `.surface` from `global.css`.
 
 **Whole gate (Final port digit 9):**
