@@ -278,11 +278,11 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 	// A valid body for each idempotent POST. A new idempotent route with no
 	// fixture fails the test below rather than silently going uncovered.
 	fixtures := map[string]struct{ path, body string }{
-		"POST /entries":                {"/entries", `{"calories":250,"name":"Replay probe"}`},
-		"POST /todos":                  {"/todos", `{"name":"Replay probe","schedule":{"type":"daily"}}`},
-		"POST /saved-foods":            {"/saved-foods", `{"name":"Replay probe food","calories":95}`},
-		"POST /saved-foods/{id}/track": {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
-		"POST /ai/estimate":            {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
+		"POST /entries":                   {"/entries", `{"calories":250,"name":"Replay probe"}`},
+		"POST /todos":                     {"/todos", `{"name":"Replay probe","schedule":{"type":"daily"}}`},
+		"POST /saved-foods":               {"/saved-foods", `{"name":"Replay probe food","calories":95}`},
+		"POST /saved-foods/{id}/track":    {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
+		"POST /ai/estimate":               {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
 		"POST /entries/{id}/save-as-food": {"/entries/" + strconv.Itoa(entryID) + "/save-as-food", ``},
 	}
 

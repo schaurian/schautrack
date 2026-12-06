@@ -103,13 +103,13 @@ func TestParityRoutesAnswerNotImplemented(t *testing.T) {
 // database (the stub router has none): every bad value is a 422 naming it.
 func TestPatchMeParityFieldsAreValidatedFirst(t *testing.T) {
 	for body, param := range map[string]string{
-		`{"goals":{"fat":0}}`:                          "goals.fat",
-		`{"goals":{"calories":10000}}`:                 "goals.calories",
-		`{"goal_modes":{"protein":"max"}}`:             "goal_modes.protein",
-		`{"goal_modes":{"protein":null}}`:              "goal_modes.protein",
-		`{"enabled":{"carbs":null}}`:                   "enabled.carbs",
-		`{"goal_threshold":100}`:                       "goal_threshold",
-		`{"onboarding_completed":false}`:               "onboarding_completed",
+		`{"goals":{"fat":0}}`:                           "goals.fat",
+		`{"goals":{"calories":10000}}`:                  "goals.calories",
+		`{"goal_modes":{"protein":"max"}}`:              "goal_modes.protein",
+		`{"goal_modes":{"protein":null}}`:               "goal_modes.protein",
+		`{"enabled":{"carbs":null}}`:                    "enabled.carbs",
+		`{"goal_threshold":100}`:                        "goal_threshold",
+		`{"onboarding_completed":false}`:                "onboarding_completed",
 		`{"daily_goal":1800,"goals":{"calories":2000}}`: "goals.calories",
 	} {
 		rec := serveParity(t, http.MethodPatch, "/me", body, service.ScopeSettingsWrite)
