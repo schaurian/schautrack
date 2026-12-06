@@ -88,7 +88,7 @@ val SUPPORTED_LANGUAGES: List<Pair<String, String>> = listOf(
 
 /** The three dark-base presets (Decided question 3), in the picker's order. */
 enum class DarkBaseOption(val color: Color, @param:StringRes val label: Int) {
-    Black(DarkBasePresets[0], R.string.theme_base_black),
+    PureBlack(DarkBasePresets[0], R.string.theme_base_black),
     DarkGrey(DarkBasePresets[1], R.string.theme_base_dark_grey),
     Graphite(DarkBasePresets[2], R.string.theme_base_graphite),
     ;
