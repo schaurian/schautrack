@@ -72,6 +72,21 @@ class PreferencesTest {
     }
 
     @Test
+    fun `the app locale switches only after the server stored the language`() = runTest {
+        val api = FakeMeApi()
+        val vm = PreferencesViewModel(api, api.me)
+        api.failNext(ApiException(422, "validation", "Unsupported language"))
+        vm.setLanguage("de")
+        runCurrent()
+        assertEquals(emptyList<String?>(), vm.languageSaved.replayCache)
+        vm.setLanguage("de")
+        runCurrent()
+        assertEquals(listOf<String?>("de"), vm.languageSaved.replayCache)
+        vm.languageApplied()
+        assertEquals(emptyList<String?>(), vm.languageSaved.replayCache)
+    }
+
+    @Test
     fun `a rejected timezone reverts the field and shows the server's reason`() = runTest {
         val api = FakeMeApi()
         api.failNext(ApiException(422, "validation", "Unknown timezone"))

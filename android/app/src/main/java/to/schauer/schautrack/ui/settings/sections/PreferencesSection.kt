@@ -139,6 +139,13 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
     private val _echoes = MutableSharedFlow<Me>(extraBufferCapacity = 8)
     val echoes: SharedFlow<Me> = _echoes.asSharedFlow()
 
+    /**
+     * A language the server has stored: the app switches locale only then. The switch recreates
+     * the activity, so doing it on pick would race the PATCH (and the echo to the shell).
+     */
+    private val _languageSaved = MutableSharedFlow<String?>(replay = 1)
+    val languageSaved: SharedFlow<String?> = _languageSaved.asSharedFlow()
+
     private fun fromMe(me: Me) = PreferencesState(me.user.weightUnit, me.user.timezone, me.user.language?.takeIf { it.isNotEmpty() })
 
     private fun send(next: PreferencesState, patch: MePatch) {
@@ -149,6 +156,8 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
                 val echo = api.patch(patch)
                 _state.value = fromMe(echo)
                 _echoes.tryEmit(echo)
+                val lang = patch.language
+                if (lang is Optional.Value) _languageSaved.tryEmit(lang.v)
             } catch (e: ApiException) {
                 _state.value = before.copy(saving = false, error = e.message)
             }
@@ -170,6 +179,10 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
         if (code == _state.value.language) return
         send(_state.value.copy(language = code), MePatch(language = Optional.Value(code)))
     }
+
+    /** Clears the replayed language once applied, so a recreated screen does not apply it again. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun languageApplied() = _languageSaved.resetReplayCache()
 
     fun onExternalMe(me: Me) {
         if (!_state.value.saving) _state.update { fromMe(me).copy(error = it.error) }
@@ -211,6 +224,7 @@ fun PreferencesSection(
     LaunchedEffect(me) { vm.onExternalMe(me) }
     var tzOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    LaunchedEffect(vm) { vm.languageSaved.collect { applyAppLanguage(context, it); vm.languageApplied() } }
 
     Column(modifier.fillMaxWidth().testTag("settings-preferences"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StCard(Modifier.testTag("theme-settings-card")) {
@@ -240,10 +254,7 @@ fun PreferencesSection(
             StSelect(
                 value = s.language,
                 options = listOf<Pair<String?, String>>(null to auto) + SUPPORTED_LANGUAGES,
-                onSelect = { code ->
-                    vm.setLanguage(code)
-                    applyAppLanguage(context, code)
-                },
+                onSelect = vm::setLanguage,
                 label = stringResource(R.string.settings__i18n_language),
                 testTag = "pref-language",
             )
