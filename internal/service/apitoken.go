@@ -36,7 +36,9 @@ const (
 	ScopeNotesRead     = "notes:read"
 	ScopeNotesWrite    = "notes:write"
 	ScopePlanRead      = "plan:read"
+	ScopePlanWrite     = "plan:write"
 	ScopeLinksRead     = "links:read"
+	ScopeLinksWrite    = "links:write"
 	ScopeSettingsRead  = "settings:read"
 	ScopeSettingsWrite = "settings:write"
 
@@ -65,9 +67,11 @@ var ScopeDescriptions = []struct{ Scope, Description string }{
 	{ScopeNotesRead, "Read daily notes."},
 	{ScopeNotesWrite, "Write daily notes."},
 	{ScopePlanRead, "Read the weight-loss plan, its goal, and its projections."},
+	{ScopePlanWrite, "Set body metrics and the weight goal."},
 	{ScopeLinksRead, "Read data that linked accounts have shared with you."},
-	{ScopeSettingsRead, "Read account settings (goal, timezone, units, language)."},
-	{ScopeSettingsWrite, "Change account settings (goal, timezone, units, language)."},
+	{ScopeLinksWrite, "Send, accept and remove links, and choose what you share."},
+	{ScopeSettingsRead, "Read account settings (goals, timezone, units, language, features)."},
+	{ScopeSettingsWrite, "Change account settings (goals, timezone, units, language, features)."},
 	{ScopeAIEstimate, "Estimate nutrition from a food photo. Costs money per call — grant sparingly."},
 }
 

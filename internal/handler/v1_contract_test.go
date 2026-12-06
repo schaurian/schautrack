@@ -198,6 +198,15 @@ func TestMeMatchesSchema(t *testing.T) {
 	me.Features = v1Features{
 		BodyFat: true, Todos: true, Notes: true, Macros: true, AutoCalcCalories: true,
 	}
+	// The parity fields (B1). Modes are an enum, so the zero value "" is not
+	// a valid response; buildMe always fills them via fillMeGoals.
+	me.User.Goals = v1MacroSet[*int]{Calories: ptr(2000), Protein: ptr(150)}
+	me.User.GoalModes = v1MacroSet[string]{
+		Calories: "limit", Protein: "target", Carbs: "limit", Fat: "limit", Fiber: "target", Sugar: "limit",
+	}
+	me.User.Enabled = v1MacroSet[bool]{Calories: true, Protein: true}
+	me.User.GoalThreshold = 10
+	me.User.AI = v1AIUsage{UsedToday: 2, DailyLimit: ptr(10), Remaining: ptr(8)}
 	checkSchema(t, "Me", me)
 
 	// A never-expiring token on an account with no goal or language set, and
@@ -639,10 +648,17 @@ func TestLinkListMatchesSchema(t *testing.T) {
 	for _, c := range service.ShareCategories {
 		all[c] = true
 	}
-	checkSchema(t, "LinkList", v1List[v1Link]{Data: []v1Link{{
-		UserID: 7, Email: "friend@example.com", Label: ptr("Alex"),
-		SharesWithMe: all, SharesToThem: all, Timezone: "Europe/Berlin",
-	}}})
+	checkSchema(t, "LinkList", v1LinkList{
+		Data: []v1Link{{
+			UserID: 7, Email: "friend@example.com", Label: ptr("Alex"),
+			SharesWithMe: all, SharesToThem: all, Timezone: "Europe/Berlin",
+		}},
+		Pending: v1PendingLinks{
+			Incoming: []v1LinkRequest{{ID: 3, Email: "new@example.com", CreatedAt: fixedTime}},
+			Outgoing: []v1LinkRequest{},
+		},
+		MaxLinks: MaxLinks, AvailableSlots: MaxLinks - 1,
+	})
 }
 
 // decodeShareFlags must always emit exactly the known categories: a

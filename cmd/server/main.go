@@ -380,6 +380,7 @@ func main() {
 		// so a per-token budget is a per-token budget times MaxTokensPerUser.
 		AILimiter:      middleware.NewUserRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy),
 		BarcodeLimiter: middleware.NewUserRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy),
+		LinkRequestLimiter: middleware.NewUserRateLimiter(10, time.Hour, cfg.TrustProxy),
 	}
 	apiV1IPLimiter := middleware.NewProblemRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
 	r.With(apiV1IPLimiter.Middleware).Mount("/api/v1", v1Handler.MountAPIV1(pool))

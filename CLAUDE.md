@@ -265,6 +265,14 @@ cmd/apidocs/                regenerates api/openapi.json + docs/api-v1.md
 single source of truth for the spec, the generated docs, and the token UI's checkbox
 list. Adding a scope there makes it appear in all three.
 
+`links:write` (send, accept and remove links, and choose what you share) and
+`plan:write` (body metrics and the weight goal) came with the app-parity contract.
+A route that touches two resources requires both scopes, chained as two
+`RequireScope` calls: `POST /entries/{id}/save-as-food` needs `foods:write` AND
+`entries:read`, and `POST /plan/goal/apply-budget` needs `plan:write` AND
+`settings:write` (it rewrites the calorie goal). The spec's `Operation.Scope` holds
+the first; both are listed in its `security` entry.
+
 Tokens are `stk_` + 32 random bytes base64url, stored as a bare SHA-256 digest.
 **Not argon2id, deliberately:** the secret is 256 uniform random bits, so there is
 nothing for a KDF to slow down, and argon2 would add ~50 ms of CPU to every request.
