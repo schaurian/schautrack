@@ -10,7 +10,7 @@ export function SectionLabel({ children, right, className, headingId }: {
 }) {
   return (
     <div className={cn('flex items-center justify-between gap-2 pb-2.5', className)}>
-      <h2 id={headingId} tabIndex={headingId ? -1 : undefined} className="font-display text-[13px] font-bold tracking-wide text-[#c3ccdd]">{children}</h2>
+      <h2 id={headingId} tabIndex={headingId ? -1 : undefined} className="text-base font-semibold">{children}</h2>
       {right}
     </div>
   );

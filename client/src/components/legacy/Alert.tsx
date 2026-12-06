@@ -14,9 +14,8 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       className={cn(
         'relative w-full rounded-md border px-4 py-3 text-sm',
         {
-          'border-success/30 bg-success/10 text-green-400': type === 'success',
-          'border-destructive/30 bg-destructive/10 text-red-400': type === 'error',
-          'border-warning/30 bg-warning/10 text-yellow-400': type === 'warning',
+          'border-border bg-card text-card-foreground': type === 'success' || type === 'warning',
+          'border-destructive/50 bg-card text-destructive': type === 'error',
         },
         className
       )}

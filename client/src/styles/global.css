@@ -1,136 +1,107 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-
 @custom-variant dark (&:is(.dark *));
 
-@theme {
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;  --foreground: #000000;
+  --card: #ffffff;        --card-foreground: #000000;
+  --popover: #ffffff;     --popover-foreground: #000000;
+  --primary: #000000;     --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;   --secondary-foreground: #000000;
+  --muted: #f5f5f5;       --muted-foreground: #737373;
+  --accent: #f5f5f5;      --accent-foreground: #000000;
+  --destructive: #dc2626; --destructive-foreground: #ffffff;
+  --border: #e5e5e5;      --input: #d4d4d4;   --ring: #000000;
+  --chart-1: #000000; --chart-2: #525252; --chart-3: #a3a3a3; --chart-4: #d4d4d4; --chart-5: #737373;
+  --sidebar: #ffffff; --sidebar-foreground: #000000; --sidebar-border: #e5e5e5;
+  --sidebar-accent: #f5f5f5; --sidebar-accent-foreground: #000000;
+  color-scheme: light;
+}
+.dark {
+  --background: #000000;  --foreground: #ffffff;
+  --card: #0a0a0a;        --card-foreground: #ffffff;
+  --popover: #0a0a0a;     --popover-foreground: #ffffff;
+  --primary: #ffffff;     --primary-foreground: #000000;
+  --secondary: #171717;   --secondary-foreground: #ffffff;
+  --muted: #171717;       --muted-foreground: #a3a3a3;
+  --accent: #171717;      --accent-foreground: #ffffff;
+  --destructive: #dc2626; --destructive-foreground: #ffffff;
+  --border: #262626;      --input: #404040;   --ring: #ffffff;
+  --chart-1: #ffffff; --chart-2: #d4d4d4; --chart-3: #737373; --chart-4: #404040; --chart-5: #a3a3a3;
+  --sidebar: #000000; --sidebar-foreground: #ffffff; --sidebar-border: #262626;
+  --sidebar-accent: #171717; --sidebar-accent-foreground: #ffffff;
+  color-scheme: dark;
+}
+@theme inline {
   --font-sans: 'Noto Sans', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Noto Sans', system-ui, sans-serif;
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border); --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+}
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+  ::selection { @apply bg-foreground text-background; }
+}
+@utility bg-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--foreground) 0 3px, transparent 3px 7px);
+}
 
-  --color-background: #05080f;
-  --color-foreground: #e5e7eb;
-
-  --color-card: #0e142a;
-  --color-card-foreground: #e5e7eb;
-
-  --color-primary: #6d8cff;
-  --color-primary-foreground: #ffffff;
-
-  --color-secondary: #a855f7;
-  --color-secondary-foreground: #ffffff;
-
-  --color-muted: #1e293b;
-  --color-muted-foreground: #c4cad4;
-
-  --color-accent: #6d8cff;
-  --color-accent-foreground: #ffffff;
-
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #ffffff;
-
-  --color-success: #16a34a;
-  --color-success-foreground: #ffffff;
-
-  --color-warning: #eab308;
-  --color-warning-foreground: #ffffff;
-
-  --color-border: #222c42;
-  --color-input: rgba(255, 255, 255, 0.08);
-  --color-ring: #6d8cff;
-
-  --color-surface: rgba(255, 255, 255, 0.03);
-  --color-surface-hover: rgba(255, 255, 255, 0.06);
-  --color-divider: rgba(255, 255, 255, 0.05);
-
-  /* Macro colors */
-  --color-macro-kcal: #6d8cff;
-  --color-macro-protein: #22d3ee;
-  --color-macro-carbs: #a78bfa;
-  --color-macro-fat: #fb923c;
-  --color-macro-fiber: #4ade80;
-  --color-macro-sugar: #f472b6;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-
-  /* A toast whose slot was taken over by a newer one (Toaster, replaceKey):
-     a short swap-in bump so a second "Entry deleted" reads as a new event
-     rather than nothing happening. Neutralized by the reduced-motion block
-     below. */
-  --animate-toast-replace: toast-replace 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* Temporary aliases so pages that are not migrated yet still render. All of
+   them go in the Final task, and TestClientIsMonochrome keeps them gone. */
+@theme inline {
+  --font-display: var(--font-sans);
+  --color-success: var(--foreground);
+  --color-success-foreground: var(--background);
+  --color-warning: var(--foreground);
+  --color-warning-foreground: var(--background);
+  --color-macro-kcal: var(--foreground);
+  --color-macro-protein: var(--foreground);
+  --color-macro-carbs: var(--foreground);
+  --color-macro-fat: var(--foreground);
+  --color-macro-fiber: var(--foreground);
+  --color-macro-sugar: var(--foreground);
+  --color-surface: var(--card);
+  --color-surface-hover: var(--accent);
+  --color-divider: var(--border);
+}
+@layer components {
+  .surface { @apply bg-card text-card-foreground border rounded-xl; }
 }
 
 @layer base {
   html {
     height: 100%;
     scroll-behavior: smooth;
-    color-scheme: dark;
     overflow-x: hidden;
   }
-
-  body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-size: 15px;
-    line-height: 1.5;
-    /* Kept clearly darker than .surface: the cards should read as raised out
-       of the page, not float on a background of the same weight. */
-    background-image:
-      radial-gradient(circle at 85% 0%, rgba(168, 85, 247, 0.07), transparent 45%),
-      radial-gradient(circle at 10% 80%, rgba(14, 165, 233, 0.05), transparent 45%),
-      linear-gradient(160deg, #05080f 0%, #070c18 55%, #05070f 100%);
-    background-attachment: fixed;
-    min-height: 100%;
-  }
-
-  ::selection {
-    background: rgba(14, 165, 233, 0.3);
-    color: var(--color-foreground);
-  }
-
   #root {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
   }
-
-  a {
-    @apply text-primary no-underline transition-colors;
-  }
-
-  a:hover {
-    color: #8da8ff;
-  }
-
   input, select, textarea, button {
     font-family: inherit;
-    font-size: inherit;
   }
-
-  /* Autofill fix for dark theme */
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px var(--color-background) inset !important;
-    -webkit-text-fill-color: var(--color-foreground) !important;
-    box-shadow: 0 0 0 1000px var(--color-background) inset !important;
-    caret-color: var(--color-foreground);
-    transition: background-color 5000s ease-in-out 0s;
+  /* Native checkboxes left on un-migrated pages: monochrome tick. */
+  input[type="checkbox"] {
+    accent-color: var(--foreground);
   }
-
-  /* Style date and time inputs for dark theme */
-  input[type="date"],
-  input[type="time"] {
-    color-scheme: dark;
-  }
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.7);
-    cursor: pointer;
-  }
-
-  /* Hide number input spinners */
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -139,73 +110,6 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
-
-  /* Better checkboxes */
-  input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
-    border: 1.5px solid var(--color-border);
-    border-radius: 4px;
-    background: var(--color-muted);
-    cursor: pointer;
-    transition: all 0.15s ease;
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  input[type="checkbox"]:checked {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-  }
-
-  input[type="checkbox"]:checked::after {
-    content: '';
-    position: absolute;
-    left: 4.5px;
-    top: 1.5px;
-    width: 5px;
-    height: 9px;
-    border: solid white;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-  }
-
-  input[type="checkbox"]:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
-
-  /* Custom scrollbar */
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: var(--color-background); }
-  ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #1e2a3e; }
-  * { scrollbar-width: thin; scrollbar-color: var(--color-border) var(--color-background); }
-}
-
-@layer components {
-  /* Surface: the app's card language (design direction "C").
-     Gradient fill + hairline edge + 1px inner top highlight.
-
-     The page sits well below the card tone, so the cards can carry a real
-     drop shadow as well as the hairline. The hairline is drawn as a 0-blur
-     spread shadow instead of a border so it costs no layout box. */
-  .surface {
-    background: linear-gradient(145deg, #141c36, #0e142a);
-    border-radius: 22px;
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      0 2px 12px rgba(0, 0, 0, 0.45);
-  }
-}
-
-@keyframes toast-replace {
-  0% { transform: translateX(12px) scale(0.96); opacity: 0.35; }
-  45% { transform: translateX(-3px) scale(1.035); opacity: 1; }
-  100% { transform: none; opacity: 1; }
 }
 
 @keyframes sheet-up {
@@ -214,8 +118,8 @@
 }
 
 /* Respect the OS "reduce motion" preference: neutralize persistent animations
-   and smooth scrolling for users with vestibular disorders. Kept unlayered with !important so it overrides
-   Tailwind's utility-layer animate-* classes. */
+   and smooth scrolling for users with vestibular disorders. Kept unlayered with
+   !important so it overrides Tailwind's utility-layer animate-* classes. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

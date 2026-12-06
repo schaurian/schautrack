@@ -69,7 +69,7 @@ export function Sheet({ open, onClose, title, children }: {
 
   return createPortal(
     <div className="fixed inset-0 z-[200]">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -77,13 +77,13 @@ export function Sheet({ open, onClose, title, children }: {
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-[20px] border-t border-white/10 bg-[#131b36] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none shadow-[0_-16px_60px_rgba(0,0,0,0.55)]',
+          'absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-xl border-t bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] outline-none shadow-lg',
           'motion-safe:animate-[sheet-up_0.25s_ease-out]',
           'lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-full lg:max-w-md lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl lg:border lg:pb-4 lg:motion-safe:animate-none',
         )}
       >
         <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-border lg:hidden" aria-hidden="true" />
-        {title && <h2 data-sheet-title tabIndex={-1} className="mb-3 font-display text-base font-bold outline-none">{title}</h2>}
+        {title && <h2 data-sheet-title tabIndex={-1} className="mb-3 text-base font-semibold outline-none">{title}</h2>}
         {children}
       </div>
     </div>,

@@ -45,7 +45,7 @@ export function SegmentedControl({
       aria-label={ariaLabel}
       data-testid={name ? `segmented-${name}` : undefined}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-[10px] border border-white/10 bg-white/[0.04] p-0.5',
+        'inline-flex items-center gap-0.5 rounded-md border bg-muted p-0.5',
         disabled && 'pointer-events-none opacity-50',
         className,
       )}
@@ -66,10 +66,10 @@ export function SegmentedControl({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              'cursor-pointer rounded-[8px] border-none px-2.5 py-1.5 text-xs font-semibold transition-colors',
+              'min-h-11 cursor-pointer rounded-sm border-none px-3 py-1.5 text-sm font-medium transition-colors lg:min-h-8',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
               active
-                ? 'bg-primary/15 text-primary'
+                ? 'bg-background text-foreground shadow-sm'
                 : 'bg-transparent text-muted-foreground hover:text-foreground',
             )}
           >

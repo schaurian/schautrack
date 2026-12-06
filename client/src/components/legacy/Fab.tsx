@@ -20,7 +20,7 @@ export function Fab({ onClick, className, 'aria-label': ariaLabel }: {
       data-fab=""
       className={cn(
         'fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-[60] grid size-14 cursor-pointer place-items-center rounded-2xl',
-        'bg-gradient-to-br from-secondary to-primary text-primary-foreground shadow-[0_6px_24px_rgba(109,140,255,0.45)]',
+        'bg-primary text-primary-foreground shadow-lg',
         'transition-transform active:scale-95 lg:bottom-8 lg:right-8',
         className,
       )}
