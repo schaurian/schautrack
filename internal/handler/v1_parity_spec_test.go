@@ -53,18 +53,18 @@ func serveParity(t *testing.T, method, path, body string, scopes ...string) *htt
 	return rec
 }
 
-type problemOut struct {
+type parityProblem struct {
 	Type          string `json:"type"`
 	Status        int    `json:"status"`
 	RequiredScope string `json:"required_scope"`
 }
 
-func readProblem(t *testing.T, rec *httptest.ResponseRecorder, what string) problemOut {
+func readParityProblem(t *testing.T, rec *httptest.ResponseRecorder, what string) parityProblem {
 	t.Helper()
 	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 		t.Errorf("%s: Content-Type = %q, want application/problem+json", what, ct)
 	}
-	var p problemOut
+	var p parityProblem
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 		t.Fatalf("%s: body is not a problem: %v (%s)", what, err, rec.Body.String())
 	}
@@ -76,7 +76,7 @@ func requireNotImplemented(t *testing.T, rec *httptest.ResponseRecorder, what st
 	if rec.Code != http.StatusNotImplemented {
 		t.Fatalf("%s: status = %d, want 501 (%s)", what, rec.Code, rec.Body.String())
 	}
-	if p := readProblem(t, rec, what); !strings.HasSuffix(p.Type, "/not-implemented") {
+	if p := readParityProblem(t, rec, what); !strings.HasSuffix(p.Type, "/not-implemented") {
 		t.Errorf("%s: type = %q, want .../not-implemented", what, p.Type)
 	}
 }
@@ -86,7 +86,7 @@ func requireForbidden(t *testing.T, rec *httptest.ResponseRecorder, what, scope 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("%s: status = %d, want 403 (%s)", what, rec.Code, rec.Body.String())
 	}
-	if p := readProblem(t, rec, what); p.RequiredScope != scope {
+	if p := readParityProblem(t, rec, what); p.RequiredScope != scope {
 		t.Errorf("%s: required_scope = %q, want %q", what, p.RequiredScope, scope)
 	}
 }
