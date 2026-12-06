@@ -43,10 +43,8 @@ permissions: {}
 
 jobs:
   zizmor:
-    # ubuntu-latest rather than the arc-runner expression build.yml uses:
     # zizmor-action installs zizmor from a hash-verified wheel, which needs
-    # python3 with pip on the runner. ubuntu-latest provides both; the ARC
-    # runner image is not known to.
+    # python3 with pip on the runner; the step below adds pip on main-ha.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     permissions:
       contents: read
@@ -60,6 +58,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # zizmor-action fetches its hash-pinned wheel with `python3 -m pip download`;
+      # ubuntu-latest has pip, the main-ha runner image does not. A no-op where it exists.
+      - name: Install pip for zizmor-action
+        run: |
+          python3 -m pip --version >/dev/null 2>&1 || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends python3-pip
+          }
 
       - name: Run zizmor
         uses: zizmorcore/zizmor-action@53290badfa369cb0bf7ad16342cb62c2fa47ac7b # v0.8.0

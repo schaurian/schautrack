@@ -182,6 +182,16 @@ jobs:
       # detector requires it. The profile is uploaded below rather than gated on
       # a threshold: a number to look at during review, not a hurdle that makes
       # honest work fail.
+      # -race needs cgo, and cgo needs a C compiler: ubuntu-latest ships one, the
+      # main-ha runner image (actions-runner) does not, so Go silently sets
+      # CGO_ENABLED=0 and `go test -race` refuses to start. A no-op where gcc exists.
+      - name: Install a C compiler for the race detector
+        run: |
+          command -v gcc >/dev/null || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev
+          }
+
       - name: Run Go tests
         run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
         env:
