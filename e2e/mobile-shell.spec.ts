@@ -253,7 +253,9 @@ test.describe('Mobile shell (redesign)', () => {
     await dialog.getByRole('button', { name: 'Track' }).click();
     await expect(page.getByText('Undo overlap')).toBeVisible({ timeout: 10000 });
 
-    await page.getByRole('button', { name: 'Delete entry' }).first().click();
+    // Delete lives in the row's "Entry actions" menu; the newest row is first.
+    await page.getByRole('button', { name: 'Entry actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Delete entry' }).click();
     // Scope Undo to the toast and match its label exactly. Accessible-name
     // matching is substring-based and case-insensitive, so a bare
     // `{ name: 'Undo' }` on the page also matches the entry button named
