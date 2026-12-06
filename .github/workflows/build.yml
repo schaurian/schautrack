@@ -375,9 +375,10 @@ jobs:
 
       - name: Setup Node
         # npm is only the script launcher here; nothing is installed or cached.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          package-manager-cache: false
 
       # No Go step: the script talks to the stack over HTTP and seeds its token
       # with psql inside the db container. Everything else it needs is docker,
