@@ -58,6 +58,7 @@ schautrack/
 │   ├── handler/           # HTTP handlers (auth, entries, settings, etc.)
 │   ├── service/           # Business logic (macros, math parser, AI, email, etc.)
 │   └── sse/               # Server-Sent Events broker
+├── android/               # Android app; also its Gradle root (see android/CLAUDE.md)
 ├── e2e/                   # Playwright end-to-end specs (run via root package.json)
 ├── helm/schautrack/       # Helm chart (Kubernetes deployment)
 ├── docs/                  # Manual test checklist + screenshots
@@ -159,6 +160,23 @@ The CI automatically computes semantic versions based on commit message prefixes
 5. `create-manifest`: Creates multi-arch manifest
 6. `create-release`: Creates GitHub Release with changelog
 7. `publish-helm`: Publishes Helm chart to gh-pages
+
+## Android App
+
+The Android app lives in `android/`, which is also its Gradle root (`android/app/`,
+`android/fastlane/`, `android/scripts/`, ...). It was the separate
+`schaurian/schautrack-android` repository; its history was imported with
+`git filter-repo`, so `git log --follow android/<file>` reaches its old commits.
+App-specific guidance is in [android/CLAUDE.md](android/CLAUDE.md).
+
+- CI: `.github/workflows/android-ci.yml`, filtered to `android/**`. `build.yml`,
+  `scans.yml` and `chart-lint.yml` use path allowlists without `android/**`, so
+  an Android-only change runs none of them.
+- Release: `.github/workflows/android-release.yml`, manual dispatch only.
+- **Tags:** Android releases are tagged `android-vX.Y.Z`. Plain `v*` tags are the
+  backend's: `scripts/next-version.sh`, `cliff.toml` and `build.yml`'s changelog
+  step only read `v[0-9]*`, and a `v*` tag push starts the container/Helm
+  release. Never give an Android release a `v*` tag.
 
 ## Database Schema Notes
 

@@ -13,15 +13,22 @@
 # Requires a full-depth checkout: `git describe` needs the tags.
 set -eu
 
-LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+# Only backend tags count. The Android app (android/) tags its releases
+# android-v*; an unfiltered describe would pick one of those whenever it is the
+# nearest tag and derive the backend version from the app's numbering.
+LATEST_TAG=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo "v0.0.0")
 VERSION="${LATEST_TAG##v}" # strip all leading v's
 
 MAJOR=$(echo "$VERSION" | cut -d. -f1)
 MINOR=$(echo "$VERSION" | cut -d. -f2)
 PATCH=$(echo "$VERSION" | cut -d. -f3)
 
-# Commit subjects since the last tag decide the bump.
-COMMITS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s" 2>/dev/null || git log --pretty=format:"%s")
+# Commit subjects since the last tag decide the bump. Commits that only touch
+# android/ are the Android app's and version it separately (android-v* tags,
+# android/scripts/bump-version.sh), so they never bump the backend. The pathspec
+# also keeps the Android repo's imported history out of the range: its merge
+# commit leaves everything outside android/ unchanged.
+COMMITS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s" -- . ':(exclude)android' 2>/dev/null || git log --pretty=format:"%s" -- . ':(exclude)android')
 
 # Each alternative carries an optional "(scope)" group so a scoped subject
 # (`feat(ai): ...`, `fix(deps): ...`) matches the same branch its unscoped form

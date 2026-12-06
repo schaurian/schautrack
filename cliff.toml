@@ -28,5 +28,5 @@ commit_parsers = [
   { body = ".*", group = "Other" },
 ]
 filter_commits = false
-tag_pattern = "v[0-9].*"
+tag_pattern = "^v[0-9].*"
 sort_commits = "newest"
