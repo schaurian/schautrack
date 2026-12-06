@@ -195,4 +195,26 @@ class UrlPolicyTest {
             )
         )
     }
+
+    // -- effectiveServerUrl ---------------------------------------------------
+
+    private val prod = "https://production.schautrack.com"
+
+    @Test
+    fun `effectiveServerUrl falls back to the default when nothing is stored`() {
+        assertEquals(prod, UrlPolicy.effectiveServerUrl(null, prod))
+        assertEquals(prod, UrlPolicy.effectiveServerUrl("  ", prod))
+    }
+
+    @Test
+    fun `effectiveServerUrl moves the old schautrack_com value to the default`() {
+        assertEquals(prod, UrlPolicy.effectiveServerUrl("https://schautrack.com", prod))
+        assertEquals(prod, UrlPolicy.effectiveServerUrl("https://www.schautrack.com/", prod))
+    }
+
+    @Test
+    fun `effectiveServerUrl keeps self-hosted and other hosted servers`() {
+        assertEquals("https://track.example.org", UrlPolicy.effectiveServerUrl("https://track.example.org/", prod))
+        assertEquals("https://staging.schautrack.com", UrlPolicy.effectiveServerUrl("https://staging.schautrack.com", prod))
+    }
 }
