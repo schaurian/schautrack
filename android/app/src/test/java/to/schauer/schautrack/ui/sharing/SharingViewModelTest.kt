@@ -143,6 +143,19 @@ class SharingViewModelTest {
         assertTrue(vm.state.value.links.data.isEmpty())
     }
 
+    // Round 2: the ViewModel now outlives an activity recreation and is asked to watch the same session flow again.
+    @Test
+    fun `watching the same flow twice refetches once per event`() = runTest {
+        val api = FakeLinksApi(links())
+        val events = FakeEventsApi()
+        val vm = SharingViewModel(api)
+        vm.watch(events.flow)
+        vm.watch(events.flow)
+        val before = api.calls("links").size
+        events.flow.emit(ServerEvent("link-change", 7))
+        assertEquals(before + 1, api.calls("links").size)
+    }
+
     private fun CoroutineScope.launchCollect(vm: SharingViewModel, into: MutableList<Notice>) =
         launch(Dispatchers.Main) { vm.notices.collect { into += it } }
 }

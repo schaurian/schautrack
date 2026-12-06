@@ -75,6 +75,23 @@ class LoginViewModelTest {
         assertEquals("", s.password) // not kept in memory after sign-in
     }
 
+    // Round-2 finding 23: re-auth signs in on the stored server as the same account; neither can be edited.
+    @Test
+    fun `re-auth keeps the stored server and the account's email`() {
+        store.serverUrl = "https://track.example.org"
+        val auth = ScriptedAuth(LoginStep.SignedIn)
+        val vm = vm(auth)
+        vm.lockIdentity("ana@example.org")
+        vm.onServer("https://other.example.net")
+        vm.onEmail("bo@example.org")
+        assertEquals("ana@example.org", vm.state.value.email)
+        assertEquals("https://track.example.org", vm.state.value.server.trimEnd('/'))
+        vm.onPassword("pw")
+        vm.submit()
+        assertEquals(listOf("https://track.example.org"), authsCreated)
+        assertEquals("login:ana@example.org:null", auth.calls.first())
+    }
+
     @Test
     fun `plain http is refused where the platform forbids cleartext`() {
         val auth = ScriptedAuth(LoginStep.SignedIn)

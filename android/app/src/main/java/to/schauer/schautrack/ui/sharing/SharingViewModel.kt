@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,8 +105,14 @@ class SharingViewModel(
 
     /** Refetches on every `link-*` event (link-change, link-label-change, link-shares-change). */
     fun watch(events: Flow<ServerEvent>) {
-        viewModelScope.launch { events.collect { if (it.name.startsWith("link-")) refresh() } }
+        // The ViewModel outlives an activity recreation and is asked again: one collector per flow.
+        if (watching === events) return
+        watchJob?.cancel()
+        watching = events
+        watchJob = viewModelScope.launch { events.collect { if (it.name.startsWith("link-")) refresh() } }
     }
+    private var watching: Flow<ServerEvent>? = null
+    private var watchJob: Job? = null
 
     fun retry() {
         _state.update { it.copy(loading = true, loadError = null) }

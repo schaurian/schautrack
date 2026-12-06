@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,8 +23,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import to.schauer.schautrack.R
@@ -36,7 +37,6 @@ import to.schauer.schautrack.data.Session
 import to.schauer.schautrack.data.SessionStore
 import to.schauer.schautrack.data.api.createApis
 import to.schauer.schautrack.data.api.createAuthApi
-import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.data.persistSessionCookie
 import to.schauer.schautrack.tokenName
 import to.schauer.schautrack.ui.auth.AuthScreens
@@ -70,12 +70,16 @@ fun AppRoot(
     var reauth by remember { mutableStateOf<Reauth?>(null) }
     var authScreen by remember { mutableStateOf<AuthScreen?>(null) }
     val nav = rememberNavState()
+    val scopes: SessionScopes = viewModel(key = "session-scopes") { SessionScopes() }
     val invite by invites.invite.collectAsStateWithLifecycle()
     LaunchedEffect(invite) { if (invite != null && session == null) authScreen = AuthScreen.Register }
 
     val current = session
     val re = reauth
     if (current == null || re != null) {
+        // Signed out: the last session's ViewModels (and its token) go now. A
+        // re-auth keeps them until the new token arrives, so Back can return.
+        if (current == null) LaunchedEffect(Unit) { scopes.end() }
         val pre = authScreen
         if (pre != null && re == null) {
             BackHandler { authScreen = null }
@@ -98,7 +102,7 @@ fun AppRoot(
                 normalizeUrl = ServerUrl::normalizeServerUrlInput,
                 cleartextAllowed = ::cleartextAllowed,
                 tokenName = tokenName(),
-            ).also { if (re != null) it.onEmail(re.email) }
+            ).also { if (re != null) it.lockIdentity(re.email) }
         }
         val s by vm.state.collectAsStateWithLifecycle()
         LaunchedEffect(s.signedIn) {
@@ -115,7 +119,7 @@ fun AppRoot(
     }
 
     SignedIn(
-        current, store, nav, theme, tour, oidc,
+        current, store, scopes, nav, theme, tour, oidc,
         onSignedOut = { note ->
             notice = note
             loginGeneration++
@@ -132,6 +136,35 @@ fun AppRoot(
 private fun SignedIn(
     session: Session,
     store: SessionStore,
+    scopes: SessionScopes,
+    nav: NavState,
+    theme: ThemeController,
+    tour: TourController,
+    oidc: OidcRedirectBus,
+    onSignedOut: (String?) -> Unit,
+    onReauth: (email: String, tokenId: Long, notice: String?) -> Unit,
+) {
+    val scope = remember(session.token) {
+        scopes.scopeFor(session.token) {
+            val rejected = MutableStateFlow(false)
+            SessionScope(
+                session.token,
+                createApis(session, Http.client, onUnauthorized = { rejected.value = true }, onSessionCookie = store::persistSessionCookie),
+                rejected,
+            )
+        }
+    }
+    // Every screen ViewModel below lives in this session's store, never the activity's.
+    CompositionLocalProvider(LocalViewModelStoreOwner provides scope) {
+        SignedInShell(session, store, scope, nav, theme, tour, oidc, onSignedOut, onReauth)
+    }
+}
+
+@Composable
+private fun SignedInShell(
+    session: Session,
+    store: SessionStore,
+    scope: SessionScope,
     nav: NavState,
     theme: ThemeController,
     tour: TourController,
@@ -140,13 +173,10 @@ private fun SignedIn(
     onReauth: (email: String, tokenId: Long, notice: String?) -> Unit,
 ) {
     val context = LocalContext.current
-    val tokenRejected = remember(session.token) { MutableStateFlow(false) }
-    val apis = remember(session.token) {
-        createApis(session, Http.client, onUnauthorized = { tokenRejected.value = true }, onSessionCookie = store::persistSessionCookie)
-    }
-    val home: HomeViewModel = viewModel(key = "home-${session.token.takeLast(8)}") { HomeViewModel(apis, store) }
+    val apis = scope.apis
+    val home: HomeViewModel = viewModel(key = "home") { HomeViewModel(apis, store) }
     val hs by home.state.collectAsStateWithLifecycle()
-    val rejected by tokenRejected.collectAsStateWithLifecycle()
+    val rejected by scope.tokenRejected.collectAsStateWithLifecycle()
     LaunchedEffect(rejected) { if (rejected) home.expired() }
     LaunchedEffect(hs.signedOut) { if (hs.signedOut) onSignedOut(hs.signOutNote) }
 
@@ -170,9 +200,9 @@ private fun SignedIn(
             // The account's language applies on every start and sign-in, as the web's App.tsx does.
             val activity = remember(context) { context.findActivity() }
             LaunchedEffect(me.user.language) { activity?.let { AppLanguage.apply(it, store, me.user.language) } }
-            val events = remember(apis) { MutableSharedFlow<ServerEvent>(extraBufferCapacity = 64) }
+            val events = scope.events
             val lifecycle = LocalLifecycleOwner.current.lifecycle
-            LaunchedEffect(apis) {
+            LaunchedEffect(scope, lifecycle) {
                 // Live updates only while the app is in the foreground (Decided question 16).
                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                     apis.events.events().catch { }.collect { events.emit(it) }

@@ -196,10 +196,10 @@ private fun LoginPage(
 
         if (!totp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuthField(s.server, vm::onServer, stringResource(R.string.login_server_label), "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy)
+                AuthField(s.server, vm::onServer, stringResource(R.string.login_server_label), "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy && !s.identityLocked)
                 StHelperText(stringResource(R.string.login_server_help))
             }
-            AuthField(s.email, vm::onEmail, stringResource(R.string.auth__login_emaillabel), "login-email", keyboardType = KeyboardType.Email, enabled = !s.busy)
+            AuthField(s.email, vm::onEmail, stringResource(R.string.auth__login_emaillabel), "login-email", keyboardType = KeyboardType.Email, enabled = !s.busy && !s.identityLocked)
             AuthField(
                 s.password, vm::onPassword, stringResource(R.string.auth__login_passwordlabel), "login-password",
                 password = true, last = s.captchaQuestion == null, onDone = vm::submit, enabled = !s.busy,

@@ -49,6 +49,8 @@ data class LoginState(
     /** An SSO handoff is out in the browser. */
     val ssoWaiting: Boolean = false,
     val signedIn: Session? = null,
+    /** Re-auth: the server and email are the session's, not editable (the old token is revoked on them). */
+    val identityLocked: Boolean = false,
 )
 
 /**
@@ -79,8 +81,18 @@ class LoginViewModel(
     private var authBase: String? = null
     private var handoff: OidcHandoff? = null
 
-    fun onServer(v: String) = _state.update { it.copy(server = v, error = null, errorRes = null, suggestWeb = false) }
-    fun onEmail(v: String) = _state.update { it.copy(email = v, error = null, errorRes = null) }
+    fun onServer(v: String) {
+        if (!_state.value.identityLocked) _state.update { it.copy(server = v, error = null, errorRes = null, suggestWeb = false) }
+    }
+    fun onEmail(v: String) {
+        if (!_state.value.identityLocked) _state.update { it.copy(email = v, error = null, errorRes = null) }
+    }
+
+    /**
+     * Re-auth (Decided questions 9 and 10): sign in again as [email] on the
+     * stored server only, so the token revoked first is this account's own.
+     */
+    fun lockIdentity(email: String) = _state.update { it.copy(email = email, identityLocked = true) }
     fun onPassword(v: String) = _state.update { it.copy(password = v, error = null, errorRes = null) }
     fun onCaptcha(v: String) = _state.update { it.copy(captchaAnswer = v, error = null, errorRes = null) }
     fun onCode(v: String) = _state.update { it.copy(code = v, error = null, errorRes = null) }
