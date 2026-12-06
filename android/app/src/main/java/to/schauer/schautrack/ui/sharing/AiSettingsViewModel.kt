@@ -85,6 +85,15 @@ class AiSettingsViewModel(
         }
     }
 
+    private suspend fun refreshKeyState() {
+        try {
+            val u = account.settings().user
+            _state.update { it.copy(hasKey = u.hasAiKey, keyLast4 = u.aiKeyLast4, hasGlobalKey = u.hasGlobalAiKey, dailyLimit = u.aiDailyLimit) }
+        } catch (_: IOException) {
+            // The save went through; the key hint updates on the next load.
+        }
+    }
+
     private fun apply(u: SessionUser) = _state.update {
         it.copy(
             loading = false, loadError = null,
@@ -156,8 +165,9 @@ class AiSettingsViewModel(
                 if (withKey) _state.update { it.copy(key = "", savingKey = false) }
                 _state.update { it.copy(savedModel = input.model.orElse("").orEmpty()) }
                 if (success != null) _notices.tryEmit(Notice(null, success))
-                // The server may have dropped the key on a provider switch: show what it holds now.
-                load()
+                // The server may have dropped the key on a provider switch: show what it holds now,
+                // without touching the fields the user may be typing in meanwhile.
+                refreshKeyState()
             } catch (e: IOException) {
                 if (withKey) _state.update { it.copy(savingKey = false) }
                 handle(e, failure) { save(failure, withKey, success) }

@@ -3,6 +3,7 @@ package to.schauer.schautrack.e2e
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,7 +53,7 @@ class SharingFlow : E2eBase() {
     private fun openSettings(group: String, sectionTag: String) {
         compose.onNodeWithTag("tab-settings").performClick()
         waitForTag("settings-screen")
-        compose.onNodeWithTag("settings-chip-$group").performClick()
+        compose.onNodeWithTag("settings-chip-$group").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForTag(sectionTag)
         compose.waitForIdle()
     }
@@ -73,12 +75,21 @@ class SharingFlow : E2eBase() {
     fun sharing() {
         require(friendEmail.isNotEmpty() && friendPassword.isNotEmpty()) { "pass -e friendEmail and -e friendPassword" }
         launch()
+        try {
+            flow()
+        } catch (t: Throwable) {
+            shot("failure")
+            throw t
+        }
+    }
+
+    private fun flow() {
 
         // 1. A invites B.
         login()
         openSettings("sharing", "settings-sharing")
         compose.onNodeWithTag("link-email").performScrollTo().performTextReplacement(friendEmail)
-        compose.onNodeWithTag("link-send").performScrollTo().performClick()
+        compose.onNodeWithTag("link-email").performImeAction()
         waitForPrefix("link-outgoing-")
         logout()
 
@@ -86,7 +97,7 @@ class SharingFlow : E2eBase() {
         login(friendEmail, friendPassword)
         openSettings("sharing", "settings-sharing")
         waitForPrefix("link-accept-")
-        compose.onAllNodes(tagPrefix("link-accept-")).onFirst().performScrollTo().performClick()
+        compose.onAllNodes(tagPrefix("link-accept-")).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForPrefix("link-row-")
         logout()
 
@@ -95,7 +106,7 @@ class SharingFlow : E2eBase() {
         openSettings("sharing", "settings-sharing")
         waitForPrefix("link-row-")
         if (toggleState("share-toggle-weight") != ToggleableState.On) {
-            compose.onAllNodes(tagPrefix("share-toggle-weight")).onFirst().performScrollTo().performClick()
+            compose.onAllNodes(tagPrefix("share-toggle-weight")).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         }
         compose.waitUntil(15_000) { toggleState("share-toggle-weight") == ToggleableState.On }
         shotsOfSettings()
@@ -116,20 +127,20 @@ class SharingFlow : E2eBase() {
         login()
         openSettings("sharing", "settings-sharing")
         waitForPrefix("link-row-")
-        compose.onNodeWithTag("link-remove").performScrollTo().performClick()
+        compose.onNodeWithTag("link-remove").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("alert-dialog")
-        compose.onNodeWithTag("alert-confirm").performClick()
+        compose.onNodeWithTag("alert-confirm").performSemanticsAction(SemanticsActions.OnClick)
         waitGone("link-row-")
 
         // 6. AI: pick Claude; it survives the reload the save triggers; then Clear All.
         openSettings("ai", "ai-provider")
-        compose.onNodeWithTag("ai-provider").performScrollTo().performClick()
-        compose.onAllNodesWithText("Claude").onFirst().performClick()
+        compose.onNodeWithTag("ai-provider").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onAllNodesWithText("Claude").onFirst().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Claude").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ai-model").performScrollTo().performTextReplacement("claude-test-model")
         compose.onNodeWithTag("ai-model").performImeAction()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("claude-test-model").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("ai-clear").performScrollTo().performClick()
+        compose.onNodeWithTag("ai-clear").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(15_000) { compose.onAllNodesWithText("claude-test-model").fetchSemanticsNodes().isEmpty() }
 
         // 7. Report an Issue: a browser VIEW intent for the GitHub form, without the email.
@@ -145,7 +156,7 @@ class SharingFlow : E2eBase() {
         instr.addMonitor(monitor)
         try {
             openSettings("help", "help-report")
-            compose.onNodeWithTag("report-issue").performScrollTo().performClick()
+            compose.onNodeWithTag("report-issue").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             compose.waitUntil(10_000) { seen[0] != null }
         } finally {
             instr.removeMonitor(monitor)
@@ -160,7 +171,7 @@ class SharingFlow : E2eBase() {
 
         // 8. Replaying the tour switches to Today.
         openSettings("help", "replay-tour")
-        compose.onNodeWithTag("replay-tour").performScrollTo().performClick()
+        compose.onNodeWithTag("replay-tour").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("today-screen")
         compose.onNodeWithTag("tab-today").assertIsSelected()
 

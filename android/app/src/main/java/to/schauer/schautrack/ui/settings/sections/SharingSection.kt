@@ -83,7 +83,7 @@ fun SharingSection(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: SharingViewModel = viewModel(key = "sharing-${me.user.id}") { SharingViewModel(apis.links) }
+    val vm: SharingViewModel = viewModel(key = "sharing-${System.identityHashCode(apis)}") { SharingViewModel(apis.links) }
     LaunchedEffect(vm, events) { vm.watch(events) }
     val s by vm.state.collectAsStateWithLifecycle()
     NoticeToasts(vm.notices)
@@ -149,7 +149,7 @@ fun SharingSection(
                     StButton(
                         stringResource(R.string.settings__link_sendrequest), vm::sendRequest,
                         modifier = Modifier.fillMaxWidth().testTag("link-send"),
-                        enabled = s.email.isNotBlank(), loading = s.sending,
+                        loading = s.sending,
                     )
                 }
             }

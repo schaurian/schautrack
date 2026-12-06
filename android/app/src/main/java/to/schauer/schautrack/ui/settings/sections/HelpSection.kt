@@ -60,7 +60,7 @@ fun HelpSection(
     openInBrowser: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: HelpViewModel = viewModel(key = "help-${me.user.id}") { HelpViewModel(apis.auth) }
+    val vm: HelpViewModel = viewModel(key = "help-${System.identityHashCode(apis)}") { HelpViewModel(apis.auth) }
     val s by vm.state.collectAsStateWithLifecycle()
     val c = LocalStColors.current
     val base = serverUrl.trimEnd('/')
@@ -86,7 +86,7 @@ fun HelpSection(
                     AboutLink(stringResource(R.string.common__footer_imprint), "about-imprint") { openInBrowser("$base/imprint") }
                 }
                 Text(
-                    stringResource(R.string.common__about_version, BuildConfig.VERSION_NAME),
+                    stringResource(R.string.common__about_version, aboutVersion(me.server.version, BuildConfig.VERSION_NAME)),
                     Modifier.padding(top = 4.dp).testTag("about-version"),
                     style = MaterialTheme.typography.labelSmall, color = c.mutedFg,
                 )
@@ -126,3 +126,7 @@ private fun AboutLink(text: String, tag: String, onClick: () -> Unit) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = LocalStColors.current.mutedFg)
     }
 }
+
+/** The web's "Version v2.9.2" (the server's), followed by this app's build. */
+internal fun aboutVersion(server: String, app: String): String =
+    listOfNotNull(displayVersion(server), "Android $app").joinToString(" · ")

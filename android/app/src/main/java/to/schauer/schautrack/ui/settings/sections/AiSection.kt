@@ -55,7 +55,7 @@ fun AiSection(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: AiSettingsViewModel = viewModel(key = "ai-${me.user.id}") { AiSettingsViewModel(apis.account, onStepUp, onSessionExpired) }
+    val vm: AiSettingsViewModel = viewModel(key = "ai-${System.identityHashCode(apis)}") { AiSettingsViewModel(apis.account, onStepUp, onSessionExpired) }
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     val modelFocus = remember { booleanArrayOf(false) }
