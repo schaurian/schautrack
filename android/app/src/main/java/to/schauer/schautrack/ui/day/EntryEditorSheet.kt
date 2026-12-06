@@ -74,8 +74,8 @@ fun EntryEditorSheet(
     var confirmDelete by remember { mutableStateOf(false) }
 
     val focus = LocalFocusManager.current
-    // In dark mode surface == background (#000), so the sheet takes the next gray up to stay visible.
-    val sheetColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
+    // In dark mode surface sits only one step above the background, so the sheet takes the container grey to stay visible.
+    val sheetColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = sheetColor) {
         Column(
             Modifier

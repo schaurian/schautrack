@@ -55,45 +55,54 @@ val LightColors: ColorScheme = lightColorScheme(
     surfaceContainerHighest = LightSurfaceHigh,
 )
 
-/** Dark: #FFFFFF on #000000, primary buttons inverted (white fill, black text). */
-val DarkColors: ColorScheme = darkColorScheme(
-    primary = White,
-    onPrimary = Black,
-    primaryContainer = DarkSurfaceHigh,
-    onPrimaryContainer = White,
-    inversePrimary = Black,
-    secondary = White,
-    onSecondary = Black,
-    secondaryContainer = DarkSurfaceHigh,
-    onSecondaryContainer = White,
-    tertiary = White,
-    onTertiary = Black,
-    tertiaryContainer = DarkSurfaceHigh,
-    onTertiaryContainer = White,
-    background = Black,
-    onBackground = White,
-    surface = Black,
-    onSurface = White,
-    surfaceVariant = DarkSurfaceAlt,
-    onSurfaceVariant = DarkSecondaryText,
-    surfaceTint = Color.Transparent,
-    inverseSurface = White,
-    inverseOnSurface = Black,
-    error = ErrorRedDark,
-    onError = Black,
-    errorContainer = Black,
-    onErrorContainer = ErrorRedDark,
-    outline = DarkBorder,
-    outlineVariant = DarkBorder,
-    scrim = Black,
-    surfaceBright = DarkSurfaceHigh,
-    surfaceDim = Black,
-    surfaceContainerLowest = Black,
-    surfaceContainerLow = DarkSurfaceAlt,
-    surfaceContainer = DarkSurfaceAlt,
-    surfaceContainerHigh = DarkSurfaceAlt,
-    surfaceContainerHighest = DarkSurfaceHigh,
-)
+/**
+ * Dark: white on dark grey, primary buttons inverted (white fill, dark-grey
+ * text). Every colour comes from [base]; see [DarkBase] to change it. Nothing
+ * here is pure black: [DarkThemeTest] holds that.
+ */
+fun darkColors(base: Color = DarkBase): ColorScheme {
+    val p = DarkPalette(base)
+    return darkColorScheme(
+        primary = White,
+        onPrimary = base,
+        primaryContainer = p.containerHigh,
+        onPrimaryContainer = White,
+        inversePrimary = base,
+        secondary = White,
+        onSecondary = base,
+        secondaryContainer = p.containerHigh,
+        onSecondaryContainer = White,
+        tertiary = White,
+        onTertiary = base,
+        tertiaryContainer = p.containerHigh,
+        onTertiaryContainer = White,
+        background = base,
+        onBackground = White,
+        surface = p.surface,
+        onSurface = White,
+        surfaceVariant = p.container,
+        onSurfaceVariant = DarkSecondaryText,
+        surfaceTint = Color.Transparent,
+        inverseSurface = White,
+        inverseOnSurface = base,
+        error = ErrorRedDark,
+        onError = base,
+        errorContainer = p.surface,
+        onErrorContainer = ErrorRedDark,
+        outline = p.outline,
+        outlineVariant = p.border,
+        scrim = base,
+        surfaceBright = p.containerHigh,
+        surfaceDim = base,
+        surfaceContainerLowest = base,
+        surfaceContainerLow = p.surface,
+        surfaceContainer = p.container,
+        surfaceContainerHigh = p.containerHigh,
+        surfaceContainerHighest = p.containerHighest,
+    )
+}
+
+val DarkColors: ColorScheme = darkColors()
 
 /** Gray shades for macro series (protein, carbs, fat, fiber, sugar). */
 val LocalMacroShades = staticCompositionLocalOf { MacroShadesLight }
