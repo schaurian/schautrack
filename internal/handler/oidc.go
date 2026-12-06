@@ -271,19 +271,23 @@ func (h *OIDCHandler) handleStepUp(w http.ResponseWriter, r *http.Request, sess 
 			"user_id", user.ID, "provider", provider, "subject", subject)
 		service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditStepUpFailed, r,
 			map[string]any{"reason": "oidc_subject_mismatch", "method": "oidc"})
-		http.Redirect(w, r, next+"?error=oidc_step_up_mismatch", http.StatusFound)
+		// next is safeNextPath-validated above (same-origin rooted path).
+		// gosec's G710 taint tracking does not recognise that sanitizer; it
+		// began reporting these two redirects once the OIDC app handoff
+		// stored request-derived values (the PKCE challenge) in the session.
+		http.Redirect(w, r, next+"?error=oidc_step_up_mismatch", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 
 	sess.MarkStepUp()
 	sess.Delete("step_up_failures")
-	http.Redirect(w, r, next+"?success=stepped_up", http.StatusFound)
+	http.Redirect(w, r, next+"?success=stepped_up", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 }
 
 func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject, email string, emailVerified bool) {
 	userID, errCode := h.resolveLoginUser(r, provider, subject, email, emailVerified)
 	if errCode != "" {
-		http.Redirect(w, r, "/login?error="+errCode, http.StatusFound)
+		http.Redirect(w, r, loginErrorPath(errCode), http.StatusFound)
 		return
 	}
 	newSess, _ := h.SessionStore.Regenerate(r, sess)
@@ -292,6 +296,26 @@ func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *
 	recordLogin(r.Context(), h.Pool, userID)
 	newSess.Set("auth_method", "oidc")
 	http.Redirect(w, r, "/dashboard", http.StatusFound)
+}
+
+// loginErrorPath is the /login?error= target for a resolveLoginUser error
+// code. Each target is a literal, so no request-derived text can reach the
+// Location header.
+func loginErrorPath(code string) string {
+	switch code {
+	case "link_failed":
+		return "/login?error=link_failed"
+	case "registration_disabled":
+		return "/login?error=registration_disabled"
+	case "no_email":
+		return "/login?error=no_email"
+	case "invalid_claims":
+		return "/login?error=invalid_claims"
+	case "create_failed":
+		return "/login?error=create_failed"
+	default:
+		return "/login?error=internal"
+	}
 }
 
 // resolveLoginUser maps a verified IdP identity to the account it signs in
