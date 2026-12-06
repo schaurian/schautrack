@@ -8,7 +8,7 @@ body { margin: 0; font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Robo
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--ink); }
 .wrap { max-width: 72rem; margin: 0 auto; padding: 0 24px; }
-.bar { display: flex; align-items: center; gap: 24px; padding: 20px 0; }
+.bar { display: flex; align-items: center; gap: 24px; padding-top: 20px; padding-bottom: 20px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 750; font-size: 1.25rem; letter-spacing: -0.01em; }
 .brand svg { width: 32px; height: 32px; }
 .brand svg * { stroke: var(--ink); }
@@ -46,10 +46,11 @@ pre {
   margin: 24px 0 0; padding: 20px 22px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px;
   font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
-.foot { margin-top: 96px; padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
+.foot { margin-top: 96px; padding-top: 32px; padding-bottom: 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .foot a { color: var(--muted); }
 .page { max-width: 44rem; padding-top: 40px; }
 .page h1 { font-size: 2.25rem; }
 .page h2 { margin-top: 32px; font-size: 1.25rem; }
 .page p { color: var(--muted); }
+.page-actions { justify-content: flex-start; }
