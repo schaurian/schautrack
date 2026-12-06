@@ -94,7 +94,7 @@ class V1ClientsTest {
     }
 
     @Test
-    fun `problem documents map to status, type, detail and invalid params; 401 reports unauthorized`() = runTest {
+    fun `problem documents map to status, type, detail and invalid params, 401 reports unauthorized`() = runTest {
         server.enqueue(
             MockResponse.Builder().code(422).addHeader("Content-Type", "application/problem+json").body(
                 """{"type":"https://schautrack.com/problems/validation-failed","title":"Validation failed","status":422,
