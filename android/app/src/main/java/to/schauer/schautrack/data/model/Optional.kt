@@ -39,8 +39,13 @@ sealed class Optional<out T> {
 /** Marker [Absent] is written as during encoding; [prune] strips every key that carries it. */
 private val ABSENT_MARKER = JsonPrimitive("\u0000optional-absent\u0000")
 
-class OptionalSerializer<T>(private val inner: KSerializer<T>) : KSerializer<Optional<T>> {
-    override val descriptor: SerialDescriptor = inner.nullable.descriptor
+class OptionalSerializer<T>(inner: KSerializer<T>) : KSerializer<Optional<T>> {
+    // T is unbounded (Optional<Int> as well as a generic MacroPatch<T>'s leaf), so
+    // the nullable view is taken through an erased cast; null is handled by it.
+    @Suppress("UNCHECKED_CAST")
+    private val nullable: KSerializer<T?> = (inner as KSerializer<Any>).nullable as KSerializer<T?>
+
+    override val descriptor: SerialDescriptor = nullable.descriptor
 
     override fun serialize(encoder: Encoder, value: Optional<T>) {
         when (value) {
@@ -49,13 +54,13 @@ class OptionalSerializer<T>(private val inner: KSerializer<T>) : KSerializer<Opt
                     ?: error("Optional can only be encoded as JSON")
                 json.encodeJsonElement(ABSENT_MARKER)
             }
-            is Optional.Value -> encoder.encodeNullableSerializableValue(inner.nullable, value.v)
+            is Optional.Value -> encoder.encodeSerializableValue(nullable, value.v)
         }
     }
 
     // Requests only. A response field that can be null is a plain nullable.
     override fun deserialize(decoder: Decoder): Optional<T> =
-        Optional.Value(decoder.decodeNullableSerializableValue(inner.nullable))
+        Optional.Value(decoder.decodeSerializableValue(nullable))
 }
 
 /** Request encoding: defaults are encoded so [Optional.Absent] reaches [prune]; nulls stay explicit. */
