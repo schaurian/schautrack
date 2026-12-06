@@ -18,16 +18,24 @@ This chart deploys [Schautrack](https://github.com/schaurian/schautrack) on a Ku
 
 ```bash
 helm install schautrack oci://ghcr.io/schaurian/charts/schautrack \
+  --version <release> \
   --set postgresql.auth.password="$(openssl rand -base64 16)"
 ```
+
+Pass `--version` with a release number. The package also holds `0.0.<n>` charts
+built from every commit on `main` (they feed the staging instance); without
+`--version` Helm may pick one of those development builds.
 
 ### From source
 
 ```bash
-git clone https://github.com/schaurian/schautrack.git
+git clone --branch v<release> https://github.com/schaurian/schautrack.git
 cd schautrack
 
+# Chart.yaml in git carries a placeholder appVersion (CI stamps it when it
+# publishes), so name the image tag explicitly.
 helm install schautrack ./helm/schautrack \
+  --set image.tag=<release> \
   --set postgresql.auth.password="$(openssl rand -base64 16)"
 ```
 
@@ -63,7 +71,7 @@ ingress:
 Then install:
 
 ```bash
-helm install schautrack schautrack/schautrack -f values.yaml
+helm install schautrack oci://ghcr.io/schaurian/charts/schautrack --version <release> -f values.yaml
 ```
 
 > **Tip:** For production, use [sealed-secrets](https://github.com/bitnami-labs/sealed-secrets) or [external-secrets](https://external-secrets.io/) to manage sensitive values. See [Using an existing secret](#using-an-existing-secret) below.
