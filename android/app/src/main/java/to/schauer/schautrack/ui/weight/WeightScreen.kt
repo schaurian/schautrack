@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -92,6 +93,7 @@ fun WeightScreen(vm: WeightViewModel, modifier: Modifier = Modifier, title: Stri
 
 @Composable
 private fun LogWeightCard(s: WeightState, vm: WeightViewModel) {
+    val focus = LocalFocusManager.current
     OutlinedSection {
         Text("Log weight", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,10 +110,10 @@ private fun LogWeightCard(s: WeightState, vm: WeightViewModel) {
                 value = s.input, onValueChange = vm::onInput,
                 label = { Text("Weight (${s.unit})") }, singleLine = true, enabled = !s.saving,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { vm.save() }),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); vm.save() }),
                 modifier = Modifier.weight(1f).testTag("weight-input"),
             )
-            Button(onClick = vm::save, enabled = !s.saving, modifier = Modifier.height(56.dp).testTag("weight-save")) {
+            Button(onClick = { focus.clearFocus(); vm.save() }, enabled = !s.saving, modifier = Modifier.padding(top = 8.dp).height(56.dp).testTag("weight-save")) {
                 if (s.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Text("Save")
             }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +41,8 @@ fun SettingsScreen(vm: HomeViewModel, serverUrl: String, onOpenWeb: () -> Unit) 
     val s by vm.state.collectAsStateWithLifecycle()
     val me = s.me ?: return
     val f = s.form
+    val focus = LocalFocusManager.current
+    val outlined = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -81,7 +85,7 @@ fun SettingsScreen(vm: HomeViewModel, serverUrl: String, onOpenWeb: () -> Unit) 
             }
             s.settingsError?.let { ErrorText(it) }
             s.savedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = vm::saveSettings, enabled = !s.saving, modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 4.dp).testTag("settings-save")) {
+            Button(onClick = { focus.clearFocus(); vm.saveSettings() }, enabled = !s.saving, modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 4.dp).testTag("settings-save")) {
                 if (s.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Text("Save settings")
             }
@@ -95,7 +99,7 @@ fun SettingsScreen(vm: HomeViewModel, serverUrl: String, onOpenWeb: () -> Unit) 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onOpenWeb, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("open-web")) {
+            OutlinedButton(onClick = onOpenWeb, colors = outlined, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("open-web")) {
                 Text("Open web version")
             }
             Text(
@@ -104,7 +108,7 @@ fun SettingsScreen(vm: HomeViewModel, serverUrl: String, onOpenWeb: () -> Unit) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            OutlinedButton(onClick = vm::signOut, enabled = !s.signingOut, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("sign-out")) {
+            OutlinedButton(onClick = vm::signOut, colors = outlined, enabled = !s.signingOut, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("sign-out")) {
                 Text(if (s.signingOut) "Signing out…" else "Sign out")
             }
         }

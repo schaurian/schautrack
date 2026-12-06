@@ -37,7 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,7 +73,10 @@ fun EntryEditorSheet(
     val busy = editor.saving || editor.estimating
     var confirmDelete by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surface) {
+    val focus = LocalFocusManager.current
+    // In dark mode surface == background (#000), so the sheet takes the next gray up to stay visible.
+    val sheetColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = sheetColor) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -121,7 +126,7 @@ fun EntryEditorSheet(
                 }
             }
             editor.error?.let { ErrorText(it) }
-            Button(onClick = onSave, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("entry-save")) {
+            Button(onClick = { focus.clearFocus(); onSave() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("entry-save")) {
                 if (editor.saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Text("Save")
             }
@@ -188,6 +193,7 @@ private fun PhotoButtons(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(
             enabled = enabled,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             onClick = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
                 else cameraPermission.launch(Manifest.permission.CAMERA)
@@ -196,6 +202,7 @@ private fun PhotoButtons(
         ) { Text("Scan food") }
         OutlinedButton(
             enabled = enabled,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             modifier = Modifier.weight(1f).testTag("scan-gallery"),
         ) { Text("From gallery") }

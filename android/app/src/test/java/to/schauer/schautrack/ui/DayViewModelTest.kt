@@ -20,18 +20,18 @@ import java.time.LocalDate
 class DayViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
-    // The server says it is the 6th in the account's zone; the device clock is irrelevant.
-    private val api = FakeApi(Fixtures.meObject(today = "2026-12-06")).apply {
-        entries += Entry(1, "2026-12-06", 400, "Oats", macros = Macros(protein = 12))
-        entries += Entry(2, "2026-12-06", 600, "Pasta", macros = Macros(protein = 20, carbs = 80))
-        entries += Entry(3, "2026-12-05", 900, "Pizza")
+    // The server says it is 2030-01-15 in the account's zone; the device clock (which is not) is irrelevant.
+    private val api = FakeApi(Fixtures.meObject(today = "2030-01-15")).apply {
+        entries += Entry(1, "2030-01-15", 400, "Oats", macros = Macros(protein = 12))
+        entries += Entry(2, "2030-01-15", 600, "Pasta", macros = Macros(protein = 20, carbs = 80))
+        entries += Entry(3, "2030-01-14", 900, "Pizza")
     }
 
     @Test
     fun `opens on the server's today with totals against the goal`() {
         val vm = DayViewModel(api, api.me)
         val s = vm.state.value
-        assertEquals(LocalDate.parse("2026-12-06"), s.date)
+        assertEquals(LocalDate.parse("2030-01-15"), s.date)
         assertEquals(1000, s.totals.calories)
         assertEquals(mapOf(MacroKind.Protein to 32, MacroKind.Carbs to 80), s.totals.macros)
         assertEquals(2000, s.goal)
@@ -42,7 +42,7 @@ class DayViewModelTest {
     fun `day navigation loads the other day`() {
         val vm = DayViewModel(api, api.me)
         vm.previousDay()
-        assertEquals("2026-12-05", api.dayQueries.last().first)
+        assertEquals("2030-01-14", api.dayQueries.last().first)
         assertEquals(900, vm.state.value.totals.calories)
         vm.goToToday()
         assertEquals(1000, vm.state.value.totals.calories)
@@ -62,7 +62,7 @@ class DayViewModelTest {
         assertNull(vm.state.value.editor)
         assertEquals(2, api.created.size)
         assertEquals(api.created[0].second, api.created[1].second)
-        assertEquals(JsonPrimitive("2026-12-06"), api.created[1].first["date"])
+        assertEquals(JsonPrimitive("2030-01-15"), api.created[1].first["date"])
         assertEquals(1095, vm.state.value.totals.calories) // reloaded after save
     }
 
@@ -79,7 +79,7 @@ class DayViewModelTest {
         val vm = DayViewModel(api, api.me)
         vm.previousDay()
         vm.openNew(); vm.onForm(vm.state.value.editor!!.form.copy(calories = "100")); vm.save()
-        assertEquals(JsonPrimitive("2026-12-05"), api.created.single().first["date"])
+        assertEquals(JsonPrimitive("2030-01-14"), api.created.single().first["date"])
     }
 
     @Test

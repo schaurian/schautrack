@@ -30,8 +30,10 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
 
 1. Server URL + login (captcha, 2FA, email verification). HTTPS only in release builds (existing
    `UrlPolicy.normalizeServerUrlInput` + `NetworkSecurityPolicy` check); debug keeps cleartext for
-   LAN testing. No default server any more (schautrack.com is shut down); an existing
-   `server_url` pref in `schautrack_prefs` is honoured, so upgraded installs keep their server.
+   LAN testing. Default server `https://production.schautrack.com` (staging flavour:
+   `https://staging.schautrack.com`); schautrack.com is now only the website, so a stored
+   `schautrack.com` URL maps to the default. Any other stored `server_url` in `schautrack_prefs`
+   (self-hosted) is honoured, so upgraded installs keep their server.
 2. Day view: entries with calories and macros, totals against the daily goal, previous/next day,
    "today" from `server.today` (account time zone), all pages of `GET /entries?date=`.
 3. Add / edit / delete entries (`POST` with `Idempotency-Key`, `PATCH` with only the changed fields,
@@ -44,6 +46,10 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
 
 ## Known API gaps (reported, not patched)
 
+- v1 `GET /me` reported the legacy `users.daily_goal` column and `PATCH /me` wrote it, but the web
+  app reads `macro_goals.calories` (the goal migration moved it there), so app and web disagreed.
+  Fixed server-side in a separate small PR on schaurian/schautrack (`v1-me-calorie-goal`).
+- Which individual macros are enabled is not in v1: all five are shown when `features.macros` is on.
 - Macro goals are not in v1 (`Me` has only `daily_goal`): macros are shown as totals without targets.
 - No v1 self-revoke: sign-out needs the session cookie (see above).
 - Todos, notes, saved foods, plan, passkeys/OIDC login, account management: web view fallback.
@@ -58,6 +64,8 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
 - `MainActivity` stays the launcher activity name (pinned shortcuts survive the upgrade) and now hosts
   Compose; the old WebView activity becomes `WebAppActivity`.
 - applicationId, flavours and signing config are unchanged.
+- This repo is being folded into the schaurian/schautrack monorepo; the branch is pushed here without
+  a PR and moves with the fold-in.
 
 ## Tests
 
