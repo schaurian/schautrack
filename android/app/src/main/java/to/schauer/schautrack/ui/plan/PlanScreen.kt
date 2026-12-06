@@ -158,26 +158,29 @@ private fun sexLabel(k: String) = when (k) {
     else -> k
 }
 
-/** Status as a badge with an icon (Plan.tsx StatusBadge): success secondary, others outline, danger in destructive. */
+/** Status as an outline pill in the status colour (web lib/status.ts STATUS_BADGE), with an icon on Plan. */
 @Composable
-fun StatusBadge(status: PlanStatus, text: String, modifier: Modifier = Modifier) {
+fun StatusBadge(status: PlanStatus, text: String, modifier: Modifier = Modifier, showIcon: Boolean = true) {
     val c = LocalStColors.current
-    val fg = when (status) { PlanStatus.Danger -> c.destructiveText; PlanStatus.None -> c.mutedFg; else -> c.foreground }
-    val border = when (status) { PlanStatus.Danger -> c.destructive; PlanStatus.Success -> c.secondary; else -> c.border }
-    val fill = if (status == PlanStatus.Success) c.secondary else androidx.compose.ui.graphics.Color.Transparent
+    val fg = when (status) {
+        PlanStatus.Success -> c.success; PlanStatus.Warning -> c.warning
+        PlanStatus.Danger -> c.destructiveText; PlanStatus.None -> c.mutedFg
+    }
+    val border = if (status == PlanStatus.None) c.border else fg
+    val fill = androidx.compose.ui.graphics.Color.Transparent
     val icon: ImageVector = when (status) {
         PlanStatus.Success -> LucideIcons.Check
         PlanStatus.Warning -> LucideIcons.TriangleAlert
         PlanStatus.Danger -> LucideIcons.CircleAlert
         PlanStatus.None -> LucideIcons.Minus
     }
-    val shape = RoundedCornerShape(StRadius.md)
+    val shape = androidx.compose.foundation.shape.CircleShape
     Row(
         modifier.background(fill, shape).border(1.dp, border, shape).padding(horizontal = 8.dp, vertical = 2.dp)
             .testTag("status-badge-${status.name.lowercase()}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(12.dp))
+        if (showIcon) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(12.dp))
         Text(text, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
     }
 }
@@ -367,7 +370,7 @@ private fun StatusCard(plan: Plan, onHistory: () -> Unit) {
                     plan.trend?.status?.let { st -> trendLabel(st)?.let { StatusBadge(TREND_STATUS[st] ?: PlanStatus.None, it) } }
                 }
                 progressPct(plan)?.let { pct ->
-                    StProgress(pct / 100f)
+                    StProgress(pct / 100f, track = c.muted)
                     Text(stringResource(R.string.dashboard__plan_percenttogoal, pct.roundToInt().toString()), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
                 }
                 plan.trend?.projectedDate?.let {

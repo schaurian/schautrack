@@ -41,8 +41,6 @@ import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.Plan
 import to.schauer.schautrack.ui.design.LucideIcons
-import to.schauer.schautrack.ui.design.StBadge
-import to.schauer.schautrack.ui.design.StBadgeVariant
 import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonSize
 import to.schauer.schautrack.ui.design.StButtonVariant
@@ -52,13 +50,6 @@ import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 
 /** The web's trend badge variants on the Today card: only "wrong direction" is destructive. */
-private fun trendVariant(status: String): StBadgeVariant = when (status) {
-    "ahead", "on_track" -> StBadgeVariant.Default
-    "behind", "stalled" -> StBadgeVariant.Outline
-    "wrong_direction" -> StBadgeVariant.Destructive
-    else -> StBadgeVariant.Secondary
-}
-
 @Composable
 private fun cardTrendLabel(k: String): String? = when (k) {
     "ahead" -> stringResource(R.string.dashboard__plan_card_trend_ahead)
@@ -91,7 +82,7 @@ fun PlanCard(apis: Apis, me: Me, nav: NavState, onOpenPlan: () -> Unit, modifier
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dashboard__plan_card_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = c.cardFg)
-            p.trend?.status?.let { st -> cardTrendLabel(st)?.let { StBadge(it, variant = trendVariant(st)) } }
+            p.trend?.status?.let { st -> cardTrendLabel(st)?.let { StatusBadge(TREND_STATUS[st] ?: PlanStatus.None, it, showIcon = false) } }
             Icon(LucideIcons.ChevronRight, contentDescription = null, tint = c.mutedFg, modifier = Modifier.size(16.dp))
         }
         Text(

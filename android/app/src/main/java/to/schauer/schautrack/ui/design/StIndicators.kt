@@ -57,13 +57,13 @@ fun StBadge(text: String, modifier: Modifier = Modifier, variant: StBadgeVariant
     )
 }
 
-/** The web's Progress: an 8dp pill, primary/20 track, primary fill. [progress] 0..1. */
+/** The web's Progress: an 8dp pill, primary/20 track (or [track]), primary fill. [progress] 0..1. */
 @Composable
-fun StProgress(progress: Float, modifier: Modifier = Modifier) {
+fun StProgress(progress: Float, modifier: Modifier = Modifier, track: Color? = null) {
     val c = LocalStColors.current
     val p = progress.coerceIn(0f, 1f)
     Box(
-        modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.2f))
+        modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(track ?: c.primary.copy(alpha = 0.2f))
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(p, 0f..1f) },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(p).background(c.primary))
