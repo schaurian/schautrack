@@ -8,8 +8,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +43,11 @@ class TodayFlow : E2eBase() {
 
     private fun waitGone(m: SemanticsMatcher, timeoutMs: Long = 30_000) {
         compose.waitUntil(timeoutMs) { compose.onAllNodes(m).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Scrolls [n] into view and clicks it through its semantics action, so the FAB floating over the page's lower right cannot take the tap. */
+    private fun tap(n: SemanticsNodeInteraction) {
+        n.performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun gone(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
@@ -76,10 +85,10 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("toast-action").performClick()
         waitFor(hasText("Edited oats"))
 
-        // Timeline: open it, switch to 30 days, tap the oldest dot of your own strip.
-        compose.onNodeWithTag("timeline-toggle").performScrollTo().performClick()
+        // Timeline: open it, switch to 30 days, tap your oldest dot (dots run newest first).
+        tap(compose.onNodeWithTag("timeline-toggle"))
         waitForTag("range-30")
-        compose.onNodeWithTag("range-30").performScrollTo().performClick()
+        tap(compose.onNodeWithTag("range-30"))
         try {
             compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("dot-self-")).fetchSemanticsNodes().size == 30 }
         } catch (e: Throwable) {
@@ -89,7 +98,7 @@ class TodayFlow : E2eBase() {
             throw AssertionError("timeline after range 30: ${seen.size} tags ${seen.take(40)}", e)
         }
         shot("timeline")
-        compose.onAllNodes(tagPrefix("dot-self-")).onFirst().performScrollTo().performClick()
+        tap(compose.onAllNodes(tagPrefix("dot-self-")).onLast())
         waitForTag("back-to-today")
         compose.onNodeWithTag("back-to-today").performClick()
         compose.waitUntil(10_000) { gone("back-to-today") }
@@ -107,7 +116,7 @@ class TodayFlow : E2eBase() {
         waitForTag("add-entry")
 
         // Weight with body fat.
-        compose.onNodeWithTag("weight-edit").performScrollTo().performClick()
+        tap(compose.onNodeWithTag("weight-edit"))
         waitForTag("weight-input")
         compose.onNodeWithTag("weight-input").performTextReplacement("72.5")
         compose.onNodeWithTag("body-fat-input").performTextReplacement("18.5")
@@ -128,7 +137,7 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("back-to-me").performClick()
         compose.waitUntil(10_000) { gone("read-only-badge") }
         compose.onNodeWithTag("timeline").performScrollTo()
-        if (gone("range-30")) compose.onNodeWithTag("timeline-toggle").performScrollTo().performClick()
+        if (gone("range-30")) tap(compose.onNodeWithTag("timeline-toggle"))
         waitForTag("range-30")
         compose.onNodeWithTag("range-30").performScrollTo()
         shot("timeline")

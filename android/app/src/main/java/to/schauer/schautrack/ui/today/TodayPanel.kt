@@ -79,10 +79,15 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (m in s.enabledMacros) {
                         val goal = s.macroGoal(m)
-                        MacroBar(
-                            label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m),
-                            modifier = Modifier.testTag("macro-row-${m.key}"),
-                        )
+                        Column(Modifier.testTag("macro-row-${m.key}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            MacroBar(label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m))
+                            val d = if (s.canEdit) goalDelta(s.macroTotal(m), goal, s.me.user.goalModes[m]) else null
+                            if (d != null) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    DeltaLine(d, s.macroStatusOf(m), small = true, tag = "macro-delta-${m.key}")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -92,15 +97,19 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
 
 /** "480 left" / "+24 over" / "30 to go" / "Goal met", with the status icon and colour. */
 @Composable
-private fun DeltaLine(d: GoalDelta, status: Status) {
+private fun DeltaLine(d: GoalDelta, status: Status, small: Boolean = false, tag: String = "calorie-delta") {
     val c = LocalStColors.current
     val color = statusTextColor(status, c)
-    Row(Modifier.testTag("calorie-delta"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(
             if (status == Status.Success) LucideIcons.Check else LucideIcons.TriangleAlert, null,
-            tint = color, modifier = Modifier.size(14.dp),
+            tint = color, modifier = Modifier.size(if (small) 12.dp else 14.dp),
         )
-        Text(deltaText(d), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = color)
+        Text(
+            deltaText(d),
+            style = (if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).copy(fontFeatureSettings = "tnum"),
+            color = color,
+        )
     }
 }
 
