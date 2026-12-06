@@ -212,9 +212,9 @@ export default function Register() {
       </Form>
 
       {/* Invite-only instances register by invite code: an SSO sign-up has no
-          code to redeem, so the button stays hidden (also while the
-          registration info is still loading, so it never flashes). */}
-      {step === 'credentials' && infoLoaded && !requireInvite && authInfo?.oidc && (
+          code to redeem, so the button stays hidden. (Until the registration
+          info is in, the page is a skeleton, so it never flashes.) */}
+      {step === 'credentials' && !requireInvite && authInfo?.oidc && (
         <>
           <OrSeparator label={t('register.or')} />
           <Button type="button" variant="outline" className="w-full"
