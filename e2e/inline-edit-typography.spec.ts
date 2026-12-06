@@ -199,6 +199,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await page.getByRole('button', { name: 'Passkeys' }).click();
       const dialog = page.getByRole('dialog', { name: 'Passkeys' });
       await expect(dialog).toBeVisible({ timeout: 10000 });
+      // Measure after the dialog's zoom-in, not during it (a scaled box reads 11.75 for 12).
+      await page.evaluate(() => Promise.all(document.getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))));
       const display = dialog.getByRole('button', { name: PASSKEY, exact: true });
       await expect(display).toBeVisible({ timeout: 10000 });
       expect((await metrics(display)).textX).toBe(await parentContentLeft(display));

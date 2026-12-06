@@ -30,7 +30,19 @@ const SHARE_CARD_WAIVED = ['nested-interactive', 'label-content-name-mismatch'];
 // moving every card heading to h2, a sweep across ~20 files.
 const NO_H1_YET = ['page-has-heading-one'];
 
+/**
+ * Let finite animations (a dialog's fade/zoom-in) finish first: axe measures
+ * colour contrast on the rendered pixels, so a half-faded dialog reads as low
+ * contrast. Infinite ones (skeleton pulse) are skipped, they never finish.
+ */
+async function settleAnimations(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => undefined))));
+}
+
 async function expectNoViolations(page: Page, extraDisabled: string[] = []) {
+  await settleAnimations(page);
   const summarize = (vs: { id: string; nodes: { target: unknown[] }[] }[]) =>
     vs.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 
