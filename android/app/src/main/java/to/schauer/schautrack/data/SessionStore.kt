@@ -48,8 +48,9 @@ fun SessionStore.persistSessionCookie(cookie: String?) {
 }
 
 /**
- * Private SharedPreferences (the app sets `allowBackup=false`, so nothing leaves
- * the device). Shares `schautrack_prefs` and its `server_url` key with the old
+ * Private SharedPreferences. Nothing leaves the device: `allowBackup=false`, and
+ * `data_extraction_rules.xml` excludes every domain from cloud backup and device
+ * transfer (API 31+, where allowBackup alone no longer covers it). Shares `schautrack_prefs` and its `server_url` key with the old
  * WebView build, so an upgraded install keeps the server it was pointed at.
  */
 class PrefsSessionStore(context: Context) : SessionStore {

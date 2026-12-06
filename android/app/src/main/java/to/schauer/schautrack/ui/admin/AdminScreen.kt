@@ -464,6 +464,7 @@ private fun SettingField(key: String, meta: AdminSetting, s: AdminState, vm: Adm
                 value, { vm.edit(key, it) }, enabled = !env,
                 placeholder = if (meta.secret) stringResource(R.string.settings__admin_secretplaceholder) else null,
                 visualTransformation = if (meta.secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                keyboardOptions = adminFieldKeyboard(meta.secret),
                 fieldModifier = Modifier.testTag("admin-setting-$key"),
             )
         }
@@ -476,3 +477,11 @@ private fun SettingField(key: String, meta: AdminSetting, s: AdminState, vm: Adm
         }
     }
 }
+
+/**
+ * A secret admin setting (SMTP password, OIDC client secret, provider keys) is
+ * a password to the keyboard: no suggestions, no learning, no history. The
+ * user AI key field does the same (AiSection).
+ */
+internal fun adminFieldKeyboard(secret: Boolean): KeyboardOptions =
+    if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else KeyboardOptions.Default

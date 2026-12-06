@@ -1,12 +1,6 @@
 package to.schauer.schautrack.ui.account
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -220,22 +214,10 @@ private fun StepList(current: Int) {
     }
 }
 
-/** Copies [text]; secrets are marked sensitive and wiped from the clipboard after [clearAfterMs]. */
-internal fun copySecret(context: Context, text: String) {
-    val cm = context.getSystemService(ClipboardManager::class.java) ?: return
-    val clip = ClipData.newPlainText("schautrack", text)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-    }
-    cm.setPrimaryClip(clip)
-}
-
-internal fun clearClipboard(context: Context) {
-    val cm = context.getSystemService(ClipboardManager::class.java) ?: return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
-}
-
-/** "Copied" state for [CLIPBOARD_CLEAR_MS]; then the clipboard is wiped. */
+/**
+ * "Copied" state for [CLIPBOARD_CLEAR_MS]. The wipe itself is [SecretClipboard]'s,
+ * outside composition, so closing the sheet does not cancel it.
+ */
 @Composable
 private fun rememberCopier(): Pair<Boolean, (String) -> Unit> {
     val context = LocalContext.current
@@ -243,13 +225,10 @@ private fun rememberCopier(): Pair<Boolean, (String) -> Unit> {
     LaunchedEffect(copiedAt) {
         if (copiedAt == 0L) return@LaunchedEffect
         delay(CLIPBOARD_CLEAR_MS)
-        clearClipboard(context)
         copiedAt = 0L
     }
-    return (copiedAt != 0L) to { text -> copySecret(context, text); copiedAt = System.currentTimeMillis() }
+    return (copiedAt != 0L) to { text -> SecretClipboard.get(context).copy(text); copiedAt = System.currentTimeMillis() }
 }
-
-const val CLIPBOARD_CLEAR_MS = 60_000L
 
 @Composable
 private fun SecretCode(text: String, modifier: Modifier = Modifier) {
