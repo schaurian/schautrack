@@ -1,12 +1,10 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { AlertCircle, TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '@/api/client';
 import { whenHistorySettled } from '@/hooks/useOverlayHistory';
-import { useAuthStore } from '@/stores/authStore';
-import { useDashboardStore } from '@/stores/dashboardStore';
+import { useLogout } from '@/hooks/useLogout';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -21,9 +19,7 @@ export default function DeleteAccount() {
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { clearUser } = useAuthStore();
+  const doLogout = useLogout();
   const addToast = useToastStore((s) => s.addToast);
   const checkboxId = useId();
   const hintId = useId();
@@ -34,17 +30,14 @@ export default function DeleteAccount() {
     try {
       await api('/delete', { method: 'POST' });
       addToast('success', t('deleteAccount.accountDeletedSuccess'));
-      // Same teardown as logout: no cached data of the deleted account may
-      // outlive it in this tab. The session is gone, so the destination is the
-      // login page — the protected route would send a cleared user there
-      // anyway, and router updates are transitions while the auth store is
-      // not, so aiming anywhere else races that redirect. A step-up dialog
-      // that just closed pops its history entry first; let that land.
+      // Same teardown as logout — no cached data of the deleted account may
+      // outlive it in this tab — and the same destination: the login page.
+      // The protected route would send a cleared user there anyway, and
+      // router updates are transitions while the auth store is not, so
+      // aiming anywhere else races that redirect. A step-up dialog that just
+      // closed pops its history entry first; let that land.
       await whenHistorySettled();
-      queryClient.clear();
-      useDashboardStore.getState().reset();
-      clearUser();
-      navigate('/login', { replace: true });
+      await doLogout();
       return;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('deleteAccount.couldNotDelete'));

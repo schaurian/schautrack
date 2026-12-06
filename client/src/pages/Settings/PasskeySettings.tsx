@@ -128,7 +128,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
                 <span className="text-xs whitespace-nowrap text-muted-foreground">
                   {pk.lastUsedAt ? t('passkey.usedOn', { date: formatDate(pk.lastUsedAt) }) : t('passkey.neverUsed')}
                 </span>
-                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(pk.id)}>
+                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive dark:text-foreground dark:hover:text-foreground" onClick={() => handleDelete(pk.id)}>
                   {t('passkey.remove')}
                 </Button>
               </div>

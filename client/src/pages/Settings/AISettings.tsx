@@ -109,7 +109,7 @@ export default function AISettings({ user, onSave }: Props) {
         </div>
       </div>
       <div className="flex justify-end border-t pt-4">
-        <LoadingButton type="button" variant="outline" className="w-full bg-transparent text-destructive hover:text-destructive sm:w-auto dark:bg-transparent" onClick={handleClear} loading={loading}>
+        <LoadingButton type="button" variant="outline" className="w-full bg-transparent text-destructive hover:text-destructive sm:w-auto dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={handleClear} loading={loading}>
           {t('ai.clearAll')}
         </LoadingButton>
       </div>

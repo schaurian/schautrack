@@ -52,7 +52,7 @@ export default function ReportIssueCard() {
       {displayVersion && (
         <p className="text-sm">
           <span className="text-muted-foreground">{t('reportIssue.yourVersion')}</span>
-          <span className={outdated ? 'font-medium text-destructive' : 'font-medium'}>{displayVersion}</span>
+          <span className={outdated ? 'font-medium text-destructive dark:text-foreground' : 'font-medium'}>{displayVersion}</span>
           {outdated && latest && (
             <span className="text-muted-foreground">{t('reportIssue.latestAvailable', { latest })}</span>
           )}

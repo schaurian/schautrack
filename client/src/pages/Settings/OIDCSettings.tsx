@@ -78,7 +78,7 @@ export default function OIDCSettings({ provider, linked, onUpdate }: Props) {
         </span>
       </div>
       {linked ? (
-        <Button variant="outline" size="sm" className="bg-transparent text-destructive hover:text-destructive dark:bg-transparent" onClick={() => setConfirmOpen(true)}>
+        <Button variant="outline" size="sm" className="bg-transparent text-destructive hover:text-destructive dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={() => setConfirmOpen(true)}>
           {t('oidc.unlink')}
         </Button>
       ) : (

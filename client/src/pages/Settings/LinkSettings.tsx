@@ -197,7 +197,7 @@ function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: (
             <Pencil aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />
           </button>
         )}
-        <Button size="sm" variant="outline" className="bg-transparent text-destructive hover:text-destructive dark:bg-transparent" onClick={onRemove}>{t('link.remove')}</Button>
+        <Button size="sm" variant="outline" className="bg-transparent text-destructive hover:text-destructive dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={onRemove}>{t('link.remove')}</Button>
       </div>
       {/* A form so Radix renders its hidden native inputs alongside each
           checkbox button: linked-sse.spec reads the share state from them. */}

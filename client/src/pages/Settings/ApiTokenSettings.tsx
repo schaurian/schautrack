@@ -182,7 +182,7 @@ export default function ApiTokenSettings() {
                 <div className="min-w-0 flex-1">
                   <div className={`flex items-center gap-2 truncate font-medium ${expired ? 'text-muted-foreground' : ''}`}>
                     <span className="truncate">{tok.name}</span>
-                    {expired && <Badge variant="outline" className="border-destructive text-destructive">{t('apiTokens.expiredBadge')}</Badge>}
+                    {expired && <Badge variant="outline" className="border-destructive text-destructive dark:text-foreground">{t('apiTokens.expiredBadge')}</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     <code className="font-mono">{tok.prefix}…</code>
@@ -194,13 +194,13 @@ export default function ApiTokenSettings() {
                     {tok.expires_at && ' · '}
                     {tok.expires_at &&
                       (expired ? (
-                        <span className="text-destructive">{t('apiTokens.expiredOn', { date: formatDate(tok.expires_at) })}</span>
+                        <span className="text-destructive dark:text-foreground">{t('apiTokens.expiredOn', { date: formatDate(tok.expires_at) })}</span>
                       ) : (
                         t('apiTokens.expires', { date: formatDate(tok.expires_at) })
                       ))}
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleRevoke(tok)}>
+                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive dark:text-foreground dark:hover:text-foreground" onClick={() => handleRevoke(tok)}>
                   {t('apiTokens.revoke')}
                 </Button>
               </li>
