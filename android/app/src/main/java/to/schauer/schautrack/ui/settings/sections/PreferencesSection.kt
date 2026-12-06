@@ -226,6 +226,7 @@ fun PreferencesSection(
                     ),
                     onSelect = theme::updatePref,
                     testTagPrefix = "pref-theme",
+                    icons = mapOf(ThemePref.Light to LucideIcons.Sun, ThemePref.Dark to LucideIcons.Moon, ThemePref.System to LucideIcons.Monitor),
                 )
             }
             Field(stringResource(R.string.theme_dark_background)) {

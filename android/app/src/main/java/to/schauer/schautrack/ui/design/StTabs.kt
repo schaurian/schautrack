@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +89,8 @@ fun <T> StToggleGroup(
     fill: Boolean = false,
     enabled: Boolean = true,
     testTagPrefix: String? = null,
+    /** A leading 16dp icon per item, as the web's theme picker (sun / moon / monitor). */
+    icons: Map<T, ImageVector> = emptyMap(),
 ) {
     val c = LocalStColors.current
     val outer = RoundedCornerShape(StRadius.md)
@@ -104,7 +109,11 @@ fun <T> StToggleGroup(
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (enabled) fg else fg.copy(alpha = 0.5f))
+                val tint = if (enabled) fg else fg.copy(alpha = 0.5f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    icons[value]?.let { Icon(it, contentDescription = null, Modifier.size(16.dp), tint = tint) }
+                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = tint)
+                }
             }
         }
     }
