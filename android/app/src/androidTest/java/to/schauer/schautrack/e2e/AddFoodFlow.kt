@@ -206,6 +206,12 @@ class AddFoodFlow : E2eBase() {
         scenario.close()
     }
 
+    /** Opens the hosted sheet once the previous one has gone, so the tap cannot land on its closing scrim. */
+    private fun reopen() {
+        compose.waitUntil(15_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("add-food-sheet")).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("host-open").performClick()
+    }
+
     private fun sheet(apis: Apis) {
         val me = runBlocking { apis.me.me() }
         val date = me.server.today
@@ -227,7 +233,7 @@ class AddFoodFlow : E2eBase() {
         assertEquals(330, last!!.calories)
 
         // 2. Saved → Track (own food via /track, then a friend's via a plain entry).
-        compose.onNodeWithTag("host-open").performClick()
+        reopen()
         waitForTag("add-food-saved")
         compose.onNodeWithTag("add-food-saved").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(FRIEND_FOOD, substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -236,7 +242,7 @@ class AddFoodFlow : E2eBase() {
         compose.onNode(hasTestTag("saved-group-me")).assertExists()
         compose.onNode(hasText(OWN_FOOD, substring = true)).performClick()
         compose.waitUntil(15_000) { entries().any { it.name?.endsWith(OWN_FOOD) == true } } // the server names it "🥣 L2 Oats"
-        compose.onNodeWithTag("host-open").performClick()
+        reopen()
         waitForTag("add-food-saved")
         compose.onNodeWithTag("add-food-saved").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(FRIEND_FOOD, substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -244,7 +250,7 @@ class AddFoodFlow : E2eBase() {
         compose.waitUntil(15_000) { entries().any { it.name == "🍰 $FRIEND_FOOD" && it.calories == 420 } }
 
         // 3. Photo: without a key the server reports a cap of 0 and Photo is hidden, as the web hides its AI button.
-        compose.onNodeWithTag("host-open").performClick()
+        reopen()
         waitForTag("add-food-sheet")
         if (me.user.ai.dailyLimit == 0) {
             compose.onNodeWithTag("add-food-photo").assertDoesNotExist()
