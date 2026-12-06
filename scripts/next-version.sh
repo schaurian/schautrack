@@ -13,7 +13,10 @@
 # Requires a full-depth checkout: `git describe` needs the tags.
 set -eu
 
-LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+# Only backend tags count. The Android app (android/) tags its releases
+# android-v*; an unfiltered describe would pick one of those whenever it is the
+# nearest tag and derive the backend version from the app's numbering.
+LATEST_TAG=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo "v0.0.0")
 VERSION="${LATEST_TAG##v}" # strip all leading v's
 
 MAJOR=$(echo "$VERSION" | cut -d. -f1)

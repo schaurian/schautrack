@@ -48,6 +48,14 @@ npm run dev      # Vite dev server
 npm run build    # type-check (tsc -b) + production build
 ```
 
+The Android app lives in `android/` (its Gradle root). It needs a JDK (21 for the
+Robolectric unit tests) and the Android SDK:
+
+```bash
+cd android
+./gradlew assembleProdDebug
+```
+
 ## Running Tests
 
 **Go backend** — unit/integration tests run with the standard toolchain (this is
@@ -55,6 +63,13 @@ the same `test` job that gates CI):
 
 ```bash
 go test ./...
+```
+
+**Android app** — the same tasks `android-ci.yml` runs:
+
+```bash
+cd android
+./gradlew assembleProdDebug lintProdDebug testProdDebugUnitTest
 ```
 
 **End-to-end (Playwright)** — the root `package.json` is a thin test harness. Its

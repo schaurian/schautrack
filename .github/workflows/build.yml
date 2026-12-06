@@ -832,7 +832,8 @@ jobs:
           VERSION="v${APP_VERSION}"
 
           # Find the previous tag (the one before our new tag)
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${VERSION}$" | head -1)
+          # Backend tags only: android-v* tags belong to the Android app.
+          PREV_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v "^${VERSION}$" | head -1)
 
           # Generate grouped changelog with git-cliff for the range
           if [ -z "$PREV_TAG" ]; then

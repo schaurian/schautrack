@@ -2,7 +2,7 @@
 set -euo pipefail
 
 version_tag="${1:-}"
-last_tag=$(git describe --tags --match "v[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
+last_tag=$(git describe --tags --match "android-v[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
 
 if [[ -n "$last_tag" ]]; then
   range="${last_tag}..HEAD"
@@ -19,8 +19,8 @@ fi
   printf "\n"
 
   if [[ -n "$range" ]]; then
-    git log --format='- %s (%h)' "$range"
+    git log --format='- %s (%h)' "$range" -- android
   else
-    git log --format='- %s (%h)'
+    git log --format='- %s (%h)' -- android
   fi
 } | sed '/^$/N;/^\n$/D'

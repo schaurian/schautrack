@@ -2,7 +2,7 @@
 
 This app is distributed on [IzzyOnDroid](https://apt.izzysoft.de/fdroid/), a
 popular third-party F-Droid repository. IzzyOnDroid pulls the **signed APK
-that this repo attaches to each GitHub Release**, so installs from Google Play
+that this repository attaches to each Android GitHub Release**, so installs from Google Play
 and from IzzyOnDroid share the same signing key and update interchangeably.
 
 ## Why IzzyOnDroid (and not the official F-Droid repo)
@@ -16,12 +16,16 @@ and from IzzyOnDroid share the same signing key and update interchangeably.
 
 ## What is already in place
 
-- **Public AGPL-3.0 source:** <https://github.com/schaurian/schautrack-android>
-- **Signed prod APK on every GitHub Release**
-  (`schautrack-<version>.apk`), produced by `.github/workflows/release.yml`.
+- **Public AGPL-3.0 source:** <https://github.com/schaurian/schautrack>, in the
+  `android/` directory (the app used to live in the separate
+  `schaurian/schautrack-android` repository).
+- **Signed prod APK on every Android GitHub Release**
+  (`schautrack-<version>.apk`, tag `android-v<version>`), produced by
+  `.github/workflows/android-release.yml`. The backend's own `v*` releases in
+  the same repository carry no APK.
 - **Monotonic `versionCode`** (a Unix timestamp from `date +%s`), which
   IzzyOnDroid requires for update detection.
-- **Fastlane metadata** in `fastlane/metadata/android/en-US/`
+- **Fastlane metadata** in `android/fastlane/metadata/android/en-US/`
   (title, descriptions, screenshots, changelog). IzzyOnDroid reads this
   automatically to build the listing. The app icon is taken from the APK.
 
@@ -55,7 +59,7 @@ Guidelines:
 [x] The app is not already listed in the repo or issue tracker
 [x] The Fastlane folder is available in the app's repo
 
-Link to the source code: https://github.com/schaurian/schautrack-android
+Link to the source code: https://github.com/schaurian/schautrack/tree/main/android
 Link to app in another app store: https://play.google.com/store/apps/details?id=to.schauer.schautrack
 License used: AGPL-3.0
 Categories: Sports & Health, Food
@@ -73,8 +77,8 @@ food scanning and barcode lookups. By default it connects to schautrack.com,
 but you can point it at your own server from the login screen.
 
 Build instructions:
-  git clone https://github.com/schaurian/schautrack-android
-  cd schautrack-android/android
+  git clone https://github.com/schaurian/schautrack
+  cd schautrack/android
   ./gradlew assembleProdRelease
   # Output: app/build/outputs/apk/prod/release/schautrack-<version>.apk
 A signed prod APK is also attached to every GitHub Release.
@@ -88,6 +92,9 @@ AI tools:
 - [x] Manually tested and verified all changes
 
 Further Notices:
+- Monorepo: the app is in the android/ subdirectory (Fastlane metadata at
+  android/fastlane/). Android releases are tagged android-v*; the v* releases
+  in the same repository are the server and carry no APK.
 - versionCode is a Unix timestamp, so it increases monotonically.
 - Anti-feature NonFreeNet applies: by default the app connects to the hosted
   instance at schautrack.com, and AI food estimation uses external providers
@@ -115,6 +122,6 @@ update automatically.
 
 To show a per-version changelog on the F-Droid listing, add a file named
 after that release's `versionCode` (the timestamp) under
-`fastlane/metadata/android/en-US/changelogs/`, e.g.
-`fastlane/metadata/android/en-US/changelogs/1781273457.txt`. If no matching
+`android/fastlane/metadata/android/en-US/changelogs/`, e.g.
+`android/fastlane/metadata/android/en-US/changelogs/1781273457.txt`. If no matching
 file exists, the listing simply omits the changelog for that version.

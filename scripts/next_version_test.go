@@ -156,3 +156,19 @@ func TestNextVersionScopedAndBangCommits(t *testing.T) {
 		})
 	}
 }
+
+// TestNextVersionIgnoresAndroidTags pins the monorepo case: the Android app
+// (android/) tags its releases android-v*, and the merge that imported its
+// history put android-v0.7.9 one commit away from main's tip, nearer than any
+// backend v* tag. An unfiltered `git describe --tags` then returned
+// android-v0.7.9 and next-version.sh derived the backend version from the
+// app's numbering instead of from the last v* tag.
+func TestNextVersionIgnoresAndroidTags(t *testing.T) {
+	dir := newTaggedRepo(t, "v1.2.3")
+	runGit(t, dir, "commit", "-q", "--allow-empty", "-m", "feat: backend change")
+	runGit(t, dir, "commit", "-q", "--allow-empty", "-m", "chore: android release")
+	runGit(t, dir, "tag", "android-v0.7.9")
+	if got := runNextVersion(t, dir); got != "1.3.0" {
+		t.Errorf("with android-v0.7.9 as the nearest tag, next-version.sh printed %q, want %q (from v1.2.3 + feat)", got, "1.3.0")
+	}
+}

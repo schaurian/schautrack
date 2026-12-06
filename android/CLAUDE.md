@@ -1,10 +1,9 @@
-# Claude Code Guidelines
+# Claude Code Guidelines: Android app
 
-## Workflow Rules
-
-- **Strict Branching:** NEVER change anything directly on the `main` branch.
-- **Development Branch:** ALWAYS make changes on the `staging` branch.
-- **Production Deploy:** ONLY merge/push to `main` when explicitly instructed by the user.
+This directory is the Android app, and also its Gradle root. It was the separate
+`schaurian/schautrack-android` repository until its history was imported into
+this monorepo. The branch and workflow rules in the root [CLAUDE.md](../CLAUDE.md)
+apply here too; this file adds only what is specific to the app.
 
 ## Version Requirements
 
@@ -12,16 +11,18 @@
 - Search online for the latest stable versions of dependencies before updating
 - Google Play requires new apps and updates to target a recent API level (Play raises this each year). This app currently uses `targetSdk = 36` and `compileSdk = 37` — check the current Play requirement before changing.
 
-## Key Files
+## Key Files (paths from the repository root)
 
 - `android/app/build.gradle` - SDK versions and dependencies
-- `.github/workflows/` - GitHub Actions CI/CD workflows
 - `android/app/src/main/java/to/schauer/schautrack/MainActivity.kt` - Main app code
+- `android/fastlane/metadata/android/` - store / F-Droid listing metadata
+- `android/scripts/` - `bump-version.sh` and `generate-changelog.sh`, used by the release workflow
+- `.github/workflows/android-ci.yml`, `.github/workflows/android-release.yml` - Android CI/CD
 
 ## CI/CD
 
-- Pull requests are validated by `.github/workflows/ci.yml` (assemble + lint on `android/**` changes); keep lint error-clean so this stays green
-- GitHub Actions workflows handle building and publishing to Google Play
+- `android-ci.yml` runs `assembleProdDebug lintProdDebug testProdDebugUnitTest` (working directory `android/`) on pushes and pull requests that touch `android/**`; keep lint error-clean so it stays green
+- `android-release.yml` (manual dispatch on `main`) publishes to Google Play and creates a GitHub Release tagged `android-vX.Y.Z` with the signed APK. Android tags are always `android-v*`: plain `v*` tags belong to the backend and trigger `build.yml`'s container/Helm release
 - Required GitHub secrets for Google Play publishing:
   - `PLAY_SERVICE_ACCOUNT_JSON_B64`
   - `ANDROID_UPLOAD_KEYSTORE_B64`

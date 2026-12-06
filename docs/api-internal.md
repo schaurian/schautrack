@@ -14,8 +14,8 @@
 > `go test ./...`.
 
 Schautrack's backend is a **JSON-only HTTP API** (no server-side rendering). It is
-consumed by the bundled React SPA and by external clients such as
-[schautrack-android](https://github.com/schaurian/schautrack-android).
+consumed by the bundled React SPA and by external clients such as the
+[Android app](../android/).
 
 This document is a reference for that API. It is derived directly from the route
 registrations in [`cmd/server/main.go`](../cmd/server/main.go) — that file is the

@@ -18,7 +18,7 @@
 
 - [Source repository](https://github.com/schaurian/schautrack): source code, issue tracker, and contribution information.
 - [Releases](https://github.com/schaurian/schautrack/releases): release notes and published versions.
-- [Android app source](https://github.com/schaurian/schautrack-android): Android companion application source code.
+- [Android app source](https://github.com/schaurian/schautrack/tree/main/android): Android companion application source code, in the `android/` directory of the main repository.
 
 ## Legal
 

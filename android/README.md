@@ -1,5 +1,7 @@
-> [!WARNING]
-> **Archived and unmaintained.** This repository is archived and no longer maintained. The hosted instance at schautrack.com was shut down on 2026-11-22. No further releases will be published.
+> [!NOTE]
+> The Android app lives in the [Schautrack monorepo](https://github.com/schaurian/schautrack) under `android/`.
+> It used to be the separate `schaurian/schautrack-android` repository, whose full history was imported here.
+> See the [root README](../README.md) for the project's status.
 
 <p align="center">
   <img src="assets/app-icon.png" alt="Schautrack" width="120" height="120">
@@ -31,21 +33,26 @@ By default, the app connects to [schautrack.com](https://schautrack.com), but yo
   <img src="assets/screenshot-3.png" width="200">
 </p>
 
-## Related Projects
-
-- [Schautrack](https://github.com/schaurian/schautrack)
-
 ## Building
+
+From the repository root (`android/` is the Gradle root):
 
 ```bash
 cd android
 ./gradlew assembleProdDebug
+./gradlew testProdDebugUnitTest   # unit tests (JDK 21 for Robolectric)
 ```
+
+CI runs `assembleProdDebug lintProdDebug testProdDebugUnitTest` in
+[`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml) on
+every change under `android/`. Play releases go through
+[`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml)
+(manual dispatch; tags are `android-vX.Y.Z`).
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for guidelines.
 
 ## License
 
-AGPL-3.0 - See [LICENSE](LICENSE) for details.
+AGPL-3.0 - See [LICENSE](../LICENSE) for details.

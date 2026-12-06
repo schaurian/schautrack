@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Determine next semver based on Conventional Commits since last tag.
+# Determine the Android app's next semver from Conventional Commits since its
+# last android-v* tag, counting only commits that touch android/. This repo is
+# a monorepo: plain v* tags belong to the backend (build.yml), so they must
+# never be read or produced here. Prints e.g. "android-v0.8.0".
 
-last_tag=$(git describe --tags --match "v[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
+last_tag=$(git describe --tags --match "android-v[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
 if [[ -z "$last_tag" ]]; then
-  last_tag="v0.0.0"
+  last_tag="android-v0.0.0"
   range=""
 else
   range="${last_tag}..HEAD"
@@ -16,9 +19,9 @@ minor=0
 patch=0
 
 if [[ -n "$range" ]]; then
-  mapfile -t commits < <(git log --format="%s%n%b" "$range")
+  mapfile -t commits < <(git log --format="%s%n%b" "$range" -- android)
 else
-  mapfile -t commits < <(git log --format="%s%n%b")
+  mapfile -t commits < <(git log --format="%s%n%b" -- android)
 fi
 
 for line in "${commits[@]}"; do
@@ -39,7 +42,7 @@ if [[ ${#commits[@]} -gt 0 && $major -eq 0 && $minor -eq 0 && $patch -eq 0 ]]; t
   patch=1
 fi
 
-IFS='.' read -r cur_major cur_minor cur_patch <<<"${last_tag#v}"
+IFS='.' read -r cur_major cur_minor cur_patch <<<"${last_tag#android-v}"
 
 if [[ $major -eq 1 ]]; then
   cur_major=$((cur_major + 1))
@@ -52,5 +55,5 @@ else
   cur_patch=$((cur_patch + 1))
 fi
 
-next_version="v${cur_major}.${cur_minor}.${cur_patch}"
+next_version="android-v${cur_major}.${cur_minor}.${cur_patch}"
 printf '%s\n' "$next_version"
