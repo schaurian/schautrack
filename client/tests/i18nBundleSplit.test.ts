@@ -19,11 +19,20 @@ import { build, type Rollup } from 'vite';
  * So this file runs the real production build (in memory — `write: false`, no
  * `dist/` is touched) and asserts on the emitted chunk graph:
  *
- *   - the entry chunk carries the English catalogs, because English is the
- *     fallback language and a fetched fallback would render raw key paths on
- *     a miss;
- *   - the entry chunk carries no other locale;
- *   - every other locale/namespace pair is still reachable, as its own chunk.
+ *   - the entry's static closure (the entry chunk plus every chunk it pulls in
+ *     with a static import, transitively) carries the English catalogs,
+ *     because English is the fallback language and a fetched fallback would
+ *     render raw key paths on a miss;
+ *   - that closure carries no other locale;
+ *   - every other locale/namespace pair is still reachable, as a chunk outside
+ *     that closure.
+ *
+ * The closure, not the entry chunk alone: Rolldown is free to hoist modules
+ * the entry imports statically into a shared chunk (it moved src/i18n,
+ * react-i18next and the en/*.json catalogs into assets/i18n-*.js once the
+ * redesign's Plan page changed the module graph). That chunk is still loaded
+ * before first paint, so English is still up front; what must never happen is
+ * a catalog reachable only through a dynamic import().
  *
  * The build is the slow part here, so it runs once for the whole file.
  */
@@ -36,6 +45,8 @@ const NAMESPACES = ['common', 'auth', 'dashboard', 'settings', 'landing'];
 
 let chunks: Rollup.OutputChunk[] = [];
 let entry: Rollup.OutputChunk;
+/** The entry chunk plus every chunk reachable from it by static imports. */
+let upFront: Rollup.OutputChunk[] = [];
 
 beforeAll(async () => {
   const result = await build({
@@ -57,6 +68,21 @@ beforeAll(async () => {
   const entries = chunks.filter((c) => c.isEntry);
   expect(entries).toHaveLength(1);
   entry = entries[0];
+
+  // Follow `imports` only, never `dynamicImports`: a dynamically imported
+  // chunk is fetched later, which is exactly what English must not be.
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  const seen = new Set<string>();
+  const queue = [entry.fileName];
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const chunk = byName.get(name);
+    if (!chunk) continue;
+    upFront.push(chunk);
+    queue.push(...chunk.imports);
+  }
 }, 180_000);
 
 /** Module ids of every catalog a chunk inlined, as `lng/ns` pairs. */
@@ -69,21 +95,21 @@ function catalogsIn(chunk: Rollup.OutputChunk): string[] {
 }
 
 describe('translation catalogs in the production bundle', () => {
-  it('keeps the English fallback in the entry chunk', () => {
-    const inEntry = catalogsIn(entry);
+  it('keeps the English fallback in the entry chunk or its static imports', () => {
+    const inEntry = upFront.flatMap(catalogsIn);
     for (const ns of NAMESPACES) {
       expect(inEntry).toContain(`en/${ns}`);
     }
   });
 
-  it('keeps every other locale out of the entry chunk', () => {
-    const foreign = catalogsIn(entry).filter((id) => !id.startsWith('en/'));
+  it('keeps every other locale out of the entry chunk and its static imports', () => {
+    const foreign = upFront.flatMap(catalogsIn).filter((id) => !id.startsWith('en/'));
     expect(foreign).toEqual([]);
   });
 
   it('emits each deferred catalog as its own chunk', () => {
     const deferred = new Set(
-      chunks.filter((c) => !c.isEntry).flatMap((c) => catalogsIn(c))
+      chunks.filter((c) => !upFront.includes(c)).flatMap((c) => catalogsIn(c))
     );
 
     for (const lng of LOCALES.filter((l) => l !== 'en')) {
@@ -93,12 +119,14 @@ describe('translation catalogs in the production bundle', () => {
     }
   });
 
-  it('ships no non-English translated string in the entry chunk', () => {
+  it('ships no non-English translated string in the entry chunk or its static imports', () => {
     // Belt and braces: the module-id assertions above would miss a catalog
     // inlined by some future plugin that rewrites ids. These four strings are
     // "Loading..." in four of the deferred locales.
     for (const sample of ['Lädt...', 'Cargando...', 'Chargement...', 'Ładowanie...']) {
-      expect(entry.code).not.toContain(sample);
+      for (const chunk of upFront) {
+        expect(chunk.code, chunk.fileName).not.toContain(sample);
+      }
     }
   });
 
