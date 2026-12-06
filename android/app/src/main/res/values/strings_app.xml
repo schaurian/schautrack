@@ -10,5 +10,9 @@
     <string name="rescope_title">Sign in again to enable new features</string>
     <string name="rescope_body">This version of the app can do more. Sign in once more so it can ask the server for access.</string>
     <string name="open_in_browser">Opens in your browser</string>
+    <string name="rescope_later">Not now</string>
+    <string name="server_too_old_title">This server is too old for the app</string>
+    <string name="server_too_old_body">The server runs version %1$s; this app needs %2$s or later. Ask its admin to update it, or use the web version meanwhile.</string>
+    <string name="server_too_old_open">Open the web version</string>
     <string name="passkey_needs_android14">Passkeys need Android 14 or later on this device.</string>
 </resources>
