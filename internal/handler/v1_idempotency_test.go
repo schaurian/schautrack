@@ -198,6 +198,7 @@ func newIdemHarness(t *testing.T, email string) *idemHarness {
 		service.ScopeTodosRead, service.ScopeTodosWrite,
 		service.ScopeFoodsRead, service.ScopeFoodsWrite,
 		service.ScopeAIEstimate,
+		service.ScopeLinksWrite, service.ScopePlanWrite, service.ScopeSettingsWrite,
 	}, nil)
 	if err != nil {
 		t.Fatalf("minting a token failed: %v", err)
@@ -284,6 +285,9 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 		"POST /saved-foods/{id}/track":    {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
 		"POST /ai/estimate":               {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
 		"POST /entries/{id}/save-as-food": {"/entries/" + strconv.Itoa(entryID) + "/save-as-food", ``},
+	}
+	for route, fx := range b3IdempotencyFixtures(t, hh) {
+		fixtures[route] = fx
 	}
 
 	for route := range specIdempotentRoutes(t) {

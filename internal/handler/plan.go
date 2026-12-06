@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
@@ -241,6 +244,12 @@ func (h *PlanHandler) Get(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, resp)
 }
 
+// validBodyMetrics applies the four body-metric validators.
+func validBodyMetrics(heightCm *float64, birthYear *int, sex, activity *string) bool {
+	return validateHeightCm(heightCm) && validateBirthYear(birthYear, time.Now().Year()) &&
+		validateSex(sex) && validateActivityLevel(activity)
+}
+
 // UpdateMetrics handles PUT /plan/metrics
 func (h *PlanHandler) UpdateMetrics(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -254,9 +263,7 @@ func (h *PlanHandler) UpdateMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	currentYear := time.Now().Year()
-	if !validateHeightCm(body.HeightCm) || !validateBirthYear(body.BirthYear, currentYear) ||
-		!validateSex(body.Sex) || !validateActivityLevel(body.ActivityLevel) {
+	if !validBodyMetrics(body.HeightCm, body.BirthYear, body.Sex, body.ActivityLevel) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid body metrics.")
 		return
 	}
@@ -270,6 +277,16 @@ func (h *PlanHandler) UpdateMetrics(w http.ResponseWriter, r *http.Request) {
 	OkJSON(w)
 }
 
+// replaceBodyMetrics writes all four body metrics, a nil one as NULL. It is
+// the PUT-replace the v1 surface offers; the session UpdateMetrics keeps
+// service.UpdateBodyMetrics' partial update, which cannot clear a field.
+func (h *PlanHandler) replaceBodyMetrics(ctx context.Context, userID int, heightCm *float64, birthYear *int, sex, activity *string) error {
+	_, err := h.Pool.Exec(ctx,
+		`UPDATE users SET height_cm = $2, birth_year = $3, sex = $4, activity_level = $5 WHERE id = $1`,
+		userID, heightCm, birthYear, sex, activity)
+	return err
+}
+
 // ClearMetrics handles POST /api/plan/metrics/clear. It erases all body
 // metrics — the consent-withdrawal path for that data (UpdateMetrics
 // intentionally preserves omitted fields, so it cannot delete anything).
@@ -281,6 +298,80 @@ func (h *PlanHandler) ClearMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	OkJSON(w)
+}
+
+// The plan-write errors the two surfaces map to their own envelopes.
+var (
+	errInvalidGoal     = errors.New("invalid goal")
+	errNoCurrentWeight = errors.New("no weight logged")
+	errNoBudget        = errors.New("no active goal or incomplete body metrics")
+)
+
+// planGoalInput is a weight goal as both surfaces receive it. Weights are in
+// the account's own unit and are stored that way, unconverted: the plan
+// converts a kg copy for its maths (buildPlanInputs) and echoes the stored
+// goal back as is.
+type planGoalInput struct {
+	TargetWeight float64
+	PaceMode     string
+	RatePerWeek  *float64
+	TargetDate   *string
+}
+
+// goalInvalidFields names the fields of in that fail validation; today is the
+// account's calendar day, the goal's start date.
+func goalInvalidFields(in planGoalInput, today string) []string {
+	var bad []string
+	if !validateTargetWeight(in.TargetWeight) {
+		bad = append(bad, "target_weight")
+	}
+	if !validatePaceMode(in.PaceMode) {
+		bad = append(bad, "pace_mode")
+	}
+	if !validateRateKgPerWeek(in.PaceMode, in.RatePerWeek) {
+		bad = append(bad, "rate_per_week")
+	}
+	if !validateTargetDate(in.PaceMode, in.TargetDate, today) {
+		bad = append(bad, "target_date")
+	}
+	return bad
+}
+
+// saveGoal replaces the account's active goal, starting it from the latest
+// weight reading on the account's today (in tz). errInvalidGoal and
+// errNoCurrentWeight are the caller's errors.
+func (h *PlanHandler) saveGoal(ctx context.Context, user *model.User, tz string, in planGoalInput) (*model.WeightGoal, error) {
+	startDate := service.FormatDateInTz(time.Now(), tz)
+	if len(goalInvalidFields(in, startDate)) > 0 {
+		return nil, errInvalidGoal
+	}
+
+	lastWeight, err := service.GetLastWeightEntry(ctx, h.Pool, user.ID, "")
+	if err != nil {
+		return nil, fmt.Errorf("load current weight: %w", err)
+	}
+	if lastWeight == nil {
+		return nil, errNoCurrentWeight
+	}
+
+	goal := &model.WeightGoal{
+		UserID:        user.ID,
+		StartWeight:   lastWeight.Weight,
+		StartDate:     startDate,
+		TargetWeight:  in.TargetWeight,
+		PaceMode:      in.PaceMode,
+		RateKgPerWeek: in.RatePerWeek,
+		TargetDate:    in.TargetDate,
+		ActivityLevel: user.ActivityLevel,
+	}
+	saved, err := service.UpsertActiveGoal(ctx, h.Pool, goal)
+	if err != nil {
+		return nil, err
+	}
+	if h.Broker != nil {
+		h.Broker.BroadcastEntryChange(user.ID)
+	}
+	return saved, nil
 }
 
 // UpsertGoal handles PUT /plan/goal
@@ -306,64 +397,34 @@ func (h *PlanHandler) UpsertGoal(w http.ResponseWriter, r *http.Request) {
 		body.RatePerWeek = body.LegacyRateKgPerWeek
 	}
 
-	now := time.Now()
 	user := middleware.GetCurrentUser(r)
-	tz := getUserTimezone(r, user)
-	startDate := service.FormatDateInTz(now, tz)
-
-	if !validateTargetWeight(body.TargetWeight) || !validatePaceMode(body.PaceMode) ||
-		!validateRateKgPerWeek(body.PaceMode, body.RatePerWeek) ||
-		!validateTargetDate(body.PaceMode, body.TargetDate, startDate) {
+	saved, err := h.saveGoal(r.Context(), user, getUserTimezone(r, user), planGoalInput{
+		TargetWeight: body.TargetWeight, PaceMode: body.PaceMode,
+		RatePerWeek: body.RatePerWeek, TargetDate: body.TargetDate,
+	})
+	switch {
+	case err == nil:
+		JSON(w, http.StatusOK, map[string]any{"ok": true, "goal": saved})
+	case errors.Is(err, errInvalidGoal):
 		ErrorJSON(w, http.StatusBadRequest, "Invalid goal.")
-		return
-	}
-
-	lastWeight, err := service.GetLastWeightEntry(r.Context(), h.Pool, user.ID, "")
-	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not load current weight.")
-		return
-	}
-	if lastWeight == nil {
+	case errors.Is(err, errNoCurrentWeight):
 		ErrorJSON(w, http.StatusBadRequest, "Log a weight entry before setting a goal.")
-		return
-	}
-
-	goal := &model.WeightGoal{
-		UserID:        user.ID,
-		StartWeight:   lastWeight.Weight,
-		StartDate:     startDate,
-		TargetWeight:  body.TargetWeight,
-		PaceMode:      body.PaceMode,
-		RateKgPerWeek: body.RatePerWeek,
-		TargetDate:    body.TargetDate,
-		ActivityLevel: user.ActivityLevel,
-	}
-
-	saved, err := service.UpsertActiveGoal(r.Context(), h.Pool, goal)
-	if err != nil {
+	default:
 		slog.Error("failed to upsert weight goal", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Could not save goal.")
-		return
 	}
-	if h.Broker != nil {
-		h.Broker.BroadcastEntryChange(user.ID)
-	}
-	JSON(w, http.StatusOK, map[string]any{"ok": true, "goal": saved})
 }
 
-// ApplyBudget handles POST /plan/goal/apply-budget
-func (h *PlanHandler) ApplyBudget(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetCurrentUser(r)
-
+// applyBudget writes the plan's computed daily budget to the account's
+// calorie goal and returns it; errNoBudget when the plan has none.
+func (h *PlanHandler) applyBudget(r *http.Request, user *model.User) (int, error) {
 	inputs, _, _, err := h.buildPlanInputs(r, user)
 	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not compute budget.")
-		return
+		return 0, fmt.Errorf("build plan inputs: %w", err)
 	}
 	resp := service.AssemblePlan(inputs)
 	if resp.Computed == nil {
-		ErrorJSON(w, http.StatusBadRequest, "No active goal or incomplete body metrics.")
-		return
+		return 0, errNoBudget
 	}
 	budget := resp.Computed.BudgetKcal
 
@@ -381,19 +442,46 @@ func (h *PlanHandler) ApplyBudget(w http.ResponseWriter, r *http.Request) {
 	macroGoals["calories"] = budget
 	goalsJSON, err := json.Marshal(macroGoals)
 	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not apply budget.")
-		return
+		return 0, err
 	}
 
 	if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET macro_goals = $1 WHERE id = $2", goalsJSON, user.ID); err != nil {
-		slog.Error("failed to apply plan budget", "error", err)
-		ErrorJSON(w, http.StatusInternalServerError, "Could not apply budget.")
-		return
+		return 0, err
 	}
 	if h.Broker != nil {
 		h.Broker.BroadcastEntryChange(user.ID)
 	}
-	JSON(w, http.StatusOK, map[string]any{"ok": true, "budget": budget})
+	return budget, nil
+}
+
+// ApplyBudget handles POST /plan/goal/apply-budget
+func (h *PlanHandler) ApplyBudget(w http.ResponseWriter, r *http.Request) {
+	user := middleware.GetCurrentUser(r)
+
+	budget, err := h.applyBudget(r, user)
+	switch {
+	case err == nil:
+		JSON(w, http.StatusOK, map[string]any{"ok": true, "budget": budget})
+	case errors.Is(err, errNoBudget):
+		ErrorJSON(w, http.StatusBadRequest, "No active goal or incomplete body metrics.")
+	default:
+		slog.Error("failed to apply plan budget", "error", err)
+		ErrorJSON(w, http.StatusInternalServerError, "Could not apply budget.")
+	}
+}
+
+// planView is the plan as GET /api/v1/plan shows it: assembled from the
+// account's data, the goal echoed in the account's unit, every weight in that
+// unit. Unlike the session Get it never marks a goal achieved.
+func (h *PlanHandler) planView(r *http.Request, user *model.User) (service.PlanResponse, error) {
+	inputs, goal, unit, err := h.buildPlanInputs(r, user)
+	if err != nil {
+		return service.PlanResponse{}, err
+	}
+	resp := service.AssemblePlan(inputs)
+	resp.Goal = goal
+	service.ConvertPlanResponseToDisplayUnit(&resp, unit)
+	return resp, nil
 }
 
 // AbandonGoal handles POST /plan/goal/abandon
