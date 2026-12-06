@@ -149,7 +149,7 @@ A second account `parity-e2e-friend@schauer.to` is made the same way for the sha
 16. **Realtime** uses `GET /api/v1/events` (B2) over okhttp-sse while the app is in the foreground. It reconnects with backoff of 1, 2, 5 and 10 s, then 30 s. Events trigger refetches; their payloads are never trusted as data.
 17. **Barcode** uses CameraX + ZXing core (`EAN_13`, `EAN_8`, `UPC_A`, `UPC_E`), not ML Kit (no GMS). It is shown only when `me.server.features.barcode`.
 18. **Charts** are drawn on Canvas, with no chart library. They follow the redesign plan's chart line spec (actual chart-1 solid, plan chart-2 dashed 6/4, target chart-3 dashed 2/4).
-19. **Length.** The plan runs to about 1,000 lines. Code is written out in full only for the v1 DTOs, the theme derivation, the app API contract and the OIDC handoff rules.
+19. **Length.** The plan runs to about 1,150 lines against the ~1,000 target, because the parity matrix and the full contracts are the decisions. Code is written out in full only for the v1 DTOs, the theme derivation, the app API contract and the OIDC handoff rules.
 
 ## Parity matrix
 
