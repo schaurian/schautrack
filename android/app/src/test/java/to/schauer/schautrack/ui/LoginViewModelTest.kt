@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui
 
+import to.schauer.schautrack.fakes.FakeMeApi
 import androidx.lifecycle.SavedStateHandle
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class LoginViewModelTest {
     private fun vm(auth: ScriptedAuth, cleartext: Boolean = false) = LoginViewModel(
         store = store,
         authFactory = { base -> authsCreated += base; auth },
-        apiFactory = { _, token -> assertEquals("stk_t", token); FakeApi() },
+        apiFactory = { _, token -> assertEquals("stk_t", token); FakeMeApi() },
         normalizeUrl = { raw -> raw.trim().ifEmpty { null }?.let { if (it.startsWith("http")) it else "https://$it" }?.trimEnd('/') },
         cleartextAllowed = { cleartext },
         tokenName = "Android app (test)",
@@ -140,7 +141,7 @@ class LoginViewModelTest {
     private fun ssoVm(auth: FakeAuthApi, saved: SavedStateHandle) = LoginViewModel(
         store = store,
         authFactory = { base -> authsCreated += base; auth },
-        apiFactory = { _, _ -> FakeApi() },
+        apiFactory = { _, _ -> FakeMeApi() },
         normalizeUrl = { raw -> raw.trim().ifEmpty { null }?.trimEnd('/') },
         cleartextAllowed = { true },
         tokenName = "Android app (test)",

@@ -12,7 +12,6 @@ import to.schauer.schautrack.R
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.AuthClient
 import to.schauer.schautrack.data.LoginStep
-import to.schauer.schautrack.data.SchautrackApi
 import to.schauer.schautrack.data.Session
 import to.schauer.schautrack.data.SessionStore
 import to.schauer.schautrack.data.api.AuthApi
@@ -65,7 +64,7 @@ data class LoginState(
 class LoginViewModel(
     private val store: SessionStore,
     private val authFactory: (baseUrl: String) -> AuthApi,
-    apiFactory: (baseUrl: String, token: String) -> SchautrackApi,
+    apiFactory: (baseUrl: String, token: String) -> to.schauer.schautrack.data.api.MeApi,
     private val normalizeUrl: (String) -> String?,
     private val cleartextAllowed: (url: String) -> Boolean,
     tokenName: String,

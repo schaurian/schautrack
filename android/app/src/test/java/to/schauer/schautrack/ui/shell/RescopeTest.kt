@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.shell
 
+import to.schauer.schautrack.fakes.FakeMeApi
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -12,7 +13,6 @@ import to.schauer.schautrack.data.model.TokenList
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.FakeAuthApi
 import to.schauer.schautrack.fakes.fakeMe
-import to.schauer.schautrack.ui.FakeApi
 import to.schauer.schautrack.ui.FakeStore
 import to.schauer.schautrack.ui.MainDispatcherRule
 import to.schauer.schautrack.ui.login.LoginViewModel
@@ -92,7 +92,7 @@ class RescopeTest {
         val login = LoginViewModel(
             store = store,
             authFactory = { RevokeThenMintAuth(auth, oldTokenId = 42) },
-            apiFactory = { _, _ -> FakeApi() },
+            apiFactory = { _, _ -> FakeMeApi() },
             normalizeUrl = { it },
             cleartextAllowed = { false },
             tokenName = "Android app (test)",

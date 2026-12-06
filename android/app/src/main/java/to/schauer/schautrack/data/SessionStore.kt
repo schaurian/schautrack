@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import okhttp3.OkHttpClient
 import to.schauer.schautrack.BuildConfig
-import to.schauer.schautrack.UrlPolicy
 import java.util.concurrent.TimeUnit
 
 /** A signed-in account on one server. */
@@ -51,7 +50,7 @@ class PrefsSessionStore(context: Context) : SessionStore {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     override var serverUrl: String
-        get() = UrlPolicy.effectiveServerUrl(prefs.getString(KEY_SERVER_URL, null), BuildConfig.DEFAULT_SERVER)
+        get() = ServerUrl.effectiveServerUrl(prefs.getString(KEY_SERVER_URL, null), BuildConfig.DEFAULT_SERVER)
         set(value) = prefs.edit { putString(KEY_SERVER_URL, value) }
 
     override var themePref: String

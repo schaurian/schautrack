@@ -5,10 +5,10 @@ import androidx.annotation.StringRes
 import to.schauer.schautrack.R
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.AuthClient
-import to.schauer.schautrack.data.SchautrackApi
 import to.schauer.schautrack.data.Session
 import to.schauer.schautrack.data.SessionStore
 import to.schauer.schautrack.data.api.AuthApi
+import to.schauer.schautrack.data.api.MeApi
 
 /**
  * The last step of every sign-in method (password, passkey, SSO, verify email
@@ -18,7 +18,7 @@ import to.schauer.schautrack.data.api.AuthApi
  */
 class SignInFinisher(
     private val store: SessionStore,
-    private val apiFactory: (baseUrl: String, token: String) -> SchautrackApi,
+    private val apiFactory: (baseUrl: String, token: String) -> MeApi,
     private val tokenName: String,
 ) {
     suspend fun finish(auth: AuthApi, server: String): Session {

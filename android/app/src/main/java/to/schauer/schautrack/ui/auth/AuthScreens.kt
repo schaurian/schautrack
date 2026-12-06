@@ -26,7 +26,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.createSavedStateHandle
 import to.schauer.schautrack.R
-import to.schauer.schautrack.data.ApiClient
+import to.schauer.schautrack.data.api.MeClient
+import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.Http
 import to.schauer.schautrack.data.PrefsSessionStore
 import to.schauer.schautrack.data.Session
@@ -70,7 +71,7 @@ fun AuthScreens(
     val context = LocalContext.current.applicationContext
     val vm: AuthFlowViewModel = viewModel(key = "auth-flow-$serverUrl") {
         val auth = createAuthApi(serverUrl, Http.client)
-        val finisher = SignInFinisher(PrefsSessionStore(context), { base, token -> ApiClient(base, token, Http.client) }, tokenName())
+        val finisher = SignInFinisher(PrefsSessionStore(context), { base, token -> MeClient(V1Http(base, token, Http.client)) }, tokenName())
         AuthFlowViewModel(
             auth = auth, server = serverUrl, start = screen, timezone = deviceTimezone(), invite = invite,
             handoff = OidcHandoff(createSavedStateHandle()),

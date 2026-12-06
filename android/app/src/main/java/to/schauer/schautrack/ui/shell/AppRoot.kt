@@ -27,9 +27,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import to.schauer.schautrack.R
-import to.schauer.schautrack.UrlPolicy
 import to.schauer.schautrack.cleartextAllowed
-import to.schauer.schautrack.data.ApiClient
+import to.schauer.schautrack.data.ServerUrl
+import to.schauer.schautrack.data.api.MeClient
+import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.Http
 import to.schauer.schautrack.data.Session
 import to.schauer.schautrack.data.SessionStore
@@ -62,7 +63,6 @@ fun AppRoot(
     tour: TourController,
     oidc: OidcRedirectBus,
     invites: InviteLinkBus,
-    openWeb: (String?) -> Unit,
 ) {
     var session by remember { mutableStateOf(store.load()) }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,8 +94,8 @@ fun AppRoot(
                     val auth = createAuthApi(base, Http.client)
                     if (re != null) RevokeThenMintAuth(auth, re.oldTokenId) else auth
                 },
-                apiFactory = { base, token -> ApiClient(base, token, Http.client) },
-                normalizeUrl = UrlPolicy::normalizeServerUrlInput,
+                apiFactory = { base, token -> MeClient(V1Http(base, token, Http.client)) },
+                normalizeUrl = ServerUrl::normalizeServerUrlInput,
                 cleartextAllowed = ::cleartextAllowed,
                 tokenName = tokenName(),
             ).also { if (re != null) it.onEmail(re.email) }
@@ -109,7 +109,8 @@ fun AppRoot(
                 session = it
             }
         }
-        LoginScreen(vm, re?.notice ?: notice, onOpenWeb = openWeb)
+        val context = LocalContext.current
+        LoginScreen(vm, re?.notice ?: notice, onOpenInBrowser = { raw -> ServerUrl.normalizeServerUrlInput(raw)?.let { openInBrowser(context, it) } })
         return
     }
 

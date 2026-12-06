@@ -29,8 +29,8 @@ import to.schauer.schautrack.ui.theme.isDark
  * The launcher activity (name kept from the WebView build so pinned home-screen
  * shortcuts survive the upgrade). Hosts the native Compose app in the
  * per-device theme; receives the OIDC handoff redirect and `/register?invite=`
- * links (singleTop, so they arrive in [onNewIntent] while running). The web app
- * is still reachable through [WebAppActivity] from the login screen until F.
+ * links (singleTop, so they arrive in [onNewIntent] while running). There is no
+ * WebView: anything web-only (an old server's UI, documents) opens in a Custom Tab.
  */
 class MainActivity : ComponentActivity() {
 
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             }
             SchautrackTheme(pref = theme.pref, darkBase = theme.darkBase) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppRoot(store, theme, tour, oidc, invites, ::openWeb)
+                    AppRoot(store, theme, tour, oidc, invites)
                 }
             }
         }
@@ -72,13 +72,6 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
         if (!oidc.offer(uri)) invites.offer(uri)
-    }
-
-    private fun openWeb(server: String?) {
-        UrlPolicy.normalizeServerUrlInput(server.orEmpty())?.let { url ->
-            if (!url.startsWith("http://") || cleartextAllowed(url)) store.serverUrl = url
-        }
-        startActivity(Intent(this, WebAppActivity::class.java))
     }
 }
 

@@ -61,12 +61,6 @@ import to.schauer.schautrack.ui.shell.OidcRedirectBus
 import to.schauer.schautrack.ui.shell.openInBrowser
 import to.schauer.schautrack.ui.theme.LocalStColors
 
-// App-only wording (the web has no server field and no web-version link).
-// Listed in the L6 PR for the coordinator to move into strings_app.xml.
-private const val SERVER_LABEL = "Server"
-private const val SERVER_HELP = "Your Schautrack server, e.g. https://schautrack.example.org"
-private const val OPEN_WEB = "Open web version"
-private const val OPEN_WEB_SUGGESTED = "Open the web version instead"
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -82,7 +76,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  * pre-auth screens open here, on this screen's client.
  */
 @Composable
-fun LoginScreen(vm: LoginViewModel, notice: String?, onOpenWeb: (server: String) -> Unit) {
+fun LoginScreen(vm: LoginViewModel, notice: String?, onOpenInBrowser: (server: String) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -157,7 +151,7 @@ fun LoginScreen(vm: LoginViewModel, notice: String?, onOpenWeb: (server: String)
     }
 
     BackHandler(enabled = s.stage == LoginStage.Totp) { vm.restart() }
-    LoginPage(s, vm, notice, onOpen = open, onOpenWeb = onOpenWeb, applicationId = applicationId)
+    LoginPage(s, vm, notice, onOpen = open, onOpenInBrowser = onOpenInBrowser, applicationId = applicationId)
 }
 
 @Composable
@@ -166,7 +160,7 @@ private fun LoginPage(
     vm: LoginViewModel,
     notice: String?,
     onOpen: (AuthScreen) -> Unit,
-    onOpenWeb: (String) -> Unit,
+    onOpenInBrowser: (String) -> Unit,
     applicationId: String,
 ) {
     val c = LocalStColors.current
@@ -187,10 +181,13 @@ private fun LoginPage(
             AuthLink(stringResource(R.string.auth__login_createaccount), { onOpen(AuthScreen.Register) }, Modifier.testTag("login-register"))
         },
         below = {
-            StButton(
-                if (s.suggestWeb) OPEN_WEB_SUGGESTED else OPEN_WEB, { onOpenWeb(s.server) },
-                Modifier.testTag("login-open-web"), variant = StButtonVariant.Link,
-            )
+            // Only an old server (no /api/v1) gets a way out: its web UI in a Custom Tab, never a WebView.
+            if (s.suggestWeb) {
+                StButton(
+                    stringResource(R.string.server_too_old_open), { onOpenInBrowser(s.server) },
+                    Modifier.testTag("login-open-browser"), variant = StButtonVariant.Link, icon = LucideIcons.ExternalLink,
+                )
+            }
         },
     ) {
         notice?.let { NoticeAlert(Msg(it), Modifier.testTag("login-notice"), info = true) }
@@ -199,8 +196,8 @@ private fun LoginPage(
 
         if (!totp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuthField(s.server, vm::onServer, SERVER_LABEL, "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy)
-                StHelperText(SERVER_HELP)
+                AuthField(s.server, vm::onServer, stringResource(R.string.login_server_label), "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy)
+                StHelperText(stringResource(R.string.login_server_help))
             }
             AuthField(s.email, vm::onEmail, stringResource(R.string.auth__login_emaillabel), "login-email", keyboardType = KeyboardType.Email, enabled = !s.busy)
             AuthField(
