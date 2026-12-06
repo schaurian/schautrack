@@ -17,6 +17,8 @@ Rules (docs/plans/schautrack-app-parity.md, Task A1 "Strings"):
   filled from `other`, which is what i18next falls back to.
 - ' " \\ newlines, @ or ? at the start, < and & are escaped. With placeholders a
   literal % becomes %%; without, a value containing % is formatted="false".
+- In fr/pt `one` also covers 0; a `one` form without a placeholder is kept as the
+  web has it and lint's ImpliedQuantity is suppressed on that element.
 - Keys are emitted sorted; output is deterministic (LF, UTF-8, no timestamps).
 - A bare key next to its own plural forms (i18next's no-count fallback) is
   dropped: Android always passes a count, so the <plurals> wins.
@@ -54,6 +56,10 @@ PLURAL_QUANTITIES = {
     "pt": ("one", "many", "other"),
     "pl": ("one", "few", "many", "other"),
 }
+# Locales whose `one` also covers 0 (CLDR i = 0,1). A `one` form without a
+# placeholder there is what the web shows too (i18next uses the same rules), so
+# lint's ImpliedQuantity is suppressed on that element instead of rewording it.
+ONE_COVERS_ZERO = {"fr", "pt"}
 # English forms are scanned in this order to number the placeholders.
 FORM_ORDER = ("other", "one", "zero", "two", "few", "many")
 
@@ -223,7 +229,7 @@ def render(lang: str, entries, en_entries, source_ref: str) -> str:
     if lang == DEFAULT_LANG:
         lines.append('<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">')
     else:
-        lines.append("<resources>")
+        lines.append('<resources xmlns:tools="http://schemas.android.com/tools">')
     for name in sorted(entries):
         kind, val = entries[name]
         en_kind, en_val = en_entries[name]
@@ -247,6 +253,9 @@ def render(lang: str, entries, en_entries, source_ref: str) -> str:
                 any_ff = any_ff or ff
                 items.append(f'        <item quantity="{q}">{text}</item>')
             attr = ' formatted="false"' if any_ff else ""
+            one = forms.get("one", forms["other"])
+            if lang in ONE_COVERS_ZERO and "one" in quantities and not PLACEHOLDER.search(one):
+                attr += ' tools:ignore="ImpliedQuantity"'
             lines.append(f'    <plurals name="{name}"{attr}>')
             lines.extend(items)
             lines.append("    </plurals>")

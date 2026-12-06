@@ -56,6 +56,14 @@ class GenStringsTest(unittest.TestCase):
         self.assertIn('<item quantity="few">%1$s dni</item>', out)
         self.assertIn('<item quantity="many">%1$s dnia</item>', out)
 
+    def test_french_one_without_placeholder_suppresses_implied_quantity_only_there(self):
+        self.write("en", "common", {"w_one": " week", "w_other": " weeks", "d_one": "{{count}} day", "d_other": "{{count}} days"})
+        self.write("fr", "common", {"w_one": " semaine", "w_other": " semaines", "d_one": "{{count}} jour", "d_other": "{{count}} jours"})
+        out = self.gen("fr")
+        self.assertIn('<plurals name="common__w" tools:ignore="ImpliedQuantity">', out)
+        self.assertIn('<plurals name="common__d">', out)
+        self.assertNotIn("ImpliedQuantity", self.gen("en"))
+
     def test_bare_key_next_to_its_plural_is_dropped_for_the_plural(self):
         self.write("en", "common", {"log": "Log {{count}}", "log_one": "Log one", "log_other": "Log {{count}}"})
         out = self.gen()

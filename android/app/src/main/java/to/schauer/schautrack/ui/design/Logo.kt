@@ -1,0 +1,43 @@
+package to.schauer.schautrack.ui.design
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import to.schauer.schautrack.ui.theme.VectorInk
+
+/**
+ * The Schautrack mark, as the web's components/app/Logo.tsx draws it: a plate
+ * (circle outline) with a crossed fork and spoon, monochrome, in the content colour.
+ */
+object LogoMark {
+    val vector: ImageVector by lazy {
+        val b = ImageVector.Builder(name = "logo", defaultWidth = 32.dp, defaultHeight = 32.dp, viewportWidth = 32f, viewportHeight = 32f)
+        fun path(d: String, w: Float = 2f) = b.addPath(
+            pathData = addPathNodes(d), stroke = SolidColor(VectorInk), strokeLineWidth = w,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        )
+        path(circle(16f, 16f, 14f))
+        path("M13.8 13.8 22 22")
+        // <ellipse cx=11.5 cy=11.5 rx=3.6 ry=2.3 transform=rotate(45)>
+        path("M8.954 8.954A3.6 2.3 45 1 0 14.046 14.046A3.6 2.3 45 1 0 8.954 8.954z")
+        path("M18.5 13.5 10 22")
+        path("M17.1 12.1 19.9 14.9")
+        path("M17.1 12.1 20.3 8.9 M18.5 13.5 21.7 10.3 M19.9 14.9 23.1 11.7", 1.25f)
+        b.build()
+    }
+}
+
+@Composable
+fun Logo(modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null, tint: Color = LocalContentColor.current) {
+    Icon(LogoMark.vector, contentDescription = contentDescription, modifier = modifier.size(size), tint = tint)
+}
