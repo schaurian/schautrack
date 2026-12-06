@@ -76,6 +76,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.shell.openInBrowser as openCustomTab
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.theme.VectorInk
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -259,9 +260,6 @@ private fun SecretCode(text: String, modifier: Modifier = Modifier) {
 }
 
 /** The otpauth URL as a QR code, dark on light in either theme so it scans. */
-/** QR modules are drawn dark-on-white in both themes, as authenticator apps expect. */
-private val QR_INK = Color(0xFF000000)
-
 @Composable
 private fun QrCode(content: String, modifier: Modifier = Modifier) {
     val matrix = remember(content) {
@@ -271,7 +269,7 @@ private fun QrCode(content: String, modifier: Modifier = Modifier) {
         Canvas(Modifier.size(192.dp).testTag("totp-qr")) {
             val cell = size.width / matrix.width
             for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
-                if (matrix.get(x, y)) drawRect(QR_INK, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                if (matrix.get(x, y)) drawRect(VectorInk, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
         }
     }
