@@ -96,3 +96,39 @@ export function clampBand(
 
   return { top: clampedTop, bottom: clampedBottom };
 }
+
+/**
+ * A padded [lo, hi] domain around `values`, in data units. A flat series (one
+ * value repeated) gets a ±1 span first so the line does not sit on the frame,
+ * then `padFrac` of the span goes on each side. Returns null for no finite
+ * values, which callers treat as "nothing to plot".
+ */
+export function paddedDomain(values: number[], padFrac: number): [number, number] | null {
+  const finite = values.filter(Number.isFinite);
+  if (finite.length === 0) return null;
+  let lo = Math.min(...finite);
+  let hi = Math.max(...finite);
+  if (lo === hi) {
+    lo -= 1;
+    hi += 1;
+  }
+  const pad = (hi - lo) * padFrac;
+  return [clean(lo - pad), clean(hi + pad)];
+}
+
+/**
+ * Clamps a band (the healthy-weight range) to a domain, in data units: the
+ * recharts version of clampBand. The band never widens the domain; when it
+ * lies entirely outside, the result is null so the legend can drop it too.
+ */
+export function clampRange(
+  bandLo: number,
+  bandHi: number,
+  domainLo: number,
+  domainHi: number,
+): [number, number] | null {
+  if (![bandLo, bandHi, domainLo, domainHi].every(Number.isFinite)) return null;
+  const lo = Math.max(Math.min(bandLo, bandHi), Math.min(domainLo, domainHi));
+  const hi = Math.min(Math.max(bandLo, bandHi), Math.max(domainLo, domainHi));
+  return hi - lo > 0 ? [lo, hi] : null;
+}

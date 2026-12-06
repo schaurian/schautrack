@@ -10,11 +10,23 @@ test.describe('Admin Panel', () => {
   test.describe.configure({ mode: 'serial' });
   test('admin panel loads', async ({ page }) => {
     await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
 
-    // The admin page shows Application Settings and a user list
-    await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
+    // Users is the default tab; the other two are a tap away and addressable by hash.
+    await expect(page.getByRole('tab', { name: 'Users' })).toHaveAttribute('aria-selected', 'true', { timeout: 10000 });
     await expect(page.getByText('Users (')).toBeVisible({ timeout: 5000 });
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/admin#settings$/);
+    await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 5000 });
+
+    await page.getByRole('tab', { name: 'Invites' }).click();
+    await expect(page).toHaveURL(/\/admin#invites$/);
+    await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 5000 });
+
+    // A reload keeps the tab.
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Invites' })).toHaveAttribute('aria-selected', 'true', { timeout: 10000 });
   });
 
   test('non-admin is redirected away from admin panel', async ({ browser }) => {
@@ -23,8 +35,9 @@ test.describe('Admin Panel', () => {
     const page = await context.newPage();
 
     await page.goto('/admin');
-    // useRequireAdmin redirects non-admins to /dashboard
+    // useRequireAdmin redirects non-admins to /dashboard, and the page says why.
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Access denied' })).toBeVisible({ timeout: 5000 });
 
     await context.close();
   });
@@ -40,8 +53,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('toggle registration mode and verify it persists', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#settings');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     const regSelect = page.getByTestId('admin-setting-enable_registration');
@@ -67,7 +80,7 @@ test.describe('Admin Panel', () => {
 
     // Reload and verify the value persisted
     await page.reload();
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     const reloadedSelect = page.getByTestId('admin-setting-enable_registration');
@@ -82,8 +95,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('create invite code', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#invites');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 10000 });
 
     // Click Create Invite (without filling email — email is optional)
@@ -94,8 +107,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('delete unused invite code', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#invites');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 10000 });
 
     // Create a fresh invite to ensure we have one to delete
@@ -118,7 +131,7 @@ test.describe('Admin Panel', () => {
 
   test('view user list with test users', async ({ page }) => {
     await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Users (')).toBeVisible({ timeout: 10000 });
 
     // List uses infinite scroll (25 visible initially). Use the search to
@@ -129,7 +142,7 @@ test.describe('Admin Panel', () => {
 
   test('admin cannot delete their own account via API', async ({ page }) => {
     await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
 
     // Get admin's own user ID
     const meRes = await page.request.get('/api/me');
@@ -149,8 +162,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('toggle barcode feature and verify it persists', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#settings');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     const barcodeSelect = page.getByTestId('admin-setting-enable_barcode');
@@ -167,7 +180,7 @@ test.describe('Admin Panel', () => {
 
     // Reload and verify persisted
     await page.reload();
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     const barcodeSelect2 = page.getByTestId('admin-setting-enable_barcode');
@@ -182,8 +195,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('configure legal settings and verify they persist', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#settings');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     // Use a DB-only (non-env-controlled) setting like AI_ENDPOINT to test save/persist.
@@ -209,7 +222,7 @@ test.describe('Admin Panel', () => {
 
     // Reload and verify
     await page.reload();
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     const endpointInput2 = page.getByLabel('AI_ENDPOINT');
@@ -235,7 +248,7 @@ test.describe('Admin Panel', () => {
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name) VALUES (${userId}, CURRENT_DATE, 500, 'Test entry')`);
 
     await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Users (')).toBeVisible({ timeout: 10000 });
 
     // Search for the user
@@ -244,12 +257,25 @@ test.describe('Admin Panel', () => {
     await page.waitForTimeout(500); // debounce
     await expect(page.getByText(deleteEmail).first()).toBeVisible({ timeout: 5000 });
 
-    // Handle the confirm dialog BEFORE clicking
-    page.once('dialog', (dialog) => dialog.accept());
+    const row = page.getByTestId('admin-user-row').filter({ hasText: deleteEmail });
+    const openDelete = async () => {
+      await row.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toContainText(`Delete ${deleteEmail}?`);
+      return dialog;
+    };
 
-    // Click the Delete button — find it near the email text
-    const deleteBtn = page.locator('button').filter({ hasText: 'Delete' }).last();
-    await deleteBtn.click();
+    // Cancel deletes nothing.
+    let dialog = await openDelete();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    expect(psql(`SELECT id FROM users WHERE email = '${deleteEmail}'`)).toBe(userId);
+
+    // Confirm deletes.
+    dialog = await openDelete();
+    await dialog.getByRole('button', { name: 'Delete user' }).click();
+    await expect(dialog).toBeHidden({ timeout: 5000 });
 
     // Wait for removal — clear search to see full list
     await searchInput.clear();
@@ -265,8 +291,8 @@ test.describe('Admin Panel', () => {
     const inviteEmail = 'invite-check@test.com';
     await clearMailpit();
 
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#invites');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 10000 });
 
     // Fill in the email and create invite
@@ -299,8 +325,8 @@ test.describe('Admin Panel', () => {
       `VALUES ('USED-INVITE-CODE-E2E', 'used-invite@test.com', ${adminId}, ${testUserId}, NOW())`
     );
 
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#invites');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 10000 });
 
     // Find the invite row by code text, then go up to the row container
@@ -317,8 +343,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('env-var controlled settings are locked and cannot be saved', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#settings');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     // IMPRINT_ADDRESS, IMPRINT_EMAIL, SUPPORT_EMAIL are set via env vars
@@ -364,8 +390,8 @@ test.describe('Admin Panel', () => {
       `VALUES ('E2E-EXPIRED-CODE', 'expired@test.com', ${adminId}, NOW() - INTERVAL '1 day')`
     );
 
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#invites');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Invite Codes')).toBeVisible({ timeout: 10000 });
 
     // Helper to find an invite row by its code
@@ -394,8 +420,8 @@ test.describe('Admin Panel', () => {
   });
 
   test('settings sections render with the right keys', async ({ page }) => {
-    await page.goto('/admin');
-    await page.waitForURL('/admin', { timeout: 10000 });
+    await page.goto('/admin#settings');
+    await page.waitForURL(/\/admin/, { timeout: 10000 });
     await expect(page.getByText('Application Settings')).toBeVisible({ timeout: 10000 });
 
     // Spot-check each section title — confirms canonical sections render.

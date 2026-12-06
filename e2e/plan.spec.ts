@@ -48,6 +48,9 @@ test.describe.serial('Weight Planner', () => {
     // 2. Complete body metrics on the planner. Fresh user => "Your Details" is
     //    expanded; wait for the height field before filling.
     await gotoPlan(page);
+    // Details and goal are missing, so the page leads with the setup card.
+    await expect(page.getByTestId('plan-setup-card')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weight Trend' })).toHaveCount(0);
     const heightInput = page.locator('label:text-is("Height (cm)") + input');
     await expect(heightInput).toBeVisible({ timeout: 10000 });
     await heightInput.fill('180');
@@ -59,7 +62,7 @@ test.describe.serial('Weight Planner', () => {
 
     // 3. Set a by-rate goal: 130kg -> 80kg at 0.75 kg/week.
     await page.locator('label:text-is("Target Weight") + span input').fill('80');
-    await page.getByRole('button', { name: 'By rate' }).click();
+    await page.getByRole('radio', { name: 'By rate' }).click();
     const rateInput = page.getByPlaceholder('e.g. 0.5');
     await expect(rateInput).toBeVisible({ timeout: 10000 });
     await rateInput.fill('0.75');
@@ -68,6 +71,10 @@ test.describe.serial('Weight Planner', () => {
 
     // 4. A recommended daily budget should appear (~2600 kcal for this profile).
     await expect(page.getByRole('heading', { name: 'Recommended Budget' })).toBeVisible({ timeout: 15000 });
+    // Everything is set now: setup gives way to the status and the chart.
+    await expect(page.getByTestId('plan-setup-card')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Weight Trend' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Calorie and macro goals' })).toHaveAttribute('href', '/settings#goals');
     const budgetLocator = page.getByText(/\d{3,4}\s*kcal\/day/).first();
     await expect(budgetLocator).toBeVisible({ timeout: 15000 });
     const budgetText = await budgetLocator.textContent();
@@ -100,7 +107,7 @@ test.describe.serial('Weight Planner', () => {
 
     // 130 -> 80kg by a date ~2 weeks out is a wildly unsafe pace.
     await page.locator('label:text-is("Target Weight") + span input').fill('80');
-    await page.getByRole('button', { name: 'By date' }).click();
+    await page.getByRole('radio', { name: 'By date' }).click();
     const dateInput = page.locator('label:text-is("Target Date") + input[type="date"]');
     await expect(dateInput).toBeVisible({ timeout: 10000 });
     const nearFuture = new Date();
