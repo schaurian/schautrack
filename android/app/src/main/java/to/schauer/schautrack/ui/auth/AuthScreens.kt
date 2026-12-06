@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -189,7 +190,7 @@ private fun RegisterPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modi
                         vm::submitRegister, Modifier.fillMaxWidth().testTag("register-submit"), enabled = !disabled, loading = s.busy,
                     )
                     if (disabled) {
-                        Text(stringResource(R.string.auth__registerflow_hint), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg, modifier = Modifier.testTag("register-hint"))
+                        Text(stringResource(R.string.auth__registerflow_hint), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg, textAlign = TextAlign.Center, modifier = Modifier.testTag("register-hint"))
                     }
                 }
                 if (r.showSso) {

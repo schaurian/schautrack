@@ -88,6 +88,12 @@ class AuthFlow : E2eBase() {
         return (bin % 1_000_000).toString().padStart(6, '0')
     }
 
+    /** Hides the keyboard (if shown) so a screenshot shows the page, as the web capture does. */
+    private fun page(name: String) {
+        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) device.pressBack()
+        shot(name)
+    }
+
     private fun credentials(user: String, pass: String) {
         type("login-server", server)
         type("login-email", user)
@@ -103,7 +109,8 @@ class AuthFlow : E2eBase() {
         launch()
         waitForTag("login-server")
         type("login-server", server)
-        shot("login")
+        waitForTag("login-passkey") // auth info loaded: the "or" and the passkey button are on the page
+        page("login")
 
         // 1. Register with an invite, captcha (bypassed locally), then verify the email.
         tap("login-register")
@@ -113,13 +120,13 @@ class AuthFlow : E2eBase() {
         type("register-confirm", "Parity-L6-pass-1")
         waitForTag("register-hint") // the invite is still empty: Continue is disabled with the web's hint
         type("register-invite", invite)
-        shot("register")
+        page("register")
         val beforeVerify = mailCount(regEmail)
         tap("register-submit")
         type("register-captcha", "x")
         tap("register-submit")
         waitForTag("verify-code")
-        shot("verify-email")
+        page("verify-email")
         type("verify-code", codeFromMail(regEmail, beforeVerify))
         tap("verify-submit")
         waitForTag("app-shell", 60_000)
@@ -130,7 +137,7 @@ class AuthFlow : E2eBase() {
         tap("login-forgot")
         type("forgot-email", regEmail)
         type("forgot-captcha", "x")
-        shot("forgot")
+        page("forgot")
         val beforeReset = mailCount(regEmail)
         tap("forgot-submit")
         waitForTag("reset-code")
@@ -147,7 +154,7 @@ class AuthFlow : E2eBase() {
         // 3. TOTP login.
         credentials(totpEmail, totpPassword)
         waitForTag("login-code")
-        shot("login-2fa")
+        page("login-2fa")
         type("login-code", totpNow(totpSecret))
         tap("login-submit")
         waitForTag("app-shell", 60_000)
@@ -171,7 +178,7 @@ class AuthFlow : E2eBase() {
         type("login-server", server)
         if (Build.VERSION.SDK_INT >= 34) {
             waitForTag("login-passkey")
-            compose.onNodeWithTag("login-passkey").assertIsDisplayed()
+            compose.onNodeWithTag("login-passkey").performScrollTo().assertIsDisplayed()
         } else {
             Thread.sleep(1_500)
             assertTrue(compose.onAllNodes(hasTestTag("login-passkey")).fetchSemanticsNodes().isEmpty())
@@ -180,9 +187,10 @@ class AuthFlow : E2eBase() {
         setTheme(Mode.Dark)
         waitForTag("login-server")
         type("login-server", server)
-        shot("login")
+        waitForTag("login-passkey")
+        page("login")
         tap("login-register")
         waitForTag("register-email")
-        shot("register")
+        page("register")
     }
 }
