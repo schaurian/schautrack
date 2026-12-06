@@ -32,7 +32,7 @@ private fun GateCard(title: String, body: String, tag: String, actions: @Composa
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).testTag(tag), contentAlignment = Alignment.Center) {
         StCard(Modifier.widthIn(max = 448.dp).fillMaxWidth()) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Logo(size = 40.dp, tint = c.foreground)
+                Logo(size = 40.dp)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = c.foreground, textAlign = TextAlign.Center)
                     Text(body, style = MaterialTheme.typography.bodyMedium, color = c.mutedFg, textAlign = TextAlign.Center)

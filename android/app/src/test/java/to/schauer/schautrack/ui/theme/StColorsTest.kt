@@ -6,21 +6,25 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The dark ramp (parity plan, Decided question 3) and the token contract (Task A1, tests 1–5). */
+/** The web's palette (docs/design/theme.md at redesign 9898f8ba, native hand-off) and the one-base dark derivation. */
 class StColorsTest {
 
     @Test
-    fun `default dark ramp is the agreed table`() {
+    fun `default dark surfaces resolve to the web's values`() {
+        // theme.md: "Dark surfaces resolve to: background #1a1a1a, card #252525, popover #2a2a2a,
+        // muted/secondary #313131, accent #203b46, border #3a3a3a, input #4c4c4c".
         val d = darkStColors()
         assertEquals("#1A1A1A", d.background.toHex())
-        assertEquals("#212121", d.card.toHex())
-        assertEquals("#242424", d.popover.toHex())
-        assertEquals("#2A2A2A", d.muted.toHex())
-        assertEquals("#2A2A2A", d.secondary.toHex())
-        assertEquals("#2A2A2A", d.accent.toHex())
-        assertEquals("#333333", d.border.toHex())
-        assertEquals("#474747", d.input.toHex())
-        assertEquals("#1A1A1A", d.primaryFg.toHex())
+        assertEquals("#252525", d.card.toHex())
+        assertEquals("#2A2A2A", d.popover.toHex())
+        assertEquals("#313131", d.muted.toHex())
+        assertEquals("#313131", d.secondary.toHex())
+        assertEquals("#203B46", d.accent.toHex())
+        assertEquals("#3A3A3A", d.border.toHex())
+        assertEquals("#4C4C4C", d.input.toHex())
+        assertEquals("#38BDF8", d.primary.toHex())
+        assertEquals("#082F49", d.primaryFg.toHex())
+        assertEquals("#EDEDED", d.foreground.toHex())
         assertEquals("#A3A3A3", d.mutedFg.toHex())
     }
 
@@ -28,7 +32,7 @@ class StColorsTest {
     fun `graphite base steps from its own value`() {
         val g = darkStColors(Color(0xFF242424))
         assertEquals("#242424", g.background.toHex())
-        assertEquals("#2B2B2B", g.card.toHex())
+        assertEquals("#2E2E2E", g.card.toHex())
     }
 
     @Test
@@ -38,35 +42,50 @@ class StColorsTest {
     }
 
     @Test
-    fun `base is clamped to 2A and neutralised to grey`() {
-        assertEquals("#2A2A2A", clampDarkBase(Color(0xFF404040)).toHex())
+    fun `base is clamped to 26 and neutralised to grey`() {
+        assertEquals("#262626", clampDarkBase(Color(0xFF404040)).toHex())
         assertEquals("#202020", clampDarkBase(Color(0xFF102030)).toHex())
-        assertEquals("#2A2A2A", darkStColors(Color(0xFFFFFFFF)).background.toHex())
+        assertEquals("#262626", darkStColors(Color(0xFFFFFFFF)).background.toHex())
     }
 
     @Test
-    fun `muted text keeps 4_5 to 1 on cards for every preset and the clamp maximum`() {
-        val sets = DarkBasePresets.map { darkStColors(it) } + darkStColors(Color(0xFF2A2A2A)) + lightStColors()
+    fun `every text colour keeps 4_5 to 1 on background, card and popover for every preset and the clamp maximum`() {
+        val sets = DarkBasePresets.map { darkStColors(it) } + darkStColors(Color(0xFF262626)) + lightStColors()
         for (c in sets) {
-            val ratio = contrastRatio(c.mutedFg, c.card)
-            assertTrue("${c.background.toHex()}: muted-foreground on card is $ratio", ratio >= 4.5)
+            val texts = mapOf("foreground" to c.foreground, "muted-foreground" to c.mutedFg, "primary" to c.primary,
+                "destructive" to c.destructiveText, "success" to c.success, "warning" to c.warning,
+                "kcal" to c.macro.kcal, "protein" to c.macro.protein, "carbs" to c.macro.carbs,
+                "fat" to c.macro.fat, "fiber" to c.macro.fiber, "sugar" to c.macro.sugar)
+            for ((sn, surface) in mapOf("background" to c.background, "card" to c.card, "popover" to c.popover)) {
+                for ((tn, t) in texts) {
+                    val ratio = contrastRatio(t, surface)
+                    assertTrue("${c.background.toHex()}: $tn on $sn is $ratio", ratio >= 4.5)
+                }
+            }
         }
     }
 
     @Test
-    fun `destructive text is foreground in dark and red in light`() {
-        assertEquals(darkStColors().foreground, darkStColors().destructiveText)
-        assertEquals("#DC2626", lightStColors().destructiveText.toHex())
-        assertEquals("#DC2626", darkStColors().destructive.toHex())
+    fun `status colours are the web's in each theme`() {
+        val l = lightStColors(); val d = darkStColors()
+        assertEquals(listOf("#15803D", "#B45309", "#B91C1C"), listOf(l.success, l.warning, l.destructiveText).map { it.toHex() })
+        assertEquals(listOf("#4ADE80", "#FBBF24", "#F87777"), listOf(d.success, d.warning, d.destructiveText).map { it.toHex() })
+        assertEquals("#7E22CE", l.brand.toHex())
+        assertEquals("#4F46E5", l.macro.of("calories")?.toHex())
+        assertEquals("#22D3EE", d.macro.of("protein")?.toHex())
     }
 
     @Test
     fun `light tokens match the web's root variables`() {
         val l = lightStColors()
-        assertEquals("#F5F5F5", l.muted.toHex())
-        assertEquals("#737373", l.mutedFg.toHex())
-        assertEquals("#E5E5E5", l.border.toHex())
-        assertEquals("#D4D4D4", l.input.toHex())
+        assertEquals("#18181B", l.foreground.toHex())
+        assertEquals("#0369A1", l.primary.toHex())
+        assertEquals("#F4F4F5", l.muted.toHex())
+        assertEquals("#52525B", l.mutedFg.toHex())
+        assertEquals("#E0F2FE", l.accent.toHex())
+        assertEquals("#E4E4E7", l.border.toHex())
+        assertEquals("#D4D4D8", l.input.toHex())
+        assertEquals("#0284C7", l.ring.toHex())
     }
 
     @Test

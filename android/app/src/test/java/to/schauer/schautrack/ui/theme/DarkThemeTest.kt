@@ -54,7 +54,7 @@ class DarkThemeTest {
      */
     @Test
     fun `text on every surface is foreground, never red or muted, in light and all presets`() {
-        val sets = listOf(lightStColors()) + DarkBasePresets.map { darkStColors(it) } + darkStColors(Color(0xFF2A2A2A))
+        val sets = listOf(lightStColors()) + DarkBasePresets.map { darkStColors(it) } + darkStColors(Color(0xFF262626))
         for (c in sets) {
             val s = c.toColorScheme()
             for ((name, surface) in listOf("background" to c.background, "card" to c.card, "popover" to c.popover, "muted" to c.muted)) {
@@ -65,11 +65,11 @@ class DarkThemeTest {
     }
 
     @Test
-    fun `light mode stays black on white`() {
+    fun `light mode is near-black on white with the sky primary`() {
         val s = lightStColors().toColorScheme()
         assertEquals(Color.White, s.background)
-        assertEquals(Color.Black, s.onBackground)
-        assertEquals(Color.Black, s.primary)
+        assertEquals("#18181B", s.onBackground.toHex())
+        assertEquals("#0369A1", s.primary.toHex())
     }
 
     @Test

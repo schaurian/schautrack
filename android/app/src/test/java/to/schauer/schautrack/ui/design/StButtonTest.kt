@@ -37,8 +37,8 @@ class StButtonTest {
     }
 
     @Test
-    fun `destructive outline text is foreground under dark`() {
-        assertEquals(darkStColors().foreground, labelColour(ThemePref.Dark, StButtonVariant.DestructiveOutline))
+    fun `destructive outline text is the destructive colour under dark`() {
+        assertEquals(darkStColors().destructive, labelColour(ThemePref.Dark, StButtonVariant.DestructiveOutline))
     }
 
     @Test
@@ -58,7 +58,7 @@ class StButtonTest {
             for (v in StButtonVariant.entries) {
                 val bc = stButtonColors(v, c)
                 val redText = bc.content == c.destructive
-                val expectRedText = !dark && v == StButtonVariant.DestructiveOutline
+                val expectRedText = v == StButtonVariant.DestructiveOutline
                 assertEquals("$v dark=$dark red text", expectRedText, redText)
             }
             assertEquals(c.destructive, stButtonColors(StButtonVariant.DestructiveOutline, c).border)

@@ -63,17 +63,18 @@ enum class DotStatus { Under, Over, OverThreshold, Zero, None;
 data class StatusStroke(val color: Color, val dashed: Boolean, val hatched: Boolean)
 
 fun statusStroke(s: Status, c: StColors): StatusStroke = when (s) {
-    Status.Success -> StatusStroke(c.foreground, dashed = false, hatched = false)
-    Status.Warning -> StatusStroke(c.foreground, dashed = true, hatched = true)
+    Status.Success -> StatusStroke(c.success, dashed = false, hatched = false)
+    Status.Warning -> StatusStroke(c.warning, dashed = true, hatched = false)
     Status.Danger -> StatusStroke(c.destructive, dashed = false, hatched = false)
     Status.None -> StatusStroke(c.mutedFg, dashed = false, hatched = false)
 }
 
 /** Text colour for a status figure ("x over"): destructive text only for danger. */
 fun statusTextColor(s: Status, c: StColors): Color = when (s) {
+    Status.Success -> c.success
+    Status.Warning -> c.warning
     Status.Danger -> c.destructiveText
     Status.None -> c.mutedFg
-    else -> c.foreground
 }
 
 /** The web's `.bg-hatch`: 135° stripes of [color], 3dp on, 4dp off, clipped to the bounds. */
@@ -106,6 +107,8 @@ fun StatusRing(
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
     unit: String = "kcal",
+    /** The macro's own colour: the no-goal circle is drawn in it, as on the web. */
+    macroColor: Color? = null,
 ) {
     val c = LocalStColors.current
     val hasGoal = goal != null && goal > 0
@@ -123,7 +126,7 @@ fun StatusRing(
                 val inset = stroke / 2 + 2.dp.toPx()
                 val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
                 val tl = Offset(inset, inset)
-                drawArc(c.muted, 0f, 360f, false, tl, arcSize, style = Stroke(if (hasGoal) stroke else 2.dp.toPx()))
+                drawArc(if (!hasGoal && macroColor != null) macroColor else c.muted, 0f, 360f, false, tl, arcSize, style = Stroke(if (hasGoal) stroke else 2.dp.toPx()))
                 if (hasGoal && pct > 0f) {
                     drawArc(
                         st.color, -90f, 360f * pct, false, tl, arcSize,
@@ -158,8 +161,8 @@ fun StatusRing(
 
 /**
  * One macro: label, "value / goal unit" (or the status text), and an 8dp bar —
- * foreground (success), hatch (warning), destructive (danger), muted-foreground
- * (none). Macros are told apart by the label only.
+ * success, warning, destructive or muted-foreground by [status], as the web's
+ * STATUS_BAR. [swatch], the macro's own colour, sits in front of the label.
  */
 @Composable
 fun MacroBar(
@@ -170,12 +173,14 @@ fun MacroBar(
     modifier: Modifier = Modifier,
     unit: String = "g",
     trailing: String? = null,
+    swatch: Color? = null,
 ) {
     val c = LocalStColors.current
     val st = statusStroke(status, c)
     val pct = if (goal != null && goal > 0) (value.toFloat() / goal).coerceIn(0f, 1f) else 0f
     Column(modifier.fillMaxWidth().testTag("macro-bar-${status.name.lowercase()}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (swatch != null) Box(Modifier.padding(end = 6.dp).size(8.dp).clip(CircleShape).background(swatch))
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.foreground)
             Text(
                 trailing ?: if (goal != null) "$value / $goal $unit" else "$value $unit",
@@ -191,7 +196,7 @@ fun MacroBar(
 }
 
 /**
- * A timeline day dot: under = foreground, over = hatch + 1dp border,
+ * A timeline day dot: under = success, over = warning,
  * over_threshold = destructive, zero = muted, none = dashed border. [selected]
  * adds a 2dp ring at a 2dp offset; [today] a 2dp underline.
  */
@@ -209,8 +214,8 @@ fun DayDot(
         Box(ring) {
             val dot = Modifier.size(size).clip(CircleShape)
             when (status) {
-                DotStatus.Under -> Box(dot.background(c.foreground))
-                DotStatus.Over -> Box(dot.hatch(c.foreground).border(1.dp, c.foreground, CircleShape))
+                DotStatus.Under -> Box(dot.background(c.success))
+                DotStatus.Over -> Box(dot.background(c.warning))
                 DotStatus.OverThreshold -> Box(dot.background(c.destructive))
                 DotStatus.Zero -> Box(dot.background(c.muted))
                 DotStatus.None -> Canvas(Modifier.size(size)) {

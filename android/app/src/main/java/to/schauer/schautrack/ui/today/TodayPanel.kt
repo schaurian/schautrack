@@ -70,6 +70,7 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
                     StatusRing(
                         value = s.totalCalories, goal = s.calorieGoal, status = s.calorieStatus,
                         label = stringResource(R.string.dashboard__entries_calorieslabel), size = 112.dp,
+                        macroColor = c.macro.kcal,
                     )
                     val delta = if (s.canEdit) goalDelta(s.totalCalories, s.calorieGoal, s.me.user.goalModes.calories) else null
                     if (delta != null) DeltaLine(delta, s.calorieStatus)
@@ -80,7 +81,7 @@ internal fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
                     for (m in s.enabledMacros) {
                         val goal = s.macroGoal(m)
                         Column(Modifier.testTag("macro-row-${m.key}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            MacroBar(label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m))
+                            MacroBar(label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m), swatch = c.macro.of(m.key))
                             val d = if (s.canEdit) goalDelta(s.macroTotal(m), goal, s.me.user.goalModes[m]) else null
                             if (d != null) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

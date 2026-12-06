@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import to.schauer.schautrack.ui.theme.White
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StColors
 import to.schauer.schautrack.ui.theme.StRadius
@@ -42,8 +43,8 @@ enum class StButtonSize(val height: Dp, val padding: PaddingValues) {
 data class StButtonColors(val container: Color, val content: Color, val border: Color?)
 
 /**
- * The variant → colour table. Red is `destructive` only; in dark a destructive
- * outline's TEXT is foreground and its border carries the cue (redesign 31234aa7).
+ * The variant → colour table, as the web's button.tsx: red is `destructive`
+ * only; a filled destructive button has white text (60% fill in dark).
  */
 fun stButtonColors(variant: StButtonVariant, c: StColors): StButtonColors = when (variant) {
     StButtonVariant.Default -> StButtonColors(c.primary, c.primaryFg, null)
@@ -51,7 +52,7 @@ fun stButtonColors(variant: StButtonVariant, c: StColors): StButtonColors = when
     StButtonVariant.Secondary -> StButtonColors(c.secondary, c.secondaryFg, null)
     StButtonVariant.Ghost -> StButtonColors(Color.Transparent, c.foreground, null)
     StButtonVariant.Link -> StButtonColors(Color.Transparent, c.primary, null)
-    StButtonVariant.Destructive -> StButtonColors(c.destructive, c.destructiveFg, null)
+    StButtonVariant.Destructive -> StButtonColors(if (c.isDark) c.destructive.copy(alpha = 0.6f) else c.destructive, White, null)
     StButtonVariant.DestructiveOutline -> StButtonColors(Color.Transparent, c.destructiveText, c.destructive)
 }
 

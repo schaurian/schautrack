@@ -67,7 +67,7 @@ fun GuestHeader(onLogin: (() -> Unit)?, onRegister: (() -> Unit)?) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Logo(size = 28.dp, tint = c.foreground)
+                Logo(size = 28.dp)
                 Text(stringResource(R.string.common__app_name), style = MaterialTheme.typography.titleMedium, color = c.foreground)
             }
             StButton(stringResource(R.string.common__nav_login), { onLogin?.invoke() }, variant = StButtonVariant.Ghost, modifier = Modifier.testTag("header-login"))

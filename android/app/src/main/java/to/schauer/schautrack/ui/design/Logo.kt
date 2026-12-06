@@ -2,10 +2,8 @@ package to.schauer.schautrack.ui.design
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -13,11 +11,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import to.schauer.schautrack.ui.theme.LocalStColors
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import to.schauer.schautrack.ui.theme.VectorInk
 
 /**
  * The Schautrack mark, as the web's components/app/Logo.tsx draws it: a plate
- * (circle outline) with a crossed fork and spoon, monochrome, in the content colour.
+ * (circle outline) with a crossed fork and spoon.
  */
 object LogoMark {
     val vector: ImageVector by lazy {
@@ -37,7 +41,17 @@ object LogoMark {
     }
 }
 
+/**
+ * The web's Logo: the mark on the purple brand tile (rx 7 of 32), the mark
+ * scaled to 22/32 of the tile in `brandFg`, as on the app icon.
+ */
 @Composable
-fun Logo(modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null, tint: Color = LocalContentColor.current) {
-    Icon(LogoMark.vector, contentDescription = contentDescription, modifier = modifier.size(size), tint = tint)
+fun Logo(modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null) {
+    val c = LocalStColors.current
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * (7f / 32f))).background(c.brand),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(LogoMark.vector, contentDescription = contentDescription, modifier = Modifier.size(size * (22f / 32f)), tint = c.brandFg)
+    }
 }
