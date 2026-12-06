@@ -372,7 +372,10 @@ test.describe.serial('Todos', () => {
 
     const overlapping = await clearBtn.evaluate((btn) => {
       const target = btn.getBoundingClientRect();
-      return [...document.body.querySelectorAll('*')]
+      // The manager is a modal dialog: the page underneath is inert and not
+      // what could cover the button, so look only inside the dialog.
+      const scope = btn.closest('[role="dialog"]') ?? document.body;
+      return [...scope.querySelectorAll('*')]
         .filter((el) => el !== btn && !el.contains(btn) && !btn.contains(el))
         .filter((el) => {
           const r = el.getBoundingClientRect();
