@@ -307,7 +307,7 @@ private fun TimezoneSheet(current: String, onPick: (String) -> Unit, onDismiss: 
     val device = remember { ZoneId.systemDefault().id }
     StSheet(onDismissRequest = onDismiss, title = stringResource(R.string.settings__preferences_timezone_label), testTag = "timezone-sheet") {
         StButton(
-            AppText.useDeviceTimezone(device), { onPick(device) }, Modifier.fillMaxWidth().testTag("timezone-device"),
+            stringResource(R.string.timezone_use_device, device), { onPick(device) }, Modifier.fillMaxWidth().testTag("timezone-device"),
             variant = StButtonVariant.Outline, icon = LucideIcons.Clock,
         )
         StTextField(

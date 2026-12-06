@@ -274,7 +274,7 @@ fun PlanScreen(
     }
     if (s.confirmAbandon) {
         StAlertDialog(
-            title = AppText.ABANDON_TITLE, text = AppText.ABANDON_BODY, confirmLabel = AppText.ABANDON_GOAL,
+            title = stringResource(R.string.plan_abandon_title), text = stringResource(R.string.plan_abandon_body), confirmLabel = stringResource(R.string.plan_abandon_goal),
             onConfirm = vm::abandonGoal, onDismissRequest = vm::cancelAbandon, destructive = true, loading = s.abandoning,
         )
     }
@@ -312,7 +312,7 @@ private fun StatusCard(plan: Plan, onHistory: () -> Unit) {
     val unit = plan.unit
     StCard(
         Modifier.testTag("plan-status"), title = stringResource(R.string.dashboard__plan_status_title),
-        action = { StButton(AppText.WEIGHT_HISTORY, onHistory, Modifier.testTag("plan-history"), variant = StButtonVariant.Outline, size = StButtonSize.Sm) },
+        action = { StButton(stringResource(R.string.weight_history_title), onHistory, Modifier.testTag("plan-history"), variant = StButtonVariant.Outline, size = StButtonSize.Sm) },
     ) {
         val comp = plan.composition
         val cells = buildList<@Composable () -> Unit> {
@@ -455,11 +455,11 @@ private fun GoalCard(plan: Plan, onEdit: () -> Unit, onAbandon: () -> Unit) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StButton(
-                if (g == null) AppText.SET_GOAL else AppText.EDIT_GOAL, onEdit, Modifier.testTag("plan-goal-edit"),
+                if (g == null) stringResource(R.string.plan_set_goal) else stringResource(R.string.plan_edit_goal), onEdit, Modifier.testTag("plan-goal-edit"),
                 variant = if (g == null) StButtonVariant.Default else StButtonVariant.Outline, icon = if (g == null) null else LucideIcons.Pencil,
             )
             if (g != null) {
-                StButton(AppText.ABANDON_GOAL, onAbandon, Modifier.testTag("plan-goal-abandon"), variant = StButtonVariant.Ghost)
+                StButton(stringResource(R.string.plan_abandon_goal), onAbandon, Modifier.testTag("plan-goal-abandon"), variant = StButtonVariant.Ghost)
             }
         }
     }

@@ -639,7 +639,7 @@ private fun TokenRow(t: ApiToken, own: Boolean, onRevoke: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t.name, style = MaterialTheme.typography.labelLarge, color = if (t.expired) c.mutedFg else c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (t.expired) StBadge(stringResource(R.string.settings__apitokens_expiredbadge), variant = StBadgeVariant.Outline)
-                if (own) StBadge(AccountText.THIS_DEVICE, variant = StBadgeVariant.Secondary, modifier = Modifier.testTag("api-token-own"))
+                if (own) StBadge(stringResource(R.string.tokens_this_device), variant = StBadgeVariant.Secondary, modifier = Modifier.testTag("api-token-own"))
             }
             Text("${t.prefix}… · ${t.scopes.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = c.mutedFg)
             val used = t.lastUsedAt?.let { stringResource(R.string.settings__apitokens_usedon, formatDate(it)) }

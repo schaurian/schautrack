@@ -152,7 +152,7 @@ class AccountViewModelTest {
     fun `a toasted page message does not reappear in a sheet opened later`() {
         val vm = vm()
         vm.exportHandled(saved = true)
-        assertEquals(AccountText.EXPORT_SAVED, vm.state.value.message?.text)
+        assertEquals(to.schauer.schautrack.R.string.export_saved, vm.state.value.message?.res)
         vm.messageShown()
         assertNull(vm.state.value.message)
         vm.open(AccountSheet.Import)

@@ -380,7 +380,7 @@ class AccountViewModel(
     fun messageShown() = _state.update { if (it.sheet == null) it.copy(message = null) else it }
 
     fun exportHandled(saved: Boolean) =
-        _state.update { it.copy(exportReady = null, message = if (saved) AccountMessage(AccountText.EXPORT_SAVED, null, false) else it.message) }
+        _state.update { it.copy(exportReady = null, message = if (saved) AccountMessage(null, R.string.export_saved, false) else it.message) }
 
     /**
      * A file was picked: run the dry run (nothing is written) and show its

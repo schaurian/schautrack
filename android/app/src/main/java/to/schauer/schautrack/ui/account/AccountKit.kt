@@ -39,16 +39,6 @@ import to.schauer.schautrack.ui.design.rect
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 
-/**
- * App-only wording the web catalogue lacks. A1 owns `strings_app.xml`, so
- * these stay here until the coordinator moves them there (English only, like
- * every other `strings_app` entry).
- */
-object AccountText {
-    const val THIS_DEVICE = "This device"
-    const val EXPORT_SAVED = "Export saved."
-}
-
 /** Lucide icons the Account and Admin pages use that `LucideIcons` (A1) does not have. */
 object AccountIcons {
     val Mail by lazy { icon("mail", rect(2f, 4f, 20f, 16f, 2f), "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7") }

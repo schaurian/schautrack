@@ -108,11 +108,11 @@ fun WeightHistorySheet(api: WeightApi, unit: String, onDismiss: () -> Unit, onCh
     val vm: WeightHistoryViewModel = viewModel(key = "weight-history") { WeightHistoryViewModel(api, onChanged) }
     val s by vm.state.collectAsStateWithLifecycle()
     val c = LocalStColors.current
-    StSheet(onDismissRequest = onDismiss, title = AppText.WEIGHT_HISTORY, testTag = "weight-history") {
+    StSheet(onDismissRequest = onDismiss, title = stringResource(R.string.weight_history_title), testTag = "weight-history") {
         when {
             s.loading && s.readings.isEmpty() -> PageSkeleton(PageSkeletonVariant.List)
             s.loadError != null && s.readings.isEmpty() -> ErrorState(onRetry = vm::load, detail = s.loadError)
-            s.readings.isEmpty() -> EmptyState(LucideIcons.Inbox, AppText.NO_WEIGHTS)
+            s.readings.isEmpty() -> EmptyState(LucideIcons.Inbox, stringResource(R.string.weight_history_empty))
             else -> Column {
                 s.readings.forEachIndexed { i, w ->
                     if (i > 0) StSeparator()
