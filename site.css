@@ -1,7 +1,21 @@
-/* schautrack.com: strictly monochrome. #000 on #FFF, inverted in dark mode; grays only for
-   borders (--line) and secondary text (--muted). No web fonts, no scripts, nothing external. */
-:root { --bg: #FFFFFF; --ink: #000000; --muted: #555555; --line: #DDDDDD; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg: #000000; --ink: #FFFFFF; --muted: #AAAAAA; --line: #333333; } }
+/* schautrack.com: strictly monochrome. #000 on #FFF; dark mode is near-white on a configurable
+   dark grey (--dark-base below). Grays only for surfaces, borders (--line) and secondary text
+   (--muted). No web fonts, no scripts, nothing external. */
+:root { --bg: #FFFFFF; --surface: #FFFFFF; --ink: #000000; --muted: #555555; --line: #DDDDDD; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Change --dark-base to retheme dark mode. The surface and line step lighter from it with
+       color-mix. Also update the dark theme-color <meta> in each page's <head>, which cannot
+       read a CSS variable. Text stays fixed: --ink #F2F2F2 and --muted #A3A3A3 keep 4.5:1 on
+       base and surface up to about #2A2A2A. */
+    --dark-base: #1A1A1A;
+    --bg: var(--dark-base);
+    --surface: color-mix(in srgb, var(--dark-base), #FFFFFF 4%);
+    --line: color-mix(in srgb, var(--dark-base), #FFFFFF 16%);
+    --ink: #F2F2F2;
+    --muted: #A3A3A3;
+  }
+}
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); color: var(--ink); }
 body { margin: 0; font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
@@ -44,6 +58,7 @@ h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.25rem); line-height: 1.15; lette
 @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
 pre {
   margin: 24px 0 0; padding: 20px 22px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface);
   font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 .foot { margin-top: 96px; padding-top: 32px; padding-bottom: 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9375rem; }
