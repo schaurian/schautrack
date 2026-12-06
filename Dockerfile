@@ -27,7 +27,7 @@ COPY internal/ internal/
 ARG BUILD_VERSION=dev
 RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${BUILD_VERSION}" -o /server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # `apk upgrade` runs first because the alpine:3.24 tag is rebuilt on Alpine's
 # schedule, not on the security advisories' — it lagged the openssl 3.5.8-r0
