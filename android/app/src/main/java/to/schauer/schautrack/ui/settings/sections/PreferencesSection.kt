@@ -1,5 +1,9 @@
 package to.schauer.schautrack.ui.settings.sections
 
+import android.app.LocaleManager
+import android.content.Context
+import android.os.Build
+import android.os.LocaleList
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
@@ -27,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -171,9 +176,18 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
     }
 }
 
-/** Applies the app language the way the web's i18n.changeLanguage does; empty = follow the device. */
-private fun applyAppLanguage(code: String?) {
-    AppCompatDelegate.setApplicationLocales(if (code == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code))
+/**
+ * Applies the app language the way the web's i18n.changeLanguage does; null = follow the device.
+ * API 33+ goes to the framework LocaleManager directly: AppCompatDelegate only forwards there
+ * when an AppCompatActivity is alive, and MainActivity is a ComponentActivity (a silent no-op).
+ */
+private fun applyAppLanguage(context: Context, code: String?) {
+    if (Build.VERSION.SDK_INT >= 33) {
+        context.getSystemService(LocaleManager::class.java).applicationLocales =
+            if (code == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(code)
+    } else {
+        AppCompatDelegate.setApplicationLocales(if (code == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code))
+    }
 }
 
 /**
@@ -196,6 +210,7 @@ fun PreferencesSection(
     LaunchedEffect(vm) { vm.echoes.collect { onMe(it) } }
     LaunchedEffect(me) { vm.onExternalMe(me) }
     var tzOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Column(modifier.fillMaxWidth().testTag("settings-preferences"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StCard(Modifier.testTag("theme-settings-card")) {
@@ -227,7 +242,7 @@ fun PreferencesSection(
                 options = listOf<Pair<String?, String>>(null to auto) + SUPPORTED_LANGUAGES,
                 onSelect = { code ->
                     vm.setLanguage(code)
-                    applyAppLanguage(code)
+                    applyAppLanguage(context, code)
                 },
                 label = stringResource(R.string.settings__i18n_language),
                 testTag = "pref-language",
