@@ -1,8 +1,12 @@
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Check, TriangleAlert } from 'lucide-react';
 import type { MacroStatus } from '@/types';
 import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
-import { ringProgress, ringColor } from '@/lib/ring';
+import { ringProgress } from '@/lib/ring';
+import { MACRO_SWATCH, STATUS_BAR, STATUS_TEXT, toStatus, type Status } from '@/lib/status';
 import { Ring } from '@/components/ui/Ring';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { goalDelta, type GoalDelta } from '@/lib/goalFeedback';
 
@@ -16,23 +20,20 @@ interface Props {
   todayMacroTotals: Record<string, number>;
   macroStatuses: Record<string, MacroStatus>;
   macroModes: Record<string, string>;
-  selectedDate: string;
-  todayStr: string;
   /**
-   * Remaining/over numbers, the goal tick and the overshoot hatching. Off on a
-   * friend's view: the goals here are the viewer's own while the totals are the
-   * friend's, and "+300 over" would state that mismatch as fact.
+   * Remaining/over numbers. Off on a friend's view: the goals here are the
+   * viewer's own while the totals are the friend's, and "+300 over" would
+   * state that mismatch as fact.
    */
   showDeltas: boolean;
+  /**
+   * The macros the viewed person tracks and therefore shares with their
+   * nutrition. Omitted for your own day (everything is yours); null while a
+   * friend's list is still loading. A macro outside it prints "Not shared",
+   * never a "0 / 250 g" bar that would read as "ate none".
+   */
+  sharedMacros?: string[] | null;
 }
-
-const LABEL_COLORS: Record<string, string> = {
-  protein: 'text-macro-protein',
-  carbs: 'text-macro-carbs',
-  fat: 'text-macro-fat',
-  fiber: 'text-macro-fiber',
-  sugar: 'text-macro-sugar',
-};
 
 /** "480 left" / "+24 over" / "30 to go" / "Goal met", localized. */
 function useDeltaText() {
@@ -48,12 +49,24 @@ function useDeltaText() {
   };
 }
 
-// One glowing bar per macro — easier to compare against each other than
-// mini-rings; the big calorie ring keeps the single budget number focal.
-// Past the goal the bar rescales so the goal sits at goal/total of the width:
-// a tick marks the goal and the overshoot beyond it is hatched, so 134/110
-// no longer looks the same as 110/110.
-function MacroBar({ macroKey, label, value, goal, mode, status, showDelta }: {
+/** Status icon next to a delta: a check when on track, a triangle otherwise. */
+function StatusIcon({ status }: { status: Status }) {
+  if (status === 'success') return <Check className="size-3.5" aria-hidden="true" />;
+  if (status === 'warning' || status === 'danger') return <TriangleAlert className="size-3.5" aria-hidden="true" />;
+  return null;
+}
+
+/** The macro's name with its identity swatch; the bar below carries the status. */
+function MacroLabel({ macroKey, label }: { macroKey: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5 font-medium">
+      <span aria-hidden="true" data-testid={`macro-swatch-${macroKey}`} className={cn('size-2.5 shrink-0 rounded-full', MACRO_SWATCH[macroKey] ?? 'bg-muted-foreground')} />
+      {label}
+    </span>
+  );
+}
+
+function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, shared }: {
   macroKey: string;
   label: string;
   value: number;
@@ -61,87 +74,102 @@ function MacroBar({ macroKey, label, value, goal, mode, status, showDelta }: {
   mode: string;
   status: MacroStatus;
   showDelta: boolean;
+  /** false: not shared; null: not known yet. */
+  shared: boolean | null;
 }) {
+  const { t } = useTranslation('common');
   const deltaText = useDeltaText();
+
+  if (shared === null) {
+    return (
+      <div className="flex flex-col gap-1.5" aria-hidden="true">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-2 w-full" />
+      </div>
+    );
+  }
+  if (!shared) {
+    return (
+      <div className="flex items-baseline justify-between gap-2 text-sm" data-status="none" data-testid={`macro-row-${macroKey}`}>
+        <MacroLabel macroKey={macroKey} label={label} />
+        <span className="text-muted-foreground">{t('ui.notShared')}</span>
+      </div>
+    );
+  }
+
+  const st = toStatus(status.statusClass);
   const hasGoal = goal != null && goal > 0;
   const pct = hasGoal ? ringProgress(value, goal) : 0;
-  const color = ringColor(status.statusClass, macroKey);
   const delta = showDelta ? goalDelta(value, goal, mode) : null;
-  const over = delta?.kind === 'over';
-  const goalPct = over && goal ? (goal / value) * 100 : 100;
   const text = delta ? deltaText(delta) : '';
   return (
     <div
       role="img"
+      data-status={st}
+      data-testid={`macro-row-${macroKey}`}
       aria-label={`${label}: ${value}${hasGoal ? ` / ${goal}` : ''} g${text ? `, ${text}` : ''}`}
       title={status.statusText || undefined}
     >
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px] leading-none">
-        <span className={cn('font-display font-bold', LABEL_COLORS[macroKey] || 'text-primary')}>{label}</span>
-        <span className="flex items-baseline gap-1.5 tabular-nums">
-          <span className="font-bold text-[#c3ccdd]">
-            {value}
-            <span className="font-normal text-muted-foreground">{hasGoal ? `/${goal}g` : 'g'}</span>
-          </span>
-          {delta && (
-            <span data-testid={`macro-delta-${macroKey}`} className="text-[11px] font-semibold" style={{ color }}>
-              {text}
-            </span>
-          )}
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <MacroLabel macroKey={macroKey} label={label} />
+        <span className="tabular-nums">
+          <span className="font-semibold">{value}</span>
+          <span className="text-muted-foreground">{hasGoal ? ` / ${goal} g` : ' g'}</span>
         </span>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full bg-black/35">
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
         {hasGoal && (
           <div
-            className="h-full rounded-full transition-[width] duration-700 ease-out"
-            style={{
-              width: `${pct}%`,
-              boxShadow: `0 0 8px ${color}`,
-              // background-color stays the status colour (e2e reads it); the
-              // hatching is an image layer over the part past the goal.
-              backgroundColor: color,
-              backgroundImage: over
-                ? `linear-gradient(90deg, ${color} ${goalPct}%, transparent ${goalPct}%), repeating-linear-gradient(135deg, transparent 0 3px, rgba(0,0,0,0.4) 3px 5px)`
-                : undefined,
-            }}
-          />
-        )}
-        {over && (
-          <div
-            data-testid={`macro-goal-marker-${macroKey}`}
-            aria-hidden="true"
-            className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-foreground"
-            style={{ left: `${goalPct}%` }}
+            data-testid={`macro-bar-${macroKey}`}
+            className={cn('h-full rounded-full transition-[width] duration-500 ease-out', STATUS_BAR[st])}
+            style={{ width: `${pct}%` }}
           />
         )}
       </div>
+      {delta && (
+        <p
+          data-testid={`macro-delta-${macroKey}`}
+          data-status={st}
+          className={cn('mt-1 flex items-center justify-end gap-1 text-xs font-medium tabular-nums', STATUS_TEXT[st])}
+        >
+          <StatusIcon status={st} />
+          {text}
+        </p>
+      )}
     </div>
   );
 }
 
+/** The day's summary: calorie ring with what is left, and one bar per macro. */
 export default function TodayPanel({
   dailyGoal, todayTotal, caloriesEnabled, calorieStatus,
-  enabledMacros, macroGoals, todayMacroTotals, macroStatuses, macroModes, showDeltas,
+  enabledMacros, macroGoals, todayMacroTotals, macroStatuses, macroModes, showDeltas, sharedMacros,
 }: Props) {
   const { t } = useTranslation('dashboard');
   const deltaText = useDeltaText();
   const calorieDelta = caloriesEnabled && showDeltas ? goalDelta(todayTotal, dailyGoal, macroModes?.calories || 'limit') : null;
+  const calorieSt = toStatus(calorieStatus.statusClass);
+
   if (!caloriesEnabled && enabledMacros.length === 0) {
     return (
-      <p className="text-center text-sm text-muted-foreground py-6">
-        {t('dashboard.noNutrientsTracked')} <a href="/settings">{t('dashboard.enableTrackingLink')}</a>
-      </p>
+      <section className="rounded-xl border bg-card p-4 text-sm text-muted-foreground lg:p-6">
+        <p>
+          {t('dashboard.noNutrientsTracked')}{' '}
+          <Link to="/settings#goals" className="font-medium text-foreground underline underline-offset-4">
+            {t('dashboard.enableTrackingLink')}
+          </Link>
+        </p>
+      </section>
     );
   }
 
-  // Hero card: calorie budget ring on the left, macro bars on the right.
   return (
-    <section className={cn(
-      'surface flex items-center gap-5 p-5',
-      enabledMacros.length === 0 && 'justify-center',
-    )}>
+    <section
+      data-testid="today-summary"
+      className={cn('flex items-center gap-5 rounded-xl border bg-card p-4 text-card-foreground lg:gap-6 lg:p-6', enabledMacros.length === 0 && 'justify-center')}
+    >
       {caloriesEnabled && (
-        <div className="flex shrink-0 flex-col items-center">
+        <div className="flex shrink-0 flex-col items-center gap-1">
           <Ring
             macroKey="kcal"
             label={t('entries.caloriesLabel')}
@@ -154,9 +182,10 @@ export default function TodayPanel({
           {calorieDelta && (
             <span
               data-testid="calorie-delta"
-              className="mt-1 text-[12px] font-semibold tabular-nums"
-              style={{ color: ringColor(calorieStatus.statusClass, 'kcal') }}
+              data-status={calorieSt}
+              className={cn('flex items-center gap-1 text-sm font-medium tabular-nums', STATUS_TEXT[calorieSt])}
             >
+              <StatusIcon status={calorieSt} />
               {deltaText(calorieDelta)}
             </span>
           )}
@@ -165,7 +194,7 @@ export default function TodayPanel({
       {enabledMacros.length > 0 && (
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {enabledMacros.map((key) => (
-            <MacroBar
+            <MacroRow
               key={key}
               macroKey={key}
               label={MACRO_LABELS[key as MacroKey]?.label || key}
@@ -174,6 +203,7 @@ export default function TodayPanel({
               mode={macroModes?.[key] || 'limit'}
               showDelta={showDeltas}
               status={macroStatuses[key] || { statusClass: '', statusText: '' }}
+              shared={sharedMacros === undefined ? true : sharedMacros === null ? null : sharedMacros.includes(key)}
             />
           ))}
         </div>

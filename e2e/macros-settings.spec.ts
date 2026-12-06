@@ -4,9 +4,14 @@ import { psql, createIsolatedUser, openAddFood } from './fixtures/helpers';
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 let user: { email: string; password: string; id: string };
 
-/** Helper: locate the checkbox for a given macro label (e.g. 'Protein'). */
+/** Helper: locate the on/off Switch for a given macro label (e.g. 'Protein'). */
 function macroCheckbox(page: import('@playwright/test').Page, label: string) {
-  return page.getByText(label, { exact: true }).locator('..').locator('input[type="checkbox"]');
+  return page.getByRole('switch', { name: label, exact: true });
+}
+
+/** Helper: the auto-calculate Switch, shown once calories, protein, carbs and fat are on. */
+function autoCalcSwitch(page: import('@playwright/test').Page) {
+  return page.getByRole('switch', { name: 'Auto-calculate calories' });
 }
 
 /**
@@ -142,16 +147,26 @@ test.describe.serial('Macro Settings', () => {
     }
 
     // Find the Protein row — locate the goal input within the row containing "Protein"
-    const proteinRow = page.locator('label').filter({ hasText: 'Protein' }).locator('..');
+    const proteinRow = page.getByTestId('macro-row-protein');
     const goalInput = proteinRow.locator('input[type="number"][placeholder="Goal"]');
     await expect(goalInput).toBeVisible({ timeout: 5000 });
 
-    // Set goal to 150 and mode to "Target", then wait for autosave.
-    // Limit/Target is a SegmentedControl (radiogroup), not a <select>.
+    // Start from Limit so choosing Target is a real change (the seeded user
+    // already has protein 150 / Target, and re-pressing the pressed item of a
+    // ToggleGroup changes nothing, so nothing would be saved).
+    // Limit/Target is a ToggleGroup (radiogroup of radios), not a <select>.
+    const mode = page.getByTestId('segmented-macro-mode-protein');
+    const originalGoal = await goalInput.inputValue();
+    if ((await mode.getByRole('radio', { name: 'Limit' }).getAttribute('aria-checked')) !== 'true') {
+      await triggerAndWaitForMacroSave(page, () => mode.getByRole('radio', { name: 'Limit' }).click());
+    }
+    await expect(mode.getByRole('radio', { name: 'Limit' })).toHaveAttribute('aria-checked', 'true');
+
+    // Set goal to 160 and mode to "Target", then wait for autosave.
     await triggerAndWaitForMacroSave(page, async () => {
       await goalInput.click({ clickCount: 3 });
-      await goalInput.fill('150');
-      await page.getByTestId('segmented-macro-mode-protein').getByRole('radio', { name: 'Target' }).click();
+      await goalInput.fill('160');
+      await mode.getByRole('radio', { name: 'Target' }).click();
     });
 
     // Reload and verify
@@ -160,19 +175,18 @@ test.describe.serial('Macro Settings', () => {
     await page.waitForLoadState('domcontentloaded');
     await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
 
-    const reloadedProteinRow = page.locator('label').filter({ hasText: 'Protein' }).locator('..');
+    const reloadedProteinRow = page.getByTestId('macro-row-protein');
     const reloadedGoal = reloadedProteinRow.locator('input[type="number"][placeholder="Goal"]');
-    await expect(reloadedGoal).toHaveValue('150', { timeout: 5000 });
+    await expect(reloadedGoal).toHaveValue('160', { timeout: 5000 });
 
     const reloadedMode = page.getByTestId('segmented-macro-mode-protein');
     await expect(reloadedMode.getByRole('radio', { name: 'Target' }))
       .toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
 
-    // Restore to neutral
+    // Restore the seeded goal (the mode is Target again already).
     await triggerAndWaitForMacroSave(page, async () => {
-      await reloadedGoal.click({ clickCount: 3, force: true });
-      await reloadedGoal.fill('0', { force: true });
-      await reloadedMode.getByRole('radio', { name: 'Limit' }).click();
+      await reloadedGoal.click({ clickCount: 3 });
+      await reloadedGoal.fill(originalGoal === '160' ? '150' : originalGoal || '0');
     });
 
     await ctx.close();
@@ -207,8 +221,8 @@ test.describe.serial('Macro Settings', () => {
       });
     }
 
-    // After enabling all four, the "Auto-calculate calories" checkbox should appear
-    const autoCalcCb = page.getByText('Auto-calculate calories').locator('..').locator('input[type="checkbox"]');
+    // After enabling all four, the "Auto-calculate calories" switch should appear
+    const autoCalcCb = autoCalcSwitch(page);
     await expect(autoCalcCb).toBeVisible({ timeout: 5000 });
 
     const wasAutoCalcChecked = await autoCalcCb.isChecked();
@@ -221,7 +235,7 @@ test.describe.serial('Macro Settings', () => {
     await page.waitForURL(/\/settings/);
     await page.waitForLoadState('domcontentloaded');
     await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Auto-calculate calories').locator('..').locator('input[type="checkbox"]')).toBeChecked({ timeout: 5000 });
+    await expect(autoCalcSwitch(page)).toBeChecked({ timeout: 5000 });
 
     // Go to dashboard and fill in protein=10, carbs=20, fat=5
     await page.goto(`${baseURL}/dashboard`);
@@ -261,7 +275,7 @@ test.describe.serial('Macro Settings', () => {
     // Restore auto-calc and macros
     await triggerAndWaitForMacroSave(page, async () => {
       if (!wasAutoCalcChecked) {
-        const autoCalcCb2 = page.getByText('Auto-calculate calories').locator('..').locator('input[type="checkbox"]');
+        const autoCalcCb2 = autoCalcSwitch(page);
         if (await autoCalcCb2.isVisible({ timeout: 1000 }).catch(() => false)) {
           await autoCalcCb2.click();
           await page.waitForTimeout(100);

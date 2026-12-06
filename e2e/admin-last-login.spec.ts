@@ -97,30 +97,39 @@ test.describe('Admin user list — last login', () => {
         await expect(none).toContainText('Last login —');
         await expect(none).toHaveAttribute('title', 'No login recorded since this was introduced');
 
-        // The row must fit at phone width: no horizontal scroll, delete button on screen.
-        // Separator: on one line at desktop width, gone at phone width where the
-        // last login wraps onto its own line (no "Verified · 11/3/2026 ·").
-        const sep = row(page, 'old').getByTestId('admin-user-last-login-sep');
-        // Both tops in one evaluate: the page may still shift between two
+        // Phone width is a list of cards with the last login on its own line
+        // under "Verified · date"; from md up it is a table with last login in
+        // its own column, right of the email/date cell.
+        const created = row(page, 'old').getByTestId('admin-user-created');
+        await expect(created).toHaveText(/^(Verified|Unverified) · /);
+        await expect(created).not.toHaveText(/·\s*$/);
+        // Both boxes in one evaluate: the page may still shift between two
         // separate boundingBox() calls.
-        const [dateTop, loginTop] = await row(page, 'old').evaluate((el) => {
-          const date = [...el.querySelectorAll('span')].find((s) => /^(Verified|Unverified) · /.test(s.textContent ?? ''));
-          const login = el.querySelector('[data-testid="admin-user-last-login"]');
-          return [date?.getBoundingClientRect().top ?? Number.NaN, login?.getBoundingClientRect().top ?? Number.NaN];
+        const [dateBox, loginBox] = await row(page, 'old').evaluate((el) => {
+          const box = (sel: string) => {
+            const r = el.querySelector(sel)?.getBoundingClientRect();
+            return r ? { top: r.top, left: r.left, right: r.right } : null;
+          };
+          return [box('[data-testid="admin-user-created"]'), box('[data-testid="admin-user-last-login"]')];
         });
-        if (viewport.width < 640) {
-          await expect(sep).toBeHidden();
-          expect(loginTop).toBeGreaterThan(dateTop + 4);
+        expect(dateBox).not.toBeNull();
+        expect(loginBox).not.toBeNull();
+        if (viewport.width < 768) {
+          await expect(row(page, 'old')).toHaveJSProperty('tagName', 'LI');
+          expect(loginBox?.top ?? 0).toBeGreaterThan((dateBox?.top ?? 0) + 4);
         } else {
-          await expect(sep).toBeVisible();
-          expect(Math.abs(loginTop - dateTop)).toBeLessThan(4);
+          await expect(row(page, 'old')).toHaveJSProperty('tagName', 'TR');
+          expect(loginBox?.left ?? 0).toBeGreaterThanOrEqual(dateBox?.right ?? Number.POSITIVE_INFINITY);
         }
 
+        // The row must fit at phone width: no horizontal scroll, row menu on screen.
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow).toBeLessThanOrEqual(0);
-        const btn = await row(page, 'none').getByRole('button', { name: 'Delete' }).boundingBox();
+        const btn = await row(page, 'none').getByRole('button', { name: 'More actions' }).boundingBox();
         expect(btn).not.toBeNull();
         expect((btn?.x ?? 0) + (btn?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+        // A 44px target below lg.
+        if (viewport.width < 1024) expect(btn?.height ?? 0).toBeGreaterThanOrEqual(44);
 
         const shot = async (name: string) => {
           if (!SHOTS) return;

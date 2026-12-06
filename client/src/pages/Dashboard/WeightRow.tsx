@@ -1,12 +1,26 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus } from 'lucide-react';
 import type { WeightEntry } from '@/types';
 import { upsertWeight, deleteWeight } from '@/api/weight';
 import { MAX_BODY_FAT_PCT, parseBodyFatInput } from '@/lib/bodyFat';
 import { useToastStore } from '@/stores/toastStore';
-import { SectionLabel } from '@/components/ui/SectionLabel';
 import { formatDay, formatDecimal } from '@/lib/format';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface Props {
   weightEntry: WeightEntry | null;
@@ -19,194 +33,237 @@ interface Props {
 
 export default function WeightRow({ weightEntry, lastWeightEntry, weightUnit, canEdit, selectedDate, bodyFatEnabled = false }: Props) {
   const { t } = useTranslation('dashboard');
-  const queryClient = useQueryClient();
-  const [loading, setLoading] = useState(false);
-  const addToast = useToastStore((s) => s.addToast);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const bodyFatRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
 
-  const entry = weightEntry || lastWeightEntry;
-  const isToday = !!weightEntry;
-  const displayValue = entry ? String(entry.weight) : '';
-  // Only the selected date's own reading, never the last one: a stale body fat
-  // is not a useful pre-fill, and showing one would invite saving it to today.
-  const bodyFatValue = weightEntry?.body_fat != null ? String(weightEntry.body_fat) : '';
-
-  const handleSave = async () => {
-    const raw = inputRef.current?.value.trim() || '';
-    const num = parseFloat(raw);
-    if (!num || num <= 0) return;
-    setLoading(true);
-    try {
-      // No body_fat key: this path only ever means "save the weight", and the
-      // server preserves whatever reading the date already has.
-      await upsertWeight({ date: selectedDate, weight: num });
-      queryClient.invalidateQueries({ queryKey: ['weight'] });
-      addToast('success', t('weight.toastTracked'));
-    } catch (err) {
-      addToast('error', err instanceof Error ? err.message : t('weight.toastSaveFailed'));
-    }
-    setLoading(false);
-  };
-
-  const handleSaveBodyFat = async () => {
-    // The field is disabled until the date has a weight entry, so there is
-    // always a stored weight for the server to keep.
-    if (!weightEntry) return;
-    const parsed = parseBodyFatInput(bodyFatRef.current?.value ?? '');
-    if (!parsed.ok) {
-      // Rejected here rather than round-tripping only to come back as a
-      // generic server error — the bound is the same on both sides.
-      addToast('error', t('weight.toastBodyFatInvalid', { max: MAX_BODY_FAT_PCT }));
-      return;
-    }
-    setLoading(true);
-    try {
-      // No weight key: this path only ever means "save the body fat", and the
-      // weight it would otherwise send is a cached value the user did not just
-      // measure — re-asserting it reverts a newer weight logged elsewhere.
-      await upsertWeight({ date: selectedDate, body_fat: parsed.value });
-      queryClient.invalidateQueries({ queryKey: ['weight'] });
-      addToast('success', parsed.value === null ? t('weight.toastBodyFatCleared') : t('weight.toastBodyFatTracked'));
-    } catch (err) {
-      addToast('error', err instanceof Error ? err.message : t('weight.toastBodyFatSaveFailed'));
-    }
-    setLoading(false);
-  };
-
-  const handleDelete = async () => {
-    if (!weightEntry) return;
-    setLoading(true);
-    try {
-      await deleteWeight(weightEntry.id);
-      queryClient.invalidateQueries({ queryKey: ['weight'] });
-    } catch (err) {
-      addToast('error', err instanceof Error ? err.message : t('weight.toastDeleteFailed'));
-    }
-    setLoading(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      (e.target as HTMLInputElement).blur();
-    }
-  };
-
-  const handleBlur = () => {
-    const raw = inputRef.current?.value.trim() || '';
-    // Only save if the user actually changed the rendered value. Without
-    // this, focus+blur on a date with no entry would silently write the
-    // pre-filled previous weight to that date.
-    if (raw === displayValue) return;
-    const num = parseFloat(raw);
-    if (num && num > 0) {
-      handleSave();
-    }
-  };
-
-  const handleBodyFatBlur = () => {
-    const raw = bodyFatRef.current?.value.trim() || '';
-    if (raw === bodyFatValue) return;
-    handleSaveBodyFat();
-  };
-
-  if (!entry && !canEdit) return null;
-
-  const colorClass = isToday ? 'text-green-400' : 'text-muted-foreground';
-
-  const daysAgo = !isToday && entry?.entry_date
-    ? Math.round((new Date(selectedDate).getTime() - new Date(entry.entry_date).getTime()) / 86400000)
-    : 0;
+  const last = !weightEntry ? lastWeightEntry : null;
+  if (!weightEntry && !last && !canEdit) return null;
 
   // On your own row the preference decides. On a linked account's row it does
   // not: they shared their weight and the reading rides along with it, so
   // hiding it because *you* don't track body fat would drop shared data for an
   // unrelated reason.
-  const showBodyFat = canEdit ? bodyFatEnabled : weightEntry?.body_fat != null;
+  const bodyFat = weightEntry?.body_fat ?? null;
+  const showBodyFat = canEdit ? bodyFatEnabled && bodyFat != null : bodyFat != null;
 
   return (
-    <section className="surface p-4">
-      <SectionLabel
-        right={!isToday && entry?.entry_date ? (
-          <span className="text-xs text-muted-foreground">
-            {formatDay(entry.entry_date)} &middot; {t('weight.daysAgo', { count: daysAgo })}
-          </span>
-        ) : undefined}
-      >
-        {t('weight.sectionTitle')}
-      </SectionLabel>
-      <div className="flex items-center gap-3 px-1 py-1">
-        {canEdit ? (
-          <span className="relative flex items-center flex-1">
-            <input
-              ref={inputRef}
-              className={`w-full rounded-md border bg-muted/50 px-3 py-2 pr-10 text-sm outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring ${isToday ? 'border-green-500/40 text-green-400' : 'border-input text-foreground'}`}
-              type="text"
-              inputMode="decimal"
-              defaultValue={displayValue}
-              key={`${selectedDate}-${entry?.id}-${entry?.weight}`}
-              onKeyDown={handleKeyDown}
-              onBlur={handleBlur}
-              placeholder="0.0"
-              disabled={loading}
-              aria-label={t('weight.weightInUnitAriaLabel', { unit: weightUnit })}
-            />
-            <span className="absolute right-3 text-[10px] tracking-wide text-muted-foreground opacity-60 pointer-events-none">{weightUnit}</span>
-          </span>
-        ) : (
-          <span className={`text-lg font-semibold tabular-nums ${colorClass}`}>
-            {entry ? formatDecimal(entry.weight) : '—'}
-            <span className="text-sm text-muted-foreground font-normal ml-1">{weightUnit}</span>
-          </span>
-        )}
-        {showBodyFat && (canEdit ? (
-          <span className="relative flex items-center w-24 shrink-0">
-            <input
-              ref={bodyFatRef}
-              className={`w-full rounded-md border bg-muted/50 px-3 py-2 pr-7 text-sm outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-50 ${weightEntry?.body_fat != null ? 'border-green-500/40 text-green-400' : 'border-input text-foreground'}`}
-              type="text"
-              inputMode="decimal"
-              defaultValue={bodyFatValue}
-              key={`bf-${selectedDate}-${weightEntry?.id}-${weightEntry?.body_fat}`}
-              onKeyDown={handleKeyDown}
-              onBlur={handleBodyFatBlur}
-              placeholder={t('weight.bodyFatPlaceholder')}
-              // A body-fat reading belongs to a weight, so there is nothing to
-              // attach it to until the day has one.
-              disabled={loading || !weightEntry}
-              aria-label={t('weight.bodyFatAriaLabel')}
-            />
-            <span className="absolute right-2.5 text-[10px] tracking-wide text-muted-foreground opacity-60 pointer-events-none">%</span>
-          </span>
-        ) : (
-          <span className="text-lg font-semibold tabular-nums text-muted-foreground">
-            {/* showBodyFat already proved this branch has a reading; reading it
-                through `?.` would quietly render "NaN" if that ever stopped
-                holding, so take the value directly and let it fail loudly. */}
-            {formatDecimal(Number(bodyFatValue))}
-            <span className="text-sm font-normal ml-1">%</span>
-          </span>
-        ))}
-        {canEdit && weightEntry && (
-          <button
-            type="button"
-            className="ml-auto cursor-pointer rounded-md border border-destructive/25 bg-transparent px-3 py-2 text-sm font-semibold text-destructive/90 transition-colors hover:bg-destructive/10"
-            onClick={handleDelete}
-            title={t('weight.deleteEntryTitle')}
-            // Visible text wins over title in the accessible name, so without
-            // this a screen reader announces a context-free "Delete".
-            aria-label={t('weight.deleteEntryTitle')}
-          >
-            {t('weight.deleteButton')}
-          </button>
+    <section aria-labelledby="weight-heading" className="rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="weight-heading" className="text-base font-semibold">{t('weight.sectionTitle')}</h2>
+          {weightEntry ? (
+            <p className="mt-1 text-2xl font-semibold tabular-nums" data-testid="weight-value">
+              {formatDecimal(weightEntry.weight)}
+              <span className="ml-1 text-sm font-normal text-muted-foreground">{weightUnit}</span>
+              {showBodyFat && (
+                <span className="ml-3 text-base font-normal text-muted-foreground" data-testid="body-fat-value">
+                  {/* showBodyFat already proved there is a reading. */}
+                  {formatDecimal(Number(bodyFat))}
+                  <span className="ml-0.5 text-sm">%</span>
+                </span>
+              )}
+            </p>
+          ) : (
+            <div className="mt-1 text-sm text-muted-foreground">
+              <p>{t('dayCards.weightNone')}</p>
+              {last && (
+                <p data-testid="weight-last">
+                  {t('dayCards.weightLast', { value: `${formatDecimal(last.weight)} ${weightUnit}`, date: formatDay(last.entry_date) })}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+            {weightEntry ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            {weightEntry ? t('dayCards.editWeight') : t('dayCards.addWeight')}
+          </Button>
         )}
       </div>
-      {showBodyFat && canEdit && (
-        <p className="px-1 pt-1.5 text-xs text-muted-foreground">
-          {weightEntry ? t('weight.bodyFatHint') : t('weight.bodyFatNeedsWeight')}
-        </p>
+      {canEdit && (
+        <WeightDialog
+          open={open}
+          onOpenChange={setOpen}
+          weightEntry={weightEntry}
+          lastWeightEntry={lastWeightEntry}
+          weightUnit={weightUnit}
+          selectedDate={selectedDate}
+          bodyFatEnabled={bodyFatEnabled}
+        />
       )}
     </section>
+  );
+}
+
+function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weightUnit, selectedDate, bodyFatEnabled }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  weightEntry: WeightEntry | null;
+  lastWeightEntry: WeightEntry | null;
+  weightUnit: string;
+  selectedDate: string;
+  bodyFatEnabled: boolean;
+}) {
+  const { t } = useTranslation('dashboard');
+  const { t: tc } = useTranslation('common');
+  const queryClient = useQueryClient();
+  const addToast = useToastStore((s) => s.addToast);
+  // Only the selected day's own reading pre-fills the fields, never the last
+  // one: Save would otherwise write an old weigh-in to this day.
+  const initialWeight = weightEntry ? String(weightEntry.weight) : '';
+  const initialBodyFat = weightEntry?.body_fat != null ? String(weightEntry.body_fat) : '';
+  const [weight, setWeight] = useState(initialWeight);
+  const [bodyFat, setBodyFat] = useState(initialBodyFat);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Fresh fields each time the dialog opens (the day or the reading may have changed).
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  const key = `${selectedDate}-${weightEntry?.id}-${weightEntry?.weight}-${weightEntry?.body_fat}`;
+  if (open && openedFor !== key) {
+    setOpenedFor(key);
+    setWeight(initialWeight);
+    setBodyFat(initialBodyFat);
+  }
+  if (!open && openedFor !== null) setOpenedFor(null);
+
+  const weightNum = parseFloat(weight.trim());
+  const weightValid = !!weightNum && weightNum > 0;
+  // A body-fat reading belongs to a weight: nothing to attach it to until the
+  // day has one, stored or typed.
+  const bodyFatUsable = !!weightEntry || weightValid;
+
+  const save = async () => {
+    const body: { date: string; weight?: number; body_fat?: number | null } = { date: selectedDate };
+    // Send only what changed: re-sending an unchanged (possibly stale) weight
+    // would revert a newer one logged elsewhere, and the server keeps whatever
+    // the day already has for a field left out.
+    if (weight.trim() !== initialWeight) {
+      if (!weightValid) return;
+      body.weight = weightNum;
+    }
+    let bodyFatValue: number | null | undefined;
+    if (bodyFatEnabled && bodyFat.trim() !== initialBodyFat && bodyFatUsable) {
+      const parsed = parseBodyFatInput(bodyFat);
+      if (!parsed.ok) {
+        // Rejected here rather than round-tripping to a generic server error;
+        // the bound is the same on both sides.
+        addToast('error', t('weight.toastBodyFatInvalid', { max: MAX_BODY_FAT_PCT }));
+        return;
+      }
+      bodyFatValue = parsed.value;
+      body.body_fat = parsed.value;
+    }
+    if (body.weight === undefined && body.body_fat === undefined) {
+      onOpenChange(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      await upsertWeight(body);
+      queryClient.invalidateQueries({ queryKey: ['weight'] });
+      if (body.weight !== undefined) addToast('success', t('weight.toastTracked'));
+      else addToast('success', bodyFatValue === null ? t('weight.toastBodyFatCleared') : t('weight.toastBodyFatTracked'));
+      onOpenChange(false);
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : body.weight !== undefined ? t('weight.toastSaveFailed') : t('weight.toastBodyFatSaveFailed'));
+    }
+    setSaving(false);
+  };
+
+  const remove = async () => {
+    if (!weightEntry) return;
+    setSaving(true);
+    try {
+      await deleteWeight(weightEntry.id);
+      queryClient.invalidateQueries({ queryKey: ['weight'] });
+      onOpenChange(false);
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : t('weight.toastDeleteFailed'));
+    }
+    setSaving(false);
+  };
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={weightEntry ? t('dayCards.editWeight') : t('dayCards.addWeight')}
+      description={formatDay(selectedDate)}
+      footer={
+        <>
+          {weightEntry && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive md:mr-auto"
+              onClick={() => setConfirmDelete(true)}
+              disabled={saving}
+              aria-label={t('weight.deleteEntryTitle')}
+            >
+              {t('weight.deleteButton')}
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {tc('ui.cancel')}
+          </Button>
+          <LoadingButton type="submit" form="weight-form" loading={saving}>
+            {tc('ui.save')}
+          </LoadingButton>
+        </>
+      }
+    >
+      <form
+        id="weight-form"
+        className="flex flex-col gap-4 pt-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="weight-input">{t('weight.weightInUnitAriaLabel', { unit: weightUnit })}</Label>
+          <Input
+            id="weight-input"
+            type="text"
+            inputMode="decimal"
+            data-autofocus=""
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
+            placeholder={lastWeightEntry ? String(lastWeightEntry.weight) : '0.0'}
+          />
+        </div>
+        {bodyFatEnabled && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="body-fat-input">{t('weight.bodyFatAriaLabel')}</Label>
+            <Input
+              id="body-fat-input"
+              type="text"
+              inputMode="decimal"
+              value={bodyFat}
+              onChange={(e) => setBodyFat(e.target.value)}
+              placeholder={t('weight.bodyFatPlaceholder')}
+              disabled={!bodyFatUsable}
+            />
+            <p className="text-sm text-muted-foreground">
+              {bodyFatUsable ? t('weight.bodyFatHint') : t('weight.bodyFatNeedsWeight')}
+            </p>
+          </div>
+        )}
+      </form>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent aria-describedby={undefined}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('weight.deleteEntryTitle')}</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc('ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void remove()}>
+              {t('weight.deleteButton')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </ResponsiveDialog>
   );
 }

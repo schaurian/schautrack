@@ -36,7 +36,7 @@ export function QuantityStepper({ value, onChange, min = MIN_DEFAULT, max = MAX_
         onClick={dec}
         disabled={atMin}
         aria-label={t('quantityStepper.decrease')}
-        className="px-3 text-foreground/80 transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer bg-transparent"
+        className="px-3 text-foreground/80 transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer bg-transparent"
       >
         −
       </button>
@@ -48,7 +48,7 @@ export function QuantityStepper({ value, onChange, min = MIN_DEFAULT, max = MAX_
         onClick={inc}
         disabled={atMax}
         aria-label={t('quantityStepper.increase')}
-        className="px-3 text-foreground/80 transition-colors hover:bg-white/[0.06] hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer bg-transparent"
+        className="px-3 text-foreground/80 transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer bg-transparent"
       >
         +
       </button>

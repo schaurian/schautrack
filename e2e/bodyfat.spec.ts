@@ -4,8 +4,24 @@ import { createIsolatedUser, psql } from './fixtures/helpers';
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 let user: { email: string; password: string; id: string };
 
-const weightInput = 'input[aria-label="Weight in kg"], input[aria-label="Weight in lb"]';
-const bodyFatInput = 'input[aria-label="Body fat percentage"]';
+type Page = import('@playwright/test').Page;
+
+// Weight and body fat are edited in the weight card's dialog, with an explicit Save.
+const weightInput = '#weight-input';
+const bodyFatInput = '#body-fat-input';
+const weightDialog = (page: Page) => page.getByRole('dialog', { name: /^(Add|Edit) weight$/ });
+
+async function openWeight(page: Page) {
+  await page.getByRole('button', { name: /^(Add|Edit) weight$/ }).click({ timeout: 15000 });
+  await expect(weightDialog(page)).toBeVisible();
+  return weightDialog(page);
+}
+
+async function saveWeight(page: Page, toast: string) {
+  await weightDialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(toast)).toBeVisible({ timeout: 5000 });
+  await expect(weightDialog(page)).toBeHidden();
+}
 
 test.describe.serial('Body Fat Tracking', () => {
   test.beforeAll(() => {
@@ -35,7 +51,10 @@ test.describe.serial('Body Fat Tracking', () => {
     psql(`UPDATE users SET body_fat_enabled = false WHERE id = ${user.id}`);
     await loginAndGo(page);
 
+    await openWeight(page);
+    await expect(page.locator(weightInput)).toBeVisible();
     await expect(page.locator(bodyFatInput)).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
@@ -45,7 +64,8 @@ test.describe.serial('Body Fat Tracking', () => {
     await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
 
     await page.goto(`${baseURL}/dashboard`);
-    await expect(page.locator(bodyFatInput)).toHaveCount(1, { timeout: 10000 });
+    await openWeight(page);
+    await expect(page.getByLabel('Body fat percentage')).toHaveCount(1, { timeout: 10000 });
 
     await ctx.close();
   });
@@ -55,20 +75,27 @@ test.describe.serial('Body Fat Tracking', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    // The weight row pre-fills with the *previous* weight, so accepting a body
-    // fat before a weight exists would silently write a stale weight to today.
-    //
-    // Assertions run against the locator, never a resolved node: the field's
-    // React key carries the day's reading, so it remounts on every save and a
-    // pinned handle would go stale mid-test.
+    // A body-fat reading belongs to a weight: with no weight for the day (and
+    // none typed) there is nothing to attach it to, and the dialog never
+    // pre-fills the *previous* weight, which would write a stale one to today.
+    await openWeight(page);
     const bodyFat = page.locator(bodyFatInput);
+    await expect(page.locator(weightInput)).toHaveValue('');
     await expect(bodyFat).toBeDisabled({ timeout: 10000 });
 
     await page.locator(weightInput).fill('80');
-    await page.locator(weightInput).blur();
-    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
+    await expect(bodyFat).toBeEnabled();
+    await page.locator(weightInput).fill('');
+    await expect(bodyFat).toBeDisabled();
 
-    await expect(bodyFat).toBeEnabled({ timeout: 5000 });
+    await page.locator(weightInput).fill('80');
+    await saveWeight(page, 'Weight tracked');
+    await expect(page.getByTestId('weight-value')).toContainText('80');
+
+    // The day has a weight now: the field is usable straight away.
+    await openWeight(page);
+    await expect(page.locator(bodyFatInput)).toBeEnabled();
+    await page.keyboard.press('Escape');
 
     await ctx.close();
   });
@@ -78,31 +105,33 @@ test.describe.serial('Body Fat Tracking', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    const bodyFat = page.locator(bodyFatInput);
-    await expect(bodyFat).toBeEnabled({ timeout: 10000 });
-    await bodyFat.fill('24.3');
-    await bodyFat.blur();
-    await expect(page.getByText('Body fat tracked')).toBeVisible({ timeout: 5000 });
+    await openWeight(page);
+    await page.locator(bodyFatInput).fill('24.3');
+    await saveWeight(page, 'Body fat tracked');
 
     // Reload rather than trusting the in-memory value — this is the assertion
     // that it reached the database.
     await page.reload();
-    await expect(page.locator(bodyFatInput)).toHaveValue('24.3', { timeout: 10000 });
+    await expect(page.getByTestId('body-fat-value')).toHaveText(/24\.3/, { timeout: 10000 });
+    await openWeight(page);
+    await expect(page.locator(bodyFatInput)).toHaveValue('24.3');
 
     // A weight-only save must not wipe the reading: the upsert leaves body fat
     // alone unless the request explicitly carries the field.
     await page.locator(weightInput).fill('79.5');
-    await page.locator(weightInput).blur();
-    await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 5000 });
+    await saveWeight(page, 'Weight tracked');
     await page.reload();
-    await expect(page.locator(bodyFatInput)).toHaveValue('24.3', { timeout: 10000 });
+    await expect(page.getByTestId('body-fat-value')).toHaveText(/24\.3/, { timeout: 10000 });
 
     // Emptying the field clears the column rather than being ignored.
+    await openWeight(page);
     await page.locator(bodyFatInput).fill('');
-    await page.locator(bodyFatInput).blur();
-    await expect(page.getByText('Body fat removed')).toBeVisible({ timeout: 5000 });
+    await saveWeight(page, 'Body fat removed');
     await page.reload();
-    await expect(page.locator(bodyFatInput)).toHaveValue('', { timeout: 10000 });
+    await expect(page.getByTestId('weight-value')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('body-fat-value')).toHaveCount(0);
+    await openWeight(page);
+    await expect(page.locator(bodyFatInput)).toHaveValue('');
 
     await ctx.close();
   });
@@ -112,11 +141,9 @@ test.describe.serial('Body Fat Tracking', () => {
     const page = await ctx.newPage();
     await loginAndGo(page);
 
-    const bodyFat = page.locator(bodyFatInput);
-    await expect(bodyFat).toBeEnabled({ timeout: 10000 });
-    await bodyFat.fill('25');
-    await bodyFat.blur();
-    await expect(page.getByText('Body fat tracked')).toBeVisible({ timeout: 5000 });
+    await openWeight(page);
+    await page.locator(bodyFatInput).fill('25');
+    await saveWeight(page, 'Body fat tracked');
 
     await page.goto(`${baseURL}/plan`);
     await page.waitForURL(/\/plan/);

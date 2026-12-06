@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { niceStep, niceTicks, clampBand } from './chartScale';
+import { niceStep, niceTicks, clampBand, paddedDomain, clampRange } from './chartScale';
 
 /** Every step must be a 1/2/5 x 10^n value. */
 function isRoundStep(step: number): boolean {
@@ -146,5 +146,43 @@ describe('clampBand', () => {
 
   it('returns null for non-finite input', () => {
     expect(clampBand(NaN, 50, TOP, BOTTOM)).toBeNull();
+  });
+});
+
+describe('paddedDomain', () => {
+  it('pads the span on both sides', () => {
+    expect(paddedDomain([80, 90, 100], 0.1)).toEqual([78, 102]);
+  });
+
+  it('gives a flat series a span instead of a zero-height domain', () => {
+    expect(paddedDomain([70, 70], 0)).toEqual([69, 71]);
+  });
+
+  it('ignores non-finite values and returns null when nothing is left', () => {
+    expect(paddedDomain([Number.NaN, 50, Number.POSITIVE_INFINITY, 60], 0)).toEqual([50, 60]);
+    expect(paddedDomain([], 0.1)).toBeNull();
+    expect(paddedDomain([Number.NaN], 0.1)).toBeNull();
+  });
+});
+
+describe('clampRange', () => {
+  it('keeps a band that lies inside the domain', () => {
+    expect(clampRange(60, 80, 50, 100)).toEqual([60, 80]);
+  });
+
+  it('cuts a band that crosses the domain edge instead of widening it', () => {
+    // A healthy range far below the logged weights must not stretch the axis.
+    expect(clampRange(59.9, 80.7, 75, 135)).toEqual([75, 80.7]);
+    expect(clampRange(60, 140, 75, 135)).toEqual([75, 135]);
+  });
+
+  it('drops a band entirely outside the domain', () => {
+    expect(clampRange(50, 70, 75, 135)).toBeNull();
+    expect(clampRange(140, 150, 75, 135)).toBeNull();
+    expect(clampRange(60, 75, 75, 135)).toBeNull();
+  });
+
+  it('accepts the bounds in either order', () => {
+    expect(clampRange(80, 60, 100, 50)).toEqual([60, 80]);
   });
 });

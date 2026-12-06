@@ -109,6 +109,7 @@
           ]
         },
         "enableLegal": {
+          "description": "REMOVED \u2014 accepted and ignored. The app no longer serves /imprint, /privacy or /terms and no longer reads ENABLE_LEGAL / IMPRINT_*. This key is retained ONLY so that existing values files keep validating: `config` sets additionalProperties=false, so deleting it here would fail `helm upgrade` for everyone who set it. Safe to drop from your values. Remove this entry in a future major.",
           "type": "boolean"
         },
         "enableRegistration": {
@@ -120,6 +121,7 @@
           ]
         },
         "imprintAddress": {
+          "description": "REMOVED \u2014 accepted and ignored. The app no longer serves /imprint, /privacy or /terms and no longer reads ENABLE_LEGAL / IMPRINT_*. This key is retained ONLY so that existing values files keep validating: `config` sets additionalProperties=false, so deleting it here would fail `helm upgrade` for everyone who set it. Safe to drop from your values. Remove this entry in a future major.",
           "type": [
             "string",
             "integer",
@@ -128,6 +130,7 @@
           ]
         },
         "imprintEmail": {
+          "description": "REMOVED \u2014 accepted and ignored. The app no longer serves /imprint, /privacy or /terms and no longer reads ENABLE_LEGAL / IMPRINT_*. This key is retained ONLY so that existing values files keep validating: `config` sets additionalProperties=false, so deleting it here would fail `helm upgrade` for everyone who set it. Safe to drop from your values. Remove this entry in a future major.",
           "type": [
             "string",
             "integer",
@@ -136,6 +139,7 @@
           ]
         },
         "imprintUrl": {
+          "description": "REMOVED \u2014 accepted and ignored. The app no longer serves /imprint, /privacy or /terms and no longer reads ENABLE_LEGAL / IMPRINT_*. This key is retained ONLY so that existing values files keep validating: `config` sets additionalProperties=false, so deleting it here would fail `helm upgrade` for everyone who set it. Safe to drop from your values. Remove this entry in a future major.",
           "type": "string"
         },
         "port": {

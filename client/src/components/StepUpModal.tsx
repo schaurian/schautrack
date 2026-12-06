@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Dialog from '@radix-ui/react-dialog';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { useStepUpStore } from '@/stores/stepUpStore';
 import { useAuthStore } from '@/stores/authStore';
 import { stepUpPasswordTOTP, stepUpPasskeyBegin, stepUpPasskeyFinish } from '@/api/stepup';
 import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Alert } from '@/components/ui/Alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 
 // StepUpModal is mounted globally and listens to the step-up store. When a
 // gated API call returns 403/requireStepUp, the API client enqueues here and
 // suspends the original request; the modal re-authenticates the session and
 // then calls pending.retry(), which resolves the original promise.
 //
-// Built on Radix Dialog because it sets aria-hidden on every sibling of the
+// Built on ResponsiveDialog (Radix Dialog / vaul) because it sets aria-hidden on every sibling of the
 // portal'd content while open. That's what makes password managers (Bitwarden,
 // 1Password, browser autofill) ignore the page underneath and target the
 // modal's password field instead — a hand-rolled overlay with z-index alone
@@ -100,29 +102,27 @@ export default function StepUpModal() {
   const noMethods = !!pending && !hasPassword && !hasPasskey && !hasOIDC;
 
   return (
-    <Dialog.Root open={!!pending} onOpenChange={(open) => { if (!open) cancel(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card p-6 text-card-foreground shadow-lg focus:outline-none"
-        >
-          <Dialog.Title className="text-base font-semibold mb-1">{t('stepUp.title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground mb-4">
-            {t('stepUp.description')}
-          </Dialog.Description>
-
-          {error && <Alert type="error" message={error} className="mb-4" />}
+    <ResponsiveDialog
+      open={!!pending}
+      onOpenChange={(open) => { if (!open) cancel(); }}
+      title={t('stepUp.title')}
+      description={t('stepUp.description')}
+      className="md:max-w-sm"
+    >
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
           {noMethods && (
-            <Alert
-              type="error"
-              message={t('stepUp.noMethods')}
-              className="mb-4"
-            />
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{t('stepUp.noMethods')}</AlertDescription>
+            </Alert>
           )}
 
           {hasPasskey && (
-            <Button
+            <LoadingButton
               variant="outline"
               className="w-full"
               onClick={submitPasskey}
@@ -130,11 +130,11 @@ export default function StepUpModal() {
               disabled={loading !== null}
             >
               {t('stepUp.usePasskey')}
-            </Button>
+            </LoadingButton>
           )}
 
           {hasOIDC && authInfo?.oidc && (
-            <Button
+            <LoadingButton
               variant="outline"
               className={hasPasskey ? 'w-full mt-2' : 'w-full'}
               onClick={startOIDCStepUp}
@@ -146,7 +146,7 @@ export default function StepUpModal() {
                   onError={(e) => { (e.currentTarget).style.display = 'none'; }} />
               )}
               {t('stepUp.continueWith', { provider: authInfo.oidc.label })}
-            </Button>
+            </LoadingButton>
           )}
 
           {hasPassword && (hasPasskey || hasOIDC) && (
@@ -174,18 +174,21 @@ export default function StepUpModal() {
                 readOnly
                 hidden
               />
+              <Label htmlFor="stepup-password">{t('stepUp.password')}</Label>
               <Input
-                label={t('stepUp.password')}
+                id="stepup-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                autoFocus
+                data-autofocus
               />
               {pending?.totpRequired && (
+                <>
+                <Label htmlFor="stepup-totp">{t('stepUp.totpLabel')}</Label>
                 <Input
-                  label={t('stepUp.totpLabel')}
+                  id="stepup-totp"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   inputMode="numeric"
@@ -194,25 +197,22 @@ export default function StepUpModal() {
                   required
                   autoComplete="one-time-code"
                 />
+                </>
               )}
-              <Button type="submit" className="w-full" loading={loading === 'password'} disabled={loading !== null}>
+              <LoadingButton type="submit" className="w-full" loading={loading === 'password'} disabled={loading !== null}>
                 {t('stepUp.continue')}
-              </Button>
+              </LoadingButton>
             </form>
           )}
 
-          <Dialog.Close asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-3 w-full border border-border hover:border-foreground/40"
-            >
-              {t('stepUp.cancel')}
-            </Button>
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full"
+            onClick={cancel}
+          >
+            {t('stepUp.cancel')}
+          </Button>
+    </ResponsiveDialog>
   );
 }

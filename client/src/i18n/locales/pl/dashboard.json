@@ -389,5 +389,53 @@
     "cta": "Ustaw cel",
     "dismiss": "Nie teraz",
     "title": "Ustaw cel kaloryczny"
+  },
+  "dayHeader": {
+    "previousDay": "Poprzedni dzień",
+    "nextDay": "Następny dzień",
+    "pickDate": "Wybierz datę, wybrano {{date}}",
+    "backToToday": "Wróć do dzisiaj"
+  },
+  "viewSwitcher": {
+    "label": "Czyj dzień",
+    "you": "Ty",
+    "viewing": "Przeglądasz: {{name}}",
+    "readOnly": "Tylko do odczytu",
+    "backToMe": "Wróć do mnie"
+  },
+  "addFood": {
+    "methods": "Sposoby dodawania",
+    "scan": "Skanuj kod kreskowy",
+    "photo": "Zdjęcie",
+    "saved": "Zapisane produkty",
+    "backToForm": "Wróć do formularza",
+    "trackHint": "Wpisz nazwę lub kalorie, aby zapisać.",
+    "date": "Data"
+  },
+  "emptyDay": {
+    "title": "Jeszcze nic nie zapisano",
+    "body": "To, co dziś zjesz, pojawi się tutaj.",
+    "action": "Dodaj pierwszy produkt",
+    "friend": "{{name}} nic nie zapisał(a) tego dnia."
+  },
+  "entryRow": {
+    "untitled": "Bez nazwy",
+    "actions": "Działania dla wpisu"
+  },
+  "dayCards": {
+    "weightNone": "Brak ważenia tego dnia",
+    "weightLast": "Ostatnio: {{value}} dnia {{date}}",
+    "editWeight": "Edytuj wagę",
+    "addWeight": "Dodaj wagę",
+    "addNote": "Dodaj notatkę",
+    "editNote": "Edytuj notatkę",
+    "manageTodos": "Zarządzaj zadaniami",
+    "showHistory": "Pokaż historię",
+    "hideHistory": "Ukryj historię"
+  },
+  "planSetup": {
+    "title": "Uzupełnij swoje dane",
+    "body": "Dodaj wzrost, wagę i cel, aby uzyskać dzienny limit.",
+    "goalsLink": "Cele kalorii i makroskładników"
   }
 }

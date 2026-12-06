@@ -120,25 +120,19 @@ test.describe.serial('Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    // Find the Daily Notes card toggle
-    const notesHeading = page.getByRole('heading', { name: 'Daily Notes' });
-    await notesHeading.scrollIntoViewIfNeeded();
-    const notesCard = page.getByTestId('note-settings-card');
-    const notesToggle = notesCard.locator('button').first();
+    // Daily Notes is a Switch row in Settings → Goals & tracking.
+    const notesToggle = page.getByRole('switch', { name: 'Daily Notes' });
+    await notesToggle.scrollIntoViewIfNeeded();
 
-    // Determine current state from presence of the description text
-    const descriptionText = page.getByText('Write a daily note on the dashboard');
-    const isEnabled = await descriptionText.isVisible({ timeout: 2000 }).catch(() => false);
-
-    if (!isEnabled) {
+    if ((await notesToggle.getAttribute('aria-checked')) !== 'true') {
       // Enable first so we can toggle it off
       await notesToggle.click();
-      await page.waitForTimeout(600);
-      await expect(descriptionText).toBeVisible({ timeout: 3000 });
+      await expect(notesToggle).toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
     }
 
     // Disable notes
     await notesToggle.click();
+    await expect(notesToggle).toHaveAttribute('aria-checked', 'false', { timeout: 3000 });
     await page.waitForTimeout(600);
 
     // Notes section should be gone from dashboard
@@ -150,10 +144,9 @@ test.describe.serial('Settings', () => {
     // Re-enable notes to restore state
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
-    const notesHeading2 = page.getByRole('heading', { name: 'Daily Notes' });
-    await notesHeading2.scrollIntoViewIfNeeded();
-    const notesCard2 = page.getByTestId('note-settings-card');
-    await notesCard2.locator('button').first().click();
+    const notesToggle2 = page.getByRole('switch', { name: 'Daily Notes' });
+    await notesToggle2.click();
+    await expect(notesToggle2).toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
     await page.waitForTimeout(600);
 
     await ctx.close();
@@ -164,8 +157,8 @@ test.describe.serial('Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    // Wait for the Internationalization card to load
-    await expect(page.getByText('Internationalization')).toBeVisible({ timeout: 10000 });
+    // Wait for the Language & region card to load
+    await expect(page.getByRole('heading', { name: 'Language & region' })).toBeVisible({ timeout: 10000 });
 
     // Find the timezone select (it contains timezone strings like "UTC")
     const tzSelect = page.locator('#pref-timezone');
@@ -182,7 +175,7 @@ test.describe.serial('Settings', () => {
     // Reload and verify the timezone was persisted
     await page.reload();
     await page.waitForURL(/\/settings/);
-    await expect(page.getByText('Internationalization')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Language & region' })).toBeVisible({ timeout: 10000 });
 
     const reloadedTzSelect = page.locator('#pref-timezone');
     await expectSelectValue(reloadedTzSelect, newTz);
@@ -236,7 +229,7 @@ test.describe.serial('Settings', () => {
     await page.waitForTimeout(1500);
 
     // --- Weight unit autosave ---
-    await expect(page.getByText('Internationalization')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Language & region' })).toBeVisible({ timeout: 5000 });
 
     const weightSelect = page.locator('#pref-weight-unit');
     await expect(weightSelect).toBeVisible({ timeout: 5000 });
@@ -259,25 +252,19 @@ test.describe.serial('Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    // Find the Todos card toggle (heading "Todos" within a Card)
-    const todosHeading = page.getByRole('heading', { name: 'Todos', exact: true });
-    await todosHeading.scrollIntoViewIfNeeded();
-    const todosCard = page.getByTestId('todo-settings-card');
-    const todosToggle = todosCard.locator('button').first();
+    // Todos is a Switch row in Settings → Goals & tracking.
+    const todosToggle = page.getByRole('switch', { name: 'Todos', exact: true });
+    await todosToggle.scrollIntoViewIfNeeded();
 
-    // Determine current state from presence of description text
-    const descriptionText = page.getByText('Manage your todos on the dashboard.');
-    const isEnabled = await descriptionText.isVisible({ timeout: 2000 }).catch(() => false);
-
-    if (!isEnabled) {
+    if ((await todosToggle.getAttribute('aria-checked')) !== 'true') {
       // Enable first
       await todosToggle.click();
-      await page.waitForTimeout(600);
-      await expect(descriptionText).toBeVisible({ timeout: 3000 });
+      await expect(todosToggle).toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
     }
 
     // Disable todos
     await todosToggle.click();
+    await expect(todosToggle).toHaveAttribute('aria-checked', 'false', { timeout: 3000 });
     await page.waitForTimeout(600);
 
     // The todos section heading should not appear on dashboard
@@ -294,10 +281,9 @@ test.describe.serial('Settings', () => {
     // Re-enable todos
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
-    const todosHeading2 = page.getByRole('heading', { name: 'Todos', exact: true });
-    await todosHeading2.scrollIntoViewIfNeeded();
-    const todosCard2 = page.getByTestId('todo-settings-card');
-    await todosCard2.locator('button').first().click();
+    const todosToggle2 = page.getByRole('switch', { name: 'Todos', exact: true });
+    await todosToggle2.click();
+    await expect(todosToggle2).toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
     await page.waitForTimeout(600);
 
     // And the same locator finds the section once todos are back on.

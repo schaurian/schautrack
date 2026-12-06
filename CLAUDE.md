@@ -58,6 +58,7 @@ schautrack/
 │   ├── handler/           # HTTP handlers (auth, entries, settings, etc.)
 │   ├── service/           # Business logic (macros, math parser, AI, email, etc.)
 │   └── sse/               # Server-Sent Events broker
+├── android/               # Android app; also its Gradle root (see android/CLAUDE.md)
 ├── e2e/                   # Playwright end-to-end specs (run via root package.json)
 ├── helm/schautrack/       # Helm chart (Kubernetes deployment)
 ├── docs/                  # Manual test checklist + screenshots
@@ -82,7 +83,7 @@ schautrack/
 - **Routing:** React Router v7
 - **Data Fetching:** TanStack Query v5
 - **State:** Zustand v5
-- **Styling:** CSS Modules with CSS custom properties
+- **Styling:** Tailwind v4 + shadcn/ui (`client/components.json`); tokens in `client/src/styles/global.css`
 
 ### Backend
 - **Language:** Go 1.27
@@ -96,18 +97,28 @@ schautrack/
 
 ## Design Decisions
 
-### Color Scheme
-- **Background:** Dark blue-purple gradient with blue (#0ea5e9) and purple (#a855f7) accents
-- **Base colors:** Very dark blue (#070d1a, #0a1220)
-- **Cards:** Dark with subtle borders
-- Changed from orange/yellow to purple accents (user preference)
-
-### UI/UX
-- Removed eyebrow labels ("Today", "Log", "Recent") for cleaner look
-- Footer always sticks to bottom (flexbox layout)
-- Dot rows in share cards have 16px top/bottom margin, 36px row-gap for wrapping
-- Dots use `justify-content: space-between` with 8px left/right padding in share cards
-- 8px column gap between dots for tighter spacing
+### Theme (light + dark)
+- **Tokens only.** Colours come from the CSS variables in `client/src/styles/global.css`
+  (shadcn names `background`, `foreground`, `card`, `muted`, `border`, `primary`, `accent`,
+  `destructive`, `ring`, `chart-1..5`, plus `success`, `warning`, `brand`, `macro-*`). No hex,
+  `rgb()` or Tailwind palette colour (`bg-white`, `text-green-400`) outside `components/ui/`
+  and `styles/`. Full palette and contrast table: `docs/design/theme.md`.
+- **Two themes.** Light is near-black on white with a sky-blue primary. Dark is grey, never
+  black: every dark surface is mixed from one variable, `--dark-base` (default `#1a1a1a`).
+  `.dark` on `<html>` switches them; the default follows the OS, with a Light/Dark/System
+  toggle in Settings (`lib/theme.ts`, pre-painted by `public/theme-init.js`).
+- **Colour carries meaning, never alone.** Status is green/amber/red (`success`, `warning`,
+  `destructive`) from `lib/status.ts`, always with a `data-status` attribute and an icon or
+  text cue (the near ring is also dashed). Each macro has its own `macro-*` colour (swatch,
+  goal-less ring); a status colour wins over the macro colour.
+- **Touch targets** are at least 44x44 CSS px below `lg`: use the `Button`/`Input` sizes
+  from `components/ui/`, never an ad-hoc `h-8`.
+- **Overlays:** `components/app/ResponsiveDialog` (drawer below 768px, dialog above; phone
+  Back closes it), `AlertDialog` instead of `confirm()`, toasts via `toastStore` (sonner).
+- **Never use a native `<select>`** (see Styling Guidelines).
+- **Guards:** `internal/ui` `TestClientUsesThemeTokens` (allowlist with reasons in the test) and
+  `TestClientHasNoLegacyImports` fail the Go test run on a colour literal or a revived
+  `components/legacy`.
 
 ### Timezone Handling
 - Each user has their own timezone stored in the database
@@ -148,7 +159,7 @@ The CI automatically computes semantic versions based on commit message prefixes
 
 ### Branch Behavior
 - `main`: Auto-creates semver tag (vX.Y.Z), builds container with version + `latest` tags, creates GitHub Release, publishes Helm chart to stable channel
-- `staging`: Builds with `staging-{run_number}` tag, publishes Helm chart to staging channel
+- `staging`: no longer builds or publishes on push (the staging environment was shut down with the hosted instance on 2026-11-22)
 - Other branches/PRs: Builds with commit SHA only
 
 ### Jobs
@@ -159,6 +170,23 @@ The CI automatically computes semantic versions based on commit message prefixes
 5. `create-manifest`: Creates multi-arch manifest
 6. `create-release`: Creates GitHub Release with changelog
 7. `publish-helm`: Publishes Helm chart to gh-pages
+
+## Android App
+
+The Android app lives in `android/`, which is also its Gradle root (`android/app/`,
+`android/fastlane/`, `android/scripts/`, ...). It was the separate
+`schaurian/schautrack-android` repository; its history was imported with
+`git filter-repo`, so `git log --follow android/<file>` reaches its old commits.
+App-specific guidance is in [android/CLAUDE.md](android/CLAUDE.md).
+
+- CI: `.github/workflows/android-ci.yml`, filtered to `android/**`. `build.yml`,
+  `scans.yml` and `chart-lint.yml` use path allowlists without `android/**`, so
+  an Android-only change runs none of them.
+- Release: `.github/workflows/android-release.yml`, manual dispatch only.
+- **Tags:** Android releases are tagged `android-vX.Y.Z`. Plain `v*` tags are the
+  backend's: `scripts/next-version.sh`, `cliff.toml` and `build.yml`'s changelog
+  step only read `v[0-9]*`, and a `v*` tag push starts the container/Helm
+  release. Never give an Android release a `v*` tag.
 
 ## Database Schema Notes
 
@@ -271,7 +299,7 @@ nothing for a KDF to slow down, and argon2 would add ~50 ms of CPU to every requ
 
 ## Environment Variables
 
-> Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`ENABLE_LEGAL`, `STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
+> Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
 
 Required:
 - `DATABASE_URL`: PostgreSQL connection string
@@ -285,12 +313,8 @@ SEO:
 - `ROBOTS_INDEX`: Set to `true` to allow search-engine indexing (default: noindex)
 - `BASE_URL`: Base URL for SEO meta tags, the OIDC redirect fallback, and the `servers` entry of the served OpenAPI document (auto-detected from request if unset; the OpenAPI document falls back to the relative `/api/v1` instead, which clients resolve against this instance)
 
-Legal / support:
+Support:
 - `SUPPORT_EMAIL`: Contact email for support pages
-- `ENABLE_LEGAL`: Set to `true` to enable the `/imprint`, `/privacy`, `/terms` pages (read via `enable_legal` effective setting in `handler/legal.go`; can also be set via admin panel)
-- `IMPRINT_URL`: Custom imprint page URL (default: `/imprint`)
-- `IMPRINT_ADDRESS`: Full name and address text (rendered as SVG, use \n for line breaks)
-- `IMPRINT_EMAIL`: Email text (rendered as SVG)
 
 Features:
 - `ENABLE_BARCODE`: Enable barcode scanning via OpenFoodFacts (default: `true`, set `false` to disable)
@@ -413,22 +437,17 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 - **CI runs tests too** — the `test` job in GitHub Actions gates the build pipeline
 
 ### Styling Guidelines
-- Use existing CSS variables for colors
-- Mobile-first responsive design with `@media (max-width: 768px)`
-- Consistent spacing scale: `--space-xs` (4px), `--space-sm` (8px), `--space-md` (12px), `--space-lg` (16px), `--space-xl` (24px)
-- Dark theme with subtle gradients and glows
+- Build from the shadcn/ui primitives in `components/ui/` and the app patterns in
+  `components/app/` (`PageHeader`, `EmptyState`, `ErrorState`, `PageSkeleton`,
+  `LoadingButton`). Copies of class strings drift; compose the primitives instead.
+- Mobile first; the shell switches from bottom nav to sidebar at `lg`.
 - **Never use a native `<select>`.** Use the Radix `Select` in `components/ui/select.tsx`
-  — a native `<select>` renders an OS popup that ignores the dark theme entirely (light
-  list, no chevron, no checkmark), so it looks broken next to everything else. Pair it
-  with a sibling `<label>`, never a wrapping one: Radix renders a button, and a `<label>`
-  around a button associates with nothing and can double-fire the click. Copy the pattern
-  in `pages/Settings/AISettings.tsx`, and give the trigger a `data-testid` so
-  `e2e/fixtures/select.ts` can drive it. Enforced by `TestClientUsesTheSharedSelect`
-  in `internal/ui/client_controls_test.go`, which fails the build on a raw
-  `<select>` outside `components/ui/`.
-- Prefer the `components/ui` primitives (`Input`, `Button`, `Card`, `SegmentedControl`)
-  over hand-writing their class strings. Copies drift — the ~15 existing copies of the
-  `Input` class string have already diverged on padding and focus rings.
+  — a native `<select>` renders an OS popup that ignores the theme. Pair it with a
+  sibling `<label>`, never a wrapping one: Radix renders a button, and a `<label>`
+  around a button associates with nothing and can double-fire the click. The trigger
+  and items carry `data-value`, which `e2e/fixtures/select.ts` drives. Enforced by
+  `TestClientUsesTheSharedSelect` in `internal/ui/client_controls_test.go`, which fails
+  the build on a raw `<select>` outside `components/ui/`.
 
 ## Performance Considerations
 
@@ -456,7 +475,7 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 3. **Always** test Docker builds after structural changes
 4. **Use** Kaniko for CI builds (not Docker-in-Docker)
 5. **Keep** backend code in `cmd/` and `internal/` directories
-6. **Maintain** the blue-purple color scheme
+6. **Keep** every colour on the theme tokens, with a light and a dark value; never pure black in dark
 7. **Never** auto-push to staging or main - user handles deployments
 8. **Never** commit directly to main - always commit to staging first, then merge to main
 9. **Footer quote:** "One day at a time"

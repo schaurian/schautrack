@@ -1,9 +1,20 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useRequireAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
+import { useToastStore } from '@/stores/toastStore';
 import { getSettings } from '@/api/settings';
-import { Alert } from '@/components/ui/Alert';
-import { QueryError } from '@/components/ui/QueryError';
+import type { SettingsData } from '@/types';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/app/PageHeader';
+import { PageSkeleton } from '@/components/app/PageSkeleton';
+import { ErrorState } from '@/components/app/ErrorState';
+import { AboutLinks } from '@/components/app/AboutLinks';
 import MacroSettings from './MacroSettings';
 import PreferencesSettings from './PreferencesSettings';
 import AISettings from './AISettings';
@@ -13,33 +24,68 @@ import NoteSettings from './NoteSettings';
 import BodyFatSettings from './BodyFatSettings';
 import SavedFoodsSettings from './SavedFoodsSettings';
 import OnboardingSettings from './OnboardingSettings';
+import { SettingsCard, SettingsSection } from './SettingsSection';
+
+const SECTIONS = ['goals', 'preferences', 'sharing', 'ai', 'help'] as const;
+type SectionId = (typeof SECTIONS)[number];
 
 /**
- * Tracking preferences — the things tuned while using the app.
+ * Tracking preferences — the things tuned while using the app — as one grouped
+ * page: Goals & tracking, Preferences, Sharing, AI, Help & about. Each group
+ * is an anchor (/settings#goals) reachable from the section nav.
  *
- * Identity, credentials and data ownership live on /account, its own sibling
- * nav item in both the sidebar and the bottom tab bar. Keeping them apart stops
- * calorie goals — the most-used setting in a calorie tracker — from sitting
- * above five auth sections a user configures once.
- *
- * LinkSettings stays here: sharing your log with a friend is a tracking
- * feature, and its pending-request badge belongs on a nav item you look at.
+ * Identity, credentials and data ownership live on /account. Sharing stays
+ * here: sharing your log with a friend is a tracking feature, and its
+ * pending-request badge belongs on a nav item you look at.
  */
 export default function Settings() {
+  const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
   const { isLoading: authLoading } = useRequireAuth();
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const addToast = useToastStore((s) => s.addToast);
 
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['settings'],
     queryFn: getSettings,
   });
 
+  const ready = !authLoading && !!data;
+
+  // Deep links (/settings#goals from the goal prompt and the tour) and the
+  // section nav both land here: once the sections exist, bring the target in.
+  useEffect(() => {
+    if (!ready || !location.hash) return;
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    el?.scrollIntoView({ block: 'start' });
+  }, [ready, location.hash, location.key]);
+
+  // Server feedback from a redirect flow becomes a toast, once per message.
+  const shownFeedback = useRef(new Set<string>());
+  useEffect(() => {
+    for (const fb of [data?.linkFeedback, data?.aiFeedback]) {
+      if (!fb || shownFeedback.current.has(fb.message)) continue;
+      shownFeedback.current.add(fb.message);
+      addToast(fb.type === 'error' ? 'error' : 'success', fb.message);
+    }
+  }, [data?.linkFeedback, data?.aiFeedback, addToast]);
+
   if (isError && !data) {
-    return <QueryError error={error} onRetry={() => refetch()} retrying={isFetching} />;
+    return (
+      <div className="mx-auto w-full max-w-3xl" data-testid="settings-page">
+        <PageHeader title={tc('nav.settings')} description={t('sections.description')} />
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      </div>
+    );
   }
 
   if (authLoading || isLoading || !data) {
-    return <div className="flex items-center justify-center p-12"><div className="size-6 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>;
+    return (
+      <div className="mx-auto w-full max-w-3xl">
+        <PageSkeleton variant="form" />
+      </div>
+    );
   }
 
   const refresh = () => {
@@ -49,49 +95,139 @@ export default function Settings() {
     useAuthStore.getState().fetchUser();
   };
 
-  return (
-    <div className="flex flex-col gap-4" data-testid="settings-page">
-      {data.linkFeedback && <Alert type={data.linkFeedback.type as 'success' | 'error'} message={data.linkFeedback.message} />}
-      {data.aiFeedback && <Alert type={data.aiFeedback.type as 'success' | 'error'} message={data.aiFeedback.message} />}
+  const pending = data.incomingRequests.length;
 
-      {/* Single flat column — grouped native-settings style. */}
-      <div className="flex flex-col gap-3">
-        <div className="break-inside-avoid">
-          <MacroSettings user={data.user} onSave={refresh} />
+  return (
+    <div className="mx-auto w-full max-w-5xl" data-testid="settings-page">
+      <PageHeader title={tc('nav.settings')} description={t('sections.description')}>
+        <SectionNav variant="chips" pending={pending} />
+      </PageHeader>
+
+      <div className="flex flex-col gap-8 pt-4 lg:grid lg:grid-cols-[12rem_1fr] lg:gap-10 lg:pt-0">
+        {/* A plain column, not an <aside>: the app sidebar is already the page's
+            one complementary landmark (axe landmark-unique); SectionNav is a named nav. */}
+        <div className="hidden lg:block">
+          <div className="sticky top-8">
+            <SectionNav variant="list" pending={pending} />
+          </div>
         </div>
-        <div className="break-inside-avoid">
-          <TodoSettings user={data.user} onSave={refresh} />
-        </div>
-        <div className="break-inside-avoid">
-          <NoteSettings user={data.user} onSave={refresh} />
-        </div>
-        <div className="break-inside-avoid">
-          <BodyFatSettings user={data.user} onSave={refresh} />
-        </div>
-        <div className="break-inside-avoid">
-          <PreferencesSettings user={data.user} timezones={data.timezones} onSave={refresh} />
-        </div>
-        <div className="break-inside-avoid">
-          <SavedFoodsSettings />
-        </div>
-        <div className="break-inside-avoid">
-          <AISettings user={data.user} onSave={refresh} />
-        </div>
-        <div className="break-inside-avoid">
-          <LinkSettings
-            incomingRequests={data.incomingRequests}
-            outgoingRequests={data.outgoingRequests}
-            acceptedLinks={data.acceptedLinks}
-            availableSlots={data.availableSlots}
-            onUpdate={refresh}
-          />
-        </div>
-        {/* Last: this is the "remind me what this app does" item, not a
-            tracking preference — it belongs where help usually sits. */}
-        <div className="break-inside-avoid">
-          <OnboardingSettings />
+
+        <div className="flex min-w-0 max-w-3xl flex-col gap-10 pb-8">
+          <SettingsBody data={data} refresh={refresh} />
         </div>
       </div>
     </div>
+  );
+}
+
+function SettingsBody({ data, refresh }: { data: SettingsData; refresh: () => void }) {
+  const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
+  return (
+    <>
+      <SettingsSection id="goals" title={t('sections.goals')}>
+        <MacroSettings user={data.user} onSave={refresh} />
+        <Card className="gap-0 divide-y px-4 py-2 shadow-none lg:px-6">
+          <TodoSettings user={data.user} onSave={refresh} />
+          <NoteSettings user={data.user} onSave={refresh} />
+          <BodyFatSettings user={data.user} onSave={refresh} />
+        </Card>
+      </SettingsSection>
+
+      <SettingsSection id="preferences" title={t('sections.preferences')}>
+        <PreferencesSettings user={data.user} timezones={data.timezones} onSave={refresh} />
+      </SettingsSection>
+
+      <SettingsSection id="sharing" title={t('sections.sharing')}>
+        <LinkSettings
+          incomingRequests={data.incomingRequests}
+          outgoingRequests={data.outgoingRequests}
+          acceptedLinks={data.acceptedLinks}
+          availableSlots={data.availableSlots}
+          onUpdate={refresh}
+        />
+      </SettingsSection>
+
+      <SettingsSection id="ai" title={t('sections.ai')}>
+        <AISettings user={data.user} onSave={refresh} />
+        <SavedFoodsSettings />
+      </SettingsSection>
+
+      <SettingsSection id="help" title={t('sections.help')}>
+        <OnboardingSettings />
+        <SettingsCard title={tc('about.title')}>
+          <AboutLinks variant="settings" />
+        </SettingsCard>
+      </SettingsSection>
+    </>
+  );
+}
+
+/** Tracks which section is in view, for aria-current on the nav. */
+function useActiveSection(): SectionId {
+  const [active, setActive] = useState<SectionId>('goals');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const visible = new Map<string, boolean>();
+    const io = new IntersectionObserver(
+      (records) => {
+        for (const r of records) visible.set(r.target.id, r.isIntersecting);
+        const first = SECTIONS.find((id) => visible.get(id));
+        if (first) setActive(first);
+      },
+      // A band across the upper part of the viewport, under the sticky header.
+      { rootMargin: '-20% 0px -60% 0px' },
+    );
+    for (const id of SECTIONS) {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, []);
+  return active;
+}
+
+function SectionNav({ variant, pending }: { variant: 'chips' | 'list'; pending: number }) {
+  const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
+  const active = useActiveSection();
+  const labels: Record<SectionId, string> = {
+    goals: t('sections.goals'),
+    preferences: t('sections.preferences'),
+    sharing: t('sections.sharing'),
+    ai: t('sections.ai'),
+    help: t('sections.help'),
+  };
+
+  return (
+    <nav
+      aria-label={tc('nav.settings')}
+      className={cn(variant === 'chips' ? '-mx-4 overflow-x-auto px-4 lg:hidden [scrollbar-width:none]' : 'flex flex-col gap-1')}
+    >
+      <ul className={cn(variant === 'chips' ? 'flex w-max gap-1' : 'flex flex-col gap-1')}>
+        {SECTIONS.map((id) => (
+          <li key={id}>
+            <Link
+              to={{ hash: `#${id}` }}
+              replace
+              aria-current={active === id ? 'true' : undefined}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'sm' }),
+                'text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground',
+                variant === 'list' && 'w-full justify-start',
+              )}
+            >
+              {labels[id]}
+              {id === 'sharing' && pending > 0 && (
+                <>
+                  <Badge variant="secondary" className="tabular-nums" aria-hidden="true">{pending}</Badge>
+                  <span className="sr-only">{tc('nav.pendingLinkRequests', { n: pending })}</span>
+                </>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

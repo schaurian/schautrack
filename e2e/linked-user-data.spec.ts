@@ -77,14 +77,17 @@ test.describe('Linked User Data', () => {
     const page = await ctx.newPage();
     await switchToOwner(page);
 
-    const entries = page.locator('section').filter({ hasText: /Entries/ }).last();
+    const entries = page.getByRole('region', { name: /^Entries\b/ });
     await entries.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(entries).toBeVisible({ timeout: 5000 });
     await expect(entries.getByText('E2E test meal')).toBeVisible({ timeout: 5000 });
     await expect(entries.getByText(String(TEST_ENTRY_AMOUNT))).toBeVisible({ timeout: 5000 });
 
-    // A friend's day is read-only: no add-food FAB, so no way into the entry form.
-    await expect(page.getByRole('button', { name: 'Add food' })).not.toBeVisible({ timeout: 3000 });
+    // A friend's day is read-only: no add-food FAB or header button, so no way
+    // into the entry form, and the view says so.
+    await expect(page.getByText('Read-only', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add food' })).toHaveCount(0);
+    await expect(entries.getByRole('button', { name: 'Entry actions' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Track' })).not.toBeVisible({ timeout: 3000 });
 
     const deleteButton = entries.getByRole('button', { name: /delete/i });
@@ -97,15 +100,14 @@ test.describe('Linked User Data', () => {
     const page = await ctx.newPage();
     await switchToOwner(page);
 
-    const weightSection = page.locator('section').filter({ hasText: /Weight/ }).last();
+    const weightSection = page.getByRole('region', { name: /^Weight\b/ });
     await weightSection.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(weightSection).toBeVisible({ timeout: 5000 });
 
-    const weightDisplay = weightSection.locator('span').filter({ hasText: new RegExp(Number(TEST_WEIGHT).toFixed(1)) });
-    await expect(weightDisplay.first()).toBeVisible({ timeout: 5000 });
+    await expect(weightSection.getByTestId('weight-value')).toContainText(String(Number(TEST_WEIGHT)), { timeout: 5000 });
 
-    const deleteButton = weightSection.getByRole('button', { name: /delete/i });
-    await expect(deleteButton).not.toBeVisible({ timeout: 2000 });
+    // Read-only: no way to edit or delete their weight.
+    await expect(weightSection.getByRole('button')).toHaveCount(0);
     await ctx.close();
   });
 
@@ -131,10 +133,10 @@ test.describe('Linked User Data', () => {
     await notesSection.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(notesSection).toBeVisible({ timeout: 5000 });
 
-    const textarea = notesSection.locator('textarea');
-    await expect(textarea).toBeVisible({ timeout: 8000 });
-    await expect(textarea).toHaveValue(TEST_NOTE_CONTENT, { timeout: 8000 });
-    await expect(textarea).toBeDisabled();
+    // The note card shows their note, with no way to edit it.
+    await expect(notesSection.getByTestId('note-text')).toHaveText(TEST_NOTE_CONTENT, { timeout: 8000 });
+    await expect(notesSection.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('textarea')).toHaveCount(0);
     await ctx.close();
   });
 });

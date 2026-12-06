@@ -10,6 +10,7 @@ test.describe('Error Handling', () => {
     // SPA should handle this — either show login redirect or a not-found state
     // Should NOT show a raw error or blank page
     await expect(page.locator('body')).not.toHaveText('Cannot GET', { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 
     await context.close();
   });

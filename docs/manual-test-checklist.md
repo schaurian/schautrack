@@ -166,7 +166,7 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 - [x] [A] Toggle registration open/closed
 - [x] [A] Toggle barcode feature on/off
 - [x] [A] Configure global AI settings (provider, model, key, daily limit)
-- [x] [A] Configure legal settings (support email, imprint address/email, enable legal)
+- [x] [A] Configure support email
 - [x] [A] View/manage users
 - [x] [A] Delete a user (verify cascade deletes all their data)
 - [x] [A] Cannot delete yourself from admin panel
@@ -199,17 +199,14 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 ## SEO / Public
 
 - [x] [A] `/robots.txt` returns correct content (respects `robotsIndex` config)
-- [x] [A] `/sitemap.xml` returns valid sitemap
-- [x] [A] Landing page renders for logged-out visitors
-- [x] [A] Landing page shows feature cards and GitHub/Play Store links
+- [x] [A] `/` redirects logged-out visitors to `/login`, logged-in users to `/dashboard`
 - [x] [A] SPA routing works (direct URL to `/settings`, `/login`, etc. loads correctly)
 
-## Legal Pages
+## Removed Legal Pages
 
-- [x] [A] Imprint page loads (when enabled)
-- [x] [A] Imprint address/email render as SVG (anti-scraping)
-- [x] [A] Privacy policy page loads (when enabled)
-- [x] [A] Legal pages hidden when `enable_legal` is off
+- [x] [A] No imprint, privacy or terms links in the footer or on the register form
+- [x] [A] `/imprint`, `/privacy`, `/terms` redirect (guests to `/login`), `/imprint/*.svg` serve no SVG
+- [x] [A] Registration has no consent step
 
 ## Go Backend Migration
 
@@ -234,9 +231,7 @@ Items marked [A] are covered by automated E2E tests (`npm run test:e2e`).
 - [x] [A] Expired tokens get cleaned up (runs every 15 min)
 - [x] [A] Graceful shutdown (SIGTERM) completes without errors
 - [x] [A] Static assets served with correct cache headers (`immutable` for hashed assets)
-- [ ] Helm chart deploys successfully to staging
-- [ ] Staging accessible at staging.schautrack.com
-- [ ] Production deploy via ArgoCD after staging verified
+- [ ] Helm chart installs successfully on a Kubernetes cluster
 - [x] [A] Go unit tests pass (`go test ./...`)
 - [x] [A] TypeScript compiles cleanly (`npx tsc --noEmit` in `client/`)
 - [x] [A] Vite production build succeeds (`npx vite build` in `client/`)

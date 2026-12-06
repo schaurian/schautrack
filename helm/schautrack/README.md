@@ -275,10 +275,6 @@ GitLab for `schaurian/schautrack`, which does not exist there.
 | `config.port` | Port the application listens on | `3000` |
 | `config.adminEmail` | Email with admin access | `""` |
 | `config.supportEmail` | Support contact email | `""` |
-| `config.enableLegal` | Enable /imprint, /privacy, /terms | `false` |
-| `config.imprintUrl` | Imprint page URL | `/imprint` |
-| `config.imprintAddress` | Imprint address (use `\n` for line breaks) | `""` |
-| `config.imprintEmail` | Imprint email | `""` |
 | `config.enableBarcode` | Enable barcode scanning via OpenFoodFacts | `""` (true) |
 | `config.enableRegistration` | `open` or `false`/`invite` (requires invite code) | `""` (open) |
 | `config.trustProxy` | Trust X-Forwarded-For headers for rate limiting | `""` (true) |

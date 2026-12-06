@@ -371,5 +371,53 @@
     "cta": "Ziel festlegen",
     "dismiss": "Nicht jetzt",
     "title": "Kalorienziel festlegen"
+  },
+  "dayHeader": {
+    "previousDay": "Vorheriger Tag",
+    "nextDay": "Nächster Tag",
+    "pickDate": "Datum wählen, {{date}} ausgewählt",
+    "backToToday": "Zurück zu heute"
+  },
+  "viewSwitcher": {
+    "label": "Wessen Tag",
+    "you": "Du",
+    "viewing": "Ansicht: {{name}}",
+    "readOnly": "Nur lesen",
+    "backToMe": "Zurück zu mir"
+  },
+  "addFood": {
+    "methods": "Hinzufügen per",
+    "scan": "Barcode scannen",
+    "photo": "Foto",
+    "saved": "Gespeicherte Lebensmittel",
+    "backToForm": "Zurück zum Formular",
+    "trackHint": "Gib einen Namen oder Kalorien ein, um zu erfassen.",
+    "date": "Datum"
+  },
+  "emptyDay": {
+    "title": "Noch nichts erfasst",
+    "body": "Was du heute isst, erscheint hier.",
+    "action": "Erstes Lebensmittel hinzufügen",
+    "friend": "{{name}} hat für diesen Tag nichts erfasst."
+  },
+  "entryRow": {
+    "untitled": "Ohne Namen",
+    "actions": "Aktionen für den Eintrag"
+  },
+  "dayCards": {
+    "weightNone": "Kein Gewicht für diesen Tag",
+    "weightLast": "Zuletzt: {{value}} am {{date}}",
+    "editWeight": "Gewicht bearbeiten",
+    "addWeight": "Gewicht hinzufügen",
+    "addNote": "Notiz hinzufügen",
+    "editNote": "Notiz bearbeiten",
+    "manageTodos": "Aufgaben verwalten",
+    "showHistory": "Verlauf anzeigen",
+    "hideHistory": "Verlauf ausblenden"
+  },
+  "planSetup": {
+    "title": "Vervollständige deine Angaben",
+    "body": "Gib Größe, Gewicht und Ziel an, um ein Tagesbudget zu erhalten.",
+    "goalsLink": "Kalorien- und Makroziele"
   }
 }

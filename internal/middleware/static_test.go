@@ -23,7 +23,6 @@ func TestIsStaticAsset(t *testing.T) {
 		{"logo", http.MethodGet, "/logo.png", true},
 		{"og image jpg", http.MethodGet, "/og-image.jpg", true},
 		{"oidc logo svg", http.MethodGet, "/oidc-logos/google.svg", true},
-		{"imprint svg", http.MethodGet, "/imprint/address.svg", true},
 		{"uppercase extension", http.MethodGet, "/LOGO.PNG", true},
 		{"head request for asset", http.MethodHead, "/assets/index-DOugxfrc.js", true},
 

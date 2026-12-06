@@ -1,0 +1,64 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import OIDCSettings from './OIDCSettings';
+
+const apiMock = vi.fn();
+vi.mock('@/api/client', () => ({ api: (...args: unknown[]) => apiMock(...args) }));
+vi.mock('@/stores/authStore', () => ({
+  useAuthStore: (sel: (s: { fetchUser: () => void }) => unknown) => sel({ fetchUser: () => {} }),
+}));
+
+const provider = { label: 'Pocket ID', slug: 'pocket-id', logo: '' };
+
+/** Calls that actually unlink (as opposed to the account lookup). */
+const unlinkCalls = () => apiMock.mock.calls.filter(([path]) => path === '/settings/oidc/unlink');
+
+describe('OIDCSettings unlink', () => {
+  beforeEach(() => {
+    apiMock.mockReset();
+    apiMock.mockImplementation(async (path: string) =>
+      path === '/api/settings' ? { oidcAccounts: [{ id: 7, provider: 'pocket-id' }] } : { ok: true },
+    );
+  });
+
+  it('asks in an AlertDialog instead of confirm()', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    render(<OIDCSettings provider={provider} linked onUpdate={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Unlink Pocket ID?' })).toBeInTheDocument();
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('Cancel calls nothing', async () => {
+    const onUpdate = vi.fn();
+    render(<OIDCSettings provider={provider} linked onUpdate={onUpdate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    // Give any stray async handler a chance to run before asserting silence.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(apiMock).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('Confirm calls the unlink API once with the linked account', async () => {
+    const onUpdate = vi.fn();
+    render(<OIDCSettings provider={provider} linked onUpdate={onUpdate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    await screen.findByRole('alertdialog');
+    // The dialog's confirm button is the only "Unlink" button inside it.
+    const confirm = screen.getAllByRole('button', { name: 'Unlink' }).find((b) => b.closest('[role="alertdialog"]'));
+    await userEvent.click(confirm!);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(unlinkCalls()).toHaveLength(1);
+    expect(unlinkCalls()[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ id: 7 }) });
+  });
+
+  it('an unlinked provider offers Link and no Unlink', () => {
+    render(<OIDCSettings provider={provider} linked={false} onUpdate={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
+  });
+});

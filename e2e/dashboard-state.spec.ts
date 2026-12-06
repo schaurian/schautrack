@@ -31,11 +31,44 @@ test.describe('Dashboard State', () => {
     await expect(page.getByText('You', { exact: true })).toBeVisible({ timeout: 5000 });
   });
 
-  test('today dot has ring indicator', async ({ page }) => {
+  test('today dot is marked as today and, by default, as the selected day', async ({ page }) => {
     await login(page);
 
-    // Today's dot should have a ring (ring-2 on the visible square inside the hit-area button)
-    const todayDot = page.locator('button > span.ring-2');
+    // Today carries data-today (drawn as a bar under the square); the selected
+    // day is aria-pressed (drawn as a ring). On a fresh load they coincide.
+    const todayDot = page.getByTestId('share-card').first().locator('button[data-today="true"]');
     await expect(todayDot).toBeVisible({ timeout: 5000 });
+    await expect(todayDot).toHaveAttribute('aria-pressed', 'true');
+    await expect(todayDot.locator('span.ring-2')).toBeVisible();
+  });
+
+  test('the day and the viewed user live in the URL and survive a reload', async ({ page }) => {
+    await login(page);
+    const trigger = page.getByTestId('day-picker-trigger');
+    const today = await trigger.getAttribute('data-date', { timeout: 10000 });
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const [y, m, d] = today!.split('-').map(Number);
+    const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+
+    // A deep link opens that day ...
+    await page.goto(`/dashboard?date=${yesterday}`);
+    await expect(trigger).toHaveAttribute('data-date', yesterday, { timeout: 10000 });
+    await expect(trigger).not.toContainText('Today');
+    await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+
+    // ... and a reload keeps it.
+    await page.reload();
+    await expect(trigger).toHaveAttribute('data-date', yesterday, { timeout: 10000 });
+
+    // Back to today drops the parameter.
+    await page.getByRole('button', { name: 'Back to today' }).click();
+    await expect(trigger).toHaveAttribute('data-date', today!);
+    await expect(page).not.toHaveURL(/[?&]date=/);
+
+    // A user id that is not you or linked to you falls back to your own day.
+    await page.goto('/dashboard?user=999999999');
+    await expect(trigger).toHaveAttribute('data-date', today!, { timeout: 10000 });
+    await expect(page.getByText('Read-only', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add food' }).first()).toBeVisible();
   });
 });

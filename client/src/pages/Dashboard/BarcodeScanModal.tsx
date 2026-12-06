@@ -1,18 +1,30 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Dialog from '@radix-ui/react-dialog';
 import Quagga from '@ericblade/quagga2';
+import { AlertCircle, Camera, Keyboard, Loader2, Upload } from 'lucide-react';
 import { lookupBarcode } from '@/api/barcode';
 import { MACRO_LABELS } from '@/lib/macros';
-import { Button } from '@/components/ui/Button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import type { ScanResult } from './EntryForm';
 
 interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  onResult: (result: { calories: number; name: string; macros?: Record<string, number> }) => void;
+  onResult: (result: ScanResult) => void;
+  /** Leaves the scan view for the Add food form (its "Back" control). */
+  onBack: () => void;
   enabledMacros: string[];
+  /**
+   * Add food keeps the panel mounted once opened and shows or hides it with
+   * its view; while hidden the camera is off and the panel starts over.
+   */
+  isOpen?: boolean;
 }
+
+// 44px below lg; the selected mode reads by its border and weight, not a tint.
+const MODE_ITEM = 'h-11 flex-1 lg:h-9 data-[state=on]:border-foreground data-[state=on]:font-semibold';
 
 type Phase = 'scanning' | 'loading' | 'result' | 'error';
 type Mode = 'camera' | 'upload' | 'manual';
@@ -25,7 +37,8 @@ interface ProductData {
   servingQuantity?: number | null;
 }
 
-export default function BarcodeScanModal({ isOpen, onClose, onResult, enabledMacros }: Props) {
+/** The Add food "Scan barcode" view: camera, photo upload or a typed code, then a portion. */
+export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }: Props) {
   const { t } = useTranslation('dashboard');
   const [phase, setPhase] = useState<Phase>('scanning');
   const [mode, setMode] = useState<Mode>('camera');
@@ -154,6 +167,9 @@ export default function BarcodeScanModal({ isOpen, onClose, onResult, enabledMac
     return undefined;
   }, [isOpen, phase, mode, cameraAvailable, startScanner]);
 
+  // Whatever happens to the dialog, the camera goes off with the panel.
+  useEffect(() => stopScanner, [stopScanner]);
+
   useEffect(() => {
     if (!isOpen) {
       stopScanner();
@@ -253,217 +269,195 @@ export default function BarcodeScanModal({ isOpen, onClose, onResult, enabledMac
     setGrams(String(g));
   };
 
+  const presetClass = (active: boolean) =>
+    cn(active && 'border-foreground bg-accent font-semibold');
+
   return (
-    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[300] bg-black/90 sm:bg-black/60 sm:backdrop-blur-sm" />
-        <Dialog.Content data-modal-layer="scanner" className="fixed inset-0 z-[300] bg-black flex flex-col overflow-hidden sm:overflow-y-auto sm:inset-auto sm:inset-x-4 sm:top-1/2 sm:-translate-y-1/2 sm:mx-auto sm:max-w-md sm:max-h-[90vh] sm:rounded-xl sm:border sm:border-border sm:bg-card">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-card/80 sm:bg-transparent shrink-0 z-10">
-            <Dialog.Title className="text-sm font-semibold text-foreground">{t('barcodeScan.modalTitle')}</Dialog.Title>
-            <Dialog.Close aria-label={t('dashboard.closeAriaLabel')} className="size-8 flex items-center justify-center rounded-md border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors cursor-pointer">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6L6 18" /><path d="M6 6l12 12" />
-              </svg>
-            </Dialog.Close>
+    <div className="flex flex-col gap-4">
+      <h3 className="text-base font-semibold">{t('barcodeScan.modalTitle')}</h3>
+
+      {phase === 'scanning' && (
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={mode}
+          onValueChange={(v) => { if (v) handleModeSwitch(v as Mode); }}
+          className="w-full"
+        >
+          <ToggleGroupItem value="camera" className={MODE_ITEM}>
+            <Camera aria-hidden="true" />{t('dashboard.cameraTab')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="upload" className={MODE_ITEM}>
+            <Upload aria-hidden="true" />{t('dashboard.uploadTab')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="manual" className={MODE_ITEM}>
+            <Keyboard aria-hidden="true" />{t('barcodeScan.manualTab')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+
+      {phase === 'scanning' && errorMsg && (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      )}
+
+      {phase === 'scanning' && mode === 'camera' && (
+        cameraAvailable ? (
+          <div
+            ref={scannerRef}
+            className={cn(
+              'relative aspect-[4/3] overflow-hidden rounded-lg bg-muted [&_canvas]:hidden',
+              scannerReady ? '[&_video]:block [&_video]:h-full [&_video]:w-full [&_video]:object-cover' : '[&_video]:absolute [&_video]:opacity-0',
+            )}
+          >
+            {!scannerReady && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+                <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+                <span className="text-sm">{t('barcodeScan.startingCamera')}</span>
+              </div>
+            )}
+            {scannerReady && <div className="pointer-events-none absolute inset-x-8 top-1/2 z-10 h-0.5 -translate-y-1/2 bg-background/80" />}
+          </div>
+        ) : (
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{t('barcodeScan.cameraNotAvailable')}</AlertDescription>
+          </Alert>
+        )
+      )}
+
+      {phase === 'scanning' && mode === 'upload' && (
+        <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-lg bg-muted p-4 text-center">
+          <p className="text-sm text-muted-foreground">{t('barcodeScan.uploadPhotoText')}</p>
+          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Upload aria-hidden="true" />{t('dashboard.uploadTab')}
+          </Button>
+          <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={handleFileChange} />
+        </div>
+      )}
+
+      {phase === 'scanning' && mode === 'manual' && (
+        <form onSubmit={handleManualSubmit} className="flex gap-2">
+          <Input
+            type="text"
+            className="flex-1"
+            value={manualCode}
+            onChange={(e) => { setManualCode(e.target.value); setErrorMsg(''); }}
+            placeholder={t('barcodeScan.enterBarcodePlaceholder')}
+            aria-label={t('barcodeScan.enterBarcodePlaceholder')}
+            inputMode="numeric"
+            maxLength={13}
+            autoFocus
+          />
+          <Button type="submit">{t('barcodeScan.lookUpButton')}</Button>
+        </form>
+      )}
+
+      {phase === 'loading' && (
+        <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground" role="status">
+          <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+          <span className="text-sm">{t('barcodeScan.lookingUpText', { barcode })}</span>
+        </div>
+      )}
+
+      {phase === 'result' && product && scaled && (
+        <div className="flex flex-col gap-4" data-testid="barcode-result">
+          <div className="flex flex-col gap-1">
+            {product.name && <p className="text-base font-semibold">{product.name}</p>}
+            <p className="text-sm text-muted-foreground">
+              {t('barcodeScan.calPer100g', { value: product.caloriesPer100g })}
+              {product.servingSize && t('barcodeScan.servingSizeSuffix', { size: product.servingSize })}
+            </p>
           </div>
 
-          <div className="flex flex-col gap-3 flex-1 min-h-0 p-4 sm:flex-initial bg-card sm:bg-transparent">
-            {/* Mode tabs */}
-            {phase === 'scanning' && (
-              <div className="flex gap-1 rounded-md bg-muted p-1">
-                {(['camera', 'upload', 'manual'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={cn(
-                      'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
-                      mode === m
-                        ? 'bg-card text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                    onClick={() => handleModeSwitch(m)}
-                    aria-pressed={mode === m}
-                  >
-                    {m === 'camera' ? t('dashboard.cameraTab') : m === 'upload' ? t('dashboard.uploadTab') : t('barcodeScan.manualTab')}
-                  </button>
-                ))}
-              </div>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Input
+                type="text"
+                inputMode="numeric"
+                className="pr-8 tabular-nums"
+                aria-label={t('entries.qtyLabel')}
+                value={grams}
+                onChange={(e) => setGrams(e.target.value)}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">g</span>
+            </div>
+            {product.servingQuantity && product.servingQuantity !== 100 && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={parseFloat(grams) === product.servingQuantity}
+                className={presetClass(parseFloat(grams) === product.servingQuantity)}
+                onClick={() => handleServingPreset(product.servingQuantity ?? 0)}
+              >
+                {product.servingSize || `${product.servingQuantity}g`}
+              </Button>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={parseFloat(grams) === 100}
+              className={presetClass(parseFloat(grams) === 100)}
+              onClick={() => handleServingPreset(100)}
+            >
+              100g
+            </Button>
+          </div>
 
-            {/* Scanning phase */}
-            {phase === 'scanning' && (
-              <>
-                {mode === 'camera' && (
-                  cameraAvailable ? (
-                    <div
-                      ref={scannerRef}
-                      className={cn(
-                        "relative rounded-md overflow-hidden bg-black/30 flex-1 sm:flex-initial min-h-[240px] [&_canvas]:hidden",
-                        scannerReady ? '[&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_video]:block' : '[&_video]:opacity-0 [&_video]:absolute'
-                      )}
-                    >
-                      {!scannerReady && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10">
-                          <div className="relative size-10">
-                            <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
-                            <div className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                          </div>
-                          <span className="text-xs text-muted-foreground">{t('barcodeScan.startingCamera')}</span>
-                        </div>
-                      )}
-                      {scannerReady && <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-primary/60 z-10 pointer-events-none" />}
+          <div className="flex flex-col items-center gap-2 rounded-lg border p-4">
+            <p className="text-4xl font-semibold tabular-nums" data-testid="barcode-kcal">
+              {t('barcodeScan.kcalValue', { value: scaled.calories })}
+            </p>
+            {Object.keys(scaled.macros).length > 0 && (
+              <dl className="flex gap-6">
+                {enabledMacros.map((key) => {
+                  const val = scaled.macros[key];
+                  if (val == null) return null;
+                  const label = MACRO_LABELS[key as keyof typeof MACRO_LABELS];
+                  return (
+                    <div key={key} className="flex flex-col items-center">
+                      <dd className="text-sm font-semibold tabular-nums">{val}g</dd>
+                      <dt className="order-last text-xs text-muted-foreground">{label?.label || key}</dt>
                     </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 py-6 text-muted-foreground">
-                      <p className="text-sm">{t('barcodeScan.cameraNotAvailable')}</p>
-                    </div>
-                  )
-                )}
-
-                {mode === 'upload' && (
-                  <div className="flex flex-col items-center gap-3 py-8 text-muted-foreground">
-                    <p className="text-sm">{t('barcodeScan.uploadPhotoText')}</p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="text-sm file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white file:cursor-pointer"
-                      onChange={handleFileChange}
-                    />
-                  </div>
-                )}
-
-                {mode === 'manual' && (
-                  <form onSubmit={handleManualSubmit} className="flex gap-2 py-4">
-                    <input
-                      type="text"
-                      className="flex-1 rounded-md border border-input bg-muted/50 px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/50"
-                      value={manualCode}
-                      onChange={(e) => { setManualCode(e.target.value); setErrorMsg(''); }}
-                      placeholder={t('barcodeScan.enterBarcodePlaceholder')}
-                      inputMode="numeric"
-                      maxLength={13}
-                      autoFocus
-                    />
-                    <Button type="submit" size="sm">{t('barcodeScan.lookUpButton')}</Button>
-                  </form>
-                )}
-
-                {errorMsg && (
-                  <div className="text-center text-sm text-destructive">{errorMsg}</div>
-                )}
-              </>
-            )}
-
-            {/* Loading phase */}
-            {phase === 'loading' && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12">
-                <div className="relative size-12">
-                  <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
-                  <div className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                </div>
-                <span className="text-sm font-medium text-muted-foreground animate-pulse">{t('barcodeScan.lookingUpText', { barcode })}</span>
-              </div>
-            )}
-
-            {/* Result phase */}
-            {phase === 'result' && product && scaled && (
-              <>
-                <div className="flex flex-col items-center gap-1 py-2">
-                  {product.name && (
-                    <div className="text-base font-semibold text-foreground text-center">{product.name}</div>
-                  )}
-                  <div className="text-xs text-muted-foreground">
-                    {t('barcodeScan.calPer100g', { value: product.caloriesPer100g })}
-                    {product.servingSize && t('barcodeScan.servingSizeSuffix', { size: product.servingSize })}
-                  </div>
-                </div>
-
-                {/* Amount selector */}
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      className="w-full rounded-md border border-input bg-muted/50 px-3 py-2 pr-8 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring"
-                      value={grams}
-                      onChange={(e) => setGrams(e.target.value)}
-                    />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">g</span>
-                  </div>
-                  <div className="flex gap-1">
-                    {product.servingQuantity && product.servingQuantity !== 100 && (
-                      <button
-                        type="button"
-                        className={`rounded-md px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer border ${parseFloat(grams) === product.servingQuantity ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-transparent text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
-                        onClick={() => handleServingPreset(product.servingQuantity ?? 0)}
-                      >
-                        {product.servingSize || `${product.servingQuantity}g`}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={`rounded-md px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer border ${parseFloat(grams) === 100 ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-transparent text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
-                      onClick={() => handleServingPreset(100)}
-                    >
-                      100g
-                    </button>
-                  </div>
-                </div>
-
-                {/* Computed values */}
-                <div className="flex flex-col items-center gap-1">
-                  <div className="text-2xl font-bold text-primary tabular-nums">{t('barcodeScan.kcalValue', { value: scaled.calories })}</div>
-                  {Object.keys(scaled.macros).length > 0 && (
-                    <div className="flex gap-4 mt-1">
-                      {enabledMacros.map((key) => {
-                        const val = scaled.macros[key];
-                        if (val == null) return null;
-                        const label = MACRO_LABELS[key as keyof typeof MACRO_LABELS];
-                        return (
-                          <div key={key} className="flex flex-col items-center">
-                            <span className="text-sm font-semibold tabular-nums">{val}g</span>
-                            <span className="text-xs uppercase tracking-wider text-muted-foreground">{label?.label || key}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex gap-2 justify-center">
-                  <Button size="sm" onClick={handleAddEntry}>{t('barcodeScan.addEntryButton')}</Button>
-                  <Button size="sm" variant="ghost" onClick={handleRetry}>{t('barcodeScan.scanAnotherButton')}</Button>
-                </div>
-              </>
-            )}
-
-            {/* Attribution */}
-            {(phase === 'result' || phase === 'scanning') && (
-              <div className="text-center text-[10px] text-muted-foreground">
-                {t('barcodeScan.attributionPrefix')}{' '}
-                <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className="underline hover:text-muted-foreground">
-                  {t('barcodeScan.attributionLinkText')}
-                </a>
-                {' '}&middot; ODbL
-              </div>
-            )}
-
-            {/* Error phase */}
-            {phase === 'error' && (
-              <>
-                <div className="text-center py-4">
-                  <div className="text-sm text-destructive">{errorMsg}</div>
-                </div>
-                <div className="flex gap-2 justify-center">
-                  <Button size="sm" onClick={handleRetry}>{t('barcodeScan.tryAgainButton')}</Button>
-                  <Button size="sm" variant="ghost" onClick={onClose}>{t('dashboard.closeButton')}</Button>
-                </div>
-              </>
+                  );
+                })}
+              </dl>
             )}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button type="button" className="sm:flex-1" onClick={handleAddEntry}>{t('barcodeScan.addEntryButton')}</Button>
+            <Button type="button" variant="outline" className="sm:flex-1" onClick={handleRetry}>{t('barcodeScan.scanAnotherButton')}</Button>
+          </div>
+        </div>
+      )}
+
+      {phase === 'error' && (
+        <div className="flex flex-col gap-3">
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{errorMsg}</AlertDescription>
+          </Alert>
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button type="button" className="sm:flex-1" onClick={handleRetry}>{t('barcodeScan.tryAgainButton')}</Button>
+            <Button type="button" variant="outline" className="sm:flex-1" onClick={onBack}>{t('ui.back', { ns: 'common' })}</Button>
+          </div>
+        </div>
+      )}
+
+      {(phase === 'result' || phase === 'scanning') && (
+        <p className="text-center text-xs text-muted-foreground">
+          {t('barcodeScan.attributionPrefix')}{' '}
+          <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            {t('barcodeScan.attributionLinkText')}
+          </a>
+          {' '}&middot; ODbL
+        </p>
+      )}
+    </div>
   );
 }
+
+export default BarcodePanel;

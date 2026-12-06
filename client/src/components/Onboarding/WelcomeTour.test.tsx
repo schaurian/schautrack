@@ -5,9 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
+import { whenHistorySettled } from '@/hooks/useOverlayHistory';
 import WelcomeTour from './WelcomeTour';
 
 vi.mock('@/api/onboarding', () => ({ completeOnboarding: vi.fn(() => Promise.resolve()) }));
+vi.mock('@/hooks/useOverlayHistory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useOverlayHistory')>()),
+  whenHistorySettled: vi.fn(() => Promise.resolve()),
+}));
 
 // A new account finished the tour on a bare "0 calories" ring: no goal, and
 // nothing pointing at where to set one. The last step now offers it.
@@ -47,7 +52,7 @@ describe('WelcomeTour goal step', () => {
     setUser({});
     await renderAtLastStep();
     await userEvent.click(screen.getByRole('button', { name: 'Set your goal' }));
-    expect(screen.getByText('settings page')).toBeInTheDocument();
+    expect(await screen.findByText('settings page')).toBeInTheDocument();
     expect(useOnboardingStore.getState().open).toBe(false);
   });
 
@@ -62,5 +67,23 @@ describe('WelcomeTour goal step', () => {
     setUser({ macrosEnabled: { calories: false } });
     await renderAtLastStep();
     expect(screen.queryByTestId('welcome-tour-set-goal')).toBeNull();
+  });
+});
+
+describe('WelcomeTour goal step and phone history', () => {
+  beforeEach(() => useOnboardingStore.setState({ open: false }));
+
+  it('navigates only after the closed tour has popped its history entry', async () => {
+    // Navigating before that pop lands would have the pop undo the navigation.
+    let release: () => void = () => {};
+    const settled = new Promise<void>((r) => { release = r; });
+    const spy = vi.mocked(whenHistorySettled).mockReturnValueOnce(settled);
+    setUser({});
+    await renderAtLastStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Set your goal' }));
+    expect(spy).toHaveBeenCalled();
+    expect(screen.queryByText('settings page')).toBeNull();
+    release();
+    expect(await screen.findByText('settings page')).toBeInTheDocument();
   });
 });

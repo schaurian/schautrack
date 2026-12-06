@@ -42,7 +42,8 @@ test.describe('Step-up auth', () => {
     // through without prompting.
     await page.goto('/account');
     await page.waitForURL('/account');
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
 
     const newPw = 'fresh-grace-pw-1';
     await page.getByLabel('New Password').fill(newPw);
@@ -73,7 +74,8 @@ test.describe('Step-up auth', () => {
     // past STEP_UP_TTL, so the next sensitive action re-prompts immediately.
     expireStepUpGrace(user.id);
 
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
     const newPw = 'after-expiry-pw-1';
     await page.getByLabel('New Password').fill(newPw);
     await page.getByLabel('Confirm Password').fill(newPw);
@@ -103,7 +105,8 @@ test.describe('Step-up auth', () => {
     // Expire grace server-side so the modal triggers.
     expireStepUpGrace(user.id);
 
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
     await page.getByLabel('New Password').fill('cancel-test-pw-1');
     await page.getByLabel('Confirm Password').fill('cancel-test-pw-1');
     await page.getByRole('button', { name: 'Update Password' }).click();
@@ -112,7 +115,8 @@ test.describe('Step-up auth', () => {
 
     // Original request rejected — no success message, password unchanged.
     await expect(page.getByText(/password updated/i)).not.toBeVisible({ timeout: 1000 });
-    // The form is still rendered with our entered values.
+    // The password dialog is still open underneath, with our entered values.
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible();
     await expect(page.getByLabel('New Password')).toHaveValue('cancel-test-pw-1');
 
     await ctx.close();
@@ -127,7 +131,8 @@ test.describe('Step-up auth', () => {
     await page.waitForURL('/account');
     expireStepUpGrace(user.id);
 
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
     await page.getByLabel('New Password').fill('wrong-pw-test');
     await page.getByLabel('Confirm Password').fill('wrong-pw-test');
     await page.getByRole('button', { name: 'Update Password' }).click();
@@ -162,7 +167,8 @@ test.describe('Step-up auth', () => {
     await page.goto('/account');
     expireStepUpGrace(user.id);
 
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
     await page.getByLabel('New Password').fill('escape-test-pw');
     await page.getByLabel('Confirm Password').fill('escape-test-pw');
     await page.getByRole('button', { name: 'Update Password' }).click();
@@ -172,6 +178,8 @@ test.describe('Step-up auth', () => {
 
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible({ timeout: 5000 });
+    // Escape closes only the topmost dialog: the password form stays.
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible();
 
     // No password change should have happened.
     await expect(page.getByText(/password updated/i)).not.toBeVisible({ timeout: 1000 });
@@ -186,7 +194,8 @@ test.describe('Step-up auth', () => {
     await page.goto('/account');
     expireStepUpGrace(user.id);
 
-    await page.getByText('Change Password').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
     await page.getByLabel('New Password').fill('outside-click-test-pw');
     await page.getByLabel('Confirm Password').fill('outside-click-test-pw');
     await page.getByRole('button', { name: 'Update Password' }).click();
