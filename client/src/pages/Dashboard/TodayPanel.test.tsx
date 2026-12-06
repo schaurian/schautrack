@@ -36,8 +36,8 @@ describe('TodayPanel remaining/over feedback', () => {
     renderPanel({ total: 2500, goal: 2200, protein: 50 });
     const delta = screen.getByTestId('calorie-delta');
     expect(delta).toHaveTextContent('+300 over');
-    // 300 over 2200 is past the 10% threshold: red, like the ring.
-    expect(delta).toHaveStyle({ color: '#ef4444' });
+    // 300 over 2200 is past the 10% threshold: destructive, like the ring.
+    expect(delta.style.color).toBe('var(--destructive)');
   });
 
   it('shows no delta without a calorie goal', () => {
