@@ -64,7 +64,10 @@ func LinkLockOrder(a, b int) (first, second int32) {
 	if a > b {
 		a, b = b, a
 	}
-	return int32(a), int32(b)
+	// User ids come from a SERIAL (int4) key, so narrowing them back to
+	// int32 cannot overflow (the same reasoning .golangci.yml records for
+	// the handler this moved from).
+	return int32(a), int32(b) //nolint:gosec // G115: SERIAL ids fit int4
 }
 
 // lockLinkPair takes a transaction-scoped advisory lock for each of the two
