@@ -5,7 +5,7 @@
 :root {
   /* The one knob for the dark theme: every dark surface is mixed from it.
      Override it (here, or on <html> at runtime) to make dark lighter or deeper.
-     Every text colour keeps 4.5:1 on every dark surface for any neutral base
+     Every text colour keeps 4.5:1 on background, card and popover for any base
      from #0c0c0c to #262626; keep it a dark grey, never pure black. */
   --dark-base: #1a1a1a;
   --radius: 0.625rem;
