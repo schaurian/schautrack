@@ -47,7 +47,14 @@ Schautrack is built to stay out of your way. Log calories and macros, set goals,
 
 <a href="https://play.google.com/store/apps/details?id=to.schauer.schautrack"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80"></a>
 
-Source code available at [schautrack-android](https://github.com/schaurian/schautrack-android).
+The app's source lives in this repository under [`android/`](android/) (it was
+previously the separate `schautrack-android` repository; its full history was
+imported). See [android/README.md](android/README.md) for building it:
+
+```bash
+cd android
+./gradlew assembleProdDebug
+```
 
 ### Android App Links
 
