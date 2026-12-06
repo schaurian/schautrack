@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { createIsolatedUser, psql } from './fixtures/helpers';
 
-// Deleting a saved food from the Manage modal shows an Undo toast while the
-// modal is still open. A modal Radix dialog sets `pointer-events: none` on
+// Deleting a saved food from the saved-foods view of Add food shows an Undo
+// toast while the dialog is still open. A modal Radix dialog sets `pointer-events: none` on
 // <body> and the Toaster lives under <body>, so unless the toaster opts back in
 // the Undo button is visible but cannot be clicked — the click lands on the
 // dialog overlay and closes the modal instead. Only a real browser shows this;
@@ -22,8 +22,7 @@ test.describe('Saved food delete Undo', () => {
 
   test('Undo on the delete toast restores the food with the Manage modal open', async ({ browser }) => {
     psql(`DELETE FROM saved_foods WHERE user_id = ${user.id}`);
-    // Two foods: with one, deleting it empties the quick-add row, which
-    // unmounts the row and the modal with it, and the bug never shows.
+    // Two foods, so the manager still has a list after the delete.
     psql(`INSERT INTO saved_foods (user_id, name, amount) VALUES (${user.id}, 'Undo Oats', 190), (${user.id}, 'Keep Rice', 300)`);
 
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: DESKTOP_VIEWPORT });
@@ -37,12 +36,13 @@ test.describe('Saved food delete Undo', () => {
     await page.getByRole('button', { name: 'Add food' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add food' });
     await sheet.getByRole('button', { name: 'Manage', exact: true }).click();
-    const manage = page.locator('[data-modal-layer="saved-foods"]');
+    const manage = sheet.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
 
     await manage.getByText('Undo Oats').waitFor();
-    const oatsRow = manage.locator('div.group', { hasText: 'Undo Oats' });
-    await oatsRow.getByRole('button', { name: 'Delete saved food' }).click();
+    const oatsRow = manage.getByTestId('saved-food-row').filter({ hasText: 'Undo Oats' });
+    await oatsRow.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete saved food' }).click();
     const toast = page.getByText('Deleted Undo Oats');
     await expect(toast).toBeVisible();
     await expect.poll(() => psql(`SELECT count(*) FROM saved_foods WHERE user_id = ${user.id}`)).toBe('1');

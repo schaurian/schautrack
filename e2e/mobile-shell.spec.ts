@@ -76,43 +76,59 @@ test.describe('Mobile shell (redesign)', () => {
     await ctx.close();
   });
 
-  test('the barcode scanner opens on top of the add sheet, not behind it', async ({ browser }) => {
+  // Add food never stacks a second dialog: the scanner and the saved-foods
+  // manager are views inside it. Leaving one (Escape or phone Back) returns to
+  // the form with what was typed still there; only then does Escape close.
+  async function openScanner(page: import('@playwright/test').Page) {
+    await page.getByRole('button', { name: 'Add food' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add food' });
+    await expect(dialog).toBeVisible();
+    const name = dialog.getByRole('textbox', { name: 'Food name' });
+    await name.fill('Typed before scanning');
+    await dialog.getByRole('group', { name: 'Ways to add' }).getByRole('button', { name: 'Scan barcode' }).click();
+    const scanner = dialog.locator('[data-modal-layer="scanner"]');
+    await expect(scanner).toBeVisible({ timeout: 10000 });
+    await expect(scanner.getByRole('heading', { name: 'Scan Barcode' })).toBeVisible({ timeout: 10000 });
+    return { dialog, name, scanner };
+  }
+
+  test('the barcode scanner is a view inside Add food; Escape returns to the form', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: MOBILE_VIEWPORT });
     const page = await ctx.newPage();
     await login(page);
+    const { dialog, name, scanner } = await openScanner(page);
 
-    await page.getByRole('button', { name: 'Add food' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add food' });
-    await expect(sheet).toBeVisible();
+    // One dialog on screen, not two.
+    await expect(page.getByRole('dialog')).toHaveCount(1);
 
-    await sheet.locator('button[title="Scan barcode"]').click();
-    const scanner = page.locator('[data-modal-layer="scanner"]');
-    await expect(scanner).toBeVisible({ timeout: 10000 });
-
-    // Visible is not enough — it was visible before the fix too, just painted
-    // underneath. Hit-testing is no good either: Radix sets pointer-events:none
-    // outside an open dialog, so elementFromPoint returns the scanner even when
-    // the sheet covers it. Compare the stacking order itself.
-    const layering = await page.evaluate(() => {
-      const scanner = document.querySelector('[data-modal-layer="scanner"]') as HTMLElement;
-      const sheetPanel = document.querySelector('[role="dialog"][aria-label="Add food"]') as HTMLElement;
-      return {
-        scanner: Number(getComputedStyle(scanner).zIndex),
-        sheet: Number(getComputedStyle(sheetPanel.parentElement as HTMLElement).zIndex),
-      };
-    });
-    expect(layering.scanner).toBeGreaterThan(layering.sheet);
-
-    // One Escape closes the scanner and leaves the sheet up, rather than
-    // dismissing both through the sheet's document-level listener.
     await page.keyboard.press('Escape');
     await expect(scanner).toBeHidden({ timeout: 5000 });
-    await expect(sheet).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(name).toHaveValue('Typed before scanning');
 
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden({ timeout: 5000 });
     await ctx.close();
   });
 
-  test('managing quick foods opens on top of the add sheet', async ({ browser }) => {
+  test('phone Back in the scanner returns to the form, not off the dashboard', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: MOBILE_VIEWPORT });
+    const page = await ctx.newPage();
+    await login(page);
+    const { dialog, name, scanner } = await openScanner(page);
+
+    await page.goBack();
+    await expect(scanner).toBeHidden({ timeout: 5000 });
+    await expect(dialog).toBeVisible();
+    await expect(name).toHaveValue('Typed before scanning');
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden({ timeout: 5000 });
+    await ctx.close();
+  });
+
+  test('managing quick foods is a view inside Add food; Escape returns to the form', async ({ browser }) => {
     psql(`DELETE FROM saved_foods WHERE user_id = ${user.id} AND name = 'Quick Oats'`);
     psql(`INSERT INTO saved_foods (user_id, name, amount) VALUES (${user.id}, 'Quick Oats', 180)`);
 
@@ -121,37 +137,57 @@ test.describe('Mobile shell (redesign)', () => {
     await login(page);
 
     await page.getByRole('button', { name: 'Add food' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add food' });
-    await expect(sheet).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Add food' });
+    await expect(dialog).toBeVisible();
+    const name = dialog.getByRole('textbox', { name: 'Food name' });
+    await name.fill('Typed before managing');
 
-    await sheet.getByRole('button', { name: 'Manage', exact: true }).click();
-    const manage = page.locator('[data-modal-layer="saved-foods"]');
+    await dialog.getByTestId('saved-foods-row').getByRole('button', { name: 'Manage', exact: true }).click();
+    const manage = dialog.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
+    await expect(manage.getByRole('button', { name: 'Quick Oats', exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('dialog')).toHaveCount(1);
 
-    const layering = await page.evaluate(() => {
-      const modal = document.querySelector('[data-modal-layer="saved-foods"]') as HTMLElement;
-      const sheetPanel = document.querySelector('[role="dialog"][aria-label="Add food"]') as HTMLElement;
-      return {
-        modal: Number(getComputedStyle(modal).zIndex),
-        sheet: Number(getComputedStyle(sheetPanel.parentElement as HTMLElement).zIndex),
-      };
-    });
-    expect(layering.modal).toBeGreaterThan(layering.sheet);
-
-    // Escape closes the modal only, leaving the sheet where it was.
     await page.keyboard.press('Escape');
     await expect(manage).toBeHidden({ timeout: 5000 });
-    await expect(sheet).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(name).toHaveValue('Typed before managing');
+
+    // Phone Back works the same way from the manager.
+    await dialog.getByRole('button', { name: 'Saved foods', exact: true }).click();
+    await expect(manage).toBeVisible({ timeout: 10000 });
+    await page.goBack();
+    await expect(manage).toBeHidden({ timeout: 5000 });
+    await expect(dialog).toBeVisible();
+    await expect(name).toHaveValue('Typed before managing');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden({ timeout: 5000 });
 
     psql(`DELETE FROM saved_foods WHERE user_id = ${user.id} AND name = 'Quick Oats'`);
     await ctx.close();
   });
 
+  test('phone Back closes Add food and stays on the dashboard', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: MOBILE_VIEWPORT });
+    const page = await ctx.newPage();
+    await login(page);
+
+    await page.getByRole('button', { name: 'Add food' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add food' });
+    await expect(dialog).toBeVisible();
+
+    await page.goBack();
+    await expect(dialog).toBeHidden({ timeout: 5000 });
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByRole('button', { name: 'Add food' })).toBeVisible();
+    await ctx.close();
+  });
+
   test('a new quick food is created with its values in one step', async ({ browser }) => {
     psql(`DELETE FROM saved_foods WHERE user_id = ${user.id} AND name = 'Rye Toast'`);
-    // The quick-add row (and with it Manage) is not rendered at all for a user
-    // with no saved foods, so seed one to get in. Without this the test only
-    // passed when a sibling test's food happened to exist at the same time.
+    // Seeded so the manager has a list to sit above (Saved foods is always one
+    // tap away in Add food, but the chips row only renders with foods).
     psql(`INSERT INTO saved_foods (user_id, name, amount) VALUES (${user.id}, 'Seed Food', 100)
           ON CONFLICT DO NOTHING`);
 
@@ -160,7 +196,7 @@ test.describe('Mobile shell (redesign)', () => {
     await login(page);
 
     await page.getByRole('button', { name: 'Add food' }).click();
-    await page.getByRole('dialog', { name: 'Add food' }).getByRole('button', { name: 'Manage', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Add food' }).getByRole('button', { name: 'Saved foods', exact: true }).click();
     const manage = page.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
 

@@ -1,32 +1,72 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bookmark, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { listSavedFoods, deleteSavedFood, createSavedFood, updateSavedFood } from '@/api/savedFoods';
 import type { SavedFoodPayload } from '@/api/savedFoods';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
-import { Button } from '@/components/legacy/Button';
-import { MacroPill, MacroPillEditing } from '@/components/legacy/MacroPill';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
+import { EmptyState } from '@/components/app/EmptyState';
+import { ErrorState } from '@/components/app/ErrorState';
+import { LoadingButton } from '@/components/app/LoadingButton';
+import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 import { MACRO_LABELS, getEnabledMacros } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
+import { cn } from '@/lib/utils';
+import type { SavedFood } from '@/types';
 
 const numOrNull = (v: string | undefined) => {
   const n = Number((v ?? '').trim());
   return (v ?? '').trim() === '' || !Number.isFinite(n) ? null : n;
 };
-import { cn } from '@/lib/utils';
-import type { SavedFood } from '@/types';
 
-interface Props {
+/**
+ * Marks an in-place editor whose Escape only cancels the edit. The dialog
+ * hosting the manager checks for it before treating Escape as "leave".
+ */
+export const ESCAPE_LOCAL_ATTR = 'data-escape-local';
+
+export function isLocalEscape(e: KeyboardEvent): boolean {
+  const el = (e.target as Element | null) ?? document.activeElement;
+  return !!el?.closest?.(`[${ESCAPE_LOCAL_ATTR}]`);
+}
+
+interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const inputClass = 'w-full rounded-md border border-input bg-muted/50 px-2 py-1.5 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring';
+/** Settings → saved foods: the manager in its own dialog. */
+export default function SavedFoodsModal({ isOpen, onClose }: ModalProps) {
+  const { t } = useTranslation('dashboard');
+  return (
+    <ResponsiveDialog
+      open={isOpen}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={t('savedFoods.modalTitle')}
+      // Escape in a value being edited cancels that edit, not the dialog.
+      onEscapeKeyDown={(e) => { if (isLocalEscape(e)) e.preventDefault(); }}
+      bodyProps={{ 'data-modal-layer': 'saved-foods' }}
+      className="md:max-w-2xl"
+    >
+      <SavedFoodsManager />
+    </ResponsiveDialog>
+  );
+}
 
-export default function SavedFoodsModal({ isOpen, onClose }: Props) {
+/**
+ * Search, create, edit and delete saved foods. Add food shows it as its
+ * "Saved foods" view (its dialog header carries the Back control, so `onBack`
+ * is only for a host that has none); Settings wraps it in SavedFoodsModal.
+ */
+export function SavedFoodsManager(_props: { onBack?: () => void }) {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
@@ -49,20 +89,12 @@ export default function SavedFoodsModal({ isOpen, onClose }: Props) {
   const [draftFocusTick, setDraftFocusTick] = useState(0);
   const draftRef = useRef<HTMLInputElement>(null);
 
-  const { data, isLoading } = useQuery({
+  // Mounted only while it shows (the Add food view, the Settings dialog), so
+  // its search and draft start over every time it is opened.
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['savedFoods'],
     queryFn: listSavedFoods,
-    enabled: isOpen,
   });
-
-  useEffect(() => {
-    if (!isOpen) {
-      setSearch('');
-      setCreating(false);
-      setDraftName('');
-      setDraftValues({});
-    }
-  }, [isOpen]);
 
   useEffect(() => {
     if (creating) draftRef.current?.focus();
@@ -152,82 +184,74 @@ export default function SavedFoodsModal({ isOpen, onClose }: Props) {
   };
 
 
-  // Above the mobile add sheet (z-[200]): Quick add lives inside it, so Manage
-  // is routinely opened from within the sheet and would otherwise render behind
-  // it. data-modal-layer keeps the sheet from closing on this dialog's Escape.
   return (
-    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[300] bg-background/80 backdrop-blur-sm" />
-        <Dialog.Content data-modal-layer="saved-foods" className="fixed left-1/2 top-1/2 z-[300] w-[calc(100%-2rem)] max-w-2xl max-h-[90vh] -translate-x-1/2 -translate-y-1/2 flex flex-col rounded-xl border-2 border-border bg-card overflow-hidden focus:outline-none">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
-          <Dialog.Title className="text-base font-semibold">{t('savedFoods.modalTitle')}</Dialog.Title>
-          <Dialog.Close
-            aria-label={t('dashboard.closeAriaLabel')}
-            className="text-muted-foreground hover:text-foreground bg-transparent border-0 text-2xl leading-none cursor-pointer"
-          >
-            &times;
-          </Dialog.Close>
-        </div>
-
-        <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-          <input
-            type="text"
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
             placeholder={t('savedFoods.searchPlaceholder')}
+            aria-label={t('savedFoods.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={inputClass}
+            className="pl-9"
           />
-          {!creating && (
-            <Button size="sm" variant="default" onClick={() => setCreating(true)}>{t('savedFoods.newButton')}</Button>
-          )}
         </div>
+        {!creating && (
+          <Button type="button" onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" className="max-sm:hidden" />
+            {t('savedFoods.newButton')}
+          </Button>
+        )}
+      </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
-          {creating && (
-            <div className="mb-1.5" data-testid="saved-food-draft">
+      {creating && (
+        <div data-testid="saved-food-draft">
+          <SavedFoodRow
+            food={draftFood}
+            enabledMacros={enabledMacros}
+            caloriesEnabled={caloriesEnabled}
+            onChange={invalidate}
+            draft
+            initialEditing="name"
+            onDraftChange={handleDraftField}
+            onDraftSubmit={commitDraft}
+            onDraftCancel={cancelDraft}
+            onDraftInvalid={setDraftInvalid}
+            focusInvalidTick={draftFocusTick}
+            saving={saving}
+          />
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('ui.loading', { ns: 'common' })}>
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[4.5rem] w-full rounded-lg" />)}
+        </div>
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isRefetching} />
+      ) : filtered.length === 0 && !creating ? (
+        search ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">{t('savedFoods.noMatches')}</p>
+        ) : (
+          <EmptyState icon={Bookmark} title={t('savedFoods.modalTitle')} body={t('savedFoods.emptyState')} />
+        )
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {filtered.map((food) => (
+            <li key={food.id}>
               <SavedFoodRow
-                food={draftFood}
+                food={food}
                 enabledMacros={enabledMacros}
                 caloriesEnabled={caloriesEnabled}
                 onChange={invalidate}
-                draft
-                initialEditing="name"
-                onDraftChange={handleDraftField}
-                onDraftSubmit={commitDraft}
-                onDraftCancel={cancelDraft}
-                onDraftInvalid={setDraftInvalid}
-                focusInvalidTick={draftFocusTick}
-                saving={saving}
               />
-            </div>
-          )}
-
-          {isLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="size-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-            </div>
-          ) : filtered.length === 0 && !creating ? (
-            <p className="text-center text-sm text-muted-foreground py-8">
-              {search ? t('savedFoods.noMatches') : t('savedFoods.emptyState')}
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {filtered.map((food) => (
-                <SavedFoodRow
-                  key={food.id}
-                  food={food}
-                  enabledMacros={enabledMacros}
-                  caloriesEnabled={caloriesEnabled}
-                  onChange={invalidate}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -340,8 +364,8 @@ function SavedFoodRow({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') handleSave();
-    // Cancel the inline edit on Escape without letting the Dialog catch it and
-    // close the whole modal.
+    // Cancel the inline edit on Escape. The hosting dialog sees the same key
+    // and leaves itself open for an element marked ESCAPE_LOCAL_ATTR.
     if (e.key === 'Escape') {
       e.stopPropagation();
       setEditing(null);
@@ -392,52 +416,57 @@ function SavedFoodRow({
   const hasPills = caloriesEnabled || enabledMacros.length > 0;
 
   return (
-    <div ref={rowRef} className={cn(
-      'group rounded-[10px] border border-border bg-white/[0.015] transition-[border-color,background] duration-150 hover:bg-white/[0.04] hover:border-white/10',
-      editing && 'border-[#0ea5e9]/40 ring-1 ring-primary/40',
-    )}>
-      {/* Row 1: emoji + name + badges + actions */}
-      <div className="flex items-center gap-1.5 px-3 py-2">
-        {/* Emoji slot — only rendered when an emoji is set. No gutter when empty. */}
+    <div
+      ref={rowRef}
+      data-testid={draft ? undefined : 'saved-food-row'}
+      className={cn('rounded-lg border bg-card transition-colors', editing ? 'border-foreground' : 'hover:bg-accent/50')}
+    >
+      {/* Line 1: emoji + name + use count + actions */}
+      <div className="flex items-center gap-1.5 py-1.5 pr-1.5 pl-2">
         {editing === 'emoji' ? (
           <input
-            className="bg-muted/50 border border-ring rounded-md px-1.5 py-0.5 text-base outline-none w-12 text-center"
+            {...{ [ESCAPE_LOCAL_ATTR]: '' }}
+            className="w-12 rounded-md border border-ring bg-muted/50 px-1.5 py-0.5 text-center text-base outline-none"
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={handleSave}
             onKeyDown={handleKeyDown}
             maxLength={4}
+            aria-label={t('savedFoods.changeEmojiTitle')}
             autoFocus
           />
         ) : food.emoji ? (
           <button
             type="button"
-            className="size-7 flex items-center justify-center rounded-md border border-transparent text-lg leading-none shrink-0 bg-transparent cursor-pointer hover:border-border hover:bg-white/[0.04]"
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-lg leading-none hover:border-border hover:bg-accent"
             onClick={() => beginEdit('emoji', food.emoji)}
             title={t('savedFoods.changeEmojiTitle')}
+            aria-label={t('savedFoods.changeEmojiTitle')}
           >
             {food.emoji}
           </button>
         ) : null}
 
-        {/* Name */}
-        <span className="flex-1 min-w-0 truncate text-[15px] font-semibold">
+        {/* Name: one wrapper carries the type for both modes (InlineEditInput). */}
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {editing === 'name' ? (
             <InlineEditInput
-              className="px-2 py-0.5 w-full"
+              {...{ [ESCAPE_LOCAL_ATTR]: '' }}
+              className="w-full px-2 py-0.5"
               value={editValue}
               onChange={(e) => setEditValue(e.target.value)}
               onBlur={handleSave}
               onKeyDown={handleKeyDown}
               maxLength={80}
+              aria-label={t('entries.nameFieldLabel')}
               autoFocus
             />
           ) : (
             <button
               type="button"
               className={cn(
-                'bg-transparent border border-transparent px-2 py-0.5 text-left truncate w-full rounded-md transition-colors cursor-pointer hover:text-[#0ea5e9]',
-                food.name ? 'text-foreground' : 'text-muted-foreground/60 italic',
+                'w-full cursor-pointer truncate rounded-md border border-transparent bg-transparent px-2 py-0.5 text-left transition-colors hover:underline hover:underline-offset-2',
+                food.name ? 'text-foreground' : 'font-normal text-muted-foreground italic',
               )}
               onClick={() => beginEdit('name', food.name)}
             >
@@ -447,50 +476,54 @@ function SavedFoodRow({
         </span>
 
         {!draft && food.use_count > 0 && (
-          <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{food.use_count}×</span>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{food.use_count}×</span>
         )}
 
         {draft ? (
-          <span className="flex items-center gap-1.5 shrink-0">
-            <Button size="sm" variant="ghost" onClick={onDraftCancel}>{t('savedFoods.cancelButton')}</Button>
-            <Button size="sm" variant="default" onClick={onDraftSubmit} loading={saving}>{t('savedFoods.addButton')}</Button>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <Button type="button" size="sm" variant="ghost" onClick={onDraftCancel}>{t('savedFoods.cancelButton')}</Button>
+            <LoadingButton type="button" size="sm" onClick={onDraftSubmit} loading={saving}>{t('savedFoods.addButton')}</LoadingButton>
           </span>
         ) : (
-          <button
-            type="button"
-            className="size-7 flex items-center justify-center rounded-[10px] border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors cursor-pointer shrink-0 disabled:opacity-40"
-            onClick={handleDelete}
-            disabled={busy}
-            aria-label={t('savedFoods.deleteSavedFoodAriaLabel')}
-            title={t('entries.deleteTitle')}
-          >
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 6L6 18" /><path d="M6 6l12 12" />
-            </svg>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t('ui.moreActions', { ns: 'common' })} disabled={busy}>
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => beginEdit('name', food.name)}>
+                <Pencil aria-hidden="true" />
+                {t('ui.edit', { ns: 'common' })}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {/* Deletes at once; the toast's Undo restores it. */}
+              <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
+                <Trash2 aria-hidden="true" />
+                {t('savedFoods.deleteSavedFoodAriaLabel')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
 
-      {/* Row 2: macro pills */}
+      {/* Line 2: values, each tap-to-edit */}
       {hasPills && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-2.5">
+        <div className="flex flex-wrap gap-1 px-2 pb-2">
           {caloriesEnabled && (
             editing === 'amount' ? (
-              <MacroPillEditing
-                macroKey="kcal"
+              <ValuePillEditing
                 label={t('entries.caloriesLabel')}
                 unit="kcal"
                 editValue={editValue}
                 onChange={handleEditChange}
                 onSave={handleSave}
                 onKeyDown={handleKeyDown}
-                inputMode="tel"
                 invalid={!!editError}
                 describedBy={editErrorId}
               />
             ) : (
-              <MacroPill
-                macroKey="kcal"
+              <ValuePill
                 label={t('entries.caloriesLabel')}
                 value={food.amount ?? null}
                 unit="kcal"
@@ -502,9 +535,8 @@ function SavedFoodRow({
             const val = food.macros[k as keyof typeof food.macros];
             const label = MACRO_LABELS[k as keyof typeof MACRO_LABELS]?.label || k;
             return editing === k ? (
-              <MacroPillEditing
+              <ValuePillEditing
                 key={k}
-                macroKey={k}
                 label={label}
                 unit="g"
                 editValue={editValue}
@@ -515,9 +547,8 @@ function SavedFoodRow({
                 describedBy={editErrorId}
               />
             ) : (
-              <MacroPill
+              <ValuePill
                 key={k}
-                macroKey={k}
                 label={label}
                 value={val ?? null}
                 unit="g"
@@ -533,5 +564,61 @@ function SavedFoodRow({
         </p>
       )}
     </div>
+  );
+}
+
+// A label/value/unit triplet that turns into an input when tapped. The
+// editing box keeps the display box (padding, min-height, 1px border), so
+// starting an edit only shows the border instead of moving the row.
+function ValuePill({ label, value, unit, onClick }: { label: string; value: number | null; unit: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onKeyDown={(e) => {
+        // Enter that ended an edit keeps auto-repeating on this pill once focus
+        // returns here, and each repeat would reopen the editor and save again.
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      }}
+      className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-sm tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-semibold text-foreground">{value != null ? value : '-'}</span>
+      {value != null && <span className="text-xs text-muted-foreground">{unit}</span>}
+    </button>
+  );
+}
+
+// inputMode "tel": the "numeric" keypad has no comma, dot or operators, so
+// neither a decimal ("12,5") nor an expression could be typed.
+function ValuePillEditing({ label, unit, editValue, onChange, onSave, onKeyDown, invalid, describedBy }: {
+  label: string;
+  unit: string;
+  editValue: string;
+  onChange: (v: string) => void;
+  onSave: () => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+  invalid: boolean;
+  describedBy: string;
+}) {
+  return (
+    <span className={cn('inline-flex min-h-8 items-center gap-1 rounded-md border px-1.5 py-0.5 text-sm tabular-nums', invalid ? 'border-destructive' : 'border-ring')}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <input
+        {...{ [ESCAPE_LOCAL_ATTR]: '' }}
+        className="border-0 bg-transparent p-0 font-semibold text-foreground outline-none"
+        style={{ width: `${Math.max(1, editValue.length + 0.5)}ch` }}
+        value={editValue}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onSave}
+        onKeyDown={onKeyDown}
+        autoFocus
+        inputMode="tel"
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? describedBy : undefined}
+      />
+      <span className="text-xs text-muted-foreground">{unit}</span>
+    </span>
   );
 }

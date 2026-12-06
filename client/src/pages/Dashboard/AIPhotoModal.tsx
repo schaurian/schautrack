@@ -1,21 +1,32 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Dialog from '@radix-ui/react-dialog';
+import { AlertCircle, Camera, Loader2, Upload } from 'lucide-react';
 import { estimateCalories } from '@/api/ai';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/legacy/Button';
-import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import type { ScanResult } from './EntryForm';
 
 interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  onResult: (result: { calories: number; name: string; macros?: Record<string, number> }) => void;
+  onResult: (result: ScanResult) => void;
+  /** Leaves the photo view for the Add food form (its "Back" control). */
+  onBack: () => void;
   enabledMacros: string[];
   providerName: string | null;
+  /**
+   * Add food keeps the panel mounted once opened and shows or hides it with
+   * its view; while hidden the camera is off and the panel starts over.
+   */
+  isOpen?: boolean;
 }
 
 type Mode = 'camera' | 'upload';
 type Phase = 'capture' | 'loading' | 'error';
+
+// 44px below lg; the selected mode reads by its border and weight, not a tint.
+const MODE_ITEM = 'h-11 flex-1 lg:h-9 data-[state=on]:border-foreground data-[state=on]:font-semibold';
 
 function resizeImage(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -68,7 +79,8 @@ function captureFrame(video: HTMLVideoElement): string {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-export default function AIPhotoModal({ isOpen, onClose, onResult, enabledMacros: _enabledMacros, providerName }: Props) {
+/** The Add food "Photo" view: take or upload a photo and let the AI estimate it. */
+export function AIPhotoPanel({ onResult, onBack, providerName, isOpen = true }: Props) {
   const { t } = useTranslation('dashboard');
   const [mode, setMode] = useState<Mode>('camera');
   const [phase, setPhase] = useState<Phase>('capture');
@@ -125,6 +137,9 @@ export default function AIPhotoModal({ isOpen, onClose, onResult, enabledMacros:
       if (mode === 'camera') stopCamera();
     };
   }, [isOpen, mode, phase, imageData, startCamera, stopCamera]);
+
+  // Whatever happens to the dialog, the camera goes off with the panel.
+  useEffect(() => stopCamera, [stopCamera]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -199,146 +214,112 @@ export default function AIPhotoModal({ isOpen, onClose, onResult, enabledMacros:
   };
 
   return (
-    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[300] bg-black/90 sm:bg-black/60 sm:backdrop-blur-sm" />
-        <Dialog.Content data-modal-layer="scanner" className="fixed inset-0 z-[300] bg-black flex flex-col overflow-hidden sm:overflow-y-auto sm:inset-auto sm:inset-x-4 sm:top-1/2 sm:-translate-y-1/2 sm:mx-auto sm:max-w-md sm:max-h-[90vh] sm:rounded-xl sm:border sm:border-border sm:bg-card">
-          <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-card/80 sm:bg-transparent shrink-0 z-10">
-            <Dialog.Title className="text-sm font-semibold text-foreground">{t('aiPhoto.modalTitle')}</Dialog.Title>
-            <Dialog.Close aria-label={t('dashboard.closeAriaLabel')} className="size-8 flex items-center justify-center rounded-md border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors cursor-pointer">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6L6 18" /><path d="M6 6l12 12" />
-              </svg>
-            </Dialog.Close>
+    <div className="flex flex-col gap-4">
+      <h3 className="text-base font-semibold">{t('aiPhoto.modalTitle')}</h3>
+
+      {phase === 'capture' && !imageData && (
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={mode}
+          onValueChange={(v) => { if (v) handleModeSwitch(v as Mode); }}
+          className="w-full"
+        >
+          <ToggleGroupItem value="camera" className={MODE_ITEM}>
+            <Camera aria-hidden="true" />{t('dashboard.cameraTab')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="upload" className={MODE_ITEM}>
+            <Upload aria-hidden="true" />{t('dashboard.uploadTab')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+
+      {/* A capture-time problem (no camera, unreadable image) sits on top. */}
+      {phase === 'capture' && errorMsg && (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      )}
+
+      {phase === 'capture' && (
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-muted [&_video]:block [&_video]:h-full [&_video]:w-full [&_video]:object-cover">
+          {mode === 'camera' && !imageData && (
+            <>
+              {!cameraReady && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+                  <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+                  <span className="text-sm">{t('aiPhoto.startingCamera')}</span>
+                </div>
+              )}
+              <video ref={videoRef} autoPlay playsInline muted onPlaying={() => setCameraReady(true)} className={cameraReady ? '' : 'opacity-0'} />
+              <button
+                type="button"
+                className="absolute bottom-3 left-1/2 size-14 -translate-x-1/2 cursor-pointer rounded-full border-4 border-background bg-foreground/30 outline-none transition-colors hover:bg-foreground/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onClick={handleCapture}
+                aria-label={t('aiPhoto.capturePhotoAriaLabel')}
+              />
+            </>
+          )}
+          {mode === 'upload' && !imageData && (
+            <div className="flex flex-col items-center gap-3 p-4 text-center">
+              <p className="text-sm text-muted-foreground">{t('aiPhoto.selectImageText')}</p>
+              <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+                <Upload aria-hidden="true" />{t('dashboard.uploadTab')}
+              </Button>
+              <input ref={fileInputRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={handleFileChange} />
+            </div>
+          )}
+          {imageData && (
+            <img src={imageData} alt={t('aiPhoto.foodPreviewAlt')} className="h-full w-full object-contain" />
+          )}
+        </div>
+      )}
+
+      {phase === 'capture' && imageData && (
+        <div className="flex flex-col gap-3">
+          <Input
+            type="text"
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
+            placeholder={t('aiPhoto.contextPlaceholder')}
+            aria-label={t('aiPhoto.contextPlaceholder')}
+            maxLength={200}
+          />
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button type="button" className="sm:flex-1" onClick={handleEstimate}>{t('aiPhoto.estimateButton')}</Button>
+            <Button type="button" variant="outline" className="sm:flex-1" onClick={handleRetry}>{t('aiPhoto.retakeButton')}</Button>
           </div>
+        </div>
+      )}
 
-          <div className="flex flex-col gap-3 flex-1 min-h-0 p-4 sm:flex-initial bg-card sm:bg-transparent">
-            {/* Mode tabs */}
-            {phase === 'capture' && !imageData && (
-              <div className="flex gap-1 rounded-md bg-muted p-1">
-                <button
-                  type="button"
-                  className={cn(
-                    'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
-                    mode === 'camera'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                  onClick={() => handleModeSwitch('camera')}
-                  aria-pressed={mode === 'camera'}
-                >
-                  {t('dashboard.cameraTab')}
-                </button>
-                <button
-                  type="button"
-                  className={cn(
-                    'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
-                    mode === 'upload'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                  onClick={() => handleModeSwitch('upload')}
-                  aria-pressed={mode === 'upload'}
-                >
-                  {t('dashboard.uploadTab')}
-                </button>
-              </div>
-            )}
+      {phase === 'loading' && (
+        <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground" role="status">
+          <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+          <span className="text-sm">{t('aiPhoto.analyzingText')}</span>
+        </div>
+      )}
 
-            {/* Preview area */}
-            {phase === 'capture' && (
-              <>
-                <div className="relative rounded-md overflow-hidden bg-black/30 flex-1 sm:flex-initial min-h-[200px] flex items-center justify-center [&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_video]:block [&_img]:w-full [&_img]:block [&_img]:rounded-md">
-                  {mode === 'camera' && !imageData && (
-                    <>
-                      {!cameraReady && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10">
-                          <div className="relative size-10">
-                            <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
-                            <div className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                          </div>
-                          <span className="text-xs text-muted-foreground">{t('aiPhoto.startingCamera')}</span>
-                        </div>
-                      )}
-                      <video ref={videoRef} autoPlay playsInline muted onPlaying={() => setCameraReady(true)} className={cameraReady ? '' : 'opacity-0'} />
-                      <button
-                        type="button"
-                        className="absolute bottom-3 left-1/2 -translate-x-1/2 size-12 rounded-full border-4 border-white bg-white/20 hover:bg-white/40 cursor-pointer transition-colors"
-                        onClick={handleCapture}
-                        aria-label={t('aiPhoto.capturePhotoAriaLabel')}
-                      />
-                    </>
-                  )}
-                  {mode === 'upload' && !imageData && (
-                    <div className="flex flex-col items-center gap-3 py-8 text-muted-foreground">
-                      <p className="text-sm">{t('aiPhoto.selectImageText')}</p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="text-sm file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white file:cursor-pointer"
-                        onChange={handleFileChange}
-                      />
-                    </div>
-                  )}
-                  {imageData && (
-                    <>
-                      <img src={imageData} alt={t('aiPhoto.foodPreviewAlt')} className="!object-contain !h-full" />
-                      <div className="absolute bottom-0 left-0 right-0 flex flex-col gap-2 p-3 bg-gradient-to-t from-black/80 to-transparent pt-8">
-                        <input
-                          type="text"
-                          className="rounded-md border border-input bg-black/50 px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring backdrop-blur-sm"
-                          value={context}
-                          onChange={(e) => setContext(e.target.value)}
-                          placeholder={t('aiPhoto.contextPlaceholder')}
-                          maxLength={200}
-                        />
-                        <div className="flex gap-2 justify-between">
-                          <Button variant="ghost" onClick={handleRetry}>{t('aiPhoto.retakeButton')}</Button>
-                          <Button onClick={handleEstimate}>{t('aiPhoto.estimateButton')}</Button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* Loading */}
-            {phase === 'loading' && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12">
-                <div className="relative size-12">
-                  <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
-                  <div className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                </div>
-                <span className="text-sm font-medium text-muted-foreground animate-pulse">{t('aiPhoto.analyzingText')}</span>
-              </div>
-            )}
-
-            {/* Error */}
-            {phase === 'error' && (
-              <>
-                <div className="text-center text-sm text-destructive py-4">{errorMsg}</div>
-                <div className="flex gap-2 justify-center">
-                  <Button size="sm" onClick={handleRetry}>{t('aiPhoto.retryButton')}</Button>
-                  <Button size="sm" variant="ghost" onClick={onClose}>{t('dashboard.closeButton')}</Button>
-                </div>
-              </>
-            )}
-
-            {/* Inline error during capture */}
-            {phase === 'capture' && errorMsg && (
-              <div className="text-center text-sm text-destructive">{errorMsg}</div>
-            )}
-
-            {providerName && (
-              <div className="text-center text-[10px] text-muted-foreground">
-                {t('aiPhoto.sentToProviderNotice', { provider: providerName })}
-              </div>
-            )}
+      {phase === 'error' && (
+        <div className="flex flex-col gap-3">
+          <Alert variant="destructive">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription>{errorMsg}</AlertDescription>
+          </Alert>
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button type="button" className="sm:flex-1" onClick={handleRetry}>{t('aiPhoto.retryButton')}</Button>
+            <Button type="button" variant="outline" className="sm:flex-1" onClick={onBack}>{t('ui.back', { ns: 'common' })}</Button>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      )}
+
+      {providerName && (
+        <p className="text-center text-xs text-muted-foreground">
+          {t('aiPhoto.sentToProviderNotice', { provider: providerName })}
+        </p>
+      )}
+    </div>
   );
 }
+
+export default AIPhotoPanel;
