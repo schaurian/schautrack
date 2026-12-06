@@ -358,7 +358,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     >
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {/* Typography lives on the wrapper so the edit input inherits it and the text doesn't jump. */}
-        <span className="min-w-0 flex-1 truncate text-base font-medium">
+        <span className="-ml-2 min-w-0 flex-1 truncate text-base font-medium">
           {editing === 'name' ? (
             <InlineEditInput className="w-full px-2 py-0.5" value={editValue} onChange={(e) => setEditValue(e.target.value)} onBlur={handleSave} onKeyDown={handleKeyDown} aria-label={editAriaLabel('name')} autoFocus />
           ) : (
