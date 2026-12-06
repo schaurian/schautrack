@@ -185,8 +185,10 @@ test.describe('Accessibility', () => {
     const actions = page.getByRole('button', { name: 'Entry actions' });
     const deleteFromMenu = async () => {
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeVisible();
+      // Wait for the menu to take focus before End, or End lands on the page.
+      await expect(page.getByRole('menuitem').first()).toBeFocused();
       await page.keyboard.press('End');
+      await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeFocused();
       await page.keyboard.press('Enter');
     };
     await actions.first().focus();
@@ -214,8 +216,9 @@ test.describe('Accessibility', () => {
     // like a real key repeat (well past the double-press window).
     await deletes.first().focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeVisible();
+    await expect(page.getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('End');
+    await expect(page.getByRole('menuitem', { name: 'Delete entry' })).toBeFocused();
     await page.keyboard.down('Enter');
     for (let i = 0; i < 3; i++) {
       await page.waitForTimeout(500);
