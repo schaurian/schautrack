@@ -46,7 +46,7 @@ python3 scripts/gen_strings.py    # regenerate strings_web.xml after refreshing 
 
 End-to-end flows live in `app/src/androidTest/.../e2e/` (one class per area: `ShellFlow`, `TodayFlow`,
 `AddFoodFlow`, `TodosNotesFlow`, `PlanGoalsFlow`, `SharingFlow`, `AuthFlow`, `AccountAdminFlow`,
-`IntegrationFlow`, `SsoFlow`).
+`IntegrationFlow`, `SsoFlow`, `AccountDataFlow`).
 They run against a real server (`-e server`, `-e email`, `-e password`, plus per-class arguments
 documented in each class) with `connectedStagingDebugAndroidTest`.
 
