@@ -27,7 +27,7 @@ class HelpReportIssueTest {
         val url = reportIssueUrl(me, device)
 
         assertTrue(url.startsWith("https://github.com/schaurian/schautrack/issues/new?title=&body="))
-        val body = URLDecoder.decode(url.substringAfter("&body="), Charsets.UTF_8)
+        val body = URLDecoder.decode(url.substringAfter("&body="), "UTF-8")
         assertTrue(body, body.contains("**Version:** v2.9.2"))
         assertTrue(body, body.contains("1.4.0"))
         assertTrue(body, body.contains("Android 15 (API 35)"))

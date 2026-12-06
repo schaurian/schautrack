@@ -44,7 +44,7 @@ fun reportIssueBody(me: Me, device: DeviceInfo): String = listOf(
 ).joinToString("\n")
 
 /** encodeURIComponent: URLEncoder's form encoding with spaces as %20. */
-private fun encode(s: String): String = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+private fun encode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
 /** The web's `buildNewIssueUrl(template, '', body)`. */
 fun reportIssueUrl(me: Me, device: DeviceInfo, template: String = NEW_ISSUE_TEMPLATE): String =
