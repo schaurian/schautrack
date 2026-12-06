@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { SharedView } from '@/types';
 import { useDashboardStore } from '@/stores/dashboardStore';
 import ShareCard from './ShareCard';
-import { Button } from '@/components/ui/Button';
-import { SectionLabel } from '@/components/ui/SectionLabel';
+import { Button } from '@/components/legacy/Button';
+import { SectionLabel } from '@/components/legacy/SectionLabel';
 import { cn } from '@/lib/utils';
 import { viewLabel } from './viewLabel';
 

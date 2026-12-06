@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sheet } from '@/components/ui/Sheet';
-import { Button } from '@/components/ui/Button';
+import { Sheet } from '@/components/legacy/Sheet';
+import { Button } from '@/components/legacy/Button';
 import { cn } from '@/lib/utils';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));

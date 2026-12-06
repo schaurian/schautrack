@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listPasskeys, deletePasskey, renamePasskey, passkeyRegisterBegin, passkeyRegisterFinish, getAuthInfo, type Passkey, type AuthInfo } from '@/api/passkeys';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { formatDate } from '@/lib/format';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { useToastStore } from '@/stores/toastStore';

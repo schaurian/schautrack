@@ -6,8 +6,8 @@ import { listSavedFoods, deleteSavedFood, createSavedFood, updateSavedFood } fro
 import type { SavedFoodPayload } from '@/api/savedFoods';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
-import { Button } from '@/components/ui/Button';
-import { MacroPill, MacroPillEditing } from '@/components/ui/MacroPill';
+import { Button } from '@/components/legacy/Button';
+import { MacroPill, MacroPillEditing } from '@/components/legacy/MacroPill';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { MACRO_LABELS, getEnabledMacros } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';

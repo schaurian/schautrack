@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { estimateCalories } from '@/api/ai';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { cn } from '@/lib/utils';
 
 interface Props {

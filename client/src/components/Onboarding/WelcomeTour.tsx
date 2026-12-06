@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/authStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { completeOnboarding } from '@/api/onboarding';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { cn } from '@/lib/utils';
 import { hasCalorieGoal } from '@/lib/goalFeedback';
 import { StreakArt, LogArt, DayArt, PlanArt, ShareArt } from './tourArt';

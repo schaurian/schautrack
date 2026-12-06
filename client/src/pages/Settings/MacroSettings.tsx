@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { saveMacros } from '@/api/settings';
 import { MACRO_LABELS } from '@/lib/macros';
-import { Card } from '@/components/ui/Card';
+import { Card } from '@/components/legacy/Card';
 import { cn } from '@/lib/utils';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SegmentedControl } from '@/components/legacy/SegmentedControl';
 import { useAutosave } from '@/hooks/useAutosave';
 
 const MACRO_KEYS = ['protein', 'carbs', 'fat', 'fiber', 'sugar'];

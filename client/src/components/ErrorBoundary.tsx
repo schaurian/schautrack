@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import i18n from '@/i18n';
 
 interface Props {

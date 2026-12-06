@@ -7,7 +7,7 @@ import {
   type ApiToken,
   type ScopeInfo,
 } from '@/api/apiTokens';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { formatDate } from '@/lib/format';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAtTokenLimit, isTokenExpired } from '@/lib/apiTokenLimits';

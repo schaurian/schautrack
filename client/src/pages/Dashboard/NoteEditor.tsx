@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getNote, saveNote } from '@/api/notes';
 import { useToastStore } from '@/stores/toastStore';
 import i18n from '@/i18n';
-import { SectionLabel } from '@/components/ui/SectionLabel';
+import { SectionLabel } from '@/components/legacy/SectionLabel';
 
 interface Props {
   date: string;

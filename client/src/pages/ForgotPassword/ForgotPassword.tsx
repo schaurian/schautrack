@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { forgotPassword, getCaptcha } from '@/api/auth';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Card } from '@/components/ui/Card';
-import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/legacy/Button';
+import { Input } from '@/components/legacy/Input';
+import { Card } from '@/components/legacy/Card';
+import { Alert } from '@/components/legacy/Alert';
 
 export default function ForgotPassword() {
   const { t } = useTranslation('auth');

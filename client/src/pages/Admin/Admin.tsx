@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRequireAdmin } from '@/hooks/useAuth';
 import { getAdminData, saveAdminSettings, deleteUser, createInvite, getInvites, deleteInvite } from '@/api/admin';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { useToastStore } from '@/stores/toastStore';
 import { useAutosave } from '@/hooks/useAutosave';
-import { Input } from '@/components/ui/Input';
-import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/legacy/Input';
+import { Card } from '@/components/legacy/Card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SegmentedControl } from '@/components/legacy/SegmentedControl';
 import { formatDate, formatRelativeTime } from '@/lib/format';
 import type { AdminUser, AdminUserSort, InviteCode } from '@/types';
 

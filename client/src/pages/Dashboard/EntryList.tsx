@@ -9,7 +9,7 @@ import { MACRO_LABELS } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
 import { cn } from '@/lib/utils';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
-import { MacroPill, MacroPillEditing } from '@/components/ui/MacroPill';
+import { MacroPill, MacroPillEditing } from '@/components/legacy/MacroPill';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 
 // Deleting an entry reflows the list, so the next row's delete button slides

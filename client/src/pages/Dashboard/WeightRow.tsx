@@ -5,7 +5,7 @@ import type { WeightEntry } from '@/types';
 import { upsertWeight, deleteWeight } from '@/api/weight';
 import { MAX_BODY_FAT_PCT, parseBodyFatInput } from '@/lib/bodyFat';
 import { useToastStore } from '@/stores/toastStore';
-import { SectionLabel } from '@/components/ui/SectionLabel';
+import { SectionLabel } from '@/components/legacy/SectionLabel';
 import { formatDay, formatDecimal } from '@/lib/format';
 
 interface Props {

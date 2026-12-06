@@ -4,8 +4,8 @@ import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getTodos, getTodosDay, toggleTodo, createTodo, updateTodo, deleteTodo } from '@/api/todos';
 import { useToastStore } from '@/stores/toastStore';
-import { SectionLabel } from '@/components/ui/SectionLabel';
-import { Button } from '@/components/ui/Button';
+import { SectionLabel } from '@/components/legacy/SectionLabel';
+import { Button } from '@/components/legacy/Button';
 import { TimePicker } from '@/components/ui/TimePicker';
 import type { Todo, TodoDay } from '@/types';
 

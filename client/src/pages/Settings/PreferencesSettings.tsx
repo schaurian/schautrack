@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { savePreferences } from '@/api/settings';
-import { Card } from '@/components/ui/Card';
+import { Card } from '@/components/legacy/Card';
 import { useAutosave } from '@/hooks/useAutosave';
 import i18n, { SUPPORTED_LANGUAGES } from '@/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

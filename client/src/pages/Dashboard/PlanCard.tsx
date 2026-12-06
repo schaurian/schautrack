@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { getPlan } from '@/api/plan';
 import { cn } from '@/lib/utils';
 import { formatDecimal } from '@/lib/format';
-import { SectionLabel } from '@/components/ui/SectionLabel';
+import { SectionLabel } from '@/components/legacy/SectionLabel';
 import PlanChart from '../Plan/PlanChart';
 
 interface Props {

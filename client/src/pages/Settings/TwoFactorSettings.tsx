@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setup2fa, enable2fa, disable2fa, regenerateBackupCodes } from '@/api/settings';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Card } from '@/components/ui/Card';
-import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/legacy/Button';
+import { Input } from '@/components/legacy/Input';
+import { Card } from '@/components/legacy/Card';
+import { Alert } from '@/components/legacy/Alert';
 
 interface Props {
   totpEnabled: boolean;

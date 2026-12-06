@@ -4,7 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import Quagga from '@ericblade/quagga2';
 import { lookupBarcode } from '@/api/barcode';
 import { MACRO_LABELS } from '@/lib/macros';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { cn } from '@/lib/utils';
 
 interface Props {

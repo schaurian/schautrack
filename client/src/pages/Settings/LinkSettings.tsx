@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LinkRequest, AcceptedLink, LinkShares } from '@/types';
 import { requestLink, respondToLink, removeLink, updateLinkLabel, setLinkShares } from '@/api/links';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/legacy/Button';
+import { Input } from '@/components/legacy/Input';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
-import { Card } from '@/components/ui/Card';
+import { Card } from '@/components/legacy/Card';
 import { useToastStore } from '@/stores/toastStore';
 
 interface Props {

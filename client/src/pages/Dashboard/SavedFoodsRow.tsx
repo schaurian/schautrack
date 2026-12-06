@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listSavedFoodsWithShared, trackSavedFood } from '@/api/savedFoods';
 import { deleteEntry } from '@/api/entries';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { cn } from '@/lib/utils';
 import type { SavedFood } from '@/types';

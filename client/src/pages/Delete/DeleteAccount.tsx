@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '@/api/client';
 import { useAuthStore } from '@/stores/authStore';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/legacy/Button';
+import { Card } from '@/components/legacy/Card';
+import { Alert } from '@/components/legacy/Alert';
 
 export default function DeleteAccount() {
   const { t } = useTranslation('auth');

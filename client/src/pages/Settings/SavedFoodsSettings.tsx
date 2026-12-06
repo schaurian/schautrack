@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { listSavedFoods } from '@/api/savedFoods';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/legacy/Card';
+import { Button } from '@/components/legacy/Button';
 import SavedFoodsModal from '@/pages/Dashboard/SavedFoodsModal';
 
 export default function SavedFoodsSettings() {

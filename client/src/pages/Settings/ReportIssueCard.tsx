@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/legacy/Card';
+import { Button } from '@/components/legacy/Button';
 import { useVersionInfo } from '@/hooks/useVersionInfo';
 import { buildNewIssueUrl, canReportIssue } from '@/lib/version';
 

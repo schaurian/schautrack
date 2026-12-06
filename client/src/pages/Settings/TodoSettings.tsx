@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toggleTodosEnabled } from '@/api/todos';
 import type { User } from '@/types';
-import { Card } from '@/components/ui/Card';
+import { Card } from '@/components/legacy/Card';
 import { useToastStore } from '@/stores/toastStore';
 
 interface Props {

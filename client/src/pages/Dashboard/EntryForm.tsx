@@ -7,7 +7,7 @@ import { createSavedFood } from '@/api/savedFoods';
 import { MACRO_LABELS, computeCaloriesFromMacros } from '@/lib/macros';
 import { MAX_ENTRY_CALORIES, entryFieldErrorText, expressionPreview, validateEntryField, type FieldError } from '@/lib/entryValidation';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/legacy/Button';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { useToastStore } from '@/stores/toastStore';
 import { lazyRoute } from '@/lib/lazyRoute';

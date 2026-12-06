@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
+import { Card } from '@/components/legacy/Card';
 
 export default function Terms() {
   const { t } = useTranslation('landing');

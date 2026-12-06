@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { PlanMetrics } from '@/types';
 import { updateMetrics, clearMetrics } from '@/api/plan';
 import { useToastStore } from '@/stores/toastStore';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/legacy/Card';
+import { Button } from '@/components/legacy/Button';
 import { useAutosave } from '@/hooks/useAutosave';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/legacy/Card';
+import { Button } from '@/components/legacy/Button';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 
 /** Replays the welcome tour. The tour itself is mounted in Layout. */

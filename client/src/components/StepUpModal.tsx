@@ -7,9 +7,9 @@ import { useAuthStore } from '@/stores/authStore';
 import { stepUpPasswordTOTP, stepUpPasskeyBegin, stepUpPasskeyFinish } from '@/api/stepup';
 import { getAuthInfo, type AuthInfo } from '@/api/passkeys';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/legacy/Button';
+import { Input } from '@/components/legacy/Input';
+import { Alert } from '@/components/legacy/Alert';
 
 // StepUpModal is mounted globally and listens to the step-up store. When a
 // gated API call returns 403/requireStepUp, the API client enqueues here and

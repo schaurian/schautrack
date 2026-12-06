@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router';
 import { verifyEmail, resendVerification } from '@/api/auth';
 import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from '@/api/client';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Card } from '@/components/ui/Card';
-import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/legacy/Button';
+import { Input } from '@/components/legacy/Input';
+import { Card } from '@/components/legacy/Card';
+import { Alert } from '@/components/legacy/Alert';
 
 export default function VerifyEmail() {
   const { t } = useTranslation('auth');
