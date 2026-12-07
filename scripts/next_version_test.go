@@ -209,3 +209,14 @@ func TestNextVersionIgnoresAndroidOnlyCommits(t *testing.T) {
 		t.Errorf("an android-only feat plus a backend fix: next-version.sh printed %q, want %q", got, "1.2.4")
 	}
 }
+
+// TestNextVersionIgnoresAppOnlyCommits: since the Kotlin Multiplatform move the
+// app lives in app/ (Android and iOS); its commits version the app, not the backend.
+func TestNextVersionIgnoresAppOnlyCommits(t *testing.T) {
+	dir := newTaggedRepo(t, "v1.2.3")
+	commitFile(t, dir, "app/shared/build.gradle.kts", "feat(ios): the iOS app")
+	commitFile(t, dir, "internal/change.txt", "fix: backend fix")
+	if got := runNextVersion(t, dir); got != "1.2.4" {
+		t.Errorf("an app-only feat plus a backend fix: next-version.sh printed %q, want %q", got, "1.2.4")
+	}
+}

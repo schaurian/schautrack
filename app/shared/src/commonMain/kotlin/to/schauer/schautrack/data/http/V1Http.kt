@@ -1,0 +1,101 @@
+package to.schauer.schautrack.data.http
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrl
+import to.schauer.schautrack.data.http.RequestBody.Companion.toRequestBody
+import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.NetworkMessage
+import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.InvalidParam
+
+/**
+ * `/api/v1` over the [HttpTransport] with a bearer token. Errors are RFC 9457 problem
+ * documents and become [ApiException] (status, type, detail, invalid_params).
+ * A 401 calls [onUnauthorized] (the token is revoked or expired) before it is
+ * thrown.
+ *
+ * A POST that carries an `Idempotency-Key` is retried once after a transport
+ * failure (a timeout leaves "did it land?" open) with the SAME key, so the
+ * server replays the first result instead of creating a second record.
+ */
+class V1Http(
+    baseUrl: String,
+    private val token: String,
+    http: HttpTransport,
+    private val onUnauthorized: () -> Unit = {},
+) {
+    val transport: HttpTransport = http
+    val v1: HttpUrl = "${baseUrl.trimEnd('/')}/api/v1/".toHttpUrl()
+
+    fun url(path: String, build: HttpUrl.Builder.() -> Unit = {}): HttpUrl =
+        v1.newBuilder().addPathSegments(path).apply(build).build()
+
+    suspend fun get(url: HttpUrl): String = send("GET", url, null)
+
+    /** The bearer header, for callers that build their own request (the event stream). */
+    fun authorization(): Pair<String, String> = "Authorization" to "Bearer $token"
+
+    /** Reports a 401 seen outside [send] (the event stream). */
+    fun unauthorized() = onUnauthorized()
+
+    suspend fun send(method: String, url: HttpUrl, json: String?, idempotencyKey: String? = null): String {
+        val body: RequestBody? = json?.toRequestBody(JSON_MEDIA)
+            ?: if (method == "POST" || method == "PUT" || method == "PATCH") ByteArray(0).toRequestBody(JSON_MEDIA) else null
+        val headers = buildList {
+            add("Authorization" to "Bearer $token")
+            add("Accept" to "application/json")
+            if (idempotencyKey != null) add("Idempotency-Key" to idempotencyKey)
+        }
+        val request = HttpCall(method, url, headers, body)
+        val attempts = if (idempotencyKey != null) 1 + KEYED_RETRIES else 1
+        for (attempt in 0 until attempts) {
+            try {
+                return execute(request)
+            } catch (_: TransportFailure) {
+                // A keyed write retries; anything else reports the network failure at once.
+            }
+        }
+        throw NetworkMessage.exception()
+    }
+
+    private suspend fun execute(request: HttpCall): String {
+        val r = transport.execute(request)
+        val text = r.string()
+        if (r.code == 401) {
+            onUnauthorized()
+        }
+        if (!r.isSuccessful) throw problem(r.code, text)
+        return text
+    }
+
+    companion object {
+        /** Retries of a keyed POST after a transport failure. */
+        const val KEYED_RETRIES = 1
+
+        /** Turns an error response into an [ApiException], reading RFC 9457 fields when present. */
+        fun problem(status: Int, body: String): ApiException {
+            val obj = runCatching { ApiJson.parseToJsonElement(body).jsonObject }.getOrNull()
+            val type = obj?.string("type")
+            val message = obj?.string("detail") ?: obj?.string("title") ?: obj?.string("error")
+                ?: when (status) {
+                    401 -> "Your session has expired. Please sign in again."
+                    403 -> "Not allowed."
+                    404 -> "Not found."
+                    429 -> "Too many requests. Please wait a moment."
+                    else -> "The server answered $status."
+                }
+            val params = (obj?.get("invalid_params") as? JsonArray)?.mapNotNull { p ->
+                val o = p as? JsonObject ?: return@mapNotNull null
+                InvalidParam(o.string("name").orEmpty(), o.string("reason").orEmpty())
+            }.orEmpty()
+            return ApiException(status, type, message, params)
+        }
+
+        private fun JsonObject.string(key: String): String? =
+            (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
+}

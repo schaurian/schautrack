@@ -46,12 +46,14 @@ npm run dev      # Vite dev server
 npm run build    # type-check (tsc -b) + production build
 ```
 
-The Android app lives in `android/` (its Gradle root). It needs a JDK (21 for the
+The app lives in `app/` (its Gradle root; Kotlin Multiplatform, Android and iOS). It needs a JDK (21 for the
 Robolectric unit tests) and the Android SDK:
 
 ```bash
-cd android
-./gradlew assembleProdDebug
+cd app
+./gradlew :androidApp:assembleProdDebug
+# iOS, on macOS with Xcode and xcodegen, from the repo root:
+# app/iosApp/build.sh --simulator
 ```
 
 ## Running Tests

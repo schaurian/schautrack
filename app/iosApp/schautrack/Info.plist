@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <!-- The languages the shared strings ship in (composeResources/values-*), so iOS offers them
+       per app and the preferred language resolves to one of them. -->
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string><string>de</string><string>es</string><string>fr</string>
+    <string>it</string><string>nl</string><string>pl</string><string>pt</string>
+  </array>
+  <key>CFBundleDisplayName</key>
+  <string>Schautrack</string>
+  <key>CFBundleExecutable</key>
+  <string>$(EXECUTABLE_NAME)</string>
+  <key>CFBundleIdentifier</key>
+  <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>$(PRODUCT_NAME)</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>$(MARKETING_VERSION)</string>
+  <key>CFBundleVersion</key>
+  <string>$(CURRENT_PROJECT_VERSION)</string>
+  <!-- Read by MainViewController.configure(): the server a fresh install points at, and debug. -->
+  <key>SchautrackServer</key>
+  <string>$(SCHAUTRACK_SERVER)</string>
+  <key>SchautrackDebug</key>
+  <string>$(SCHAUTRACK_DEBUG)</string>
+  <!-- The OIDC handoff redirect, <bundle id>:/oidc-done (ASWebAuthenticationSession catches it
+       first; this routes one opened anywhere else). -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>$(PRODUCT_BUNDLE_IDENTIFIER).oidc</string>
+      <key>CFBundleURLSchemes</key>
+      <array><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string></array>
+    </dict>
+  </array>
+  <key>NSCameraUsageDescription</key>
+  <string>Schautrack uses the camera to photograph food for an AI estimate and to scan barcodes.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Schautrack reads the photo you pick to estimate its calories or read its barcode.</string>
+  <!-- HTTPS everywhere; plain HTTP only to a self-hosted server on the local network. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+  <!-- Compose Multiplatform aborts at launch without it (PlistSanityCheck). -->
+  <key>CADisableMinimumFrameDurationOnPhone</key>
+  <true/>
+  <key>UILaunchScreen</key>
+  <dict/>
+  <key>UISupportedInterfaceOrientations</key>
+  <array><string>UIInterfaceOrientationPortrait</string></array>
+  <key>UIApplicationSupportsIndirectInputEvents</key>
+  <true/>
+</dict>
+</plist>

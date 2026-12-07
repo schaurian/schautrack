@@ -37,7 +37,7 @@
       "groupName": "go toolchain"
     },
     {
-      "description": "Android app (android/): group AndroidX updates into one PR, as the former schautrack-android repo did.",
+      "description": "The app (app/): group AndroidX updates into one PR, as the former schautrack-android repo did.",
       "matchManagers": ["gradle"],
       "matchPackageNames": ["androidx.**"],
       "groupName": "androidx"
