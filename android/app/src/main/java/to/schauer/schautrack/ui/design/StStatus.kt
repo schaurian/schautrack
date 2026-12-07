@@ -72,6 +72,17 @@ fun statusStroke(s: Status, c: StColors): StatusStroke = when (s) {
     Status.None -> StatusStroke(c.mutedFg, dashed = false, hatched = false)
 }
 
+/**
+ * The ring's full circle: the track under the arc, or with no goal the whole
+ * hairline. The web's `stroke-muted` either way, whatever the macro's colour.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun ringCircleColor(hasGoal: Boolean, c: StColors, macroColor: Color?): Color = c.muted
+
+/** The ring's arc (with a goal): the status stroke, or the macro's colour while there is no status (web ringStroke). */
+fun ringArcColor(s: Status, c: StColors, macroColor: Color?): Color =
+    if (s == Status.None && macroColor != null) macroColor else statusStroke(s, c).color
+
 /** Text colour for a status figure ("x over"): destructive text only for danger. */
 fun statusTextColor(s: Status, c: StColors): Color = when (s) {
     Status.Success -> c.success
@@ -99,7 +110,8 @@ fun Modifier.hatch(color: Color, on: Dp = 3.dp, off: Dp = 4.dp): Modifier = draw
 
 /**
  * The web's Ring: a muted track and a status arc from 12 o'clock. Without a goal,
- * a 2dp hairline circle with the value only. [value]/[goal] in [unit].
+ * a 2dp hairline circle in the muted track colour with the value only, as on the
+ * web (never the macro colour). [value]/[goal] in [unit].
  */
 @Composable
 fun StatusRing(
@@ -110,7 +122,7 @@ fun StatusRing(
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
     unit: String = "kcal",
-    /** The macro's own colour: the no-goal circle is drawn in it, as on the web. */
+    /** The macro's own colour: the arc takes it while there is a goal but no status (web ringStroke). */
     macroColor: Color? = null,
 ) {
     val c = LocalStColors.current
@@ -129,10 +141,10 @@ fun StatusRing(
                 val inset = stroke / 2 + 2.dp.toPx()
                 val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
                 val tl = Offset(inset, inset)
-                drawArc(if (!hasGoal && macroColor != null) macroColor else c.muted, 0f, 360f, false, tl, arcSize, style = Stroke(if (hasGoal) stroke else 2.dp.toPx()))
+                drawArc(ringCircleColor(hasGoal, c, macroColor), 0f, 360f, false, tl, arcSize, style = Stroke(if (hasGoal) stroke else 2.dp.toPx()))
                 if (hasGoal && pct > 0f) {
                     drawArc(
-                        st.color, -90f, 360f * pct, false, tl, arcSize,
+                        ringArcColor(status, c, macroColor), -90f, 360f * pct, false, tl, arcSize,
                         style = Stroke(
                             stroke,
                             cap = if (st.dashed) StrokeCap.Butt else StrokeCap.Round,

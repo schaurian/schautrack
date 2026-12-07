@@ -46,4 +46,18 @@ class StatusTest {
         val c = lightStColors()
         assertEquals(c.primary to c.primaryFg, stToggleColors(true, c))
     }
+
+    // Design parity: with no goal the web draws the calorie ring as a hairline in
+    // stroke-muted, never in the macro colour (it was purple in the app).
+    @Test
+    fun ringWithoutAGoalIsMutedAndTheArcTakesTheMacroColourOnlyWithoutAStatus() {
+        for (c in listOf(lightStColors(), darkStColors())) {
+            assertEquals("no goal: muted hairline", c.muted, ringCircleColor(hasGoal = false, c = c, macroColor = c.macro.kcal))
+            assertEquals("goal: muted track", c.muted, ringCircleColor(hasGoal = true, c = c, macroColor = c.macro.kcal))
+            assertEquals(c.macro.kcal, ringArcColor(Status.None, c, c.macro.kcal))
+            assertEquals(c.success, ringArcColor(Status.Success, c, c.macro.kcal))
+            assertEquals(c.destructive, ringArcColor(Status.Danger, c, c.macro.kcal))
+            assertEquals(c.mutedFg, ringArcColor(Status.None, c, null))
+        }
+    }
 }
