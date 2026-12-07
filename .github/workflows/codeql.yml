@@ -97,6 +97,16 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # The JavaScript/TypeScript extractor runs the TypeScript compiler on
+      # Node and fails outright ("Could not start Node.js") when node is not on
+      # PATH, which is the case on the main-ha runner image. Same pin and
+      # major as build.yml; no `cache:`, as nothing is installed here.
+      - name: Setup Node
+        if: matrix.language == 'javascript-typescript'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
       # The default `code-scanning` query suite on purpose, not
       # security-extended: the extended suite trades precision for recall, and
       # low-precision findings are alerts nobody triages. A check only stays
