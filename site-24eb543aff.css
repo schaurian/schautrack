@@ -75,7 +75,15 @@ p { margin: 0; text-wrap: pretty; }
 .nav a:hover { color: var(--foreground); background: var(--muted); }
 .nav .gh { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid var(--border); color: var(--foreground); }
 .nav .gh svg { width: 18px; height: 18px; fill: currentColor; }
-@media (max-width: 719px) { .nav .wide { display: none; } }
+.menu { display: none; position: relative; }
+.menu summary { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); cursor: pointer; list-style: none; user-select: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover, .menu[open] summary { background: var(--muted); }
+.menu summary svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: flex; flex-direction: column; min-width: 12rem; padding: 6px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.menu-panel a { padding: 10px 12px; color: var(--foreground); }
+@media (max-width: 719px) { .nav .wide { display: none; } .menu { display: block; } }
+@media (max-width: 379px) { .nav .gh { width: 42px; height: 42px; justify-content: center; padding: 0; margin-left: 0; } .nav .gh span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 
 /* Buttons */
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
