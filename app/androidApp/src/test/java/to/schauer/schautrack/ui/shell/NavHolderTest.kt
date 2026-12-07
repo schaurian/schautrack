@@ -56,5 +56,8 @@ class NavHolderTest {
         assertNull(nav!!.overlay)
         nav!!.select(Tab.Account)
         assertEquals(Route.Root, nav!!.route)
+        // Deliver that last state write before the next Robolectric test: an undelivered global
+        // snapshot apply leaves Compose's apply notifier waiting, and a later test stops recomposing.
+        shadowOf(Looper.getMainLooper()).idle()
     }
 }
