@@ -1,6 +1,7 @@
 package to.schauer.schautrack.ui.shell
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,13 @@ class NavState(initial: Tab = Tab.Today) {
         overlays.remove(o)
     }
 
+    /** Back to a fresh start: Today, nothing pushed, nothing open. */
+    fun reset() {
+        overlays.clear()
+        stacks.values.forEach { it.clear() }
+        tab = Tab.Today
+    }
+
     /** One step back; false when there is nowhere to go (the system handles Back). */
     fun back(): Boolean {
         if (overlays.isNotEmpty()) {
@@ -132,3 +140,13 @@ class NavHolder : ViewModel() {
 /** The activity-scoped [NavState]; see [NavHolder]. */
 @Composable
 fun rememberNavState(): NavState = viewModel(key = "nav") { NavHolder() }.nav
+
+/**
+ * While signed out, [nav] goes back to a fresh start, so the next sign-in (maybe
+ * another account) opens on Today, as the web's login lands on the dashboard,
+ * not on the tab, pushed page or sheet the last session left open.
+ */
+@Composable
+fun ResetNavWhileSignedOut(signedOut: Boolean, nav: NavState) {
+    if (signedOut) LaunchedEffect(Unit) { nav.reset() }
+}

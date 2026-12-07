@@ -85,6 +85,7 @@ fun AppRoot(
         // Signed out: the last session's ViewModels (and its token) go now. A
         // re-auth keeps them until the new token arrives, so Back can return.
         if (current == null) LaunchedEffect(Unit) { scopes.end() }
+        ResetNavWhileSignedOut(current == null, nav)
         val pre = authScreen
         if (pre != null && re == null) {
             BackHandler { authScreen = null }

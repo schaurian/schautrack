@@ -56,4 +56,19 @@ class NavStateTest {
         assertTrue(nav.back())
         assertEquals(Route.Root, nav.route)
     }
+
+    @Test
+    fun `reset goes back to Today and empties every stack and the overlays`() {
+        val nav = NavState()
+        nav.select(Tab.Account)
+        nav.push(Route.Admin())
+        nav.select(Tab.Settings)
+        nav.open(Sheet)
+        nav.reset()
+        assertEquals(Tab.Today, nav.tab)
+        assertNull(nav.overlay)
+        assertFalse(nav.canGoBack)
+        nav.select(Tab.Account)
+        assertEquals(Route.Root, nav.route)
+    }
 }
