@@ -4,6 +4,17 @@ on:
   schedule:
     - cron: "0 6 * * 5" # Fridays at 06:00 UTC
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Renovate dryRun mode; "lookup" only resolves versions and writes nothing'
+        type: choice
+        options: ['', lookup, full]
+        default: ''
+      log_level:
+        description: 'Renovate LOG_LEVEL'
+        type: choice
+        options: [info, debug]
+        default: info
 
 concurrency:
   group: renovate
@@ -24,7 +35,10 @@ jobs:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_PLATFORM: github
-          LOG_LEVEL: info
+          # Manual runs can be read-only and verbose, to debug a lookup
+          # without pushing branches (and so without starting PR CI).
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run || '' }}
           # Global-only option (self-hosted config, not renovate.json): lets
           # the gradle-wrapper manager run ./gradlew wrapper, so a Gradle bump
           # regenerates gradle-wrapper.jar and the scripts instead of only
