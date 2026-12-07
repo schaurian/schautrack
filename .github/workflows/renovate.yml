@@ -8,8 +8,8 @@ on:
       dry_run:
         description: 'Renovate dryRun mode; "lookup" only resolves versions and writes nothing'
         type: choice
-        options: ['', lookup, full]
-        default: ''
+        options: ['off', lookup, full]
+        default: 'off'
       log_level:
         description: 'Renovate LOG_LEVEL'
         type: choice
@@ -38,7 +38,7 @@ jobs:
           # Manual runs can be read-only and verbose, to debug a lookup
           # without pushing branches (and so without starting PR CI).
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}
-          RENOVATE_DRY_RUN: ${{ inputs.dry_run || '' }}
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run != 'off' && inputs.dry_run || '' }}
           # Global-only option (self-hosted config, not renovate.json): lets
           # the gradle-wrapper manager run ./gradlew wrapper, so a Gradle bump
           # regenerates gradle-wrapper.jar and the scripts instead of only
