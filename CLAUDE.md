@@ -58,7 +58,7 @@ schautrack/
 │   ├── handler/           # HTTP handlers (auth, entries, settings, etc.)
 │   ├── service/           # Business logic (macros, math parser, AI, email, etc.)
 │   └── sse/               # Server-Sent Events broker
-├── android/               # Android app; also its Gradle root (see android/CLAUDE.md)
+├── app/                   # Kotlin Multiplatform app (Android + iOS); its Gradle root (see app/CLAUDE.md)
 ├── e2e/                   # Playwright end-to-end specs (run via root package.json)
 ├── helm/schautrack/       # Helm chart (Kubernetes deployment)
 ├── docs/                  # Manual test checklist + screenshots
@@ -174,17 +174,20 @@ Single trunk since 2026-12-06: `main` is the only integration branch; the `stagi
 6. `create-release`: Creates GitHub Release with changelog
 7. `publish-helm`: Publishes the Helm chart to oci://ghcr.io/schaurian/charts (0.0.<run> on main pushes, the release version on releases)
 
-## Android App
+## The app (Android and iOS)
 
-The Android app lives in `android/`, which is also its Gradle root (`android/app/`,
-`android/fastlane/`, `android/scripts/`, ...). It was the separate
-`schaurian/schautrack-android` repository; its history was imported with
-`git filter-repo`, so `git log --follow android/<file>` reaches its old commits.
-App-specific guidance is in [android/CLAUDE.md](android/CLAUDE.md).
+The app is Kotlin Multiplatform with Compose Multiplatform in `app/`, its Gradle
+root: `app/shared` (data layer and every screen, commonMain plus androidMain /
+iosMain seams), `app/androidApp` (the APK) and `app/iosApp` (the XcodeGen Swift
+host). Until the move it was `android/`, imported from the separate
+`schaurian/schautrack-android` repository with `git filter-repo`, so
+`git log --follow` reaches its old commits. App-specific guidance is in
+[app/CLAUDE.md](app/CLAUDE.md).
 
-- CI: `.github/workflows/android-ci.yml`, filtered to `android/**`. `build.yml`,
-  `scans.yml` and `chart-lint.yml` use path allowlists without `android/**`, so
-  an Android-only change runs none of them.
+- CI: `.github/workflows/app-ci.yml`, filtered to `app/**`: an `android` job and
+  an `ios` job on the self-hosted macOS runner `w7`. `build.yml`, `scans.yml`
+  and `chart-lint.yml` use path allowlists without `app/**`, so an app-only
+  change runs none of them.
 - Release: `.github/workflows/android-release.yml`, manual dispatch only.
 - **Tags:** Android releases are tagged `android-vX.Y.Z`. Plain `v*` tags are the
   backend's: `scripts/next-version.sh`, `cliff.toml` and `build.yml`'s changelog

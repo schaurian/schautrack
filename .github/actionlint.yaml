@@ -3,6 +3,8 @@
 # `main-ha-schautrack` is the self-hosted ARC runner scale set on the main-ha
 # cluster that serves this repo (ephemeral docker-in-docker pods, minRunners=0;
 # schaurian/k8s clusters/main-ha/apps/ci-runners).
+# `w7` is the macOS runner on schaurian's Mac that builds the iOS app (app-ci.yml).
 self-hosted-runner:
   labels:
     - main-ha-schautrack
+    - w7

@@ -32,11 +32,17 @@ coverage.txt
 contract-report.xml
 .schemathesis/
 
-# Android app (android/ is the Gradle root)
-android/.gradle
-android/.idea
-android/local.properties
-android/**/build
-android/**/.cxx
-android/captures
+# Kotlin Multiplatform app (app/ is the Gradle root: shared, androidApp, iosApp)
+app/.gradle
+app/.idea
+app/.kotlin
+app/local.properties
+app/**/build
+app/**/.cxx
+app/captures
+app/iosApp/*.xcodeproj
+app/iosApp/build
 dotfiles/
+
+# Python bytecode (app/scripts)
+__pycache__/

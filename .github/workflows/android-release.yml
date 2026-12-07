@@ -1,6 +1,6 @@
 name: Android Release
 
-# Publishes the Android app (android/) to Google Play and attaches the signed
+# Publishes the Android app (app/androidApp) to Google Play and attaches the signed
 # APK to a GitHub Release tagged android-vX.Y.Z.
 #
 # Restored from schaurian/schautrack-android's release.yml (removed there when
@@ -73,7 +73,7 @@ jobs:
       - name: Compute version
         id: version
         run: |
-          VERSION=$(android/scripts/bump-version.sh)
+          VERSION=$(app/scripts/bump-version.sh)
           {
             echo "version=$VERSION"
             echo "version_name=${VERSION#android-v}"
@@ -83,7 +83,7 @@ jobs:
             # strictly monotonic, grows ~3.15M/year, reaches the cap around 2120.
             echo "code=$(( 1800000000 + ( $(date +%s) - 1751328000 ) / 10 ))"
           } >> "$GITHUB_OUTPUT"
-          android/scripts/generate-changelog.sh "$VERSION" > changelog.md
+          app/scripts/generate-changelog.sh "$VERSION" > changelog.md
 
       - name: Decode keystore and service account
         env:
@@ -94,7 +94,7 @@ jobs:
           printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON_B64" | base64 -d > "$RUNNER_TEMP/service-account.json"
 
       - name: Build and publish to Google Play
-        working-directory: android
+        working-directory: app
         env:
           ANDROID_UPLOAD_KEYSTORE_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASS }}
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
@@ -106,7 +106,7 @@ jobs:
         run: |
           export ANDROID_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload-keystore.jks"
           export PLAY_SERVICE_ACCOUNT_JSON="$RUNNER_TEMP/service-account.json"
-          ./gradlew --no-daemon publishProdReleaseBundle assembleProdRelease
+          ./gradlew --no-daemon :androidApp:publishProdReleaseBundle :androidApp:assembleProdRelease
 
       - name: Create GitHub Release
         # Creates the android-v* tag at this commit as well. Tagging after the
@@ -118,7 +118,7 @@ jobs:
           name: Android ${{ steps.version.outputs.version }}
           body_path: changelog.md
           make_latest: false
-          files: android/app/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk
+          files: app/androidApp/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -126,4 +126,4 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-apk
-          path: android/app/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk
+          path: app/androidApp/build/outputs/apk/prod/release/schautrack-${{ steps.version.outputs.version_name }}.apk

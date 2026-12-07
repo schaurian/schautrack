@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Passkeys (webcredentials) and invite links (applinks) against the servers'
+       /.well-known/apple-app-site-association. Honoured only in a build signed with a
+       provisioned App ID; a simulator build is ad-hoc signed and ignores them. -->
+  <key>com.apple.developer.associated-domains</key>
+  <array>
+    <string>webcredentials:production.schautrack.com</string>
+    <string>applinks:production.schautrack.com</string>
+    <string>webcredentials:staging.schautrack.com</string>
+    <string>applinks:staging.schautrack.com</string>
+  </array>
+</dict>
+</plist>

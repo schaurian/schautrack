@@ -1,0 +1,272 @@
+package to.schauer.schautrack.ui.today
+
+import to.schauer.schautrack.resources.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import to.schauer.schautrack.data.model.Entry
+import to.schauer.schautrack.data.model.Metric
+import to.schauer.schautrack.ui.addfood.AmountExpression
+import to.schauer.schautrack.ui.addfood.FieldCheck
+import to.schauer.schautrack.ui.addfood.amountPreview
+import to.schauer.schautrack.ui.addfood.checkText
+import to.schauer.schautrack.ui.design.EmptyState
+import to.schauer.schautrack.ui.design.LucideIcons
+import to.schauer.schautrack.ui.design.StButton
+import to.schauer.schautrack.ui.design.StButtonVariant
+import to.schauer.schautrack.ui.design.StCard
+import to.schauer.schautrack.ui.design.StIconButton
+import to.schauer.schautrack.ui.design.StSheet
+import to.schauer.schautrack.ui.design.StTextField
+import to.schauer.schautrack.ui.design.icon
+import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.theme.StRadius
+
+/** Lucide `utensils-crossed` (ISC), the web's empty-day icon. */
+private val UtensilsCrossed: ImageVector by lazy {
+    icon(
+        "utensils-crossed",
+        "m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8",
+        "M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7",
+        "m2.1 21.8 6.4-6.3",
+        "m19 5-7 7",
+    )
+}
+
+/**
+ * The Entries card: "Entries n" with "date — whose", then one row per entry
+ * (name, time, kcal, actions menu) with a muted macro line, or the empty state.
+ * Write controls exist only on your own day.
+ */
+@Composable
+fun EntriesCard(
+    s: TodayState,
+    viewName: String,
+    onAdd: () -> Unit,
+    onDelete: (Entry) -> Unit,
+    onUpdate: (Entry, String, Int?, Map<Metric, Int?>) -> Unit,
+    onSaveAsFood: (Entry) -> Unit,
+) {
+    val c = LocalStColors.current
+    var editing by remember { mutableStateOf<Entry?>(null) }
+    StCard(Modifier.testTag("entries-card")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(Res.string.dashboard__dashboard_entriessectiontitle), style = MaterialTheme.typography.titleMedium, color = c.cardFg)
+            if (s.entries.isNotEmpty()) {
+                Text(s.entries.size.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = c.mutedFg)
+            }
+            Text(
+                stringResource(Res.string.dashboard__dashboard_entriesdateandlabel, formatDayShort(s.selected), viewName),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+        }
+        if (s.entriesLoaded && s.entries.isEmpty()) {
+            if (s.canEdit) {
+                EmptyState(
+                    UtensilsCrossed, stringResource(Res.string.dashboard__emptyday_title),
+                    body = stringResource(Res.string.dashboard__emptyday_body),
+                    action = { StButton(stringResource(Res.string.dashboard__emptyday_action), onAdd, icon = LucideIcons.Plus, modifier = Modifier.testTag("empty-add")) },
+                )
+            } else {
+                Text(
+                    stringResource(Res.string.dashboard__emptyday_friend, viewName),
+                    Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("empty-friend"),
+                    style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        } else {
+            Column {
+                s.entries.forEachIndexed { i, e ->
+                    if (i > 0) RowDivider()
+                    EntryRow(e, s, onEdit = { editing = e }, onDelete = { onDelete(e) }, onSaveAsFood = { onSaveAsFood(e) })
+                }
+            }
+        }
+    }
+    editing?.let { e ->
+        EntryEditSheet(e, s, onDismiss = { editing = null }, onSave = { name, kcal, macros ->
+            onUpdate(e, name, kcal, macros)
+            editing = null
+        })
+    }
+}
+
+@Composable
+private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
+    val c = LocalStColors.current
+    val macros = Metric.macros.filter(s::entryMacroShown).mapNotNull { m -> macroValue(e, m)?.let { m to it } }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("entry-row-${e.id}")) {
+        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val nameMod = if (s.canEdit) Modifier.clickable(onClick = onEdit) else Modifier
+            Text(
+                e.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.dashboard__entryrow_untitled),
+                nameMod.weight(1f).padding(vertical = 4.dp).testTag("entry-row-name"),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = if (e.name.isNullOrBlank()) c.mutedFg else c.cardFg,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (e.localTime.isNotEmpty()) {
+                Text(e.localTime, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = c.mutedFg, modifier = Modifier.testTag("entry-time"))
+            }
+            if (s.caloriesEnabled) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(entryKcalText(e.calories)) }
+                        withStyle(SpanStyle(color = c.mutedFg, fontSize = MaterialTheme.typography.bodySmall.fontSize)) { append(" kcal") }
+                    },
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.cardFg,
+                    modifier = Modifier.testTag("entry-kcal"),
+                )
+            }
+            if (s.canEdit) EntryMenu(e, onEdit, onDelete, onSaveAsFood)
+        }
+        if (macros.isNotEmpty()) {
+            val labels = macros.map { (m, _) -> macroLabel(m).take(1) }
+            // The web's entry row: each macro's letter in its own colour, the numbers muted.
+            Text(
+                buildAnnotatedString {
+                    macros.forEachIndexed { i, (m, v) ->
+                        if (i > 0) append(" · ")
+                        withStyle(SpanStyle(color = c.macro.of(m.key) ?: c.mutedFg)) { append(labels[i]) }
+                        append(" $v")
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.mutedFg,
+                modifier = Modifier.testTag("entry-macros"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EntryMenu(e: Entry, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
+    val c = LocalStColors.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        StIconButton(LucideIcons.Ellipsis, stringResource(Res.string.dashboard__entryrow_actions), { open = true }, Modifier.testTag("entry-actions-${e.id}"))
+        DropdownMenu(
+            expanded = open, onDismissRequest = { open = false },
+            containerColor = c.popover, shape = RoundedCornerShape(StRadius.md),
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.border), tonalElevation = 0.dp,
+        ) {
+            MenuItem(stringResource(Res.string.common__ui_edit), LucideIcons.Pencil, "edit-entry-${e.id}") { open = false; onEdit() }
+            MenuItem(stringResource(Res.string.dashboard__entries_saveasquickaddlabel), LucideIcons.Star, "save-food-${e.id}") { open = false; onSaveAsFood() }
+            MenuItem(stringResource(Res.string.dashboard__entries_deleteentryarialabel), LucideIcons.Trash, "delete-entry-${e.id}") { open = false; onDelete() }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(text: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
+    val c = LocalStColors.current
+    DropdownMenuItem(
+        text = { Text(text, style = MaterialTheme.typography.bodyMedium, color = c.popoverFg) },
+        leadingIcon = { Icon(icon, null, tint = c.popoverFg, modifier = Modifier.size(16.dp)) },
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+private fun macroValue(e: Entry, m: Metric): Int? = when (m) {
+    Metric.Protein -> e.macros.protein
+    Metric.Carbs -> e.macros.carbs
+    Metric.Fat -> e.macros.fat
+    Metric.Fiber -> e.macros.fiber
+    Metric.Sugar -> e.macros.sugar
+    Metric.Calories -> e.calories
+}
+
+/**
+ * Edit an entry: name, calories (not under auto-calc, where the server works
+ * them out) and each enabled macro. Only changed fields are sent.
+ */
+@Composable
+private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSave: (String, Int?, Map<Metric, Int?>) -> Unit) {
+    var name by rememberSaveable(e.id) { mutableStateOf(e.name.orEmpty()) }
+    var kcal by rememberSaveable(e.id) { mutableStateOf(e.calories.toString()) }
+    val macroText = remember(e.id) { s.enabledMacros.associateWith { m -> mutableStateOf(macroValue(e, m)?.toString().orEmpty()) } }
+    val editCalories = s.caloriesEnabled && !s.me.features.autoCalcCalories
+    val decimalComma = AmountExpression.localeUsesDecimalComma()
+    val (values, errors) = checkEntryEdit(kcal, macroText.mapValues { it.value.value }, editCalories, decimalComma)
+    StSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.common__ui_edit),
+        description = e.name?.takeIf { it.isNotBlank() },
+        testTag = "entry-edit-sheet",
+        footer = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                StButton(stringResource(Res.string.common__ui_cancel), onDismiss, variant = StButtonVariant.Outline)
+                StButton(
+                    stringResource(Res.string.common__ui_save),
+                    { values?.let { v -> onSave(name, v.calories, v.macros) } },
+                    enabled = values != null, modifier = Modifier.testTag("entry-edit-save"),
+                )
+            }
+        },
+    ) {
+        StTextField(
+            name, { name = it }, label = stringResource(Res.string.dashboard__entries_namefieldlabel),
+            placeholder = stringResource(Res.string.dashboard__entries_foodnameplaceholder), fieldModifier = Modifier.testTag("entry-edit-name"),
+        )
+        if (editCalories) {
+            EditAmountField(
+                kcal, { kcal = it }, stringResource(Res.string.dashboard__entries_calorieslabel), "kcal",
+                errors[Metric.Calories.key], decimalComma, "entry-edit-kcal",
+            )
+        }
+        for ((m, st) in macroText) {
+            EditAmountField(st.value, { st.value = it }, "${macroLabel(m)} (g)", "g", errors[m.key], decimalComma, "entry-edit-${m.key}")
+        }
+    }
+}
+
+/** One amount field of the edit sheet: expression input, "= n" preview, the web's error wording. */
+@Composable
+private fun EditAmountField(value: String, onChange: (String) -> Unit, label: String, unit: String, err: FieldCheck?, decimalComma: Boolean, tag: String) {
+    val preview = if (err == null) amountPreview(value, 1, decimalComma) else null
+    StTextField(
+        value, { onChange(it.take(AmountExpression.MAX_LENGTH)) }, label = label, isError = err != null,
+        helper = err?.let { checkText(it, 1, computed = false) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        trailing = {
+            Text(
+                if (preview != null) "= $preview" else unit, style = MaterialTheme.typography.bodySmall,
+                color = LocalStColors.current.mutedFg, maxLines = 1, modifier = Modifier.testTag("$tag-preview"),
+            )
+        },
+        fieldModifier = Modifier.testTag(tag),
+    )
+}

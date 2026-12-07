@@ -1,0 +1,83 @@
+name: App CI
+
+# The Kotlin Multiplatform app (app/: shared, androidApp, iosApp) builds
+# independently of the Go backend and the web client, so it has its own
+# workflow, filtered to its own tree. build.yml, scans.yml and chart-lint.yml
+# use path allowlists that never include app/**, so an app-only change runs
+# this workflow and none of theirs. codeql.yml is unfiltered on purpose (see its
+# header) and keeps scanning go + javascript-typescript only.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - '.github/workflows/app-ci.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - '.github/workflows/app-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          # Robolectric's SDK 35+ android-all images need a Java 21 runtime.
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Only main writes the Gradle cache; PR runs read it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Strings are generated from the web catalogue
+        run: |
+          python3 app/scripts/gen_strings.py --check
+          python3 -m unittest app/scripts/test_gen_strings.py
+
+      - name: Assemble, lint and unit-test (prod debug), shared tests on the JVM
+        working-directory: app
+        run: ./gradlew --no-daemon :androidApp:assembleProdDebug :androidApp:lintProdDebug :androidApp:testProdDebugUnitTest :shared:testAndroidHostTest
+
+  ios:
+    # w7, the only macOS runner (schaurian's Mac; ~/actions-runner-schautrack). Its job
+    # guard refuses anything but this repository's own pushes and pull requests, and
+    # a fork's pull request never gets this far.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, w7]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Shared tests on the iOS simulator target
+        working-directory: app
+        run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test
+
+      - name: Build the app for the simulator
+        run: app/iosApp/build.sh --simulator
