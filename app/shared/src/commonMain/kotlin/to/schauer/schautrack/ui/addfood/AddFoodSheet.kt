@@ -72,7 +72,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import to.schauer.schautrack.data.api.Apis
-import to.schauer.schautrack.data.model.AiUsage
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.Metric
@@ -417,10 +416,6 @@ private fun RowScope.MethodTile(
         }
     }
 }
-
-/** The Photo tile's badge, as the web's: today's remaining estimates while a daily limit applies, else none. */
-fun photoBadgeCount(ai: AiUsage): Int? =
-    if (ai.dailyLimit != null && ai.dailyLimit > 0) (ai.remaining ?: (ai.dailyLimit - ai.usedToday).coerceAtLeast(0)) else null
 
 /** The first 8 of my saved foods as chips: tap logs one, long press picks a quantity. */
 @OptIn(ExperimentalFoundationApi::class)
