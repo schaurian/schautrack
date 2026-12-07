@@ -25,4 +25,9 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_PLATFORM: github
           LOG_LEVEL: info
+          # Global-only option (self-hosted config, not renovate.json): lets
+          # the gradle-wrapper manager run ./gradlew wrapper, so a Gradle bump
+          # regenerates gradle-wrapper.jar and the scripts instead of only
+          # editing gradle-wrapper.properties.
+          RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: '["gradleWrapper"]'
         run: renovate
