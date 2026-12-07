@@ -291,6 +291,7 @@ GitLab for `schaurian/schautrack`, which does not exist there.
 | `config.stepUpTTL` | Step-up auth grace window after login before sensitive auth-method changes require re-prompting. Any Go duration (e.g. `5s`, `10m`, `1h`); empty = server default of 30m | `""` |
 | `config.androidPackageName` | Package name for Android App Links (`/.well-known/assetlinks.json`) | `to.schauer.schautrack` |
 | `config.androidCertFingerprints` | Comma-separated SHA-256 signing-cert fingerprint(s) for App Links (**deployment-specific**; empty disables the endpoint) | `""` |
+| `config.iosAppIds` | Comma-separated iOS App IDs (`TEAMID.bundle.id`) for `/.well-known/apple-app-site-association` (empty disables the endpoint) | `""` |
 
 ### Rate limiting
 

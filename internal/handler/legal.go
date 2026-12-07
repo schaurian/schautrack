@@ -71,3 +71,56 @@ func AssetLinks(cfg *config.Config) http.HandlerFunc {
 		}
 	}
 }
+
+// AppleAppSiteAssociation serves GET /.well-known/apple-app-site-association:
+// the iOS app's associated domains for this host. `webcredentials` lets the
+// app use this domain's passkeys (the WebAuthn RP ID is the host), `applinks`
+// opens `/register?invite=…` links in the app. The App IDs (TEAMID.bundle.id)
+// are deployment-specific (IOS_APP_IDS); without any the endpoint 404s, so an
+// unconfigured server never claims an app it does not know.
+func AppleAppSiteAssociation(cfg *config.Config) http.HandlerFunc {
+	type component struct {
+		Path    string            `json:"/"`
+		Query   map[string]string `json:"?"`
+		Comment string            `json:"comment"`
+	}
+	type detail struct {
+		AppIDs     []string    `json:"appIDs"`
+		Components []component `json:"components"`
+	}
+	type body struct {
+		Applinks struct {
+			Details []detail `json:"details"`
+		} `json:"applinks"`
+		Webcredentials struct {
+			Apps []string `json:"apps"`
+		} `json:"webcredentials"`
+	}
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		if len(cfg.IOSAppIDs) == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		var b body
+		b.Applinks.Details = []detail{{
+			AppIDs: cfg.IOSAppIDs,
+			Components: []component{{
+				Path:    "/register",
+				Query:   map[string]string{"invite": "?*"},
+				Comment: "invite links open sign-up in the app",
+			}},
+		}}
+		b.Webcredentials.Apps = cfg.IOSAppIDs
+
+		// Apple fetches this without a file extension and requires JSON.
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if r.Method == http.MethodHead {
+			return
+		}
+		if err := json.NewEncoder(w).Encode(b); err != nil {
+			http.Error(w, "failed to encode apple-app-site-association", http.StatusInternalServerError)
+		}
+	}
+}
