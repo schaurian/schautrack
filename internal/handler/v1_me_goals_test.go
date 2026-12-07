@@ -136,6 +136,28 @@ func TestPatchMeCalorieGoalNullClearsTheLegacyColumn(t *testing.T) {
 	}
 }
 
+// daily_goal sent together with macro fields: the macro merge rewrites
+// macro_goals, and the calorie goal under its old name must land in that
+// same write (the contract run found a 500 here: macro_goals assigned twice).
+func TestPatchMeDailyGoalWithMacroFields(t *testing.T) {
+	e := newV1Env(t)
+	e.seedGoals()
+	tok := e.token(service.ScopeSettingsWrite)
+	u := e.patchMe(tok, `{"daily_goal":1750,"goals":{"protein":160},"goal_threshold":5}`).User
+	if !intIs(u.Goals.Calories, 1750) || !intIs(u.DailyGoal, 1750) || !intIs(u.Goals.Protein, 160) {
+		t.Errorf("goals.calories = %v, daily_goal = %v, protein = %v; want 1750, 1750, 160", u.Goals.Calories, u.DailyGoal, u.Goals.Protein)
+	}
+	// The contract case: both names, agreeing, with every macro field.
+	u = e.patchMe(tok, `{"auto_calc_calories":false,"daily_goal":1,"enabled":{"calories":false,"carbs":false,"fat":false,"fiber":false,"protein":false,"sugar":false},"features":{"body_fat":false,"notes":false,"todos":false},"goal_modes":{"calories":"limit"},"goal_threshold":0,"goals":{"calories":1,"protein":1}}`).User
+	if !intIs(u.Goals.Calories, 1) || !intIs(u.DailyGoal, 1) {
+		t.Errorf("goals.calories = %v, daily_goal = %v; want 1 for both", u.Goals.Calories, u.DailyGoal)
+	}
+	u = e.patchMe(tok, `{"daily_goal":null,"enabled":{"protein":true}}`).User
+	if u.Goals.Calories != nil || u.DailyGoal != nil {
+		t.Errorf("goals.calories = %v, daily_goal = %v; want both null", u.Goals.Calories, u.DailyGoal)
+	}
+}
+
 // Test 4: switching carbs off turns auto-calc off; asking for auto-calc with
 // fat off is a 422 auto-calc-requires-macros.
 func TestPatchMeAutoCalc(t *testing.T) {

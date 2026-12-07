@@ -67,6 +67,13 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 	// legacy column would be invisible whenever macro_goals.calories is set,
 	// so both writes go to macro_goals and the legacy column is cleared.
 	setGoal := func(v *int) {
+		if macrosTouched(&in) {
+			// The macro merge below rewrites macro_goals whole; a second
+			// assignment to it here would make the UPDATE fail. The merge
+			// applies daily_goal itself (applyDailyGoal).
+			sets = append(sets, "daily_goal = NULL")
+			return
+		}
 		if v == nil {
 			sets = append(sets, "macro_goals = COALESCE(macro_goals, '{}'::jsonb) - 'calories'")
 		} else {
@@ -198,6 +205,7 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 			apierr.Write(w, r, prob)
 			return
 		}
+		applyDailyGoal(&in, goals)
 		if in.GoalThreshold != nil {
 			threshold = *in.GoalThreshold
 			set("goal_threshold", threshold)
@@ -486,4 +494,18 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) (v1Me, error) {
 	out.Server.Version = h.BuildVersion
 	out.Server.Today = service.FormatDateInTz(time.Now(), tz)
 	return out, nil
+}
+
+// applyDailyGoal writes a daily_goal sent alongside macro fields into the
+// merged macro_goals (the calorie goal's home): the merge owns that column
+// for the whole request.
+func applyDailyGoal(in *v1SettingsPatch, goals map[string]any) {
+	if !in.DailyGoal.Set {
+		return
+	}
+	if in.DailyGoal.Value == nil {
+		delete(goals, "calories")
+		return
+	}
+	goals["calories"] = *in.DailyGoal.Value
 }
