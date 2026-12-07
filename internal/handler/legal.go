@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"schautrack/internal/config"
 )
@@ -48,19 +49,33 @@ func AssetLinks(cfg *config.Config) http.HandlerFunc {
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		if cfg.AndroidPackageName == "" || len(cfg.AndroidCertFingerprints) == 0 {
+		packages := androidPackages(cfg)
+		if len(packages) == 0 || len(cfg.AndroidCertFingerprints) == 0 {
 			http.NotFound(w, r)
 			return
 		}
 
-		body := []statement{{
-			Relation: []string{"delegate_permission/common.handle_all_urls"},
-			Target: target{
-				Namespace:              "android_app",
-				PackageName:            cfg.AndroidPackageName,
-				SHA256CertFingerprints: cfg.AndroidCertFingerprints,
-			},
-		}}
+		// One statement per package, each with every fingerprint: a staging
+		// server serves both its release and its debug build (different
+		// applicationIds, different signing keys).
+		//
+		// get_login_creds lets Credential Manager offer this domain's
+		// passkeys inside the app (passkeys on Android need it next to the
+		// android:apk-key-hash origin the server accepts).
+		body := make([]statement, 0, len(packages))
+		for _, pkg := range packages {
+			body = append(body, statement{
+				Relation: []string{
+					"delegate_permission/common.handle_all_urls",
+					"delegate_permission/common.get_login_creds",
+				},
+				Target: target{
+					Namespace:              "android_app",
+					PackageName:            pkg,
+					SHA256CertFingerprints: cfg.AndroidCertFingerprints,
+				},
+			})
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "public, max-age=3600")
@@ -123,4 +138,21 @@ func AppleAppSiteAssociation(cfg *config.Config) http.HandlerFunc {
 			http.Error(w, "failed to encode apple-app-site-association", http.StatusInternalServerError)
 		}
 	}
+}
+
+// androidPackages returns the Android applicationIds ANDROID_PACKAGE_NAME
+// names. The variable takes a comma-separated list (e.g. a staging release and
+// its debug build); blanks and duplicates are dropped, order is kept.
+func androidPackages(cfg *config.Config) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, p := range strings.Split(cfg.AndroidPackageName, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			continue
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	return out
 }

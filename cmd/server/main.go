@@ -104,14 +104,12 @@ func main() {
 	var passkeyHandler *handler.PasskeyHandler
 	stepUpHandler := &handler.StepUpHandler{Pool: pool, SessionStore: sessionStore, TrustProxy: cfg.TrustProxy}
 	if cfg.PasskeysEnabled() {
-		origins := cfg.PasskeysRPOrigins
-		if len(origins) == 0 {
-			origins = []string{"https://" + cfg.PasskeysRPID}
-		}
 		wauthn, err := webauthn.New(&webauthn.Config{
 			RPID:          cfg.PasskeysRPID,
 			RPDisplayName: cfg.PasskeysRPName,
-			RPOrigins:     origins,
+			// The configured web origins (default https://<RPID>) plus one
+			// android:apk-key-hash: origin per ANDROID_CERT_FINGERPRINTS.
+			RPOrigins: handler.PasskeyRPOrigins(cfg.PasskeysRPOrigins, cfg.PasskeysRPID, cfg.AndroidCertFingerprints),
 		})
 		if err != nil {
 			slog.Error("WebAuthn init failed", "error", err)
@@ -183,6 +181,11 @@ func main() {
 		r.Get("/auth/captcha", authHandler.Captcha)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-2fa", authHandler.Reset2FA)
 		r.Get("/auth/info", handler.AuthInfo(cfg))
+		// OIDC app handoff: POST /api/auth/oidc/exchange (login limiter +
+		// CSRF) and the /api/auth/oidc/login alias. See handler/oidc_app.go.
+		if oidcHandler != nil {
+			oidcHandler.MountAPIRoutes(r, authLimiter)
+		}
 
 		// Step-up (sudo mode) — elevates the session for sensitive auth-method
 		// changes. Rate-limited to slow brute-forcing the password+TOTP path.
@@ -212,6 +215,11 @@ func main() {
 	if oidcHandler != nil {
 		r.Get("/auth/oidc/login", oidcHandler.Login)
 		r.Get("/auth/oidc/callback", oidcHandler.Callback)
+		// The app handoff's confirm page: login and link wait for the user's
+		// Continue (handler/oidc_app_confirm.go). The form carries its own
+		// single-use token bound to the browser session.
+		r.Get(handler.OIDCAppConfirmPath, oidcHandler.AppConfirmPage)
+		r.Post(handler.OIDCAppConfirmPath, oidcHandler.AppConfirm)
 		// Step-up via OIDC re-auth — only path that doesn't need RequireLocalAuth
 		// because it's literally for users whose only auth method is OIDC.
 		r.With(middleware.RequireLogin).Get("/auth/oidc/step-up", oidcHandler.StepUpInit)
@@ -412,6 +420,7 @@ func main() {
 			case <-ticker.C:
 				handler.CleanExpiredTokens(pool, sseBroker)
 				handler.CleanExpiredIdempotencyKeys(pool)
+				handler.CleanExpiredOIDCAppCodes(pool)
 			}
 		}
 	}()

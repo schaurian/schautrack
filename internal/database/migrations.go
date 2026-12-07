@@ -943,6 +943,37 @@ func ensureLastLoginSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureOIDCAppCodesSchema creates the one-time codes of the OIDC app
+// handoff (service/oidc_app_codes.go). Only the SHA-256 of a code is stored;
+// a code lives 60 seconds and is redeemed at most once (used_at). The
+// expires_at index serves the cleanup tick.
+func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS oidc_app_codes (
+				code_hash BYTEA PRIMARY KEY,
+				user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+				identity JSONB,
+				challenge TEXT NOT NULL,
+				app_state TEXT NOT NULL DEFAULT '',
+				purpose TEXT NOT NULL CHECK (purpose IN ('login', 'step-up', 'link')),
+				expires_at TIMESTAMPTZ NOT NULL,
+				used_at TIMESTAMPTZ
+			)`); err != nil {
+			return err
+		}
+		// The app's state (OIDC app handoff, review finding 22), for a
+		// table created before it existed.
+		if _, err := tx.Exec(ctx, `
+			ALTER TABLE oidc_app_codes ADD COLUMN IF NOT EXISTS app_state TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			CREATE INDEX IF NOT EXISTS idx_oidc_app_codes_expires_at ON oidc_app_codes (expires_at)`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -994,6 +1025,7 @@ func migrationSteps() []migrationStep {
 		{"invite", ensureInviteSchema},
 		{"body_fat", ensureBodyFatSchema},
 		{"last_login", ensureLastLoginSchema},
+		{"oidc_app_codes", ensureOIDCAppCodesSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},

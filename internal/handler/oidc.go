@@ -62,6 +62,14 @@ func NewOIDCHandler(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config,
 }
 
 func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
+	// An app-initiated flow (client=android) is decided by its own query
+	// parameters only — never by whether the Custom Tab's browser happens to
+	// hold a logged-in web session. See oidc_app.go.
+	if r.URL.Query().Has("client") {
+		h.appLogin(w, r)
+		return
+	}
+
 	state, err := generateRandomString(32)
 	if err != nil {
 		http.Error(w, "Internal error", http.StatusInternalServerError)
@@ -76,6 +84,9 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 	sess := session.GetSession(r)
 	sess.Set("oidc_state", state)
 	sess.Set("oidc_nonce", nonce)
+	// A web flow supersedes any abandoned app flow in this browser, so its
+	// callback can never turn into an app-code redirect.
+	clearOIDCAppState(sess)
 
 	// Check if this is a link operation (user already logged in)
 	user := middleware.GetCurrentUser(r)
@@ -148,6 +159,7 @@ func (h *OIDCHandler) StepUpInit(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	sess.Set("oidc_intent", "step_up")
 	sess.Set("oidc_step_up_next", next)
+	clearOIDCAppState(sess)
 
 	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
 	http.Redirect(w, r, url, http.StatusFound)
@@ -158,39 +170,51 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	savedState := sess.GetString("oidc_state")
 	savedNonce := sess.GetString("oidc_nonce")
 	intent := sess.GetString("oidc_intent")
+	app := loadOIDCAppState(sess)
 
 	// Clean up session
 	sess.Delete("oidc_state")
 	sess.Delete("oidc_nonce")
 	sess.Delete("oidc_intent")
+	clearOIDCAppState(sess)
 
 	if r.URL.Query().Get("state") != savedState || savedState == "" {
 		http.Redirect(w, r, "/login?error=invalid_state", http.StatusFound)
 		return
 	}
 
+	// fail sends an error code back where the flow started: the web login
+	// page, or — for an app flow whose state just verified — the app.
+	fail := func(code string) {
+		if app != nil {
+			h.appRedirect(w, r, app, url.Values{"error": {code}})
+			return
+		}
+		http.Redirect(w, r, "/login?error="+code, http.StatusFound)
+	}
+
 	token, err := h.oauth2Config.Exchange(r.Context(), r.URL.Query().Get("code"))
 	if err != nil {
 		slog.Error("OIDC code exchange failed", "error", err)
-		http.Redirect(w, r, "/login?error=exchange_failed", http.StatusFound)
+		fail("exchange_failed")
 		return
 	}
 
 	rawIDToken, ok := token.Extra("id_token").(string)
 	if !ok {
-		http.Redirect(w, r, "/login?error=no_id_token", http.StatusFound)
+		fail("no_id_token")
 		return
 	}
 
 	idToken, err := h.verifier.Verify(r.Context(), rawIDToken)
 	if err != nil {
 		slog.Error("OIDC token verification failed", "error", err)
-		http.Redirect(w, r, "/login?error=verification_failed", http.StatusFound)
+		fail("verification_failed")
 		return
 	}
 
 	if idToken.Nonce != savedNonce {
-		http.Redirect(w, r, "/login?error=invalid_nonce", http.StatusFound)
+		fail("invalid_nonce")
 		return
 	}
 
@@ -200,10 +224,15 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		Sub           string `json:"sub"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
-		http.Redirect(w, r, "/login?error=invalid_claims", http.StatusFound)
+		fail("invalid_claims")
 		return
 	}
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
+
+	if app != nil {
+		h.appCallbackConfirm(w, r, sess, app, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
+		return
+	}
 
 	if intent == "link" {
 		h.handleLink(w, r, sess, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
@@ -242,28 +271,64 @@ func (h *OIDCHandler) handleStepUp(w http.ResponseWriter, r *http.Request, sess 
 			"user_id", user.ID, "provider", provider, "subject", subject)
 		service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditStepUpFailed, r,
 			map[string]any{"reason": "oidc_subject_mismatch", "method": "oidc"})
-		http.Redirect(w, r, next+"?error=oidc_step_up_mismatch", http.StatusFound)
+		// next is safeNextPath-validated above (same-origin rooted path).
+		// gosec's G710 taint tracking does not recognise that sanitizer; it
+		// began reporting these two redirects once the OIDC app handoff
+		// stored request-derived values (the PKCE challenge) in the session.
+		http.Redirect(w, r, next+"?error=oidc_step_up_mismatch", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 
 	sess.MarkStepUp()
 	sess.Delete("step_up_failures")
-	http.Redirect(w, r, next+"?success=stepped_up", http.StatusFound)
+	http.Redirect(w, r, next+"?success=stepped_up", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 }
 
 func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject, email string, emailVerified bool) {
+	userID, errCode := h.resolveLoginUser(r, provider, subject, email, emailVerified)
+	if errCode != "" {
+		http.Redirect(w, r, loginErrorPath(errCode), http.StatusFound)
+		return
+	}
+	newSess, _ := h.SessionStore.Regenerate(r, sess)
+	session.SetSession(r, newSess)
+	newSess.SetUserID(userID)
+	recordLogin(r.Context(), h.Pool, userID)
+	newSess.Set("auth_method", "oidc")
+	http.Redirect(w, r, "/dashboard", http.StatusFound)
+}
+
+// loginErrorPath is the /login?error= target for a resolveLoginUser error
+// code. Each target is a literal, so no request-derived text can reach the
+// Location header.
+func loginErrorPath(code string) string {
+	switch code {
+	case "link_failed":
+		return "/login?error=link_failed"
+	case "registration_disabled":
+		return "/login?error=registration_disabled"
+	case "no_email":
+		return "/login?error=no_email"
+	case "invalid_claims":
+		return "/login?error=invalid_claims"
+	case "create_failed":
+		return "/login?error=create_failed"
+	default:
+		return "/login?error=internal"
+	}
+}
+
+// resolveLoginUser maps a verified IdP identity to the account it signs in
+// as, linking or creating one under today's rules. It returns the user id, or
+// the /login?error= code to show. Shared by the web callback and the app
+// handoff, so both follow exactly the same account rules.
+func (h *OIDCHandler) resolveLoginUser(r *http.Request, provider, subject, email string, emailVerified bool) (int, string) {
 	ctx := r.Context()
 
 	// 1. Look up by OIDC account (provider + subject is the canonical identity).
 	account, err := service.FindOIDCAccount(ctx, h.Pool, provider, subject)
 	if err == nil && account != nil {
-		newSess, _ := h.SessionStore.Regenerate(r, sess)
-		session.SetSession(r, newSess)
-		newSess.SetUserID(account.UserID)
-		recordLogin(ctx, h.Pool, account.UserID)
-		newSess.Set("auth_method", "oidc")
-		http.Redirect(w, r, "/dashboard", http.StatusFound)
-		return
+		return account.UserID, ""
 	}
 
 	// 2. Look up by email → auto-link existing account.
@@ -279,16 +344,9 @@ func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *
 		if err == nil {
 			if err := service.CreateOIDCAccount(ctx, h.Pool, userID, provider, subject, email); err != nil {
 				slog.Error("OIDC auto-link failed", "email", email, "error", err)
-				http.Redirect(w, r, "/login?error=link_failed", http.StatusFound)
-				return
+				return 0, "link_failed"
 			}
-			newSess2, _ := h.SessionStore.Regenerate(r, sess)
-			session.SetSession(r, newSess2)
-			newSess2.SetUserID(userID)
-			recordLogin(ctx, h.Pool, userID)
-			newSess2.Set("auth_method", "oidc")
-			http.Redirect(w, r, "/dashboard", http.StatusFound)
-			return
+			return userID, ""
 		}
 	} else if email != "" && !emailVerified {
 		slog.Warn("OIDC: skipping email-based auto-link because email_verified=false",
@@ -297,13 +355,11 @@ func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *
 
 	// 3. Auto-create new user.
 	if !h.canAutoCreate(r) {
-		http.Redirect(w, r, "/login?error=registration_disabled", http.StatusFound)
-		return
+		return 0, "registration_disabled"
 	}
 
 	if email == "" {
-		http.Redirect(w, r, "/login?error=no_email", http.StatusFound)
-		return
+		return 0, "no_email"
 	}
 
 	// Auto-provisioning is a user-creating write, so it goes through the same
@@ -320,15 +376,13 @@ func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *
 		// Reuse the existing invalid_claims code rather than minting a new
 		// one: it already means "the IdP returned invalid information", and
 		// it is already translated in every locale.
-		http.Redirect(w, r, "/login?error=invalid_claims", http.StatusFound)
-		return
+		return 0, "invalid_claims"
 	}
 	email = emailClean
 
 	tx, err := h.Pool.Begin(ctx)
 	if err != nil {
-		http.Redirect(w, r, "/login?error=internal", http.StatusFound)
-		return
+		return 0, "internal"
 	}
 	defer tx.Rollback(ctx)
 
@@ -347,32 +401,24 @@ func (h *OIDCHandler) handleLogin(w http.ResponseWriter, r *http.Request, sess *
 		email, emailVerified, defaultMacros, tzArg).Scan(&userID)
 	if err != nil {
 		slog.Error("OIDC auto-create user failed", "email", email, "error", err)
-		http.Redirect(w, r, "/login?error=create_failed", http.StatusFound)
-		return
+		return 0, "create_failed"
 	}
 
 	_, err = tx.Exec(ctx,
 		"INSERT INTO user_oidc_accounts (user_id, provider, subject, email) VALUES ($1, $2, $3, $4)",
 		userID, provider, subject, email)
 	if err != nil {
-		http.Redirect(w, r, "/login?error=create_failed", http.StatusFound)
-		return
+		return 0, "create_failed"
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		http.Redirect(w, r, "/login?error=create_failed", http.StatusFound)
-		return
+		return 0, "create_failed"
 	}
 
 	service.WriteAudit(ctx, h.Pool, h.Cfg.TrustProxy, &userID, service.AuditOIDCAutoCreated, r,
 		map[string]any{"provider": provider, "subject": subject, "email": email, "email_verified": emailVerified})
 
-	newSess3, _ := h.SessionStore.Regenerate(r, sess)
-	session.SetSession(r, newSess3)
-	newSess3.SetUserID(userID)
-	recordLogin(ctx, h.Pool, userID)
-	newSess3.Set("auth_method", "oidc")
-	http.Redirect(w, r, "/dashboard", http.StatusFound)
+	return userID, ""
 }
 
 func (h *OIDCHandler) handleLink(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject, email string, emailVerified bool) {

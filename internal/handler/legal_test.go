@@ -78,8 +78,11 @@ func TestAssetLinks_ConfiguredServesValidStatement(t *testing.T) {
 	}
 
 	s := stmts[0]
-	if len(s.Relation) != 1 || s.Relation[0] != "delegate_permission/common.handle_all_urls" {
-		t.Errorf("relation = %v, want [delegate_permission/common.handle_all_urls]", s.Relation)
+	// handle_all_urls for App Links; get_login_creds so Credential Manager
+	// offers this domain's passkeys inside the app.
+	wantRel := []string{"delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"}
+	if strings.Join(s.Relation, ",") != strings.Join(wantRel, ",") {
+		t.Errorf("relation = %v, want %v", s.Relation, wantRel)
 	}
 	if s.Target.Namespace != "android_app" {
 		t.Errorf("namespace = %q, want android_app", s.Target.Namespace)
@@ -127,5 +130,46 @@ func TestAppleAppSiteAssociation_HeadHasHeadersAndNoBody(t *testing.T) {
 	AppleAppSiteAssociation(&config.Config{IOSAppIDs: []string{"KAZMSNYV43.to.schauer.schautrack"}})(w, httptest.NewRequest(http.MethodHead, "/.well-known/apple-app-site-association", nil))
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" || w.Body.Len() != 0 {
 		t.Fatalf("HEAD: status %d, type %q, body %d bytes", w.Code, w.Header().Get("Content-Type"), w.Body.Len())
+	}
+}
+
+// ANDROID_PACKAGE_NAME is a comma list: one statement per package, each with
+// every fingerprint (a staging server serves its release and debug builds).
+func TestAssetLinks_PackageListGetsOneStatementEach(t *testing.T) {
+	fps := []string{
+		"14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5",
+		"00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F",
+	}
+	cfg := &config.Config{
+		AndroidPackageName:      " to.schauer.schautrack.staging, to.schauer.schautrack.staging.debug,,to.schauer.schautrack.staging",
+		AndroidCertFingerprints: fps,
+	}
+	w := httptest.NewRecorder()
+	AssetLinks(cfg)(w, httptest.NewRequest(http.MethodGet, "/.well-known/assetlinks.json", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var stmts []struct {
+		Relation []string `json:"relation"`
+		Target   struct {
+			PackageName            string   `json:"package_name"`
+			SHA256CertFingerprints []string `json:"sha256_cert_fingerprints"`
+		} `json:"target"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &stmts); err != nil {
+		t.Fatal(err)
+	}
+	var pkgs []string
+	for _, s := range stmts {
+		pkgs = append(pkgs, s.Target.PackageName)
+		if strings.Join(s.Target.SHA256CertFingerprints, ",") != strings.Join(fps, ",") {
+			t.Errorf("%s fingerprints = %v, want %v", s.Target.PackageName, s.Target.SHA256CertFingerprints, fps)
+		}
+		if len(s.Relation) != 2 {
+			t.Errorf("%s relation = %v, want both relations", s.Target.PackageName, s.Relation)
+		}
+	}
+	if got, want := strings.Join(pkgs, ","), "to.schauer.schautrack.staging,to.schauer.schautrack.staging.debug"; got != want {
+		t.Errorf("packages = %s, want %s (trimmed, blanks and duplicates dropped)", got, want)
 	}
 }

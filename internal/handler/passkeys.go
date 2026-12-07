@@ -1,8 +1,11 @@
 package handler
 
 import (
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -21,6 +24,57 @@ type PasskeyHandler struct {
 	WebAuthn     *webauthn.WebAuthn
 	SessionStore *session.Store
 	TrustProxy   bool // for audit log IP extraction
+}
+
+// androidAPKKeyHashPrefix is the WebAuthn origin prefix an Android app's
+// Credential Manager reports in clientDataJSON instead of an https origin.
+const androidAPKKeyHashPrefix = "android:apk-key-hash:"
+
+// AndroidAPKKeyHashOrigin derives the WebAuthn origin Android reports for an
+// app signed with the certificate whose SHA-256 fingerprint is fp: the prefix
+// followed by the 32 raw digest bytes, base64url without padding. fp is the
+// colon-separated hex form ANDROID_CERT_FINGERPRINTS and assetlinks use
+// (e.g. "AB:CD:…"); case does not matter.
+func AndroidAPKKeyHashOrigin(fp string) (string, error) {
+	raw, err := hex.DecodeString(strings.ReplaceAll(strings.TrimSpace(fp), ":", ""))
+	if err != nil {
+		return "", fmt.Errorf("fingerprint %q is not hex: %w", fp, err)
+	}
+	if len(raw) != 32 {
+		return "", fmt.Errorf("fingerprint %q is %d bytes, want a 32-byte SHA-256", fp, len(raw))
+	}
+	return androidAPKKeyHashPrefix + base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// AndroidAPKKeyHashOrigins derives one passkey origin per configured signing
+// fingerprint, so the app's passkey ceremonies verify against this server.
+// A malformed fingerprint is logged and skipped rather than failing startup:
+// assetlinks would be just as broken for it, and the web origins still work.
+func AndroidAPKKeyHashOrigins(fingerprints []string) []string {
+	var out []string
+	for _, fp := range fingerprints {
+		o, err := AndroidAPKKeyHashOrigin(fp)
+		if err != nil {
+			slog.Warn("ignoring ANDROID_CERT_FINGERPRINTS entry for passkey origins", "error", err)
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// PasskeyRPOrigins is the WebAuthn RPOrigins list: the configured web origins
+// (https://<rpID> when none are configured) followed by the Android app's
+// android:apk-key-hash: origins, one per signing fingerprint that
+// assetlinks.json vouches for. All go into RPOrigins — go-webauthn matches a
+// host-less origin there by exact string — and none into RPOpaqueOrigins,
+// whose validation would reject an admin-entered android origin in RPOrigins.
+func PasskeyRPOrigins(configured []string, rpID string, fingerprints []string) []string {
+	origins := append([]string(nil), configured...)
+	if len(origins) == 0 {
+		origins = []string{"https://" + rpID}
+	}
+	return append(origins, AndroidAPKKeyHashOrigins(fingerprints)...)
 }
 
 // webauthnUser adapts our user model to go-webauthn's User interface.
@@ -180,8 +234,25 @@ func (h *PasskeyHandler) RegisterFinish(w http.ResponseWriter, r *http.Request) 
 	OkJSON(w)
 }
 
+// webauthnLoginExpectField holds, for a passkey login that must sign in one
+// particular account, that account's email (lower-cased).
+const webauthnLoginExpectField = "webauthn_login_expect"
+
+// ErrPasskeyAccountMismatch is LoginFinish's answer when the passkey belongs
+// to another account than the one the login was started for.
+const ErrPasskeyAccountMismatch = "passkey_account_mismatch"
+
 // LoginBegin starts WebAuthn assertion for login (no user context needed).
+//
+// ?expect_email=<email> binds the login to one account: the native app's
+// re-auth signs in again as the account it already holds, and LoginFinish
+// refuses a passkey of any other account rather than switching accounts.
 func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
+	expect := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("expect_email")))
+	if len(expect) > 254 || (expect != "" && !strings.Contains(expect, "@")) {
+		ErrorJSON(w, http.StatusBadRequest, "Invalid expect_email.")
+		return
+	}
 	options, sessionData, err := h.WebAuthn.BeginDiscoverableLogin()
 	if err != nil {
 		slog.Error("WebAuthn BeginDiscoverableLogin failed", "error", err)
@@ -192,6 +263,11 @@ func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
 	sess := session.GetSession(r)
 	sessionBytes, _ := json.Marshal(sessionData)
 	sess.Set("webauthn_login", string(sessionBytes))
+	if expect != "" {
+		sess.Set(webauthnLoginExpectField, expect)
+	} else {
+		sess.Delete(webauthnLoginExpectField)
+	}
 
 	JSON(w, http.StatusOK, options)
 }
@@ -205,6 +281,8 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess.Delete("webauthn_login")
+	expect := sess.GetString(webauthnLoginExpectField)
+	sess.Delete(webauthnLoginExpectField)
 
 	var sessionData webauthn.SessionData
 	if err := json.Unmarshal([]byte(sessionStr), &sessionData); err != nil {
@@ -242,6 +320,16 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ErrorJSON(w, http.StatusUnauthorized, "Passkey not found.")
 		return
+	}
+
+	// A login bound to one account (re-auth) never signs in another.
+	if expect != "" {
+		var accountEmail string
+		if err := h.Pool.QueryRow(r.Context(), `SELECT LOWER(email) FROM users WHERE id = $1`, record.UserID).Scan(&accountEmail); err != nil || accountEmail != expect {
+			slog.Warn("passkey re-auth rejected: passkey belongs to another account", "user_id", record.UserID)
+			ErrorJSON(w, http.StatusForbidden, ErrPasskeyAccountMismatch)
+			return
+		}
 	}
 
 	// Update sign count, backup state, and last used. BackupState can flip over a
