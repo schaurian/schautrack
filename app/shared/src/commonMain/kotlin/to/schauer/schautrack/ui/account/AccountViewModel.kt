@@ -422,10 +422,9 @@ class AccountViewModel(
     fun deleteAccount() = guarded(AccountBusy.Delete, Res.string.auth__deleteaccount_couldnotdelete) {
         apis.account.deleteAccount()
         store.clear()
+        // AccountScreen sees `deleted` and signs out with the web's "Account deleted"
+        // note. No further API call: its 401 would race that with "session ended".
         _state.update { it.copy(busy = null, deleted = true, sheet = null) }
-        // The account's tokens went with it: this v1 call answers 401, and the
-        // shell's token-rejected path signs the app out to Login.
-        runCatching { apis.me.me() }
     }
 
     companion object {

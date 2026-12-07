@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
@@ -197,7 +199,7 @@ fun AddFoodSheet(
 @Composable
 private fun ColumnScope.ManualView(vm: AddFoodViewModel, s: AddFoodState) {
     val f = s.form
-    MethodsRow(vm)
+    MethodsRow(vm, s)
     QuickAddChips(vm, s)
     // The web's form: Name and Qty side by side, Calories on its own row.
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
@@ -360,7 +362,7 @@ fun macroLabel(m: Metric): StringResource = when (m) {
 
 /** The web's methods row: equal tiles, icon over label (Scan barcode, Photo, Saved foods). */
 @Composable
-private fun MethodsRow(vm: AddFoodViewModel) {
+private fun MethodsRow(vm: AddFoodViewModel, s: AddFoodState) {
     val label = stringResource(Res.string.dashboard__addfood_methods)
     Row(
         Modifier.fillMaxWidth().semantics { contentDescription = label },
@@ -370,24 +372,48 @@ private fun MethodsRow(vm: AddFoodViewModel) {
             MethodTile(stringResource(Res.string.dashboard__addfood_scan), LucideIcons.ScanBarcode, "add-food-scan") { vm.show(AddFoodView.Scan) }
         }
         if (vm.aiAvailable) {
-            MethodTile(stringResource(Res.string.dashboard__addfood_photo), LucideIcons.Camera, "add-food-photo") { vm.show(AddFoodView.Photo) }
+            MethodTile(
+                stringResource(Res.string.dashboard__addfood_photo), LucideIcons.Camera, "add-food-photo",
+                count = photoBadgeCount(s.ai), enabled = !s.aiBlocked,
+            ) { vm.show(AddFoodView.Photo) }
         }
-        MethodTile(stringResource(Res.string.dashboard__addfood_saved), LucideIcons.Star, "add-food-saved") { vm.show(AddFoodView.Saved) }
+        MethodTile(stringResource(Res.string.dashboard__addfood_saved), LucideIcons.Bookmark, "add-food-saved") { vm.show(AddFoodView.Saved) }
     }
 }
 
 @Composable
-private fun RowScope.MethodTile(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
+private fun RowScope.MethodTile(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tag: String,
+    count: Int? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val c = LocalStColors.current
     val shape = RoundedCornerShape(StRadius.md)
-    Column(
-        Modifier.weight(1f).heightIn(min = 64.dp).clip(shape).border(1.dp, c.border, shape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(8.dp).testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, null, tint = c.foreground, modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = c.foreground, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    val ink = if (enabled) c.foreground else c.mutedFg
+    Box(Modifier.weight(1f)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape).border(1.dp, c.border, shape)
+                .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(8.dp).testTag(tag),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        // The web's remaining-estimates pill in the tile's top-right corner.
+        if (count != null) {
+            val pill = RoundedCornerShape(50)
+            Text(
+                count.toString(),
+                Modifier.align(Alignment.TopEnd).padding(4.dp).clip(pill).border(1.dp, c.border, pill).background(c.background)
+                    .padding(horizontal = 4.dp).defaultMinSize(minWidth = 12.dp).testTag("ai-usage-remaining"),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                color = c.mutedFg, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
     }
 }
 

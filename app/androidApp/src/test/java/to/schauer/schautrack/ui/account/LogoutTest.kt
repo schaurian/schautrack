@@ -34,6 +34,18 @@ class LogoutTest {
         assertTrue(store.cleared)
         assertTrue(vm.state.value.signedOut)
     }
+
+    @Test
+    fun `a deleted account signs out with the web's account-deleted note`() {
+        val f = FakeApis()
+        val store = FakeStoreProbe()
+        store.saved = Session("https://s.example", "stk_x", f.me.me.token.id, "ana@example.org", "schautrack.sid=a")
+        val vm = HomeViewModel(f.apis, store)
+        vm.accountDeleted("Account deleted. Redirecting...")
+        assertTrue(store.cleared)
+        assertTrue(vm.state.value.signedOut)
+        assertEquals("Account deleted. Redirecting...", vm.state.value.signOutNote)
+    }
 }
 
 /** [FakeStore] is final; this open twin lets the test observe the moment of [clear]. */

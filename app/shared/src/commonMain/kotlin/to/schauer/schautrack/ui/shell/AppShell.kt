@@ -61,6 +61,7 @@ fun AppShell(
     signingOut: Boolean,
     onSignOut: () -> Unit,
     onMeChanged: (Me) -> Unit,
+    onAccountDeleted: () -> Unit = onSessionExpired,
     /** Emails of link requests that arrive while open (PendingLinks.arrivals): toasted as the web does. */
     linkArrivals: kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.emptyFlow(),
 ) {
@@ -90,7 +91,7 @@ fun AppShell(
                         )
                         Tab.Account -> AccountScreen(
                             apis, me, nav, services.serverUrl, services.oidc, signingOut, onSignOut, onStepUp,
-                            onSessionExpired, services.openInBrowser,
+                            onSessionExpired, services.openInBrowser, onAccountDeleted,
                         )
                     }
                     is Route.Admin -> AdminScreen(apis, me, nav, r.section, services.serverUrl, onSessionExpired)

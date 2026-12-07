@@ -134,14 +134,18 @@ fun TodosCard(
     }
 
     StCard(modifier.testTag("todos-card")) {
-        DayCardHeader(title) {
-            if (s.items.isNotEmpty()) {
-                Text(
-                    stringResource(Res.string.dashboard__todos_progresscount, s.completed, s.items.size),
-                    Modifier.testTag("todos-progress"),
-                    style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
-                )
-            }
+        DayCardHeader(
+            title,
+            meta = if (s.items.isEmpty()) null else {
+                {
+                    Text(
+                        stringResource(Res.string.dashboard__todos_progresscount, s.completed, s.items.size),
+                        Modifier.testTag("todos-progress"),
+                        style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
+                    )
+                }
+            },
+        ) {
             if (canEdit) {
                 StButton(
                     stringResource(Res.string.dashboard__daycards_managetodos),
@@ -255,13 +259,18 @@ private fun TodoRows(
  * small items (count, action) on the right, on one centred line.
  */
 @Composable
-fun DayCardHeader(title: String, right: @Composable () -> Unit) {
+fun DayCardHeader(title: String, meta: (@Composable () -> Unit)? = null, right: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = StSize.control),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = LocalStColors.current.cardFg)
+        // The web's header: [meta] (e.g. the todos' "1/1") sits right after the title, the
+        // actions at the far end.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, color = LocalStColors.current.cardFg)
+            meta?.invoke()
+        }
         right()
     }
 }
