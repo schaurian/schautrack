@@ -1460,10 +1460,11 @@ func paritySchemas() map[string]*Schema {
 		"DayStat": object("One day's totals and status.", map[string]*Schema{
 			"date":     dateStr("The day, in the account's time zone."),
 			"calories": integer("Total kilocalories logged."),
-			"macros": object("Total macros logged, grams.", map[string]*Schema{
+			"macros": object("Total macros logged, grams. Your own day lists all five; a linked account's "+
+				"(`?user=`) only the macros that account tracks, the others are not shared.", map[string]*Schema{
 				"protein": integer("Protein."), "carbs": integer("Carbohydrates."), "fat": integer("Fat."),
 				"fiber": integer("Fibre."), "sugar": integer("Sugar."),
-			}, "protein", "carbs", "fat", "fiber", "sugar"),
+			}),
 			"entry_count": integer("How many entries the day has."),
 			"status": enumStr("The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or "+
 				"`over_threshold` (over by more than the threshold).",

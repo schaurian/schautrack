@@ -33,7 +33,11 @@ func buildMeFeatures(t *testing.T, u *model.User) v1Features {
 	t.Helper()
 	h := &V1Handler{BuildVersion: "test"}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
-	return h.buildMe(req, u).Features
+	me, err := h.buildMe(req, u)
+	if err != nil {
+		t.Fatalf("buildMe: %v", err)
+	}
+	return me.Features
 }
 
 func TestBuildMeFeatures(t *testing.T) {

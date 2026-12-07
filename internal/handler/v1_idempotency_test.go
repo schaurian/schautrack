@@ -267,14 +267,23 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 		t.Fatalf("seeded food is not JSON: %v", err)
 	}
 
+	// A named entry, for the /entries/{id}/save-as-food fixture.
+	var entryID int
+	if err := hh.pool.QueryRow(hh.ctx, `
+		INSERT INTO calorie_entries (user_id, amount, entry_name) VALUES ($1, 300, 'Save-as-food probe')
+		RETURNING id`, hh.userID).Scan(&entryID); err != nil {
+		t.Fatalf("seeding an entry: %v", err)
+	}
+
 	// A valid body for each idempotent POST. A new idempotent route with no
 	// fixture fails the test below rather than silently going uncovered.
 	fixtures := map[string]struct{ path, body string }{
-		"POST /entries":                {"/entries", `{"calories":250,"name":"Replay probe"}`},
-		"POST /todos":                  {"/todos", `{"name":"Replay probe","schedule":{"type":"daily"}}`},
-		"POST /saved-foods":            {"/saved-foods", `{"name":"Replay probe food","calories":95}`},
-		"POST /saved-foods/{id}/track": {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
-		"POST /ai/estimate":            {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
+		"POST /entries":                   {"/entries", `{"calories":250,"name":"Replay probe"}`},
+		"POST /todos":                     {"/todos", `{"name":"Replay probe","schedule":{"type":"daily"}}`},
+		"POST /saved-foods":               {"/saved-foods", `{"name":"Replay probe food","calories":95}`},
+		"POST /saved-foods/{id}/track":    {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
+		"POST /ai/estimate":               {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
+		"POST /entries/{id}/save-as-food": {"/entries/" + strconv.Itoa(entryID) + "/save-as-food", ``},
 	}
 
 	for route := range specIdempotentRoutes(t) {
@@ -320,8 +329,8 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 	if n := hh.count(t, "todos"); n != 1 {
 		t.Errorf("todos rows = %d, want 1 — the retry double-created", n)
 	}
-	if n := hh.count(t, "saved_foods"); n != 2 {
-		t.Errorf("saved_foods rows = %d, want 2 (the fixture food and one probe)", n)
+	if n := hh.count(t, "saved_foods"); n != 3 {
+		t.Errorf("saved_foods rows = %d, want 3 (the fixture food, one probe and one saved entry)", n)
 	}
 }
 
