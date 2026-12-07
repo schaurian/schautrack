@@ -73,7 +73,12 @@ mkdir schautrack && cd schautrack
 curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/compose.yml
 curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/.env.example
 mv .env.example .env
-sed -i "s/please-change-me/$(openssl rand -hex 32)/" .env
+# Random session secret and database password (the password goes into both
+# POSTGRES_PASSWORD and DATABASE_URL, which must match).
+DB_PASSWORD=$(openssl rand -hex 24)
+sed -i -e "s/please-change-me/$(openssl rand -hex 32)/" \
+  -e "s|schautrack:schautrack@db|schautrack:${DB_PASSWORD}@db|" \
+  -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${DB_PASSWORD}/" .env
 docker compose up -d
 ```
 
@@ -94,11 +99,22 @@ App is available at http://localhost:8080.
 ## Kubernetes (Helm)
 
 A Helm chart is available for Kubernetes deployments with bundled PostgreSQL.
+It is published to GHCR as an OCI artifact (there is no `helm repo add`; the old
+helm.schautrack.com repository is gone):
 
 ```bash
 helm install schautrack oci://ghcr.io/schaurian/charts/schautrack \
+  --version <release> \
   --set postgresql.auth.password="$(openssl rand -base64 16)"
 ```
+
+Always pass `--version` with a release number (see
+[Releases](https://github.com/schaurian/schautrack/releases)). The same package
+also carries `0.0.<n>` charts built from every commit on `main` for the staging
+instance; those are development builds, and without `--version` Helm may pick
+one. Releases are published there from the first release after 2.9.1; for 2.9.1
+and older, install from a source checkout at the release tag (see the chart
+documentation).
 
 See [Helm Chart Documentation](helm/schautrack/README.md) for Ingress, TLS, external databases, AI configuration, and all parameters.
 
