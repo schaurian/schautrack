@@ -645,7 +645,15 @@ func schemas() map[string]*Schema {
 				"savedfoods": boolean("Quick-add items, readable via `GET /saved-foods?user=`."),
 			}, "nutrition", "weight", "todos", "notes", "savedfoods"),
 			"timezone": str("Their IANA time zone. Their timestamps are rendered in it, not yours."),
-		}, "user_id", "email", "label", "shares_with_me", "shares_to_them", "timezone"),
+			"macros_enabled": object("Which macros this account tracks. Only those come with its shared entries "+
+				"(`GET /entries?user=`: the others are `null`) and day totals (`GET /days?user=`); show the rest as not shared.", map[string]*Schema{
+				"protein": boolean("Tracks protein."),
+				"carbs":   boolean("Tracks carbs."),
+				"fat":     boolean("Tracks fat."),
+				"fiber":   boolean("Tracks fiber."),
+				"sugar":   boolean("Tracks sugar."),
+			}, "protein", "carbs", "fat", "fiber", "sugar"),
+		}, "user_id", "email", "label", "shares_with_me", "shares_to_them", "timezone", "macros_enabled"),
 		"LinkList": object("Accounts linked to yours, the requests waiting for an answer, and the free slots.", map[string]*Schema{
 			"data":            array(ref("Link"), "The linked accounts."),
 			"pending":         describedRef("PendingLinks", "Link requests waiting for an answer."),

@@ -5643,6 +5643,39 @@
             ],
             "description": "The name you gave this link, if any."
           },
+          "macros_enabled": {
+            "type": "object",
+            "description": "Which macros this account tracks. Only those come with its shared entries (`GET /entries?user=`: the others are `null`) and day totals (`GET /days?user=`); show the rest as not shared.",
+            "properties": {
+              "carbs": {
+                "type": "boolean",
+                "description": "Tracks carbs."
+              },
+              "fat": {
+                "type": "boolean",
+                "description": "Tracks fat."
+              },
+              "fiber": {
+                "type": "boolean",
+                "description": "Tracks fiber."
+              },
+              "protein": {
+                "type": "boolean",
+                "description": "Tracks protein."
+              },
+              "sugar": {
+                "type": "boolean",
+                "description": "Tracks sugar."
+              }
+            },
+            "required": [
+              "protein",
+              "carbs",
+              "fat",
+              "fiber",
+              "sugar"
+            ]
+          },
           "shares_to_them": {
             "type": "object",
             "description": "What you share back with them.",
@@ -5724,7 +5757,8 @@
           "label",
           "shares_with_me",
           "shares_to_them",
-          "timezone"
+          "timezone",
+          "macros_enabled"
         ]
       },
       "LinkList": {

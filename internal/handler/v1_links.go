@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -33,13 +34,35 @@ type v1Link struct {
 	// not the caller's — you want to know when THEY ate, not what time it was
 	// where you are.
 	Timezone string `json:"timezone"`
+
+	// MacrosEnabled says which macros this account tracks. Only those travel
+	// with its shared entries and day totals; a client shows the others as
+	// "Not shared", as the web's dashboard does with the session settings'
+	// acceptedLinks[].macros_enabled.
+	MacrosEnabled map[string]bool `json:"macros_enabled"`
 }
 
 // ListLinksV1 handles GET /api/v1/links.
 func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 	user := v1User(r)
 
-	rows, err := h.Pool.Query(r.Context(), `
+	out, err := h.linksV1(r.Context(), user.ID, 0)
+	if err != nil {
+		apierr.Write(w, r, dbFail("list links", err))
+		return
+	}
+	resp, err := h.linkListV1(r, user.ID, out)
+	if err != nil {
+		apierr.Write(w, r, dbFail("list link requests", err))
+		return
+	}
+	writeV1(w, http.StatusOK, resp)
+}
+
+// linksV1 reads the caller's accepted links, or only the one with otherID
+// when it is not 0.
+func (h *V1Handler) linksV1(ctx context.Context, userID, otherID int) ([]v1Link, error) {
+	rows, err := h.Pool.Query(ctx, `
 		SELECT
 			CASE WHEN l.requester_id = $1 THEN l.target_id ELSE l.requester_id END AS other_id,
 			u.email,
@@ -47,24 +70,24 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 			-- What the OTHER side shares with the caller, and vice versa.
 			CASE WHEN l.requester_id = $1 THEN l.target_shares ELSE l.requester_shares END AS shares_with_me,
 			CASE WHEN l.requester_id = $1 THEN l.requester_shares ELSE l.target_shares END AS shares_to_them,
-			COALESCE(u.timezone, 'UTC')
+			COALESCE(u.timezone, 'UTC'),
+			u.macros_enabled
 		FROM account_links l
 		JOIN users u ON u.id = CASE WHEN l.requester_id = $1 THEN l.target_id ELSE l.requester_id END
 		WHERE l.status = 'accepted' AND (l.requester_id = $1 OR l.target_id = $1)
-		ORDER BY other_id`, user.ID)
+			AND ($2::int = 0 OR u.id = $2::int)
+		ORDER BY other_id`, userID, otherID)
 	if err != nil {
-		apierr.Write(w, r, dbFail("list links", err))
-		return
+		return nil, err
 	}
 	defer rows.Close()
 
 	out := []v1Link{}
 	for rows.Next() {
 		var l v1Link
-		var withMe, toThem []byte
-		if err := rows.Scan(&l.UserID, &l.Email, &l.Label, &withMe, &toThem, &l.Timezone); err != nil {
-			apierr.Write(w, r, dbFail("scan link", err))
-			return
+		var withMe, toThem, macros []byte
+		if err := rows.Scan(&l.UserID, &l.Email, &l.Label, &withMe, &toThem, &l.Timezone, &macros); err != nil {
+			return nil, err
 		}
 		// The column can hold a name the server cannot load (written before
 		// validation existed); report the UTC that is actually in force, the
@@ -74,18 +97,10 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 		}
 		l.SharesWithMe = decodeShareFlags(withMe)
 		l.SharesToThem = decodeShareFlags(toThem)
+		l.MacrosEnabled = enabledMacroFlags(macros)
 		out = append(out, l)
 	}
-	if err := rows.Err(); err != nil {
-		apierr.Write(w, r, dbFail("iterate links", err))
-		return
-	}
-	resp, err := h.linkListV1(r, user.ID, out)
-	if err != nil {
-		apierr.Write(w, r, dbFail("list link requests", err))
-		return
-	}
-	writeV1(w, http.StatusOK, resp)
+	return out, rows.Err()
 }
 
 // linkListV1 adds the pending requests and the slot count (parity contract,
@@ -125,6 +140,34 @@ func decodeShareFlags(raw []byte) map[string]bool {
 		out[c] = parsed[c]
 	}
 	return out
+}
+
+// enabledMacroFlags decodes a users.macros_enabled column into one flag per
+// service.MacroKeys entry, true only for an explicit JSON true (the same test
+// service.GetEnabledMacros applies). Every key is present, so a client can tell
+// "not tracked" from "an older server that did not say".
+func enabledMacroFlags(raw []byte) map[string]bool {
+	parsed := map[string]any{}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &parsed)
+	}
+	out := make(map[string]bool, len(service.MacroKeys))
+	for _, k := range service.MacroKeys {
+		v, _ := parsed[k].(bool)
+		out[k] = v
+	}
+	return out
+}
+
+// sharedMacros is which macros a read about t may show: nil (all of them) for
+// the caller's own data; for a linked account only the macros it tracks, as
+// the session dashboard sends a friend's entries (getEntriesForDate with the
+// friend's enabled macros). A friend's untracked macro is not shared.
+func (t target) sharedMacros() map[string]bool {
+	if t.IsSelf {
+		return nil
+	}
+	return enabledMacroFlags(t.User.MacrosEnabled)
 }
 
 // target is the account a read request is about: the caller, or a linked

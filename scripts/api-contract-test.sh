@@ -76,7 +76,7 @@ if [ -z "$TOKEN" ]; then
   # Every grantable scope: the point is to reach every endpoint, so a 403 is
   # never the reason coverage stopped. Scopes themselves are covered by the Go
   # tests.
-  SCOPES="entries:read,entries:write,weight:read,weight:write,todos:read,todos:write,foods:read,foods:write,notes:read,notes:write,plan:read,links:read,settings:read,settings:write"
+  SCOPES="entries:read,entries:write,weight:read,weight:write,todos:read,todos:write,foods:read,foods:write,notes:read,notes:write,plan:read,plan:write,links:read,links:write,settings:read,settings:write"
 
   echo "==> seeding a contract-test user and token"
   psql <<SQL >/dev/null
@@ -115,8 +115,8 @@ CHECKS="${CHECKS:-not_a_server_error}"
 
 # streamEvents is excluded: it is an event stream that never ends, which a
 # fuzzer would wait on forever.
-# The plan:write and links:write routes need no entry: the token below lacks
-# those scopes, so they answer 403. B3 grants them and makes them real.
+# The plan:write and links:write routes are fuzzed like every other write:
+# the token above holds both scopes, so they reach their handlers.
 #
 # ai:estimate is deliberately NOT granted above. Every call to it spends real
 # money with the operator's AI provider, and a fuzzer is exactly the caller you
