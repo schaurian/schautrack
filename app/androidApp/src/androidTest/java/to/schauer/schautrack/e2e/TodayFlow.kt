@@ -177,9 +177,11 @@ class TodayFlow : E2eBase() {
 
         // The same account signs out and back in within one process (round-2 finding 17):
         // Today loads with the new token instead of failing on the revoked one.
+        // Signed out from Account, the next sign-in starts on Today (the web's login lands on the
+        // dashboard), not on the Account tab the last session left open: no tab-today tap here.
         logout()
         login()
-        compose.onNodeWithTag("tab-today").performClick()
+        waitForTag("today-screen")
         waitFor(hasText("Edited oats"))
         check(gone("error-state")) { "Today failed after signing in again" }
         logout()
