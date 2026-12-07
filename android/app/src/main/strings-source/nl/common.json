@@ -1,0 +1,164 @@
+{
+  "app": {
+    "name": "Schautrack",
+    "loading": "Bezig met laden..."
+  },
+  "header": {
+    "tagline": "Elke dag telt",
+    "toggleMenu": "Menu openen/sluiten"
+  },
+  "nav": {
+    "admin": "Beheer",
+    "dashboard": "Dashboard",
+    "today": "Vandaag",
+    "plan": "Plan",
+    "settings": "Instellingen",
+    "pendingLinkRequests": "{{n}} openstaande koppelverzoeken",
+    "logout": "Uitloggen",
+    "login": "Inloggen",
+    "register": "Registreren",
+    "account": "Account",
+    "main": "Hoofdnavigatie"
+  },
+  "footer": {
+    "tagline": "Dag voor dag",
+    "androidApp": "Download de Android-app",
+    "updateAvailable": "Update beschikbaar — klik om te bekijken",
+    "viewOnGithub": "Bekijk op GitHub"
+  },
+  "errorBoundary": {
+    "title": "Er is iets misgegaan",
+    "unexpectedError": "Er is een onverwachte fout opgetreden.",
+    "reload": "Pagina opnieuw laden"
+  },
+  "stepUp": {
+    "title": "Bevestig dat jij het bent",
+    "description": "Voor deze wijziging is opnieuw verifiëren nodig.",
+    "noMethods": "Geen manier om opnieuw te verifiëren beschikbaar. Log uit en weer in om deze wijziging door te voeren, of stel eerst een wachtwoord in / voeg een passkey toe.",
+    "usePasskey": "Passkey gebruiken",
+    "continueWith": "Doorgaan met {{provider}}",
+    "or": "of",
+    "password": "Wachtwoord",
+    "totpLabel": "2FA-code",
+    "totpPlaceholder": "6-cijferige code of back-upcode",
+    "continue": "Doorgaan",
+    "cancel": "Annuleren",
+    "errors": {
+      "stepUpFailed": "Opnieuw verifiëren mislukt",
+      "passkeyFailed": "Verifiëren met passkey mislukt"
+    }
+  },
+  "quantityStepper": {
+    "label": "Aantal",
+    "decrease": "Aantal verlagen",
+    "increase": "Aantal verhogen"
+  },
+  "queryError": {
+    "generic": "Deze pagina kon niet worden geladen. Probeer het opnieuw.",
+    "offline": "Het lijkt erop dat je offline bent. Controleer je verbinding en probeer het opnieuw.",
+    "retry": "Opnieuw proberen"
+  },
+  "toaster": {
+    "dismiss": "Sluiten"
+  },
+  "errors": {
+    "failedToSave": "Opslaan mislukt",
+    "forbidden": "Toegang geweigerd",
+    "requestFailed": "Verzoek mislukt",
+    "unauthorized": "Niet ingelogd"
+  },
+  "notifications": {
+    "linkRequestWantsToLink": "{{email}} wil koppelen met jou"
+  },
+  "macros": {
+    "protein": "Eiwitten",
+    "carbs": "Koolhydraten",
+    "fat": "Vet",
+    "fiber": "Vezels",
+    "sugar": "Suiker",
+    "noGoalSet": "Geen doel ingesteld",
+    "goalMet": "Doel behaald",
+    "overTarget": "{{amount}} boven doel",
+    "remaining": "{{amount}} resterend",
+    "over": "{{amount}} te veel"
+  },
+  "onboarding": {
+    "back": "Terug",
+    "close": "Sluiten",
+    "done": "Beginnen",
+    "next": "Volgende",
+    "progress": "{{current}} van {{total}}",
+    "steps": {
+      "day": {
+        "art": "Een activiteitsring naast balken voor eiwitten, koolhydraten, vet en vezels",
+        "body": "De ring vult zich terwijl je bijhoudt. Zet eiwitten, koolhydraten, vet, vezels en suiker aan om macro's naast calorieën te volgen.",
+        "eyebrow": "Dashboard",
+        "title": "Je dag in één oogopslag"
+      },
+      "log": {
+        "art": "Een invoerveld boven drie manieren om eten toe te voegen: typen, barcode, foto",
+        "body": "Typ de calorieën, scan een barcode of maak een foto en laat AI het schatten — wat het snelst gaat. Wat je vaak eet wordt een favoriet met één tik.",
+        "bodyNoAi": "Typ de calorieën of scan een barcode — wat het snelst gaat. Wat je vaak eet wordt een favoriet met één tik.",
+        "eyebrow": "Dashboard",
+        "title": "Drie manieren om een maaltijd bij te houden",
+        "artNoAi": "Een invoerveld boven twee manieren om eten toe te voegen: typen, barcode",
+        "titleNoAi": "Twee manieren om een maaltijd bij te houden"
+      },
+      "plan": {
+        "art": "Een gewichtslijn die naar een doelmarkering daalt",
+        "body": "Noteer je gewicht, kies een streefgewicht en Schautrack berekent het dagelijkse caloriebudget om er te komen.",
+        "eyebrow": "Plan",
+        "title": "Stel een doel in, krijg een budget"
+      },
+      "share": {
+        "art": "Twee weken aan dagvakjes verbonden door een koppeling",
+        "body": "Stel je doelen in, zet dagelijkse taken en notities aan, en koppel accounts om de dag van iemand anders naast die van jou te volgen.",
+        "eyebrow": "Instellingen",
+        "title": "Maak het van jou"
+      },
+      "welcome": {
+        "art": "Een week aan dagvakjes, vandaag nog leeg",
+        "body": "Schautrack houdt één getal in beeld: wat je vandaag hebt gegeten. Elke dag die je bijhoudt vult een vakje.",
+        "eyebrow": "Welkom",
+        "title": "Eén dag tegelijk"
+      }
+    },
+    "setGoal": "Stel je doel in"
+  },
+  "ui": {
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "close": "Sluiten",
+    "back": "Terug",
+    "edit": "Bewerken",
+    "moreActions": "Meer acties",
+    "loading": "Laden…",
+    "notShared": "Niet gedeeld",
+    "errorState": {
+      "title": "Er ging iets mis",
+      "body": "Dit kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+      "retry": "Opnieuw proberen",
+      "details": "Details"
+    },
+    "on": "Aan",
+    "off": "Uit"
+  },
+  "theme": {
+    "label": "Thema",
+    "light": "Licht",
+    "dark": "Donker",
+    "system": "Systeem"
+  },
+  "notFound": {
+    "title": "Pagina niet gevonden",
+    "body": "Deze pagina bestaat niet of is verplaatst.",
+    "toToday": "Naar Vandaag",
+    "toHome": "Naar de startpagina"
+  },
+  "about": {
+    "title": "Over",
+    "version": "Versie {{version}}",
+    "source": "Broncode",
+    "googlePlay": "Ontdek het op Google Play"
+  }
+}

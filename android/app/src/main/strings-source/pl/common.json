@@ -1,0 +1,164 @@
+{
+  "app": {
+    "name": "Schautrack",
+    "loading": "Ładowanie..."
+  },
+  "header": {
+    "tagline": "Liczy się każdy dzień",
+    "toggleMenu": "Przełącz menu"
+  },
+  "nav": {
+    "admin": "Administrator",
+    "dashboard": "Panel",
+    "today": "Dzisiaj",
+    "plan": "Plan",
+    "settings": "Ustawienia",
+    "pendingLinkRequests": "{{n}} oczekujących próśb o połączenie",
+    "logout": "Wyloguj",
+    "login": "Zaloguj",
+    "register": "Zarejestruj",
+    "account": "Konto",
+    "main": "Nawigacja główna"
+  },
+  "footer": {
+    "tagline": "Dzień po dniu",
+    "androidApp": "Pobierz aplikację na Androida",
+    "updateAvailable": "Dostępna aktualizacja — kliknij, aby zobaczyć",
+    "viewOnGithub": "Zobacz na GitHubie"
+  },
+  "errorBoundary": {
+    "title": "Coś poszło nie tak",
+    "unexpectedError": "Wystąpił nieoczekiwany błąd.",
+    "reload": "Odśwież stronę"
+  },
+  "stepUp": {
+    "title": "Potwierdź, że to Ty",
+    "description": "Ta zmiana wymaga ponownego uwierzytelnienia.",
+    "noMethods": "Brak dostępnej metody ponownego uwierzytelnienia. Wyloguj się i zaloguj ponownie, aby wprowadzić tę zmianę, albo najpierw ustaw hasło lub dodaj klucz dostępu.",
+    "usePasskey": "Użyj klucza dostępu",
+    "continueWith": "Kontynuuj z {{provider}}",
+    "or": "lub",
+    "password": "Hasło",
+    "totpLabel": "Kod 2FA",
+    "totpPlaceholder": "6-cyfrowy kod lub kod zapasowy",
+    "continue": "Kontynuuj",
+    "cancel": "Anuluj",
+    "errors": {
+      "stepUpFailed": "Ponowne uwierzytelnienie nie powiodło się",
+      "passkeyFailed": "Ponowne uwierzytelnienie kluczem dostępu nie powiodło się"
+    }
+  },
+  "quantityStepper": {
+    "label": "Ilość",
+    "decrease": "Zmniejsz ilość",
+    "increase": "Zwiększ ilość"
+  },
+  "queryError": {
+    "generic": "Nie udało się załadować tej strony. Spróbuj ponownie.",
+    "offline": "Wygląda na to, że jesteś offline. Sprawdź połączenie i spróbuj ponownie.",
+    "retry": "Ponów"
+  },
+  "toaster": {
+    "dismiss": "Odrzuć"
+  },
+  "errors": {
+    "failedToSave": "Nie udało się zapisać",
+    "forbidden": "Odmowa dostępu",
+    "requestFailed": "Żądanie nie powiodło się",
+    "unauthorized": "Nie zalogowano"
+  },
+  "notifications": {
+    "linkRequestWantsToLink": "{{email}} chce się z Tobą połączyć"
+  },
+  "macros": {
+    "protein": "Białko",
+    "carbs": "Węglowodany",
+    "fat": "Tłuszcz",
+    "fiber": "Błonnik",
+    "sugar": "Cukier",
+    "noGoalSet": "Nie ustawiono celu",
+    "goalMet": "Cel osiągnięty",
+    "overTarget": "{{amount}} powyżej celu",
+    "remaining": "{{amount}} pozostało",
+    "over": "{{amount}} powyżej"
+  },
+  "onboarding": {
+    "back": "Wstecz",
+    "close": "Zamknij",
+    "done": "Zaczynajmy",
+    "next": "Dalej",
+    "progress": "{{current}} z {{total}}",
+    "steps": {
+      "day": {
+        "art": "Pierścień aktywności obok pasków białka, węglowodanów, tłuszczu i błonnika",
+        "body": "Pierścień wypełnia się w miarę zapisywania. Włącz białko, węglowodany, tłuszcz, błonnik i cukier, aby śledzić makro obok kalorii.",
+        "eyebrow": "Panel",
+        "title": "Twój dzień na pierwszy rzut oka"
+      },
+      "log": {
+        "art": "Pole wpisu nad trzema sposobami dodania jedzenia: wpisanie, kod kreskowy, zdjęcie",
+        "body": "Wpisz kalorie, zeskanuj kod kreskowy albo zrób zdjęcie i pozwól AI je oszacować — jak szybciej. To, co jesz często, staje się ulubionym na jedno dotknięcie.",
+        "bodyNoAi": "Wpisz kalorie albo zeskanuj kod kreskowy — jak szybciej. To, co jesz często, staje się ulubionym na jedno dotknięcie.",
+        "eyebrow": "Panel",
+        "title": "Trzy sposoby na zapisanie posiłku",
+        "artNoAi": "Pole wpisu nad dwoma sposobami dodania jedzenia: wpisanie, kod kreskowy",
+        "titleNoAi": "Dwa sposoby na zapisanie posiłku"
+      },
+      "plan": {
+        "art": "Linia wagi opadająca w stronę znacznika celu",
+        "body": "Zapisuj wagę, wybierz cel, a Schautrack wyliczy dzienny budżet kalorii, który cię tam doprowadzi.",
+        "eyebrow": "Plan",
+        "title": "Ustaw cel, otrzymaj budżet"
+      },
+      "share": {
+        "art": "Dwa tygodnie dziennych pól połączonych łącznikiem",
+        "body": "Ustaw swoje cele, włącz codzienne zadania i notatki oraz połącz konta, aby widzieć dzień kogoś innego obok swojego.",
+        "eyebrow": "Ustawienia",
+        "title": "Dostosuj do siebie"
+      },
+      "welcome": {
+        "art": "Tydzień dziennych pól, dzisiejsze wciąż puste",
+        "body": "Schautrack trzyma na widoku jedną liczbę: ile zjadłeś dzisiaj. Każdy zapisany dzień wypełnia jedno pole.",
+        "eyebrow": "Witamy",
+        "title": "Dzień po dniu"
+      }
+    },
+    "setGoal": "Ustaw swój cel"
+  },
+  "ui": {
+    "cancel": "Anuluj",
+    "save": "Zapisz",
+    "close": "Zamknij",
+    "back": "Wstecz",
+    "edit": "Edytuj",
+    "moreActions": "Więcej działań",
+    "loading": "Ładowanie…",
+    "notShared": "Nieudostępnione",
+    "errorState": {
+      "title": "Coś poszło nie tak",
+      "body": "Nie udało się tego wczytać. Sprawdź połączenie i spróbuj ponownie.",
+      "retry": "Spróbuj ponownie",
+      "details": "Szczegóły"
+    },
+    "on": "Wł.",
+    "off": "Wył."
+  },
+  "theme": {
+    "label": "Motyw",
+    "light": "Jasny",
+    "dark": "Ciemny",
+    "system": "Systemowy"
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "body": "Ta strona nie istnieje lub została przeniesiona.",
+    "toToday": "Przejdź do Dzisiaj",
+    "toHome": "Przejdź do strony głównej"
+  },
+  "about": {
+    "title": "O aplikacji",
+    "version": "Wersja {{version}}",
+    "source": "Kod źródłowy",
+    "googlePlay": "Pobierz z Google Play"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "app": {
+    "name": "Schautrack",
+    "loading": "Cargando..."
+  },
+  "header": {
+    "tagline": "Cada día cuenta",
+    "toggleMenu": "Alternar menú"
+  },
+  "nav": {
+    "admin": "Admin",
+    "dashboard": "Panel",
+    "today": "Hoy",
+    "plan": "Plan",
+    "settings": "Ajustes",
+    "pendingLinkRequests": "{{n}} solicitudes de vínculo pendientes",
+    "logout": "Cerrar sesión",
+    "login": "Iniciar sesión",
+    "register": "Registrarse",
+    "account": "Cuenta",
+    "main": "Navegación principal"
+  },
+  "footer": {
+    "tagline": "Un día a la vez",
+    "androidApp": "Consigue la app de Android",
+    "updateAvailable": "Actualización disponible — haz clic para ver",
+    "viewOnGithub": "Ver en GitHub"
+  },
+  "errorBoundary": {
+    "title": "Algo salió mal",
+    "unexpectedError": "Ocurrió un error inesperado.",
+    "reload": "Recargar página"
+  },
+  "stepUp": {
+    "title": "Confirma que eres tú",
+    "description": "Este cambio requiere una autenticación reciente.",
+    "noMethods": "No hay ningún método de reautenticación disponible. Cierra sesión y vuelve a iniciarla para hacer este cambio, o configura primero una contraseña o añade una clave de acceso.",
+    "usePasskey": "Usar clave de acceso",
+    "continueWith": "Continuar con {{provider}}",
+    "or": "o",
+    "password": "Contraseña",
+    "totpLabel": "Código 2FA",
+    "totpPlaceholder": "Código de 6 dígitos o código de respaldo",
+    "continue": "Continuar",
+    "cancel": "Cancelar",
+    "errors": {
+      "stepUpFailed": "Error en la reautenticación",
+      "passkeyFailed": "Error en la reautenticación con clave de acceso"
+    }
+  },
+  "quantityStepper": {
+    "label": "Cantidad",
+    "decrease": "Disminuir cantidad",
+    "increase": "Aumentar cantidad"
+  },
+  "queryError": {
+    "generic": "No se pudo cargar esta página. Inténtalo de nuevo.",
+    "offline": "Parece que estás sin conexión. Comprueba tu conexión e inténtalo de nuevo.",
+    "retry": "Reintentar"
+  },
+  "toaster": {
+    "dismiss": "Descartar"
+  },
+  "errors": {
+    "failedToSave": "Error al guardar",
+    "forbidden": "Acceso denegado",
+    "requestFailed": "La solicitud ha fallado",
+    "unauthorized": "Sesión no iniciada"
+  },
+  "notifications": {
+    "linkRequestWantsToLink": "{{email}} quiere vincularse contigo"
+  },
+  "macros": {
+    "protein": "Proteína",
+    "carbs": "Carbohidratos",
+    "fat": "Grasa",
+    "fiber": "Fibra",
+    "sugar": "Azúcar",
+    "noGoalSet": "Sin objetivo definido",
+    "goalMet": "Objetivo alcanzado",
+    "overTarget": "{{amount}} por encima del objetivo",
+    "remaining": "{{amount}} restante",
+    "over": "{{amount}} de más"
+  },
+  "onboarding": {
+    "back": "Atrás",
+    "close": "Cerrar",
+    "done": "Empezar",
+    "next": "Siguiente",
+    "progress": "{{current}} de {{total}}",
+    "steps": {
+      "day": {
+        "art": "Un anillo de actividad junto a barras de proteínas, carbohidratos, grasa y fibra",
+        "body": "El anillo se llena a medida que registras. Activa proteínas, carbohidratos, grasas, fibra y azúcar para seguir los macros junto a las calorías.",
+        "eyebrow": "Panel",
+        "title": "Tu día de un vistazo"
+      },
+      "log": {
+        "art": "Un campo de entrada sobre tres formas de añadir comida: escribir, código de barras, foto",
+        "body": "Escribe las calorías, escanea un código de barras o haz una foto y deja que la IA la estime, lo que sea más rápido. Lo que comes a menudo se convierte en un favorito de un toque.",
+        "bodyNoAi": "Escribe las calorías o escanea un código de barras, lo que sea más rápido. Lo que comes a menudo se convierte en un favorito de un toque.",
+        "eyebrow": "Panel",
+        "title": "Tres formas de registrar una comida",
+        "artNoAi": "Un campo de entrada sobre dos formas de añadir comida: escribir, código de barras",
+        "titleNoAi": "Dos formas de registrar una comida"
+      },
+      "plan": {
+        "art": "Una línea de peso que baja hacia una marca de objetivo",
+        "body": "Registra tu peso, elige un objetivo y Schautrack calcula el presupuesto diario de calorías para llegar.",
+        "eyebrow": "Plan",
+        "title": "Marca un objetivo, recibe un presupuesto"
+      },
+      "share": {
+        "art": "Dos semanas de cuadros diarios unidas por un vínculo",
+        "body": "Fija tus objetivos, activa las tareas y notas diarias, y vincula cuentas para seguir el día de otra persona junto al tuyo.",
+        "eyebrow": "Ajustes",
+        "title": "Hazlo tuyo"
+      },
+      "welcome": {
+        "art": "Una semana de cuadros diarios, hoy aún vacío",
+        "body": "Schautrack mantiene un número a la vista: lo que has comido hoy. Cada día que registras rellena un cuadro.",
+        "eyebrow": "Bienvenida",
+        "title": "Un día a la vez"
+      }
+    },
+    "setGoal": "Fija tu objetivo"
+  },
+  "ui": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "edit": "Editar",
+    "moreActions": "Más acciones",
+    "loading": "Cargando…",
+    "notShared": "No compartido",
+    "errorState": {
+      "title": "Algo salió mal",
+      "body": "No se pudo cargar. Comprueba tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "details": "Detalles"
+    },
+    "on": "Activado",
+    "off": "Desactivado"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "body": "Esta página no existe o se ha movido.",
+    "toToday": "Ir a Hoy",
+    "toHome": "Ir a la página de inicio"
+  },
+  "about": {
+    "title": "Acerca de",
+    "version": "Versión {{version}}",
+    "source": "Código fuente",
+    "googlePlay": "Disponible en Google Play"
+  }
+}

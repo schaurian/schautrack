@@ -1,0 +1,157 @@
+package to.schauer.schautrack.ui.settings
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.MePatch
+import to.schauer.schautrack.data.model.Metric
+import to.schauer.schautrack.data.model.encodeBody
+import to.schauer.schautrack.fakes.FakeMeApi
+import to.schauer.schautrack.fakes.fakeMe
+import to.schauer.schautrack.ui.MainDispatcherRule
+import to.schauer.schautrack.ui.settings.sections.GoalsViewModel
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GoalsViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private fun body(api: FakeMeApi, i: Int = 0): String = encodeBody(api.calls("patch")[i].args[0] as MePatch)
+
+    private fun Me.withUser(f: (to.schauer.schautrack.data.model.MeUser) -> to.schauer.schautrack.data.model.MeUser) = copy(user = f(user))
+
+    @Test
+    fun `changing only protein's goal sends that one leaf and nothing else`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Protein, "16")
+        advanceTimeBy(300)
+        vm.setGoal(Metric.Protein, "160") // typing within the debounce: one save
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(1, api.calls("patch").size)
+        assertEquals("""{"goals":{"protein":160}}""", body(api))
+    }
+
+    @Test
+    fun `clearing the fiber goal sends null for that leaf`() = runTest {
+        val api = FakeMeApi(fakeMe().withUser { it.copy(goals = it.goals.copy(fiber = 30)) })
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Fiber, "")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"fiber":null}}""", body(api))
+    }
+
+    @Test
+    fun `auto-calc is unavailable with fat off, and turning fat off shows the server's auto-calc off`() = runTest {
+        val start = fakeMe().withUser { it.copy(enabled = it.enabled.copy(carbs = true)) }
+            .let { it.copy(features = it.features.copy(autoCalcCalories = true)) }
+        val api = FakeMeApi(start)
+        val vm = GoalsViewModel(api, start)
+        assertTrue(vm.state.value.canAutoCalc)
+        assertTrue(vm.state.value.form.autoCalc)
+
+        api.patchResult = start.withUser { it.copy(enabled = it.enabled.copy(fat = false)) }
+            .let { it.copy(features = it.features.copy(autoCalcCalories = false)) }
+        vm.setEnabled(Metric.Fat, false)
+        assertFalse("auto-calc needs fat on", vm.state.value.canAutoCalc)
+        advanceTimeBy(1_001)
+        runCurrent()
+        // Only the toggle goes out; the server switches auto-calc off itself.
+        assertEquals("""{"enabled":{"fat":false}}""", body(api))
+        assertFalse("form shows the echo", vm.state.value.form.autoCalc)
+        assertFalse(vm.state.value.base.autoCalc)
+    }
+
+    @Test
+    fun `invalid goal or threshold text is not sent`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Protein, "abc")
+        advanceTimeBy(1_001)
+        vm.setGoal(Metric.Protein, "150")
+        vm.setThreshold("150")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertTrue(api.calls("patch").isEmpty())
+        vm.setThreshold("20")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goal_threshold":20}""", body(api))
+    }
+
+    @Test
+    fun `mode and toggle changes are sent as values, never null`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setMode(Metric.Protein, "target")
+        vm.setEnabled(Metric.Sugar, true)
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goal_modes":{"protein":"target"},"enabled":{"sugar":true}}""", body(api))
+    }
+
+    @Test
+    fun `the echo becomes the base, is published for the shell, and a second save diffs against it`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        val echoes = mutableListOf<Me>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.echoes.toList(echoes) }
+        val echo = api.me.withUser { it.copy(goals = it.goals.copy(protein = 160)) }
+        api.patchResult = echo
+        vm.setGoal(Metric.Protein, "160")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(listOf(echo), echoes)
+        vm.setGoal(Metric.Fat, "80")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"fat":80}}""", body(api, 1))
+    }
+
+    @Test
+    fun `a failed save keeps the typing and retries the same leaves next time`() = runTest {
+        val api = FakeMeApi()
+        api.failNext(ApiException(500, null, "boom"))
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Protein, "160")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("boom", vm.state.value.error)
+        assertEquals("160", vm.state.value.form.row(Metric.Protein).goal)
+        vm.setThreshold("20")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"protein":160},"goal_threshold":20}""", body(api, 1))
+    }
+
+    @Test
+    fun `body fat toggles at once through features`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setBodyFat(false)
+        runCurrent()
+        assertEquals("""{"features":{"body_fat":false}}""", body(api))
+    }
+
+    @Test
+    fun `leaving with an unsaved edit saves it at once`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Protein, "170")
+        vm.flush()
+        runCurrent()
+        assertEquals("""{"goals":{"protein":170}}""", body(api))
+    }
+}

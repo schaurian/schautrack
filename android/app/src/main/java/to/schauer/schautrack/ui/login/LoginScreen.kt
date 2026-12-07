@@ -1,133 +1,248 @@
 package to.schauer.schautrack.ui.login
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.util.Consumer
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import to.schauer.schautrack.ui.common.ErrorText
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import to.schauer.schautrack.R
+import to.schauer.schautrack.ui.auth.AuthFlowContent
+import to.schauer.schautrack.ui.auth.AuthFlowViewModel
+import to.schauer.schautrack.ui.auth.AuthField
+import to.schauer.schautrack.ui.auth.AuthLink
+import to.schauer.schautrack.ui.auth.AuthPage
+import to.schauer.schautrack.ui.auth.CaptchaQuestion
+import to.schauer.schautrack.ui.auth.ErrorAlert
+import to.schauer.schautrack.ui.auth.Msg
+import to.schauer.schautrack.ui.auth.NoticeAlert
+import to.schauer.schautrack.ui.auth.OrSeparator
+import to.schauer.schautrack.ui.auth.deviceTimezone
+import to.schauer.schautrack.ui.design.LucideIcons
+import to.schauer.schautrack.ui.design.StButton
+import to.schauer.schautrack.ui.design.StButtonVariant
+import to.schauer.schautrack.ui.design.StHelperText
+import to.schauer.schautrack.ui.shell.AuthScreen
+import to.schauer.schautrack.ui.shell.OidcRedirectBus
+import to.schauer.schautrack.ui.shell.openInBrowser
+import to.schauer.schautrack.ui.theme.LocalStColors
+
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * Login, as the web's: the guest header, then the "Log In" card with email
+ * and password (plus the app's server field), the captcha and 2FA steps,
+ * "Sign in with passkey" (Android 14+) and SSO under an "or", and the footer
+ * links to Forgot password, Lost authenticator and Create account. The
+ * pre-auth screens open here, on this screen's client.
+ */
+@Composable
+fun LoginScreen(vm: LoginViewModel, notice: String?, onOpenInBrowser: (server: String) -> Unit) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val applicationId = context.packageName
+
+    // The SSO verifier lives in saved state (process death while the Custom Tab is open).
+    val holder: OidcHandoffHolder = viewModel(key = "login-oidc") { OidcHandoffHolder(createSavedStateHandle()) }
+    remember(vm) { vm.attachHandoff(holder.handoff); true }
+
+    // Pre-auth screens opened from here run on this screen's client (one cookie jar).
+    var sub by rememberSaveable { mutableStateOf<AuthScreen?>(null) }
+    var flowNonce by rememberSaveable { mutableIntStateOf(0) }
+    val open: (AuthScreen) -> Unit = { screen -> if (vm.clientForFlow() != null) { flowNonce++; sub = screen } }
+    LaunchedEffect(s.stage) { if (s.stage == LoginStage.EmailCode && sub == null) open(AuthScreen.VerifyEmail) }
+
+    val flowVm: AuthFlowViewModel? = sub?.let { start ->
+        viewModel(key = "login-flow-${System.identityHashCode(vm)}-$flowNonce") {
+            val (client, server) = vm.clientForFlow() ?: (null to "")
+            AuthFlowViewModel(
+                auth = requireNotNull(client) { "no server" }, server = server, start = start, timezone = deviceTimezone(),
+                handoff = holder.handoff, prefillEmail = s.email,
+                prefillPassword = if (start == AuthScreen.LostTwoFactor) s.password else "",
+                finish = { a -> vm.finishOn(a, server) },
+            )
+        }
+    }
+
+    // The handoff's redirect: checked by OidcRedirectBus (this app's scheme and path only).
+    val bus = remember(applicationId) { OidcRedirectBus(applicationId) }
+    val currentFlow by rememberUpdatedState(flowVm)
+    val deliver: (Intent?) -> Unit = { intent ->
+        if (bus.offer(intent?.data)) bus.consume()?.let { r -> currentFlow?.onOidcRedirect(r) ?: vm.onOidcRedirect(r) }
+    }
+    val deliverNow by rememberUpdatedState(deliver)
+    LaunchedEffect(Unit) { deliverNow(activity?.intent) }
+    DisposableEffect(activity) {
+        val listener = Consumer<Intent> { deliverNow(it) }
+        (activity as? ComponentActivity)?.addOnNewIntentListener(listener)
+        onDispose { (activity as? ComponentActivity)?.removeOnNewIntentListener(listener) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.ssoReturned() }
+
+    // What the server offers besides passwords, for the server being typed.
+    LaunchedEffect(s.server) { delay(400); vm.loadAuthInfo() }
+    LaunchedEffect(s.openUrl) { s.openUrl?.let { openInBrowser(context, it); vm.urlOpened() } }
+    LaunchedEffect(s.passkeyRequest) {
+        val request = s.passkeyRequest ?: return@LaunchedEffect
+        try {
+            val result = CredentialManager.create(context).getCredential(
+                activity ?: context, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(request))),
+            )
+            val credential = result.credential as? PublicKeyCredential
+            if (credential == null) vm.passkeyFailed(null, cancelled = false) else vm.passkeyResult(credential.authenticationResponseJson)
+        } catch (_: GetCredentialCancellationException) {
+            vm.passkeyFailed(null, cancelled = true)
+        } catch (_: GetCredentialException) {
+            vm.passkeyFailed(null, cancelled = false)
+        }
+    }
+
+    if (flowVm != null) {
+        AuthFlowContent(
+            flowVm,
+            onToLogin = { msg ->
+                sub = null
+                if (s.stage == LoginStage.EmailCode) vm.restart()
+                if (msg != null) vm.showNotice(msg.text, msg.res)
+            },
+            onSignedIn = { session -> sub = null; vm.signedInElsewhere(session) },
+        )
+        return
+    }
+
+    BackHandler(enabled = s.stage == LoginStage.Totp) { vm.restart() }
+    LoginPage(s, vm, notice, onOpen = open, onOpenInBrowser = onOpenInBrowser, applicationId = applicationId)
+}
 
 @Composable
-fun LoginScreen(vm: LoginViewModel, notice: String?, onOpenWeb: (server: String) -> Unit) {
-    val s by vm.state.collectAsStateWithLifecycle()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+private fun LoginPage(
+    s: LoginState,
+    vm: LoginViewModel,
+    notice: String?,
+    onOpen: (AuthScreen) -> Unit,
+    onOpenInBrowser: (String) -> Unit,
+    applicationId: String,
+) {
+    val c = LocalStColors.current
+    val totp = s.stage == LoginStage.Totp
+    AuthPage(
+        stringResource(R.string.auth__login_title),
+        Modifier.testTag("login-screen"),
+        onLogin = { if (totp) vm.restart() },
+        onRegister = { onOpen(AuthScreen.Register) },
+        footer = {
+            if (!totp) {
+                AuthLink(stringResource(R.string.auth__login_forgotpassword), { onOpen(AuthScreen.ForgotPassword) }, Modifier.testTag("login-forgot"))
+            } else {
+                // The server's `canReset2fa` (SMTP configured) does not reach the app's client;
+                // the link is always offered and the server answers when email is off.
+                AuthLink(stringResource(R.string.auth__login_lostauthenticator), { onOpen(AuthScreen.LostTwoFactor) }, Modifier.testTag("login-lost2fa"))
+            }
+            AuthLink(stringResource(R.string.auth__login_createaccount), { onOpen(AuthScreen.Register) }, Modifier.testTag("login-register"))
+        },
+        below = {
+            // Only an old server (no /api/v1) gets a way out: its web UI in a Custom Tab, never a WebView.
+            if (s.suggestWeb) {
+                StButton(
+                    stringResource(R.string.server_too_old_open), { onOpenInBrowser(s.server) },
+                    Modifier.testTag("login-open-browser"), variant = StButtonVariant.Link, icon = LucideIcons.ExternalLink,
+                )
+            }
+        },
     ) {
-        Spacer(Modifier.height(32.dp))
-        Text("Schautrack", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-        Text(
-            when (s.stage) {
-                LoginStage.Credentials -> "Sign in to your server"
-                LoginStage.Totp -> "Two-factor authentication"
-                LoginStage.EmailCode -> "Verify your email"
-            },
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("login-notice")) }
-        Spacer(Modifier.height(8.dp))
+        notice?.let { NoticeAlert(Msg(it), Modifier.testTag("login-notice"), info = true) }
+        ErrorAlert(Msg(s.error, s.errorRes))
+        NoticeAlert(Msg(s.notice, s.noticeRes))
 
-        when (s.stage) {
-            LoginStage.Credentials -> {
-                OutlinedTextField(
-                    value = s.server, onValueChange = vm::onServer, label = { Text("Server") },
-                    singleLine = true, enabled = !s.busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                    supportingText = { Text("Your Schautrack server, e.g. https://schautrack.example.org") },
-                    modifier = Modifier.fillMaxWidth().testTag("login-server"),
+        if (!totp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AuthField(s.server, vm::onServer, stringResource(R.string.login_server_label), "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy && !s.identityLocked)
+                StHelperText(stringResource(R.string.login_server_help))
+            }
+            AuthField(s.email, vm::onEmail, stringResource(R.string.auth__login_emaillabel), "login-email", keyboardType = KeyboardType.Email, enabled = !s.busy && !s.identityLocked)
+            AuthField(
+                s.password, vm::onPassword, stringResource(R.string.auth__login_passwordlabel), "login-password",
+                password = true, last = s.captchaQuestion == null, onDone = vm::submit, enabled = !s.busy,
+            )
+            s.captchaQuestion?.let { q ->
+                CaptchaQuestion(q, R.string.auth__login_captchafallbackquestion, s.captchaAnswer, vm::onCaptcha, stringResource(R.string.auth__login_captchalabel), "login-captcha", vm::submit)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AuthField(
+                    s.code, vm::onCode, stringResource(R.string.auth__login_twofactorcodelabel), "login-code",
+                    keyboardType = KeyboardType.Number, last = true, onDone = vm::submit, enabled = !s.busy,
                 )
-                OutlinedTextField(
-                    value = s.email, onValueChange = vm::onEmail, label = { Text("Email") },
-                    singleLine = true, enabled = !s.busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth().testTag("login-email"),
-                )
-                OutlinedTextField(
-                    value = s.password, onValueChange = vm::onPassword, label = { Text("Password") },
-                    singleLine = true, enabled = !s.busy,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = if (s.captchaQuestion != null) ImeAction.Next else ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                    modifier = Modifier.fillMaxWidth().testTag("login-password"),
-                )
-                s.captchaQuestion?.let { q ->
-                    Text(q.ifBlank { "Please confirm you are human." }, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = s.captchaAnswer, onValueChange = vm::onCaptcha, label = { Text("Answer") },
-                        singleLine = true, enabled = !s.busy,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                        modifier = Modifier.fillMaxWidth().testTag("login-captcha"),
+                Text(stringResource(R.string.auth__login_backupcodehint), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
+            }
+        }
+        StButton(
+            stringResource(if (totp) R.string.auth__login_verify else R.string.auth__login_submit), vm::submit,
+            Modifier.fillMaxWidth().testTag("login-submit"), loading = s.busy && !s.passkeyBusy,
+            enabled = !s.passkeyBusy,
+        )
+
+        val info = s.authInfo
+        val passkey = info != null && showPasskeyButton(info.passkeysEnabled)
+        val sso = info?.oidc
+        if (!totp && (passkey || sso != null)) {
+            OrSeparator(stringResource(R.string.auth__login_or))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (passkey) {
+                    StButton(
+                        stringResource(R.string.auth__login_signinwithpasskey), vm::passkeyStart,
+                        Modifier.fillMaxWidth().testTag("login-passkey"), variant = StButtonVariant.Outline,
+                        loading = s.passkeyBusy, enabled = !s.busy, icon = LucideIcons.KeyRound,
+                    )
+                }
+                if (sso != null) {
+                    StButton(
+                        stringResource(R.string.auth__login_signinwithprovider, sso.label), { vm.ssoStart(applicationId) },
+                        Modifier.fillMaxWidth().testTag("login-sso"), variant = StButtonVariant.Outline,
+                        loading = s.ssoWaiting, enabled = !s.busy,
                     )
                 }
             }
-            LoginStage.Totp, LoginStage.EmailCode -> {
-                Text(
-                    if (s.stage == LoginStage.Totp) "Enter the 6-digit code from your authenticator app, or a backup code."
-                    else "We sent a verification code to ${s.email.trim()}. Enter it below.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedTextField(
-                    value = s.code, onValueChange = vm::onCode, label = { Text("Code") },
-                    singleLine = true, enabled = !s.busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                    modifier = Modifier.fillMaxWidth().testTag("login-code"),
-                )
-            }
-        }
-
-        s.error?.let { ErrorText(it) }
-
-        Button(onClick = vm::submit, enabled = !s.busy, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("login-submit")) {
-            if (s.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            else Text(if (s.stage == LoginStage.Credentials) "Sign in" else "Continue")
-        }
-        if (s.stage != LoginStage.Credentials) {
-            TextButton(onClick = vm::restart, enabled = !s.busy) { Text("Start over") }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Passkeys, single sign-on, registration and password reset are available in the web version.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = { onOpenWeb(s.server) }, modifier = Modifier.testTag("login-open-web")) {
-            Text(if (s.suggestWeb) "Open the web version instead" else "Open web version")
         }
     }
 }

@@ -21,9 +21,9 @@
 
 ## About
 
-This is a native Android wrapper for the Schautrack web application. It provides a seamless mobile experience with native features like camera access for food scanning.
+The native Android app for Schautrack, written in Kotlin with Jetpack Compose. Everything you can do in the web app works here too: the day view with the timeline and friends' days, adding food by amount sums, AI photo, barcode or saved foods, todos and notes, the plan with its chart, all settings, sharing, sign-in with passkeys (Android 14+) or SSO, account security, API tokens, export and import, and admin. It uses the same design and wording as the web, in 8 languages, with a dark-grey dark mode that you can switch to black or graphite.
 
-By default, the app connects to [schautrack.com](https://schautrack.com), but you can change the server URL on the login screen to use your own self-hosted instance. Note that your self-hosted instance must be served over HTTPS — the app rejects plain `http://` URLs.
+By default, the app connects to the hosted instance, but you can change the server URL on the login screen to use your own self-hosted instance (server 2.9.2 or later). Release builds only talk HTTPS; plain `http://` is allowed in debug builds for LAN testing.
 
 ## Screenshots
 
@@ -41,7 +41,21 @@ From the repository root (`android/` is the Gradle root):
 cd android
 ./gradlew assembleProdDebug
 ./gradlew testProdDebugUnitTest   # unit tests (JDK 21 for Robolectric)
+python3 scripts/gen_strings.py    # regenerate strings_web.xml after refreshing app/src/main/strings-source
 ```
+
+End-to-end flows live in `app/src/androidTest/.../e2e/` (one class per area: `ShellFlow`, `TodayFlow`,
+`AddFoodFlow`, `TodosNotesFlow`, `PlanGoalsFlow`, `SharingFlow`, `AuthFlow`, `AccountAdminFlow`,
+`IntegrationFlow`, `SsoFlow`, `AccountDataFlow`).
+They run against a real server (`-e server`, `-e email`, `-e password`, plus per-class arguments
+documented in each class) with `connectedStagingDebugAndroidTest`.
+
+`SsoFlow` needs an OpenID provider: run the stub `go run ./cmd/mock-oidc` (e2e only; it approves
+every sign-in as the identity set through `POST /control/identity`) where both the server and the
+emulator reach it at the same URL, e.g. in the server container's network namespace on
+`localhost:9400` with `adb reverse tcp:9400 tcp:9400`, and start the server with
+`OIDC_ISSUER=http://localhost:9400`, `OIDC_CLIENT_ID=schautrack-e2e`, any `OIDC_CLIENT_SECRET`.
+Passkey sign-in has no e2e: the emulator has no passkey provider without a Google account.
 
 CI runs `assembleProdDebug lintProdDebug testProdDebugUnitTest` in
 [`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml) on

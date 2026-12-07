@@ -1,0 +1,29 @@
+{
+  "hero": {
+    "title": "Traccia la nutrizione, non la complessità",
+    "subtitle": "Un tracker nutrizionale gratuito, open-source e self-hostable che non si mette in mezzo. Registra calorie e macro, imposta obiettivi e vedi a colpo d'occhio come sta andando la tua giornata. I tuoi dati, sul tuo server.",
+    "getStarted": "Inizia",
+    "viewSource": "Vedi il codice sorgente"
+  },
+  "features": {
+    "simpleLogging": {
+      "title": "Registrazione semplice",
+      "desc": "Registra calorie e macro in pochi secondi. Oppure scansiona un codice a barre per ottenere subito i dati nutrizionali."
+    },
+    "aiEstimation": {
+      "title": "Stima con AI",
+      "desc": "Scatta una foto e lascia che l'AI stimi calorie e macro per te."
+    },
+    "shareWithFriends": {
+      "title": "Condividi con gli amici",
+      "desc": "Collega account con amici o partner per responsabilizzarvi a vicenda."
+    },
+    "selfHostable": {
+      "title": "Self-hostable",
+      "desc": "Gestisci la tua istanza. I tuoi dati restano tuoi."
+    }
+  },
+  "googlePlay": {
+    "alt": "Disponibile su Google Play"
+  }
+}

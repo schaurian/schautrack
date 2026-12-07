@@ -1,1 +1,1 @@
-Initial rollout with core functionality and stability improvements.
+The whole web app, native: Today with the timeline and friends' days, add food by amount sums, photo, barcode or saved foods, todos and notes, the plan with its chart, every setting, sharing, sign-in with passkeys or SSO, your account and admin. Dark mode is dark grey by default and can be set to black or graphite.

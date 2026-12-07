@@ -8,118 +8,136 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import to.schauer.schautrack.data.ApiException
-import to.schauer.schautrack.data.Link
-import to.schauer.schautrack.data.Me
-import to.schauer.schautrack.data.SchautrackApi
-import to.schauer.schautrack.data.settingsPatch
+import to.schauer.schautrack.data.MIN_SERVER_VERSION
+import to.schauer.schautrack.data.SessionStore
+import to.schauer.schautrack.data.api.Apis
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.ui.shell.VersionCheck
+import to.schauer.schautrack.ui.shell.checkServerVersion
+import to.schauer.schautrack.ui.shell.missingScopes
 
-data class SettingsForm(
-    val goal: String = "",
-    val weightUnit: String = "kg",
-    val timezone: String = "",
-)
+/** What the signed-in shell may show, decided after `GET /me` loads. */
+sealed interface Gate {
+    data object Loading : Gate
+    data class Failed(val message: String?) : Gate
+
+    /** Decided question 20: the server predates the parity API. */
+    data class ServerTooOld(val found: String, val needed: String) : Gate
+
+    /** Decided question 9: the token lacks [missing]; sign in once more to get them. */
+    data class RescopeRequired(val missing: List<String>) : Gate
+    data object Ready : Gate
+}
 
 data class HomeState(
     val me: Me? = null,
-    val loading: Boolean = true,
-    val error: String? = null,
-    val form: SettingsForm = SettingsForm(),
-    val saving: Boolean = false,
-    val savedMessage: String? = null,
-    val settingsError: String? = null,
-    val links: List<Link>? = null,
-    val linksError: String? = null,
+    val gate: Gate = Gate.Loading,
     val signingOut: Boolean = false,
     val signOutNote: String? = null,
     val signedOut: Boolean = false,
 )
 
 /**
- * The signed-in shell: loads `GET /me` (which every other screen needs for
- * today's date, goal and features), edits settings, lists friends, signs out.
+ * The signed-in shell's state: loads `GET /me` (today's date, goals and
+ * features for every screen), runs the server-version check and then the
+ * re-scope check, and signs out.
  */
 class HomeViewModel(
-    private val api: SchautrackApi,
-    /** Revokes the token if it can; returns true when it was revoked server-side. */
-    private val revoke: suspend () -> Boolean,
-    private val clearLocal: () -> Unit,
+    private val apis: Apis,
+    private val store: SessionStore,
+    private val minServerVersion: String = MIN_SERVER_VERSION,
+    private val log: (String) -> Unit = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
+    /** Set once the user chose "later" on the re-scope screen; not asked again in this session. */
+    private var rescopeSkipped = false
+
     init {
-        loadMe()
+        load()
     }
 
-    fun loadMe() {
-        _state.update { it.copy(loading = true, error = null) }
+    fun load() {
+        _state.update { it.copy(gate = Gate.Loading) }
         viewModelScope.launch {
-            try {
-                val me = api.me()
-                _state.update { it.copy(me = me, loading = false, form = formOf(me)) }
+            val me = try {
+                apis.me.me()
             } catch (e: ApiException) {
                 if (e.isUnauthorized) return@launch expired()
-                _state.update { it.copy(loading = false, error = e.message) }
+                _state.update { it.copy(gate = Gate.Failed(e.message)) }
+                return@launch
+            }
+            store.lastScopes = me.token.scopes
+            _state.update { it.copy(me = me) }
+            val version = checkServerVersion(me.server.version, minServerVersion, log)
+            if (version is VersionCheck.ServerTooOld) {
+                _state.update { it.copy(gate = Gate.ServerTooOld(version.found, version.needed)) }
+                return@launch
+            }
+            val missing = if (rescopeSkipped) emptyList() else missingScopes(me)
+            _state.update { it.copy(gate = if (missing.isEmpty()) Gate.Ready else Gate.RescopeRequired(missing)) }
+        }
+    }
+
+    /**
+     * The token's missing scopes against the server's grantable catalogue
+     * (`GET /api/tokens`, session surface). When the catalogue cannot be read
+     * (session expired, older server) nothing is required: prompting without
+     * knowing what to ask for could loop.
+     */
+    private suspend fun missingScopes(me: Me): List<String> {
+        val catalogue = try {
+            apis.account.tokens().scopes.map { it.scope }.toSet()
+        } catch (e: ApiException) {
+            log("Scope catalogue unavailable (${e.status}); skipping the re-scope check.")
+            return emptyList()
+        }
+        if (catalogue.isEmpty()) return emptyList()
+        return missingScopes(me.token.scopes, catalogue)
+    }
+
+    /** "Later" on the re-scope screen: use the app with the scopes it has. */
+    fun skipRescope() {
+        rescopeSkipped = true
+        if (_state.value.gate is Gate.RescopeRequired) _state.update { it.copy(gate = Gate.Ready) }
+    }
+
+    /** A screen changed `me` (PATCH /me echo); every tab sees the new value. */
+    fun setMe(me: Me) = _state.update { it.copy(me = me) }
+
+    /** Refetches `me` without leaving the shell (after apply-budget, a language change …). */
+    fun refreshMe() {
+        viewModelScope.launch {
+            try {
+                val me = apis.me.me()
+                _state.update { it.copy(me = me) }
+            } catch (e: ApiException) {
+                if (e.isUnauthorized) expired()
             }
         }
     }
 
-    fun onForm(form: SettingsForm) = _state.update { it.copy(form = form, savedMessage = null, settingsError = null) }
-
-    fun saveSettings() {
-        val s = _state.value
-        val me = s.me ?: return
-        if (s.saving) return
-        val goalText = s.form.goal.trim()
-        val goal = goalText.toIntOrNull()
-        if (goalText.isNotEmpty() && (goal == null || goal <= 0)) {
-            return _state.update { it.copy(settingsError = "The daily goal must be a positive whole number.") }
-        }
-        val patch = settingsPatch(
-            dailyGoal = goal.takeIf { it != me.user.dailyGoal },
-            clearGoal = goalText.isEmpty() && me.user.dailyGoal != null,
-            weightUnit = s.form.weightUnit.takeIf { it != me.user.weightUnit },
-            timezone = s.form.timezone.trim().takeIf { it.isNotEmpty() && it != me.user.timezone },
-        )
-        if (patch.isEmpty()) return _state.update { it.copy(savedMessage = "Nothing to change.") }
-        _state.update { it.copy(saving = true, settingsError = null, savedMessage = null) }
-        viewModelScope.launch {
-            try {
-                val updated = api.updateSettings(patch)
-                _state.update { it.copy(me = updated, form = formOf(updated), saving = false, savedMessage = "Saved.") }
-            } catch (e: ApiException) {
-                if (e.isUnauthorized) return@launch expired()
-                _state.update { it.copy(saving = false, settingsError = e.message) }
-            }
-        }
-    }
-
-    fun loadLinks() {
-        _state.update { it.copy(linksError = null) }
-        viewModelScope.launch {
-            try {
-                val links = api.links()
-                _state.update { it.copy(links = links) }
-            } catch (e: ApiException) {
-                if (e.isUnauthorized) return@launch expired()
-                _state.update { it.copy(links = it.links ?: emptyList(), linksError = e.message) }
-            }
-        }
-    }
-
+    /**
+     * Revokes this device's token on the server (session surface), ends the
+     * session, then clears the device. When the revoke fails the device is
+     * still signed out, and the note says where to revoke the token.
+     */
     fun signOut() {
         if (_state.value.signingOut) return
+        val tokenId = _state.value.me?.token?.id ?: store.load()?.tokenId ?: 0L
         _state.update { it.copy(signingOut = true) }
         viewModelScope.launch {
-            val revoked = runCatching { revoke() }.getOrDefault(false)
-            clearLocal()
+            val revoked = tokenId > 0 && runCatching { apis.auth.revokeToken(tokenId) }.isSuccess
+            runCatching { apis.account.logout() }
+            store.clear()
             _state.update {
                 it.copy(
                     signingOut = false,
                     signedOut = true,
                     signOutNote = if (revoked) null else
-                        "Signed out on this device. The app's access token could not be revoked on the server; you can revoke it in the web app under Settings → API tokens.",
+                        "Signed out on this device. The app's access token could not be revoked on the server; you can revoke it under Account → API tokens.",
                 )
             }
         }
@@ -127,13 +145,7 @@ class HomeViewModel(
 
     /** The token stopped working (revoked or expired): drop it and go back to sign-in. */
     fun expired() {
-        clearLocal()
+        store.clear()
         _state.update { it.copy(signedOut = true, signOutNote = "Your session has ended. Please sign in again.") }
     }
-
-    private fun formOf(me: Me) = SettingsForm(
-        goal = me.user.dailyGoal?.toString().orEmpty(),
-        weightUnit = me.user.weightUnit,
-        timezone = me.user.timezone,
-    )
 }

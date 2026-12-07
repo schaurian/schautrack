@@ -1,116 +1,184 @@
 package to.schauer.schautrack.ui.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import to.schauer.schautrack.ui.common.ErrorText
-import to.schauer.schautrack.ui.common.OutlinedSection
-import java.util.TimeZone
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import to.schauer.schautrack.R
+import to.schauer.schautrack.data.api.Apis
+import to.schauer.schautrack.data.http.StepUpRequired
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.ServerEvent
+import to.schauer.schautrack.ui.design.PageHeader
+import to.schauer.schautrack.ui.design.StBadge
+import to.schauer.schautrack.ui.design.StBadgeVariant
+import to.schauer.schautrack.ui.settings.sections.AiSection
+import to.schauer.schautrack.ui.settings.sections.GoalsSection
+import to.schauer.schautrack.ui.settings.sections.HelpSection
+import to.schauer.schautrack.ui.settings.sections.PreferencesSection
+import to.schauer.schautrack.ui.settings.sections.SavedFoodsSection
+import to.schauer.schautrack.ui.settings.sections.SharingSection
+import to.schauer.schautrack.ui.settings.sections.TodosNotesSection
+import to.schauer.schautrack.ui.shell.NavState
+import to.schauer.schautrack.ui.shell.ThemeController
+import to.schauer.schautrack.ui.shell.TourController
+import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.theme.StSize
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The web Settings page's groups, in its order (redesign `Settings.tsx`). */
+enum class SettingsGroup(@param:StringRes val title: Int) {
+    Goals(R.string.settings__sections_goals),
+    Preferences(R.string.settings__sections_preferences),
+    Sharing(R.string.settings__sections_sharing),
+    Ai(R.string.settings__sections_ai),
+    Help(R.string.settings__sections_help),
+}
+
+/**
+ * Settings as one grouped page, as the web shows it below lg: a sticky
+ * PageHeader with the chip section nav, then the groups. Each lane owns the
+ * section files placed here; the grouping follows the web (todos and notes
+ * inside Goals & tracking, saved foods inside AI).
+ */
 @Composable
-fun SettingsScreen(vm: HomeViewModel, serverUrl: String, onOpenWeb: () -> Unit) {
-    val s by vm.state.collectAsStateWithLifecycle()
-    val me = s.me ?: return
-    val f = s.form
-    val focus = LocalFocusManager.current
-    val outlined = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        OutlinedSection {
-            Text("Goals", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(
-                value = f.goal, onValueChange = { vm.onForm(f.copy(goal = it.filter(Char::isDigit))) },
-                label = { Text("Daily calorie goal (kcal)") }, singleLine = true,
-                supportingText = { Text("Leave empty for no goal. Macro goals are set in the web version.") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("settings-goal"),
-            )
-            Text("Weight unit", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("kg", "lb").forEachIndexed { i, unit ->
-                    SegmentedButton(
-                        selected = f.weightUnit == unit,
-                        onClick = { vm.onForm(f.copy(weightUnit = unit)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        modifier = Modifier.testTag("unit-$unit"),
-                    ) { Text(unit) }
-                }
-            }
-            Text(
-                "Changing the unit does not convert weights you already logged.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            OutlinedTextField(
-                value = f.timezone, onValueChange = { vm.onForm(f.copy(timezone = it)) },
-                label = { Text("Time zone") }, singleLine = true,
-                supportingText = { Text("Decides when your day starts, e.g. Europe/Berlin.") },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("settings-timezone"),
-            )
-            val deviceTz = TimeZone.getDefault().id
-            if (deviceTz != f.timezone) {
-                TextButton(onClick = { vm.onForm(f.copy(timezone = deviceTz)) }) { Text("Use this device's time zone ($deviceTz)") }
-            }
-            s.settingsError?.let { ErrorText(it) }
-            s.savedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = { focus.clearFocus(); vm.saveSettings() }, enabled = !s.saving, modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 4.dp).testTag("settings-save")) {
-                if (s.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                else Text("Save settings")
-            }
-        }
+fun SettingsScreen(
+    apis: Apis,
+    me: Me,
+    nav: NavState,
+    events: SharedFlow<ServerEvent>,
+    theme: ThemeController,
+    tour: TourController,
+    pendingIncoming: Int,
+    serverUrl: String,
+    onMeChanged: (Me) -> Unit,
+    onStepUp: (StepUpRequired, retry: () -> Unit) -> Unit,
+    onSessionExpired: () -> Unit,
+    openInBrowser: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = rememberScrollState()
+    val offsets = remember { mutableStateMapOf<SettingsGroup, Int>() }
+    val scope = rememberCoroutineScope()
+    val active by remember { derivedStateOf { activeGroup(scroll, offsets) } }
 
-        OutlinedSection {
-            Text("Account", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(me.user.email, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-            Text(
-                "$serverUrl · server ${me.server.version}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = onOpenWeb, colors = outlined, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("open-web")) {
-                Text("Open web version")
-            }
-            Text(
-                "Todos, notes, saved foods, the weight plan, friend requests and security settings are in the web version.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            OutlinedButton(onClick = vm::signOut, colors = outlined, enabled = !s.signingOut, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("sign-out")) {
-                Text(if (s.signingOut) "Signing out…" else "Sign out")
+    Column(modifier.fillMaxSize().testTag("settings-screen")) {
+        PageHeader(
+            stringResource(R.string.common__nav_settings),
+            description = stringResource(R.string.settings__sections_description),
+            below = {
+                SectionChips(active, pendingIncoming) { g -> scope.launch { scroll.animateScrollTo(offsets[g] ?: 0) } }
+            },
+        )
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(40.dp),
+        ) {
+            for (g in SettingsGroup.entries) {
+                Column(
+                    Modifier.fillMaxWidth().onGloballyPositioned { offsets[g] = it.positionInParent().y.toInt() }
+                        .testTag("settings-group-${g.name.lowercase()}"),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(g.title),
+                        Modifier.padding(horizontal = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 28.sp),
+                        color = LocalStColors.current.foreground,
+                    )
+                    when (g) {
+                        SettingsGroup.Goals -> {
+                            GoalsSection(apis, me, nav, onMeChanged, onSessionExpired)
+                            TodosNotesSection(apis, me, nav, onMeChanged, onSessionExpired)
+                        }
+                        SettingsGroup.Preferences -> PreferencesSection(apis, me, nav, theme, onMeChanged, onSessionExpired)
+                        SettingsGroup.Sharing -> SharingSection(apis, me, nav, events, onSessionExpired)
+                        SettingsGroup.Ai -> {
+                            AiSection(apis, me, nav, onStepUp, onSessionExpired)
+                            SavedFoodsSection(apis, me, nav, events, onSessionExpired)
+                        }
+                        SettingsGroup.Help -> HelpSection(apis, me, nav, tour, serverUrl, openInBrowser)
+                    }
+                }
             }
         }
     }
 }
+
+/** The first group whose top is at or above the scroll position (the web's in-view band, simplified). */
+private fun activeGroup(scroll: ScrollState, offsets: Map<SettingsGroup, Int>): SettingsGroup {
+    if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue) return SettingsGroup.entries.last()
+    return SettingsGroup.entries.lastOrNull { (offsets[it] ?: Int.MAX_VALUE) <= scroll.value + 1 } ?: SettingsGroup.Goals
+}
+
+/** The web's chip section nav: ghost sm buttons, the current one on `accent`; a count badge on Sharing. */
+@Composable
+private fun SectionChips(active: SettingsGroup, pending: Int, onSelect: (SettingsGroup) -> Unit) {
+    val c = LocalStColors.current
+    val pendingLabel = if (pending > 0) stringResource(R.string.common__nav_pendinglinkrequests, pending) else null
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().testTag("settings-chips"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (g in SettingsGroup.entries) {
+            val on = g == active
+            val shape = RoundedCornerShape(StRadius.md)
+            Row(
+                Modifier.heightIn(min = StSize.control).clip(shape).background(if (on) c.accent else Color.Transparent, shape)
+                    .selectable(on, role = Role.Tab) { onSelect(g) }
+                    .let { m -> if (g == SettingsGroup.Sharing && pendingLabel != null) m.semantics { contentDescription = pendingLabel } else m }
+                    .padding(horizontal = 12.dp)
+                    .testTag("settings-chip-${g.name.lowercase()}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    stringResource(g.title), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = if (on) c.foreground else c.mutedFg, maxLines = 1,
+                )
+                if (g == SettingsGroup.Sharing && pending > 0) {
+                    Box { StBadge(pending.toString(), variant = StBadgeVariant.Secondary) }
+                }
+            }
+        }
+    }
+}
+

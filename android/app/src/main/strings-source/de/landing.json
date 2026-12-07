@@ -1,0 +1,29 @@
+{
+  "hero": {
+    "title": "Ernährung tracken, nicht Komplexität",
+    "subtitle": "Ein kostenloser, quelloffener und selbst hostbarer Ernährungs-Tracker, der dir nicht im Weg steht. Erfasse Kalorien und Makros, setze dir Ziele und behalte deinen Tag auf einen Blick im Überblick. Deine Daten, dein Server.",
+    "getStarted": "Loslegen",
+    "viewSource": "Quellcode ansehen"
+  },
+  "features": {
+    "simpleLogging": {
+      "title": "Einfaches Erfassen",
+      "desc": "Erfasse Kalorien und Makros in Sekunden. Oder scanne einen Barcode, um Nährwertdaten sofort abzurufen."
+    },
+    "aiEstimation": {
+      "title": "KI-Schätzung",
+      "desc": "Mach ein Foto und lass die KI Kalorien und Makros für dich schätzen."
+    },
+    "shareWithFriends": {
+      "title": "Mit Freunden teilen",
+      "desc": "Verknüpfe dein Konto mit Freunden oder deinem Partner, um euch gegenseitig zu motivieren."
+    },
+    "selfHostable": {
+      "title": "Selbst hostbar",
+      "desc": "Betreibe deine eigene Instanz. Deine Daten bleiben deine."
+    }
+  },
+  "googlePlay": {
+    "alt": "Jetzt bei Google Play"
+  }
+}

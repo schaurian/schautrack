@@ -1,0 +1,29 @@
+{
+  "hero": {
+    "title": "Houd voeding bij, niet complexiteit",
+    "subtitle": "Een gratis, open-source voedingstracker die je zelf kunt hosten en die niet in de weg zit. Houd calorieën en macro's bij, stel doelen in en zie in één oogopslag hoe je dag verloopt. Jouw data, jouw server.",
+    "getStarted": "Aan de slag",
+    "viewSource": "Bekijk broncode"
+  },
+  "features": {
+    "simpleLogging": {
+      "title": "Eenvoudig bijhouden",
+      "desc": "Houd calorieën en macro's binnen enkele seconden bij. Of scan een barcode om direct voedingsgegevens op te halen."
+    },
+    "aiEstimation": {
+      "title": "AI-schatting",
+      "desc": "Maak een foto en laat AI de calorieën en macro's voor je schatten."
+    },
+    "shareWithFriends": {
+      "title": "Delen met vrienden",
+      "desc": "Koppel je account aan vrienden of partners om elkaar scherp te houden."
+    },
+    "selfHostable": {
+      "title": "Zelf te hosten",
+      "desc": "Draai je eigen instantie. Jouw data blijft van jou."
+    }
+  },
+  "googlePlay": {
+    "alt": "Verkrijgbaar bij Google Play"
+  }
+}

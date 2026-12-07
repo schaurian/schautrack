@@ -1,0 +1,398 @@
+{
+  "account": {
+    "logout": "Logout"
+  },
+  "accountSections": {
+    "admin": "Administration",
+    "adminLink": "Open the admin panel",
+    "danger": "Danger zone",
+    "data": "Your data",
+    "description": "Sign-in, security and your data",
+    "developer": "Developer",
+    "notLinked": "Not linked",
+    "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_other": "{{count}} passkeys",
+    "profile": "Profile",
+    "security": "Security",
+    "support": "Support"
+  },
+  "admin": {
+    "appSettingsHeading": "Application Settings",
+    "boolFalse": "false",
+    "boolTrue": "true",
+    "confirmPhraseGeneric": "CONFIRM",
+    "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
+    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
+    "copied": "Copied!",
+    "copyLink": "Copy Link",
+    "createInvite": "Create Invite",
+    "createInviteFailed": "Failed to create invite",
+    "dangerousBadge": "⚠ Dangerous",
+    "dangerousPrompt": "Changing {{envVar}} has irreversible consequences:\n\n{{help}}\n\nType {{phrase}} to confirm.",
+    "delete": "Delete",
+    "deleteInviteFailed": "Failed to delete invite",
+    "deleteUserConfirm": "Delete this user?",
+    "deleteUserFailed": "Failed to delete user",
+    "emailOptionalPlaceholder": "Email (optional)",
+    "envBadge": "ENV",
+    "expiresOn": "expires {{date}}",
+    "inviteCodesHeading": "Invite Codes",
+    "inviteUnredeemable": "cannot be redeemed — delete and reissue",
+    "lastLoginLabel": "Last login",
+    "lastLoginUnknownTitle": "No login recorded since this was introduced",
+    "loadingMore": "Loading more…",
+    "noChanges": "No changes to save.",
+    "noUsersFound": "No users found",
+    "registrationDefault": "(default: open)",
+    "registrationDisabled": "false — registration disabled",
+    "registrationInvite": "invite — requires an invite code",
+    "registrationOpen": "open — anyone can register",
+    "replace": "Replace",
+    "restartRequiredBadge": "🔄 Restart required",
+    "restartRequiredTitle": "Takes effect on next server restart",
+    "save": "Save",
+    "saveCancelled": "Save cancelled.",
+    "saveSettingsFailed": "Failed to save settings",
+    "searchPlaceholder": "Search by email...",
+    "secretPlaceholder": "Enter new value",
+    "secretStored": "•••••••• (stored)",
+    "sections": {
+      "ai": {
+        "description": "Photo-based calorie estimation. Provider keys set here are the global fallback when users don't have their own.",
+        "title": "AI Features"
+      },
+      "features": {
+        "description": "",
+        "title": "Features"
+      },
+      "general": {
+        "description": "",
+        "title": "General"
+      },
+      "legal": {
+        "description": "",
+        "title": "Legal Pages"
+      },
+      "oidc": {
+        "description": "Single sign-on via an OpenID Connect provider. Set issuer + client id + client secret to enable.",
+        "title": "OIDC / SSO"
+      },
+      "passkeys": {
+        "description": "WebAuthn passwordless login. Setting RP ID enables the feature.",
+        "title": "Passkeys"
+      },
+      "security": {
+        "description": "",
+        "title": "Security"
+      },
+      "seo": {
+        "description": "",
+        "title": "SEO / Deployment"
+      },
+      "smtp": {
+        "description": "Outgoing mail for password reset, email verification, etc.",
+        "title": "SMTP"
+      }
+    },
+    "settingsSaved": "Settings saved.",
+    "sortLabel": "Sort users",
+    "sortNewest": "Newest",
+    "sortOldestLogin": "Oldest login",
+    "sortRecentLogin": "Recent login",
+    "unsavedBadge": "• unsaved",
+    "unset": "(unset)",
+    "unverified": "Unverified",
+    "usedBy": "Used by {{email}}",
+    "usersHeading": "Users ({{count}})",
+    "usersHeading_one": "Users ({{count}})",
+    "usersHeading_other": "Users ({{count}})",
+    "verified": "Verified"
+  },
+  "adminBadges": {
+    "dangerous": "Dangerous",
+    "env": "ENV",
+    "restart": "Restart required"
+  },
+  "adminTabs": {
+    "invites": "Invites",
+    "settings": "Settings",
+    "users": "Users"
+  },
+  "ai": {
+    "apiKeyLabel": "API Key",
+    "apiKeyMaskedPlaceholder": "••••{{last4}}",
+    "apiKeyPlaceholder": "Enter API key",
+    "clearAll": "Clear All",
+    "clearFailed": "Failed to clear AI settings",
+    "globalKeyNotice": "A global API key is configured. AI features work without setting your own key.",
+    "heading": "AI Settings",
+    "keySaved": "API key saved",
+    "keySaveFailed": "Failed to save API key",
+    "modelLabel": "Model (optional)",
+    "modelPlaceholder": "e.g. gpt-4o",
+    "provider": "Provider",
+    "providerDefault": "Default",
+    "settingsCleared": "AI settings cleared"
+  },
+  "apiTokens": {
+    "atLimit": "You have reached the maximum of {{max}} tokens. Revoke one to create another.",
+    "cancel": "Cancel",
+    "copied": "Copied",
+    "copy": "Copy",
+    "copyFailed": "Could not copy to the clipboard — select the token and copy it manually.",
+    "copyNow": "Copy this token now. It will not be shown again.",
+    "create": "Create token",
+    "createFailed": "Failed to create the token",
+    "dismiss": "Done",
+    "empty": "No API tokens. Create one to use Schautrack from scripts or other apps.",
+    "expiredBadge": "Expired",
+    "expiredOn": "expired {{date}}",
+    "expires": "expires {{date}}",
+    "expiry30": "Expires in 30 days",
+    "expiry365": "Expires in 1 year",
+    "expiry90": "Expires in 90 days",
+    "expiryLabel": "Expiry",
+    "expiryNever": "Never expires",
+    "heading": "API tokens",
+    "intro": "Personal access tokens let scripts and other apps read and write your data through the Schautrack API. Each token only does what you allow.",
+    "namePlaceholder": "What is this token for? (e.g. Home Assistant)",
+    "neverUsed": "Never used",
+    "newToken": "New token",
+    "revoke": "Revoke",
+    "revoked": "Revoked \"{{name}}\"",
+    "revokeFailed": "Failed to revoke the token",
+    "scopesLabel": "This token may",
+    "specLink": "View the API reference.",
+    "usedOn": "Last used {{date}}"
+  },
+  "bodyFat": {
+    "description": "Log a body-fat percentage with each weigh-in. Powers lean/fat mass and a more accurate calorie budget.",
+    "heading": "Track Body Fat",
+    "toggleFailed": "Failed to update setting"
+  },
+  "confirmDeleteUser": {
+    "body": "This deletes the account and all its data. It can't be undone.",
+    "confirm": "Delete user",
+    "title": "Delete {{email}}?"
+  },
+  "confirmImport": {
+    "cancel": "Cancel",
+    "descriptionPrefix": "Importing",
+    "descriptionSuffix": "will permanently delete all of your existing entries and replace them with the contents of this file. This cannot be undone.",
+    "replaceAll": "Replace all entries",
+    "title": "Replace all entries?"
+  },
+  "confirmUnlink": {
+    "body": "You can link it again later. Make sure you still have another way to sign in.",
+    "confirm": "Unlink",
+    "title": "Unlink {{provider}}?"
+  },
+  "danger": {
+    "deleteAccount": "Delete Account",
+    "description": "Permanently delete your account and all data.",
+    "heading": "Danger Zone"
+  },
+  "data": {
+    "chooseFile": "Choose a file…",
+    "exportButton": "Export JSON",
+    "exportDescription": "Download all your entries as a JSON backup.",
+    "exportLabel": "Export",
+    "heading": "Data",
+    "importButton": "Import",
+    "importDescription": "Restore from a JSON backup. This replaces all existing entries.",
+    "importFailed": "Import failed.",
+    "importLabel": "Import",
+    "importSuccess": "Data imported successfully."
+  },
+  "email": {
+    "current": "Current: {{email}}",
+    "heading": "Change Email",
+    "newEmailLabel": "New Email",
+    "requestFailed": "Failed to request email change.",
+    "submit": "Send Verification Code"
+  },
+  "footer": {
+    "bugReport": "Spotted a bug or missing a feature?",
+    "openIssue": "Open an issue on GitHub"
+  },
+  "i18n": {
+    "automatic": "Automatic (browser language)",
+    "language": "Language"
+  },
+  "link": {
+    "accept": "Accept",
+    "cancel": "Cancel",
+    "decline": "Decline",
+    "heading": "Account Links",
+    "incoming": "Incoming",
+    "labelUpdateFailed": "Failed to update label",
+    "linked": "Linked",
+    "pending": "Pending",
+    "remove": "Remove",
+    "removeFailed": "Failed to remove link",
+    "requestFailed": "Failed to send link request",
+    "requestLabel": "Link by email",
+    "respondFailed": "Failed to respond to link",
+    "sendRequest": "Send Request",
+    "share": {
+      "notes": "Notes",
+      "nutrition": "Nutrition",
+      "readOnlyNote": "You share with them (read-only):",
+      "savedfoods": "Quick-add items",
+      "todos": "Todos",
+      "updateFailed": "Failed to update sharing",
+      "weight": "Weight"
+    }
+  },
+  "macro": {
+    "autoCalcFormula": "P×4 + C×4 + F×9",
+    "autoCalculate": "Auto-calculate calories",
+    "calories": "Calories",
+    "goalPlaceholder": "Goal",
+    "heading": "Nutrition Goals",
+    "modeLimit": "Limit",
+    "modeTarget": "Target",
+    "threshold": "Threshold",
+    "thresholdHelp": "How far you can miss a goal before it shows red instead of yellow — at 10%, a 2000 kcal limit turns red above 2200 kcal.",
+    "unitGram": "g",
+    "unitKcal": "kcal"
+  },
+  "note": {
+    "description": "Write a daily note on the dashboard for any date.",
+    "heading": "Daily Notes",
+    "toggleFailed": "Failed to update setting"
+  },
+  "oidc": {
+    "accountNotFound": "Account not found",
+    "errors": {
+      "oidc_already_linked": "That sign-in provider account is already linked to another user.",
+      "oidc_email_unverified": "Your sign-in provider did not confirm your email. Verify it there, then try again.",
+      "oidc_link_failed": "Could not link your sign-in provider. Please try again.",
+      "oidc_step_up_mismatch": "That sign-in account is not linked to your user. Sign in with the linked account to confirm."
+    },
+    "genericError": "Something went wrong.",
+    "heading": "Single Sign-On",
+    "link": "Link",
+    "success": {
+      "oidc_linked": "Sign-in provider linked to your account.",
+      "stepped_up": "Re-authenticated. You can try your action again now."
+    },
+    "unlink": "Unlink",
+    "unlinkConfirm": "Unlink {{label}}?",
+    "unlinked": "{{label}} unlinked",
+    "unlinkFailed": "Failed to unlink"
+  },
+  "onboarding": {
+    "button": "Show the tour",
+    "description": "A short walkthrough of what Schautrack does and where to find it.",
+    "heading": "Welcome tour"
+  },
+  "passkey": {
+    "add": "Add Passkey",
+    "countUsed": "{{count}} of 10 passkeys used.",
+    "countUsed_one": "{{count}} of 10 passkeys used.",
+    "countUsed_other": "{{count}} of 10 passkeys used.",
+    "defaultName": "Passkey",
+    "empty": "No passkeys registered. Add one for passwordless login.",
+    "heading": "Passkeys",
+    "namePlaceholder": "Passkey name (e.g., Phone, Laptop)",
+    "neverUsed": "Never used",
+    "registered": "Passkey registered",
+    "registerFailed": "Passkey registration failed",
+    "remove": "Remove",
+    "removed": "Passkey removed",
+    "removeFailed": "Failed to remove passkey",
+    "renameFailed": "Failed to rename",
+    "renameTitle": "Click to rename",
+    "usedOn": "Used {{date}}"
+  },
+  "password": {
+    "confirmLabel": "Confirm Password",
+    "failed": "Failed.",
+    "heading": "Change Password",
+    "mismatch": "New passwords do not match.",
+    "newLabel": "New Password",
+    "submit": "Update Password",
+    "updated": "Password updated.",
+    "updatedToast": "Password updated"
+  },
+  "preferences": {
+    "heading": "Internationalization",
+    "timezone": {
+      "label": "Timezone"
+    },
+    "weightUnit": {
+      "kg": "Kilograms (kg)",
+      "label": "Weight Unit",
+      "lb": "Pounds (lb)"
+    }
+  },
+  "reportIssue": {
+    "acknowledgement": "I understand I'm on an older version ({{version}}) and my issue may already be reported or fixed — I've checked the open issues and still want to report it.",
+    "description": "Found a bug or missing a feature? This opens a pre-filled issue on the project tracker.",
+    "latestAvailable": " — v{{latest}} is available",
+    "olderVersion": "You're on an older version. Please <issues>browse the open issues</issues> first — your issue may already be reported or fixed.",
+    "submit": "Report an Issue",
+    "title": "Report an Issue",
+    "yourVersion": "Your version: "
+  },
+  "savedFoods": {
+    "description": "Quick-add chips on the dashboard. {{count}} saved.",
+    "description_one": "Quick-add chips on the dashboard. {{count}} saved.",
+    "description_other": "Quick-add chips on the dashboard. {{count}} saved.",
+    "heading": "Saved foods",
+    "manage": "Manage saved foods"
+  },
+  "sections": {
+    "ai": "AI",
+    "description": "Goals, preferences and sharing",
+    "goals": "Goals & tracking",
+    "help": "Help & about",
+    "languageRegion": "Language & region",
+    "preferences": "Preferences",
+    "sharing": "Sharing"
+  },
+  "status": {
+    "saved": "Saved"
+  },
+  "todo": {
+    "description": "Manage your todos on the dashboard.",
+    "heading": "Todos",
+    "toggleFailed": "Failed to update setting"
+  },
+  "twofa": {
+    "activate": "Activate",
+    "backupCodesDescription": "Save these codes somewhere safe. Each code can only be used once to sign in if you lose your authenticator.",
+    "backupCodesTitle": "Backup Codes",
+    "cancel": "Cancel",
+    "copied": "Copied!",
+    "copy": "Copy",
+    "copyAll": "Copy All",
+    "disableButton": "Disable 2FA",
+    "disabled": "2FA disabled.",
+    "disableFailed": "Failed to disable 2FA.",
+    "done": "Done",
+    "download": "Download",
+    "enabledNotice": "2FA is enabled on your account.",
+    "enabledSuccess": "2FA enabled successfully.",
+    "enabledWithCodes": "2FA enabled. Save your backup codes below.",
+    "enableFailed": "Failed to enable 2FA.",
+    "heading": "Two-Factor Authentication",
+    "invalidCode": "Invalid code.",
+    "qrAlt": "2FA QR Code",
+    "regenerateBackupCodes": "Regenerate backup codes",
+    "regenerated": "New backup codes generated. Save them now.",
+    "regenerateFailed": "Failed to regenerate codes.",
+    "regenerating": "Regenerating...",
+    "scanQr": "Scan this QR code with your authenticator app:",
+    "setupButton": "Setup 2FA",
+    "setupFailed": "Setup failed.",
+    "verificationCodeLabel": "Verification Code",
+    "verificationCodePlaceholder": "Enter 6-digit code"
+  },
+  "twofaSteps": {
+    "backup": "Save your backup codes",
+    "confirm": "Enter the code from your app",
+    "scan": "Scan the QR code"
+  }
+}

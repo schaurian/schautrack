@@ -1,8 +1,13 @@
 # Native Android app
 
+> **Status (2026-12-06): done.** The app is fully native and the WebView fallback is deleted.
+> The parity work that finished it (every web feature, the redesign's look, configurable dark
+> grey) is planned in `docs/plans/schautrack-app-parity.md` (branch `app-parity-plan`) and
+> landed through the `parity-app` integration branch. The "Known API gaps" below are all
+> closed by the v1 parity endpoints (server 2.9.2). This file is kept as the MVP record.
+
 Replace the WebView wrapper with native Kotlin + Jetpack Compose screens that talk to the
-Schautrack backend directly. The WebView stays as a fallback for what the native screens do
-not cover yet.
+Schautrack backend directly.
 
 ## Contract
 
@@ -24,12 +29,12 @@ the web SPA uses is touched only to sign in and to mint/revoke that token:
 The session cookie is persisted next to the token, only so sign-out can call
 `POST /api/tokens/{id}/delete` (not step-up gated) and then `POST /api/auth/logout`. If the
 session has expired, sign-out wipes local state and tells the user to revoke the token on the web.
-A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app: offer the web view.
+A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app: offer its web UI in a Custom Tab.
 
 ## Screens (MVP order)
 
-1. Server URL + login (captcha, 2FA, email verification). HTTPS only in release builds (existing
-   `UrlPolicy.normalizeServerUrlInput` + `NetworkSecurityPolicy` check); debug keeps cleartext for
+1. Server URL + login (captcha, 2FA, email verification). HTTPS only in release builds (
+   `ServerUrl.normalizeServerUrlInput` + `NetworkSecurityPolicy` check); debug keeps cleartext for
    LAN testing. Default server `https://production.schautrack.com` (staging flavour:
    `https://staging.schautrack.com`); schautrack.com is now only the website, so a stored
    `schautrack.com` URL maps to the default. Any other stored `server_url` in `schautrack_prefs`
@@ -41,7 +46,7 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
    (camera or gallery → downscaled JPEG data URI → `POST /ai/estimate`) when
    `server.features.ai_estimate` is true; the estimate pre-fills the entry form.
 4. Weight: log today's (or any day's) weight via `PUT /weight/{date}`, history list + simple line chart.
-5. Settings: daily calorie goal, weight unit, time zone (`PATCH /me`), sign out, open web version.
+5. Settings: daily calorie goal, weight unit, time zone (`PATCH /me`), sign out.
 6. Friends: `GET /links`, then a read-only day view of a friend's entries / weight via `?user=`.
 
 ## Known API gaps (reported, not patched)
@@ -52,7 +57,8 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
 - Which individual macros are enabled is not in v1: all five are shown when `features.macros` is on.
 - Macro goals are not in v1 (`Me` has only `daily_goal`): macros are shown as totals without targets.
 - No v1 self-revoke: sign-out needs the session cookie (see above).
-- Todos, notes, saved foods, plan, passkeys/OIDC login, account management: web view fallback.
+- Deferred: nothing. Todos, notes, saved foods, plan, passkeys/OIDC login, account management and
+  admin are native (parity plan, lanes L1–L7).
 
 ## Structure
 
@@ -61,8 +67,8 @@ A 404 on `/api/tokens` or `/api/v1/me` means a server too old for the native app
 - `ui/` — Compose screens + ViewModels (StateFlow), one theme file pair (`Color.kt`, `Theme.kt`):
   strictly monochrome, black on white / white on black following the system, gray for surfaces and
   secondary text, red only for errors and destructive actions, macro series told apart by gray shade.
-- `MainActivity` stays the launcher activity name (pinned shortcuts survive the upgrade) and now hosts
-  Compose; the old WebView activity becomes `WebAppActivity`.
+- `MainActivity` stays the launcher activity name (pinned shortcuts survive the upgrade) and hosts
+  Compose; the old WebView activity (`WebAppActivity`) is deleted.
 - applicationId, flavours and signing config are unchanged.
 - This repo is being folded into the schaurian/schautrack monorepo; the branch is pushed here without
   a PR and moves with the fold-in.
