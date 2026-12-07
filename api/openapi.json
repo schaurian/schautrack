@@ -4,7 +4,7 @@
     "title": "Schautrack API",
     "version": "1.0.0",
     "summary": "Read and write your Schautrack calorie, weight, todo, and food data.",
-    "description": "The Schautrack public API.\n\n## Authentication\n\nEvery endpoint except `/openapi.json` and `/docs` requires a\n**personal access token**, sent as a bearer token:\n\n```\nAuthorization: Bearer stk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n```\n\nCreate one under **Settings → API tokens**. The token is shown once and cannot be\nretrieved again. Tokens can be scoped and given an expiry, and can be revoked at\nany time.\n\nSession cookies are **not** accepted here. Because the API never treats a cookie\nas authentication, no cross-site request can carry credentials to it — which is\nwhy there is no CSRF token to manage.\n\n## Scopes\n\nA token carries an explicit set of scopes. A `:write` scope implies the\nmatching `:read`, so `entries:write` alone is enough to both read and\nwrite entries.\n\nCalling an endpoint without its scope returns `403` with a\n`required_scope` field naming what is missing.\n\n## Errors\n\nErrors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details,\nserved as `application/problem+json`:\n\n```json\n{\n  \"type\": \"https://schautrack.com/problems/validation-failed\",\n  \"title\": \"Validation failed\",\n  \"status\": 422,\n  \"detail\": \"One or more macro values are out of range.\",\n  \"instance\": \"/api/v1/entries\",\n  \"invalid_params\": [{ \"name\": \"protein_g\", \"reason\": \"must be between 0 and 999\" }]\n}\n```\n\nBranch on `type`, not on `detail`: the type URI is stable, the prose is not.\n\nThe `type` URIs are **stable identifiers, not endpoints**. Every instance,\nself-hosted ones included, emits the same `https://schautrack.com/problems/…`\nURIs on purpose, so a client can recognise a problem type without knowing which\nhost produced it. Do not dereference them, and do not expect a self-hosted\ninstance to rewrite them to its own domain. This document's `servers` URL,\nby contrast, *is* an endpoint, and always names the instance that served it.\n\n## Dates and time zones\n\nDates are `YYYY-MM-DD` in the **account's** time zone. Omitting a date means\n\"today\" for that account, not for the machine making the request. Timestamps are\nRFC 3339 UTC; each entry also carries `local_time` rendered in the account's\nzone.\n\n## Pagination\n\n`GET /entries` and `GET /weight` are paginated by keyset. Pass the\n`next_cursor` from a response back as `cursor` to fetch the next\npage; stop when `has_more` is false. Cursors are opaque — do not\nconstruct them.\n\n## Retrying safely\n\nEvery `PUT` here is idempotent by construction: the URL names the resource\nand the body states the desired state, so repeating one changes nothing.\n\n`POST` is different. If a request to create an entry times out, you cannot\nknow whether it landed. Send an `Idempotency-Key` header — any string you\ngenerate once per logical operation and reuse when retrying:\n\n```\nIdempotency-Key: 5f8c1e2a-meal-breakfast-2026-08-05\n```\n\nThe first request executes and its response is stored. Any retry with the same\nkey replays that response, with `Idempotency-Replayed: true`, instead of\nlogging the meal twice. Reusing a key with a *different* body returns `409`\nrather than silently discarding the new request. Keys are remembered for 24\nhours. A request that fails releases its key, so the retry is a fresh attempt\nrather than a replay of the error.\n\nEvery endpoint that creates something accepts the header: `POST /entries`,\n`POST /todos`, `POST /saved-foods`, and\n`POST /saved-foods/{id}/track`. The operation parameter lists say which,\nand they are not advisory — the one `POST` that does not honour the header\n(`POST /ai/estimate`) rejects it with `400` instead of ignoring it.\nAn accepted request is therefore always a request whose retry semantics are\nwhat you asked for.\n\n## Rate limits\n\nThree limits apply: one per IP address, one per token, and — on the two\nendpoints that cost real resources — one per account. `POST /ai/estimate`\nand `GET /barcode/{code}` reach a paid provider and a third-party food\ndatabase respectively, so they are capped at the same rate the app's own UI\ngets rather than at the API-wide ceiling; a token is not a cheaper route to\nthem than a browser.\n\nExceeding any of the three returns `429` with a `Retry-After`\nheader giving the number of seconds until the window reopens. Honour it rather\nthan retrying blindly.\n\n| Scope | Grants |\n| --- | --- |\n| `entries:read` | Read calorie entries and their macros. |\n| `entries:write` | Create, update, and delete calorie entries. |\n| `weight:read` | Read weight entries. |\n| `weight:write` | Record and delete weight entries. |\n| `todos:read` | Read todos and their completion state. |\n| `todos:write` | Create, update, delete, and complete todos. |\n| `foods:read` | Read saved foods. |\n| `foods:write` | Create, update, and delete saved foods. |\n| `notes:read` | Read daily notes. |\n| `notes:write` | Write daily notes. |\n| `plan:read` | Read the weight-loss plan, its goal, and its projections. |\n| `links:read` | Read data that linked accounts have shared with you. |\n| `settings:read` | Read account settings (goal, timezone, units, language). |\n| `settings:write` | Change account settings (goal, timezone, units, language). |\n| `ai:estimate` | Estimate nutrition from a food photo. Costs money per call — grant sparingly. |\n",
+    "description": "The Schautrack public API.\n\n## Authentication\n\nEvery endpoint except `/openapi.json` and `/docs` requires a\n**personal access token**, sent as a bearer token:\n\n```\nAuthorization: Bearer stk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n```\n\nCreate one under **Settings → API tokens**. The token is shown once and cannot be\nretrieved again. Tokens can be scoped and given an expiry, and can be revoked at\nany time.\n\nSession cookies are **not** accepted here. Because the API never treats a cookie\nas authentication, no cross-site request can carry credentials to it — which is\nwhy there is no CSRF token to manage.\n\n## Scopes\n\nA token carries an explicit set of scopes. A `:write` scope implies the\nmatching `:read`, so `entries:write` alone is enough to both read and\nwrite entries.\n\nCalling an endpoint without its scope returns `403` with a\n`required_scope` field naming what is missing.\n\n## Errors\n\nErrors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details,\nserved as `application/problem+json`:\n\n```json\n{\n  \"type\": \"https://schautrack.com/problems/validation-failed\",\n  \"title\": \"Validation failed\",\n  \"status\": 422,\n  \"detail\": \"One or more macro values are out of range.\",\n  \"instance\": \"/api/v1/entries\",\n  \"invalid_params\": [{ \"name\": \"protein_g\", \"reason\": \"must be between 0 and 999\" }]\n}\n```\n\nBranch on `type`, not on `detail`: the type URI is stable, the prose is not.\n\nBesides the generic types each status carries (`validation-failed`,\n`not-found`, `conflict` and so on), these name a specific cause:\n\n| Type | Status | Meaning |\n| --- | --- | --- |\n| `auto-calc-requires-macros` | 422 | `auto_calc_calories` needs protein, carbs and fat enabled. |\n| `no-current-weight` | 409 | A weight goal starts from the latest reading, and none is logged. |\n| `no-budget` | 409 | The plan has no budget to apply: no active goal, or incomplete body metrics. |\n| `link-limit` | 409 | You or the other account already has the maximum number of links. |\n| `already-linked` | 409 | The accounts are linked already, or a request between them is pending. |\n| `no-such-account` | 404 | No account has that email. |\n| `self-link` | 422 | An account cannot link to itself. |\n| `not-implemented` | 501 | This server version documents the endpoint but does not serve it yet. |\n\nThe `type` URIs are **stable identifiers, not endpoints**. Every instance,\nself-hosted ones included, emits the same `https://schautrack.com/problems/…`\nURIs on purpose, so a client can recognise a problem type without knowing which\nhost produced it. Do not dereference them, and do not expect a self-hosted\ninstance to rewrite them to its own domain. This document's `servers` URL,\nby contrast, *is* an endpoint, and always names the instance that served it.\n\n## Dates and time zones\n\nDates are `YYYY-MM-DD` in the **account's** time zone. Omitting a date means\n\"today\" for that account, not for the machine making the request. Timestamps are\nRFC 3339 UTC; each entry also carries `local_time` rendered in the account's\nzone.\n\n## Pagination\n\n`GET /entries` and `GET /weight` are paginated by keyset. Pass the\n`next_cursor` from a response back as `cursor` to fetch the next\npage; stop when `has_more` is false. Cursors are opaque — do not\nconstruct them.\n\n## Retrying safely\n\nEvery `PUT` here is idempotent by construction: the URL names the resource\nand the body states the desired state, so repeating one changes nothing.\n\n`POST` is different. If a request to create an entry times out, you cannot\nknow whether it landed. Send an `Idempotency-Key` header — any string you\ngenerate once per logical operation and reuse when retrying:\n\n```\nIdempotency-Key: 5f8c1e2a-meal-breakfast-2026-08-05\n```\n\nThe first request executes and its response is stored. Any retry with the same\nkey replays that response, with `Idempotency-Replayed: true`, instead of\nlogging the meal twice. Reusing a key with a *different* body returns `409`\nrather than silently discarding the new request. Keys are remembered for 24\nhours. A request that fails releases its key, so the retry is a fresh attempt\nrather than a replay of the error.\n\nEvery endpoint that creates something accepts the header: `POST /entries`,\n`POST /todos`, `POST /saved-foods`,\n`POST /saved-foods/{id}/track`, `POST /entries/{id}/save-as-food`,\n`POST /link-requests`, `POST /link-requests/{id}/accept` and\n`POST /plan/goal/apply-budget`. The operation parameter lists say which,\nand they are not advisory — the one `POST` that does not honour the header\n(`POST /ai/estimate`) rejects it with `400` instead of ignoring it.\nAn accepted request is therefore always a request whose retry semantics are\nwhat you asked for.\n\n## Rate limits\n\nThree limits apply: one per IP address, one per token, and — on the\nendpoints that cost real resources or probe other accounts — one per account. `POST /ai/estimate`\nand `GET /barcode/{code}` reach a paid provider and a third-party food\ndatabase respectively, so they are capped at the same rate the app's own UI\ngets rather than at the API-wide ceiling; a token is not a cheaper route to\nthem than a browser. `POST /link-requests` is capped per account too, since\neach request tells the caller whether an email has an account.\n\nExceeding any of the three returns `429` with a `Retry-After`\nheader giving the number of seconds until the window reopens. Honour it rather\nthan retrying blindly.\n\n| Scope | Grants |\n| --- | --- |\n| `entries:read` | Read calorie entries and their macros. |\n| `entries:write` | Create, update, and delete calorie entries. |\n| `weight:read` | Read weight entries. |\n| `weight:write` | Record and delete weight entries. |\n| `todos:read` | Read todos and their completion state. |\n| `todos:write` | Create, update, delete, and complete todos. |\n| `foods:read` | Read saved foods. |\n| `foods:write` | Create, update, and delete saved foods. |\n| `notes:read` | Read daily notes. |\n| `notes:write` | Write daily notes. |\n| `plan:read` | Read the weight-loss plan, its goal, and its projections. |\n| `plan:write` | Set body metrics and the weight goal. |\n| `links:read` | Read data that linked accounts have shared with you. |\n| `links:write` | Send, accept and remove links, and choose what you share. |\n| `settings:read` | Read account settings (goals, timezone, units, language, features). |\n| `settings:write` | Change account settings (goals, timezone, units, language, features). |\n| `ai:estimate` | Estimate nutrition from a food photo. Costs money per call — grant sparingly. |\n",
     "license": {
       "name": "AGPL-3.0-or-later",
       "identifier": "AGPL-3.0-or-later"
@@ -51,11 +51,15 @@
     },
     {
       "name": "Links",
-      "description": "Accounts that share data with you."
+      "description": "Accounts that share data with you, and the requests to link."
     },
     {
       "name": "AI",
       "description": "Nutrition estimation from photos."
+    },
+    {
+      "name": "Realtime",
+      "description": "Server-sent events that tell a client when to refetch."
     },
     {
       "name": "Meta",
@@ -321,6 +325,137 @@
           {
             "bearerAuth": [
               "foods:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/days": {
+      "get": {
+        "operationId": "listDays",
+        "summary": "Per-day totals and status",
+        "description": "One row per day in the inclusive range, for the calendar strip. Both dates are required and the range spans at most 400 days. With `user`, the days are judged against THAT account's goals, modes and threshold, in its time zone.",
+        "tags": [
+          "Entries"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day, inclusive.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-08-05"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day, inclusive.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-08-05"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "Read a linked account's data instead of your own. Pass the `user_id` from `GET /links`. Requires the `links:read` scope AND that the account shares this category with you; otherwise 403. Shared data is read-only — no write endpoint accepts this.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Days"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well-formed but its values are rejected. `invalid_params` lists the offending fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "entries:read"
             ]
           }
         ]
@@ -1009,6 +1144,614 @@
         ]
       }
     },
+    "/entries/{id}/save-as-food": {
+      "post": {
+        "operationId": "saveEntryAsFood",
+        "summary": "Save an entry as a saved food",
+        "description": "Creates a saved food from one of your own entries. Needs `foods:write` AND `entries:read`: it reads an entry, so a foods-only token must not see one. Another account's entry id answers `404`.",
+        "tags": [
+          "Saved foods"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The resource's identifier.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The created food.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedFood"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present and `true` only on a replayed response — the request matched a stored Idempotency-Key and nothing new was created. Absent on the first request. This is the only way to distinguish a replay from a fresh create, since a replay repeats the original status code.",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "Location": {
+                "description": "URL of the created food.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "foods:write",
+              "entries:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "streamEvents",
+        "summary": "Change notifications",
+        "description": "A server-sent event stream that tells a client when to refetch. Needs no particular scope; each event is delivered only when the token could read what changed: `entry-change` needs `entries:read` or `weight:read`, `todo-change` `todos:read`, `note-change` `notes:read`, `saved-food-change` `foods:read`, `link-*` `links:read`; `settings-change`, `ready` and `ping` always arrive. An event caused by another account also needs `links:read`. Payloads are hints, not data: refetch rather than trusting them.",
+        "tags": [
+          "Realtime"
+        ],
+        "responses": {
+          "200": {
+            "description": "The event stream. It stays open; reconnect with backoff when it drops.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/link-requests": {
+      "post": {
+        "operationId": "createLinkRequest",
+        "summary": "Ask another account to link",
+        "description": "Rate limited per account. Problem types: `no-such-account` (404), `self-link` (422), `already-linked` (409, also when a request is already pending either way) and `link-limit` (409, either account has no free slot).",
+        "tags": [
+          "Links"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The outgoing request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkRequest"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present and `true` only on a replayed response — the request matched a stored Idempotency-Key and nothing new was created. Absent on the first request. This is the only way to distinguish a replay from a fresh create, since a replay repeats the original status code.",
+                "schema": {
+                  "type": "boolean"
+                }
+              },
+              "Location": {
+                "description": "URL of the created request.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well-formed but its values are rejected. `invalid_params` lists the offending fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "links:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/link-requests/{id}": {
+      "delete": {
+        "operationId": "deleteLinkRequest",
+        "summary": "Decline or cancel a link request",
+        "description": "Declines an incoming request or cancels an outgoing one.",
+        "tags": [
+          "Links"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The resource's identifier.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted. No body."
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "links:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/link-requests/{id}/accept": {
+      "post": {
+        "operationId": "acceptLinkRequest",
+        "summary": "Accept an incoming link request",
+        "description": "Problem type `link-limit` (409) when either account has no free slot.",
+        "tags": [
+          "Links"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The resource's identifier.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present and `true` only on a replayed response — the request matched a stored Idempotency-Key and nothing new was created. Absent on the first request. This is the only way to distinguish a replay from a fresh create, since a replay repeats the original status code.",
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "links:write"
+            ]
+          }
+        ]
+      }
+    },
     "/links": {
       "get": {
         "operationId": "listLinks",
@@ -1086,6 +1829,242 @@
         ]
       }
     },
+    "/links/{user_id}": {
+      "patch": {
+        "operationId": "updateLink",
+        "summary": "Rename a link or change what you share",
+        "tags": [
+          "Links"
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The linked account's `user_id`, as `GET /links` reports it.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well-formed but its values are rejected. `invalid_params` lists the offending fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "links:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteLink",
+        "summary": "Remove a link",
+        "description": "Unlinks the two accounts. Neither sees the other's data afterwards.",
+        "tags": [
+          "Links"
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "The linked account's `user_id`, as `GET /links` reports it.",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted. No body."
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "links:write"
+            ]
+          }
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "getMe",
@@ -1158,7 +2137,7 @@
       "patch": {
         "operationId": "updateMe",
         "summary": "Change account settings",
-        "description": "Only settings that affect how the rest of the API behaves are writable. Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are step-up gated in the app, and step-up is meaningless for a bearer token, so allowing them would turn one leaked token into account takeover.",
+        "description": "Goals, their modes and toggles, the threshold, the feature opt-ins, the time zone, the unit and the language. Each object is merged into what is stored: an absent key is left alone. Authentication settings (password, 2FA, passkeys, email) are deliberately NOT — those are step-up gated in the app, and step-up is meaningless for a bearer token, so allowing them would turn one leaked token into account takeover.",
         "tags": [
           "Account"
         ],
@@ -1559,7 +2538,7 @@
       "get": {
         "operationId": "getPlan",
         "summary": "The weight-loss plan",
-        "description": "Read-only. Unlike the app's own plan endpoint, this one never writes — a `plan:read` token cannot change state, so a goal that has been reached is reported but not transitioned.\n\n**Your own plan only, deliberately.** This endpoint does not accept `user`: the plan is a projection over body metrics and a weight goal, and account linking has no share category covering either. A linked account's weight readings are readable via `GET /weight?user=`; the plan built from them is not.",
+        "description": "Never writes. Unlike the app's own plan endpoint, this one has no side effect — a `plan:read` token cannot change state, so a goal that has been reached is reported but not transitioned.\n\n**Your own plan only, deliberately.** This endpoint does not accept `user`: the plan is a projection over body metrics and a weight goal, and account linking has no share category covering either. A linked account's weight readings are readable via `GET /weight?user=`; the plan built from them is not.",
         "tags": [
           "Plan"
         ],
@@ -1627,6 +2606,545 @@
           {
             "bearerAuth": [
               "plan:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/plan/goal": {
+      "put": {
+        "operationId": "putPlanGoal",
+        "summary": "Set the weight goal",
+        "description": "Creates or replaces the active goal, starting from the latest weight reading. Problem type `no-current-weight` (409) when no weight is logged.",
+        "tags": [
+          "Plan"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanGoalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan, recomputed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well-formed but its values are rejected. `invalid_params` lists the offending fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "plan:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deletePlanGoal",
+        "summary": "Abandon the weight goal",
+        "tags": [
+          "Plan"
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan, recomputed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "plan:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/plan/goal/apply-budget": {
+      "post": {
+        "operationId": "applyPlanBudget",
+        "summary": "Make the plan's budget the calorie goal",
+        "description": "Writes the plan's computed daily budget to the account's calorie goal. Needs `plan:write` AND `settings:write`, because it changes a setting. Problem type `no-budget` (409) when the plan has no budget: no active goal, or incomplete body metrics.",
+        "tags": [
+          "Plan"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The goal that was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppliedBudget"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present and `true` only on a replayed response — the request matched a stored Idempotency-Key and nothing new was created. Absent on the first request. This is the only way to distinguish a replay from a fresh create, since a replay repeats the original status code.",
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "plan:write",
+              "settings:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/plan/metrics": {
+      "put": {
+        "operationId": "putPlanMetrics",
+        "summary": "Set the body metrics",
+        "description": "Replaces all four metrics; an absent field is cleared.",
+        "tags": [
+          "Plan"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanMetricsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan, recomputed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is well-formed but its values are rejected. `invalid_params` lists the offending fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "plan:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deletePlanMetrics",
+        "summary": "Erase the body metrics",
+        "description": "Withdraws the body metrics. The plan stops computing a budget until they are set again.",
+        "tags": [
+          "Plan"
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan, recomputed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed — unparseable JSON, an unknown field, or a bad query parameter.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or the token is unknown, revoked, or expired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "plan:write"
             ]
           }
         ]
@@ -3529,6 +5047,48 @@
   },
   "components": {
     "schemas": {
+      "AIUsage": {
+        "type": "object",
+        "description": "Today's AI-estimate allowance for this account.",
+        "properties": {
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The account's daily cap. `null` means unlimited."
+          },
+          "remaining": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Estimates left today. `null` means unlimited."
+          },
+          "used_today": {
+            "type": "integer",
+            "description": "Estimates used today, in the account's time zone."
+          }
+        },
+        "required": [
+          "used_today",
+          "daily_limit",
+          "remaining"
+        ]
+      },
+      "AppliedBudget": {
+        "type": "object",
+        "description": "The plan's budget, now the account's calorie goal.",
+        "properties": {
+          "budget": {
+            "type": "integer",
+            "description": "The daily calorie goal that was written, kcal."
+          }
+        },
+        "required": [
+          "budget"
+        ]
+      },
       "BarcodeProduct": {
         "type": "object",
         "description": "The product as resolved from OpenFoodFacts, or a not-found result.",
@@ -3646,6 +5206,159 @@
         "required": [
           "week",
           "weight"
+        ]
+      },
+      "DayStat": {
+        "type": "object",
+        "description": "One day's totals and status.",
+        "properties": {
+          "calories": {
+            "type": "integer",
+            "description": "Total kilocalories logged."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day, in the account's time zone.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-08-05"
+          },
+          "entry_count": {
+            "type": "integer",
+            "description": "How many entries the day has."
+          },
+          "macros": {
+            "type": "object",
+            "description": "Total macros logged, grams.",
+            "properties": {
+              "carbs": {
+                "type": "integer",
+                "description": "Carbohydrates."
+              },
+              "fat": {
+                "type": "integer",
+                "description": "Fat."
+              },
+              "fiber": {
+                "type": "integer",
+                "description": "Fibre."
+              },
+              "protein": {
+                "type": "integer",
+                "description": "Protein."
+              },
+              "sugar": {
+                "type": "integer",
+                "description": "Sugar."
+              }
+            },
+            "required": [
+              "protein",
+              "carbs",
+              "fat",
+              "fiber",
+              "sugar"
+            ]
+          },
+          "reason": {
+            "description": "Set only when `status` is `over` or `over_threshold`.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DotReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or `over_threshold` (over by more than the threshold).",
+            "enum": [
+              "none",
+              "zero",
+              "under",
+              "over",
+              "over_threshold"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "calories",
+          "macros",
+          "entry_count",
+          "status",
+          "reason"
+        ]
+      },
+      "Days": {
+        "type": "object",
+        "description": "Per-day totals for a date range, judged against the goals of the account they belong to.",
+        "properties": {
+          "data": {
+            "type": "array",
+            "description": "One row per day in [`from`, `to`], ascending.",
+            "items": {
+              "$ref": "#/components/schemas/DayStat"
+            }
+          },
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "That account's calorie goal. `null` when none is set."
+          },
+          "threshold": {
+            "type": "integer",
+            "description": "That account's goal threshold, percent."
+          }
+        },
+        "required": [
+          "data",
+          "goal",
+          "threshold"
+        ]
+      },
+      "DotReason": {
+        "type": "object",
+        "description": "The metric that decided an `over` or `over_threshold` status.",
+        "properties": {
+          "goal": {
+            "type": "integer",
+            "description": "The goal it was compared against."
+          },
+          "metric": {
+            "type": "string",
+            "description": "Which metric.",
+            "enum": [
+              "calories",
+              "protein",
+              "carbs",
+              "fat",
+              "fiber",
+              "sugar"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "The goal's mode.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "description": "The day's total for that metric."
+          }
+        },
+        "required": [
+          "metric",
+          "total",
+          "goal",
+          "mode"
         ]
       },
       "Entry": {
@@ -3886,6 +5599,24 @@
           "image"
         ]
       },
+      "FeaturesPatch": {
+        "type": "object",
+        "description": "Per-account opt-ins to switch. An absent key is left alone.",
+        "properties": {
+          "body_fat": {
+            "type": "boolean",
+            "description": "Body-fat readings."
+          },
+          "notes": {
+            "type": "boolean",
+            "description": "Daily notes."
+          },
+          "todos": {
+            "type": "boolean",
+            "description": "Todos."
+          }
+        }
+      },
       "HealthyRange": {
         "type": "object",
         "description": "The weight range corresponding to a BMI of 18.5 to 24.9 at the account's height.",
@@ -4005,19 +5736,411 @@
       },
       "LinkList": {
         "type": "object",
-        "description": "Accounts linked to yours.",
+        "description": "Accounts linked to yours, the requests waiting for an answer, and the free slots.",
         "properties": {
+          "available_slots": {
+            "type": "integer",
+            "description": "How many more links this account may make: `max_links` minus the accepted links."
+          },
           "data": {
             "type": "array",
             "description": "The linked accounts.",
             "items": {
               "$ref": "#/components/schemas/Link"
             }
+          },
+          "max_links": {
+            "type": "integer",
+            "description": "How many links an account may have."
+          },
+          "pending": {
+            "$ref": "#/components/schemas/PendingLinks",
+            "description": "Link requests waiting for an answer."
           }
         },
         "required": [
-          "data"
+          "data",
+          "pending",
+          "max_links",
+          "available_slots"
         ]
+      },
+      "LinkPatch": {
+        "type": "object",
+        "description": "Link settings to change. Omit a field to leave it alone.",
+        "properties": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your name for this link. `null` clears it.",
+            "maxLength": 120
+          },
+          "shares_to_them": {
+            "type": "object",
+            "description": "What you share with them. An absent category is left alone.",
+            "properties": {
+              "notes": {
+                "type": "boolean",
+                "description": "Daily notes."
+              },
+              "nutrition": {
+                "type": "boolean",
+                "description": "Calorie entries and macros."
+              },
+              "savedfoods": {
+                "type": "boolean",
+                "description": "Quick-add items."
+              },
+              "todos": {
+                "type": "boolean",
+                "description": "Todos and completions."
+              },
+              "weight": {
+                "type": "boolean",
+                "description": "Weight readings."
+              }
+            }
+          }
+        }
+      },
+      "LinkRequest": {
+        "type": "object",
+        "description": "A pending link request.",
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the request was sent."
+          },
+          "email": {
+            "type": "string",
+            "description": "The other account's email."
+          },
+          "id": {
+            "type": "integer",
+            "description": "Pass this to the accept and delete endpoints."
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "created_at"
+        ]
+      },
+      "LinkRequestInput": {
+        "type": "object",
+        "description": "Whom to ask.",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The other account's email."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "MacroGoals": {
+        "type": "object",
+        "description": "The account's goal per metric. `null` means no goal. A macro's goal is reported even while that macro is disabled, so a settings form can round-trip it.",
+        "properties": {
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Calories, kcal per day."
+          },
+          "carbs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Carbs, grams per day."
+          },
+          "fat": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Fat, grams per day."
+          },
+          "fiber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Fiber, grams per day."
+          },
+          "protein": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Protein, grams per day."
+          },
+          "sugar": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Sugar, grams per day."
+          }
+        },
+        "required": [
+          "calories",
+          "protein",
+          "carbs",
+          "fat",
+          "fiber",
+          "sugar"
+        ]
+      },
+      "MacroGoalsPatch": {
+        "type": "object",
+        "description": "Goals to change. `null` clears that goal; an absent key is left alone.",
+        "properties": {
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Calories, kcal per day.",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "carbs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Carbs, grams per day.",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "fat": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Fat, grams per day.",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "fiber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Fiber, grams per day.",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "protein": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Protein, grams per day.",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sugar": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Sugar, grams per day.",
+            "minimum": 1,
+            "maximum": 9999
+          }
+        }
+      },
+      "MacroModes": {
+        "type": "object",
+        "description": "How each goal is judged: `limit` (stay at or under) or `target` (reach it).",
+        "properties": {
+          "calories": {
+            "type": "string",
+            "description": "Calories, kcal per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "carbs": {
+            "type": "string",
+            "description": "Carbs, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "fat": {
+            "type": "string",
+            "description": "Fat, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "fiber": {
+            "type": "string",
+            "description": "Fiber, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "protein": {
+            "type": "string",
+            "description": "Protein, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "sugar": {
+            "type": "string",
+            "description": "Sugar, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          }
+        },
+        "required": [
+          "calories",
+          "protein",
+          "carbs",
+          "fat",
+          "fiber",
+          "sugar"
+        ]
+      },
+      "MacroModesPatch": {
+        "type": "object",
+        "description": "Modes to change. A mode cannot be cleared, so `null` is rejected with `422`.",
+        "properties": {
+          "calories": {
+            "type": "string",
+            "description": "Calories, kcal per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "carbs": {
+            "type": "string",
+            "description": "Carbs, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "fat": {
+            "type": "string",
+            "description": "Fat, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "fiber": {
+            "type": "string",
+            "description": "Fiber, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "protein": {
+            "type": "string",
+            "description": "Protein, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "sugar": {
+            "type": "string",
+            "description": "Sugar, grams per day.",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          }
+        }
+      },
+      "MacroToggles": {
+        "type": "object",
+        "description": "Which metrics are tracked. Calories are on unless switched off; each macro is off unless switched on.",
+        "properties": {
+          "calories": {
+            "type": "boolean",
+            "description": "Calories, kcal per day."
+          },
+          "carbs": {
+            "type": "boolean",
+            "description": "Carbs, grams per day."
+          },
+          "fat": {
+            "type": "boolean",
+            "description": "Fat, grams per day."
+          },
+          "fiber": {
+            "type": "boolean",
+            "description": "Fiber, grams per day."
+          },
+          "protein": {
+            "type": "boolean",
+            "description": "Protein, grams per day."
+          },
+          "sugar": {
+            "type": "boolean",
+            "description": "Sugar, grams per day."
+          }
+        },
+        "required": [
+          "calories",
+          "protein",
+          "carbs",
+          "fat",
+          "fiber",
+          "sugar"
+        ]
+      },
+      "MacroTogglesPatch": {
+        "type": "object",
+        "description": "Metrics to switch on or off. `null` is rejected with `422`. Switching protein, carbs or fat off also switches `auto_calc_calories` off.",
+        "properties": {
+          "calories": {
+            "type": "boolean",
+            "description": "Calories, kcal per day."
+          },
+          "carbs": {
+            "type": "boolean",
+            "description": "Carbs, grams per day."
+          },
+          "fat": {
+            "type": "boolean",
+            "description": "Fat, grams per day."
+          },
+          "fiber": {
+            "type": "boolean",
+            "description": "Fiber, grams per day."
+          },
+          "protein": {
+            "type": "boolean",
+            "description": "Protein, grams per day."
+          },
+          "sugar": {
+            "type": "boolean",
+            "description": "Sugar, grams per day."
+          }
+        }
       },
       "Macros": {
         "type": "object",
@@ -4073,7 +6196,7 @@
         "properties": {
           "features": {
             "type": "object",
-            "description": "Per-account opt-ins that change how the rest of the API behaves. Read-only: they are switched in the app's settings, not through this API. Every field is always present.",
+            "description": "Per-account opt-ins that change how the rest of the API behaves. `todos`, `notes` and `body_fat` are switched through `PATCH /me` `features`; `macros` and `auto_calc_calories` follow from `enabled` and `auto_calc_calories` there. Every field is always present.",
             "properties": {
               "auto_calc_calories": {
                 "type": "boolean",
@@ -4189,16 +6312,38 @@
             "type": "object",
             "description": "The account this token belongs to.",
             "properties": {
+              "ai": {
+                "$ref": "#/components/schemas/AIUsage",
+                "description": "Today's AI-estimate allowance."
+              },
               "daily_goal": {
                 "type": [
                   "integer",
                   "null"
                 ],
-                "description": "Daily calorie goal, if set — the same goal the web app shows (the calorie entry of the macro goals)."
+                "description": "Daily calorie goal, if set — the same goal the web app shows. Equals `goals.calories`; kept for older clients."
               },
               "email": {
                 "type": "string",
                 "description": "Account email."
+              },
+              "enabled": {
+                "$ref": "#/components/schemas/MacroToggles",
+                "description": "Which metrics are tracked."
+              },
+              "goal_modes": {
+                "$ref": "#/components/schemas/MacroModes",
+                "description": "How each goal is judged."
+              },
+              "goal_threshold": {
+                "type": "integer",
+                "description": "How far over a goal, in percent, a day may go before its status turns `over_threshold`.",
+                "minimum": 0,
+                "maximum": 99
+              },
+              "goals": {
+                "$ref": "#/components/schemas/MacroGoals",
+                "description": "The goal per metric."
               },
               "id": {
                 "type": "integer",
@@ -4210,6 +6355,10 @@
                   "null"
                 ],
                 "description": "UI language, if set."
+              },
+              "onboarding_completed": {
+                "type": "boolean",
+                "description": "The welcome tour has been completed or skipped."
               },
               "timezone": {
                 "type": "string",
@@ -4230,7 +6379,13 @@
               "timezone",
               "weight_unit",
               "daily_goal",
-              "language"
+              "language",
+              "goals",
+              "goal_modes",
+              "enabled",
+              "goal_threshold",
+              "onboarding_completed",
+              "ai"
             ]
           }
         },
@@ -4283,6 +6438,30 @@
         },
         "required": [
           "content"
+        ]
+      },
+      "PendingLinks": {
+        "type": "object",
+        "description": "Link requests waiting for an answer.",
+        "properties": {
+          "incoming": {
+            "type": "array",
+            "description": "Requests sent to you. Accept or decline them.",
+            "items": {
+              "$ref": "#/components/schemas/LinkRequest"
+            }
+          },
+          "outgoing": {
+            "type": "array",
+            "description": "Requests you sent. Delete one to cancel it.",
+            "items": {
+              "$ref": "#/components/schemas/LinkRequest"
+            }
+          }
+        },
+        "required": [
+          "incoming",
+          "outgoing"
         ]
       },
       "Plan": {
@@ -4493,9 +6672,48 @@
           "bmrFormula"
         ]
       },
+      "PlanGoalInput": {
+        "type": "object",
+        "description": "A weight goal. Weights are in the account's unit. The start weight is the latest reading, so one must be logged first.",
+        "properties": {
+          "pace_mode": {
+            "type": "string",
+            "description": "`rate` sets a weekly pace directly; `date` derives one from `target_date`.",
+            "enum": [
+              "rate",
+              "date"
+            ]
+          },
+          "rate_per_week": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The pace per week, in the account's unit. Required when `pace_mode` is `rate`."
+          },
+          "target_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The finish date. Required when `pace_mode` is `date`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-08-05"
+          },
+          "target_weight": {
+            "type": "number",
+            "description": "The target, in the account's unit."
+          }
+        },
+        "required": [
+          "target_weight",
+          "pace_mode"
+        ]
+      },
       "PlanMetrics": {
         "type": "object",
-        "description": "The body metrics the plan is computed from. Each is `null` until the account supplies it; they are set in the app, not over this API.",
+        "description": "The body metrics the plan is computed from. Each is `null` until the account supplies it; set them with `PUT /plan/metrics`.",
         "properties": {
           "activityLevel": {
             "type": [
@@ -4551,6 +6769,56 @@
           "activityLevel",
           "complete"
         ]
+      },
+      "PlanMetricsInput": {
+        "type": "object",
+        "description": "The body metrics. PUT replaces all four: an absent field is cleared, like `null`.",
+        "properties": {
+          "activity_level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decides the multiplier from BMR to TDEE.",
+            "enum": [
+              "sedentary",
+              "light",
+              "moderate",
+              "active",
+              "very_active",
+              null
+            ]
+          },
+          "birth_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Year of birth, from 1900 to ten years ago."
+          },
+          "height_cm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Height in centimetres.",
+            "minimum": 50,
+            "maximum": 300
+          },
+          "sex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Used by the BMR formula and the calorie floor.",
+            "enum": [
+              "male",
+              "female",
+              "other",
+              null
+            ]
+          }
+        }
       },
       "PlanTrend": {
         "type": "object",
@@ -4955,6 +7223,10 @@
         "type": "object",
         "description": "Account settings to change. Omit a field to leave it alone.",
         "properties": {
+          "auto_calc_calories": {
+            "type": "boolean",
+            "description": "Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`."
+          },
           "daily_goal": {
             "type": [
               "integer",
@@ -4964,12 +7236,38 @@
             "minimum": 1,
             "maximum": 9999
           },
+          "enabled": {
+            "$ref": "#/components/schemas/MacroTogglesPatch",
+            "description": "Metrics to switch on or off; merged into the stored ones."
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeaturesPatch",
+            "description": "Opt-ins to switch."
+          },
+          "goal_modes": {
+            "$ref": "#/components/schemas/MacroModesPatch",
+            "description": "Modes to change; merged into the stored ones."
+          },
+          "goal_threshold": {
+            "type": "integer",
+            "description": "Percent over a goal before a day turns `over_threshold`. Out of range is rejected with `422`, not clamped.",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "goals": {
+            "$ref": "#/components/schemas/MacroGoalsPatch",
+            "description": "Goals to change; merged into the stored ones."
+          },
           "language": {
             "type": [
               "string",
               "null"
             ],
             "description": "UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic."
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "description": "Mark the welcome tour done. Only `true` is accepted."
           },
           "timezone": {
             "type": "string",
@@ -5217,7 +7515,7 @@
       },
       "WeightGoal": {
         "type": "object",
-        "description": "The active weight goal, echoed in the account's unit. Read-only here: setting a goal has real health implications, so it stays in the app where the numbers can be explained.",
+        "description": "The active weight goal, echoed in the account's unit. Set it with `PUT /plan/goal` (scope `plan:write`).",
         "properties": {
           "achieved_at": {
             "type": "string",

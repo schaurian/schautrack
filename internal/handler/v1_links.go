@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,7 +80,36 @@ func (h *V1Handler) ListLinksV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, dbFail("iterate links", err))
 		return
 	}
-	writeV1(w, http.StatusOK, v1List[v1Link]{Data: out})
+	resp, err := h.linkListV1(r, user.ID, out)
+	if err != nil {
+		apierr.Write(w, r, dbFail("list link requests", err))
+		return
+	}
+	writeV1(w, http.StatusOK, resp)
+}
+
+// linkListV1 adds the pending requests and the slot count (parity contract,
+// B1) to the accepted links, from the same service.GetLinkRequests and
+// MaxLinks the session settings page reads.
+func (h *V1Handler) linkListV1(r *http.Request, userID int, links []v1Link) (v1LinkList, error) {
+	state, err := service.GetLinkRequests(r.Context(), h.Pool, userID)
+	if err != nil {
+		return v1LinkList{}, err
+	}
+	conv := func(in []service.LinkRequest) []v1LinkRequest {
+		out := make([]v1LinkRequest, 0, len(in))
+		for _, lr := range in {
+			created, _ := lr.CreatedAt.(time.Time)
+			out = append(out, v1LinkRequest{ID: lr.ID, Email: lr.Email, CreatedAt: created.UTC()})
+		}
+		return out
+	}
+	return v1LinkList{
+		Data:           links,
+		Pending:        v1PendingLinks{Incoming: conv(state.Incoming), Outgoing: conv(state.Outgoing)},
+		MaxLinks:       MaxLinks,
+		AvailableSlots: max(MaxLinks-len(links), 0),
+	}, nil
 }
 
 // decodeShareFlags normalises a JSONB share map to exactly the known
