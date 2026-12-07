@@ -1,14 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "baseBranches": ["main"],
+  "baseBranchPatterns": ["main"],
   "timezone": "Europe/Berlin",
   "labels": ["dependencies"],
-  "prHourlyLimit": 0,
-  "prConcurrentLimit": 0,
-  "dependencyDashboard": false,
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 5,
+  "branchConcurrentLimit": 5,
+  "dependencyDashboard": { "enabled": false },
   "osvVulnerabilityAlerts": true,
   "packageRules": [
+    {
+      "description": "Throttle (2026-12-07): ~30 PRs opened at once and their CI starved the single runner, so the limits above cap Renovate at 5 open PRs/branches and 2 new PRs an hour. This group and the next fold the low-risk bulk into two PRs. GitHub Actions: every non-major update of a `uses:` action (digest, pinDigest, patch, minor) in one PR; majors stay separate.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "github actions (non-major)"
+    },
+    {
+      "description": "npm devDependencies (tooling, types, test runners): minor and patch in one PR. Runtime dependencies and every major stay one PR each.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dev dependencies (non-major)"
+    },
     {
       "description": "Go toolchain, part 1: the gomod manager leaves the `go` directive alone by default, so Renovate bumped only the Dockerfile's golang image (#643) and TestDockerfileGoMatchesGoMod rightly failed that PR. That is how the stdlib fix for GO-2026-6809 (Go 1.27.3) sat unmerged while `vuln` was red on every branch. `bump` makes Renovate move the go directive as well.",
       "matchDatasources": ["golang-version"],
