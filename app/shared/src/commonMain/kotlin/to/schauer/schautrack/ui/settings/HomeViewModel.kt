@@ -143,6 +143,15 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * The account was deleted (its tokens went with it): drop the session and go back to
+     * sign-in with [note], the web's "Account deleted" toast, not the session-ended notice.
+     */
+    fun accountDeleted(note: String) {
+        store.clear()
+        _state.update { it.copy(signedOut = true, signOutNote = note) }
+    }
+
     /** The token stopped working (revoked or expired): drop it and go back to sign-in. */
     fun expired() {
         store.clear()

@@ -187,6 +187,7 @@ private fun SignedInShell(
 
     val me = hs.me
     val rescopeNotice = stringResource(Res.string.rescope_title)
+    val deletedNote = stringResource(Res.string.auth__deleteaccount_accountdeletedsuccess)
     when (val gate = hs.gate) {
         Gate.Loading -> Column(Modifier.fillMaxSize().safeDrawingPadding()) { PageSkeleton(PageSkeletonVariant.Dashboard) }
         is Gate.Failed -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -226,6 +227,7 @@ private fun SignedInShell(
                 signingOut = hs.signingOut,
                 onSignOut = home::signOut,
                 onMeChanged = home::setMe,
+                onAccountDeleted = { home.accountDeleted(deletedNote) },
                 linkArrivals = pending.arrivals,
             )
         }

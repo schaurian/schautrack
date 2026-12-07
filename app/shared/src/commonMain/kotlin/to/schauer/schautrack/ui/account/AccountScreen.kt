@@ -69,6 +69,7 @@ fun AccountScreen(
     onStepUp: (StepUpRequired, retry: () -> Unit) -> Unit,
     onSessionExpired: () -> Unit,
     openInBrowser: (String) -> Unit,
+    onAccountDeleted: () -> Unit = onSessionExpired,
     modifier: Modifier = Modifier,
     store: SessionStore = rememberPrefsStore(),
 ) {
@@ -76,6 +77,7 @@ fun AccountScreen(
         AccountViewModel(apis, store, me.token.id, onStepUp, onSessionExpired)
     }
     val s by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(s.deleted) { if (s.deleted) onAccountDeleted() }
 
     // Outcomes of row actions (export) have no sheet to show them in: toast them.
     val toasts = LocalStToastState.current

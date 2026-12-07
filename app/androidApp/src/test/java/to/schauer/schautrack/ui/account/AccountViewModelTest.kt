@@ -140,6 +140,15 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `delete account makes no further API call whose 401 would sign out as session ended`() {
+        val vm = vm()
+        val before = f.me.calls("me").size
+        vm.deleteAccount()
+        assertTrue(vm.state.value.deleted)
+        assertEquals(before, f.me.calls("me").size)
+    }
+
+    @Test
     fun `a failed delete keeps the session`() {
         val vm = vm()
         f.account.failNext(to.schauer.schautrack.data.ApiException(500, null, "boom"))
