@@ -81,7 +81,7 @@
     <string name="auth__register_signupwithprovider">Mit %1$s registrieren</string>
     <string name="auth__register_submit">Konto erstellen</string>
     <string name="auth__register_title">Konto erstellen</string>
-    <string name="auth__registerflow_hint">Fülle alle Felder aus und akzeptiere beide Bedingungen, um fortzufahren.</string>
+    <string name="auth__registerflow_hint">Fülle alle Felder aus, um fortzufahren.</string>
     <string name="auth__resetpassword_backtologin">Zurück zur Anmeldung</string>
     <string name="auth__resetpassword_confirmpasswordlabel">Passwort bestätigen</string>
     <string name="auth__resetpassword_newpasswordlabel">Neues Passwort</string>

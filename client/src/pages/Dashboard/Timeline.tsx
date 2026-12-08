@@ -93,7 +93,7 @@ export default function Timeline({ sharedViews, range, todayStr, selectedDate, v
                 {t('dashboard.rangeDays', { count: days })}
               </ToggleGroupItem>
             ))}
-            <ToggleGroupItem value="custom" className="min-h-11 flex-1 lg:min-h-8">
+            <ToggleGroupItem value="custom" className="min-h-11 min-w-fit flex-1 px-3 lg:min-h-8">
               {t('dashboard.customRangeButton')}
             </ToggleGroupItem>
           </ToggleGroup>

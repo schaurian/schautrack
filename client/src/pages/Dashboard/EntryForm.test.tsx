@@ -101,8 +101,8 @@ describe('EntryForm validation', () => {
     await user.type(field('entry-macro-protein'), '2*15');
     await user.type(field('entry-macro-carbs'), '40');
 
-    expect(field('entry-calories')).toHaveAccessibleDescription('= 300');
-    expect(field('entry-macro-protein')).toHaveAccessibleDescription('= 30');
+    expect(field('entry-calories')).toHaveAccessibleDescription('= 300 kcal');
+    expect(field('entry-macro-protein')).toHaveAccessibleDescription('= 30 g');
     expect(screen.queryByTestId('entry-macro-carbs-preview')).toBeNull();
     // Overlaid in the input's own box, not on a line below it, so showing it
     // moves nothing (#7 of the review).
@@ -111,6 +111,14 @@ describe('EntryForm validation', () => {
 
     await user.click(track());
     expect(createEntry).toHaveBeenCalledWith(expect.objectContaining({ amount: 300, protein_g: 30, carbs_g: 40 }));
+  });
+
+  // One rule on every platform: a number field shows its unit (Settings, the apps).
+  it('shows the unit inside each empty number field', () => {
+    renderForm();
+    expect(screen.getByTestId('entry-calories-unit')).toHaveTextContent(/^kcal$/);
+    expect(screen.getByTestId('entry-calories-unit').parentElement).toBe(field('entry-calories').parentElement);
+    expect(screen.getByTestId('entry-macro-protein-unit')).toHaveTextContent(/^g$/);
   });
 
   // The "numeric" keypad has no * + . or , — the hint and the decimal comma

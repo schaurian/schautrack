@@ -81,7 +81,7 @@
     <string name="auth__register_signupwithprovider">Sign up with %1$s</string>
     <string name="auth__register_submit">Create Account</string>
     <string name="auth__register_title">Create Account</string>
-    <string name="auth__registerflow_hint">Fill in every field and accept both terms to continue.</string>
+    <string name="auth__registerflow_hint">Fill in every field to continue.</string>
     <string name="auth__resetpassword_backtologin">Back to login</string>
     <string name="auth__resetpassword_confirmpasswordlabel">Confirm Password</string>
     <string name="auth__resetpassword_newpasswordlabel">New Password</string>

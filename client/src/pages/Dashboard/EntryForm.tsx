@@ -208,11 +208,14 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
   // aria-describedby so a screen reader reads them with the field. The
   // preview sits inside the input's right edge rather than on a line below,
   // so it appearing and disappearing while typing moves nothing.
-  const fieldProps = (field: string, inputId: string, raw: string | undefined) => {
+  const fieldProps = (field: string, inputId: string, raw: string | undefined, unit: string) => {
     const err = errors[field];
     const preview = err ? null : expressionPreview(raw, lang, qty);
     const errorId = `${inputId}-error`;
     const previewId = `${inputId}-preview`;
+    // The unit always sits at the input's right edge (kcal / g, as in Settings
+    // and the apps); a live "= n" preview takes its place and carries it.
+    const suffix = preview !== null ? `= ${preview} ${unit}` : unit;
     return {
       inputProps: {
         id: inputId,
@@ -220,16 +223,17 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
         ref: (el: HTMLInputElement | null) => { fieldRefs.current[field] = el; },
         'aria-invalid': err ? true : undefined,
         'aria-describedby': err ? errorId : preview !== null ? previewId : undefined,
-        // Room for "= n" so typed text never runs under it.
-        style: preview !== null ? { paddingRight: `calc(1rem + ${preview.length + 2}ch)` } : undefined,
+        // Room for the suffix so typed text never runs under it.
+        style: { paddingRight: `calc(1rem + ${suffix.length + 1}ch)` },
       },
-      preview: preview !== null && (
+      preview: (
         <span
-          id={previewId}
-          data-testid={previewId}
+          id={preview !== null ? previewId : undefined}
+          data-testid={preview !== null ? previewId : `${inputId}-unit`}
+          aria-hidden={preview === null ? true : undefined}
           className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs tabular-nums text-muted-foreground"
         >
-          = {preview}
+          {suffix}
         </span>
       ),
       error: err && (
@@ -350,7 +354,7 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
 
       {/* Calories */}
       {caloriesEnabled && (() => {
-        const f = fieldProps('calories', 'entry-calories', autoCalcCalories ? undefined : amount);
+        const f = fieldProps('calories', 'entry-calories', autoCalcCalories ? undefined : amount, 'kcal');
         return (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="entry-calories">{t('entries.caloriesLabel')}</Label>
@@ -376,7 +380,7 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
       {enabledMacros.length > 0 && (
         <div className={cn('grid gap-3', macroCols)}>
           {enabledMacros.map((key) => {
-            const f = fieldProps(key, `entry-macro-${key}`, macros[key]);
+            const f = fieldProps(key, `entry-macro-${key}`, macros[key], 'g');
             return (
               <div key={key} className="flex min-w-0 flex-col gap-1.5">
                 <Label htmlFor={`entry-macro-${key}`}>

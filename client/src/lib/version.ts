@@ -14,8 +14,8 @@ export interface LatestVersionInfo {
 
 /** True when `current` is a lower semver (major.minor.patch) than `latest`. */
 export function isOutdated(current: string, latest: string): boolean {
-  const c = current.split('.').map(Number);
-  const l = latest.split('.').map(Number);
+  const c = current.replace(/^v/, '').split('.').map(Number);
+  const l = latest.replace(/^v/, '').split('.').map(Number);
   for (let i = 0; i < 3; i++) {
     if ((c[i] || 0) < (l[i] || 0)) return true;
     if ((c[i] || 0) > (l[i] || 0)) return false;
@@ -23,9 +23,16 @@ export function isOutdated(current: string, latest: string): boolean {
   return false;
 }
 
-/** Non-release builds ('dev', 'staging*') are never compared against upstream. */
+/** Only a semver release (`2.9.1`, `v2.9.1`) is compared against upstream;
+ *  'dev', 'staging*' and image-tag builds ('sha-bba89c11') never are. */
 export function isReleaseVersion(version: string): boolean {
-  return version !== 'dev' && !version.startsWith('staging');
+  return /^v?\d+\.\d+\.\d+/.test(version);
+}
+
+/** How a build's version reads in the UI: `v2.9.1` for a release, the raw tag
+ *  otherwise (a staging image is `sha-bba89c11`, never `vsha-bba89c11`). */
+export function displayVersion(version: string): string {
+  return isReleaseVersion(version) && !version.startsWith('v') ? `v${version}` : version;
 }
 
 /** Substitute a provider new-issue URL template's {title}/{body} tokens with

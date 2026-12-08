@@ -101,7 +101,7 @@ test.describe('Registration', () => {
 
     // Button should be disabled with empty fields
     const submitButton = page.getByRole('button', { name: 'Continue' });
-    const hint = page.getByText('Fill in every field and accept both terms to continue.');
+    const hint = page.getByText('Fill in every field to continue.');
     await expect(submitButton).toBeDisabled();
     // A disabled Continue says what is missing.
     await expect(hint).toBeVisible();

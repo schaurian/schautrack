@@ -133,21 +133,28 @@ export default function Dashboard() {
     return totals;
   }, [dayData?.entries, dashboard?.todayMacroTotals]);
 
+  // The ring measures the VIEWED account against its own goal: a friend's day
+  // uses the goal and threshold their link carries (as the apps do), never yours.
+  // Their macro goals do not travel with the link, so a friend's bars have none.
+  const viewGoal = isSelf ? (dashboard?.dailyGoal ?? null) : (activeView?.dailyGoal ?? null);
+  const viewThreshold = isSelf ? dashboard?.user.goalThreshold : activeView?.goalThreshold;
+  const viewMacroGoals = useMemo(() => (isSelf ? (dashboard?.macroGoals ?? {}) : {}), [isSelf, dashboard?.macroGoals]);
+
   const selectedCalorieStatus = useMemo(() => {
     if (!dashboard) return { statusClass: '', statusText: '' };
-    return computeMacroStatus(selectedTotal, dashboard.dailyGoal, dashboard.macroModes?.calories || 'limit', dashboard.user.goalThreshold);
-  }, [selectedTotal, dashboard]);
+    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0);
+  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf]);
 
   const selectedMacroStatuses = useMemo(() => {
     if (!dashboard) return {};
     const statuses: Record<string, { statusClass: string; statusText: string }> = {};
     for (const key of dashboard.enabledMacros) {
       const total = selectedMacroTotals[key] || 0;
-      const goal = dashboard.macroGoals[key] ?? null;
+      const goal = viewMacroGoals[key] ?? null;
       statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold);
     }
     return statuses;
-  }, [selectedMacroTotals, dashboard]);
+  }, [selectedMacroTotals, dashboard, viewMacroGoals]);
 
   if (isError && !dashboard) {
     return <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />;
@@ -178,12 +185,12 @@ export default function Dashboard() {
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7 lg:gap-6">
           {showCat('nutrition') && (
             <TodayPanel
-              dailyGoal={dashboard.dailyGoal}
+              dailyGoal={viewGoal}
               todayTotal={selectedTotal}
               caloriesEnabled={dashboard.caloriesEnabled}
               calorieStatus={selectedCalorieStatus}
               enabledMacros={dashboard.enabledMacros}
-              macroGoals={dashboard.macroGoals}
+              macroGoals={viewMacroGoals}
               todayMacroTotals={selectedMacroTotals}
               macroStatuses={selectedMacroStatuses}
               macroModes={dashboard.macroModes}

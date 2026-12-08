@@ -584,7 +584,10 @@ function ValuePill({ label, value, unit, onClick }: { label: string; value: numb
       className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-sm tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8"
     >
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-semibold text-foreground">{value != null ? value : '-'}</span>
+      {/* An unset value reads as a quiet em dash (as in Plan's summaries), not a bold hyphen. */}
+      {value != null
+        ? <span className="font-semibold text-foreground">{value}</span>
+        : <span className="text-muted-foreground">—</span>}
       {value != null && <span className="text-xs text-muted-foreground">{unit}</span>}
     </button>
   );

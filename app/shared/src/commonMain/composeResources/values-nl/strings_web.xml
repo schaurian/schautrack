@@ -81,7 +81,7 @@
     <string name="auth__register_signupwithprovider">Registreren met %1$s</string>
     <string name="auth__register_submit">Account aanmaken</string>
     <string name="auth__register_title">Account aanmaken</string>
-    <string name="auth__registerflow_hint">Vul alle velden in en accepteer beide voorwaarden om door te gaan.</string>
+    <string name="auth__registerflow_hint">Vul alle velden in om door te gaan.</string>
     <string name="auth__resetpassword_backtologin">Terug naar inloggen</string>
     <string name="auth__resetpassword_confirmpasswordlabel">Wachtwoord bevestigen</string>
     <string name="auth__resetpassword_newpasswordlabel">Nieuw wachtwoord</string>
