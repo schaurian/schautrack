@@ -22,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import to.schauer.schautrack.ui.theme.SchautrackTheme
 import java.time.Duration
 
@@ -30,8 +31,10 @@ import java.time.Duration
  * the label stays on one line and the value ellipsizes — Android used to wrap
  * "Change Email" over two lines while the web and iOS did not.
  */
+// Native graphics: legacy mode measures text as zero-width, so nothing would ever wrap.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AccountRowLayoutTest {
     private fun findRoot(v: View): ViewRootForTest? {
         if (v is ViewRootForTest) return v
