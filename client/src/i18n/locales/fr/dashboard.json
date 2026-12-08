@@ -203,7 +203,12 @@
       "budgetLabel": "Budget : ",
       "etaLabel": "Date cible du plan : ",
       "weeksLabel_one": " semaine",
-      "weeksLabel_other": " semaines"
+      "weeksLabel_other": " semaines",
+      "setGoal": "Définir un objectif",
+      "editGoal": "Modifier l'objectif",
+      "abandonGoal": "Abandonner l'objectif",
+      "abandonTitle": "Abandonner cet objectif ?",
+      "abandonBody": "Votre historique de poids est conservé. Le plan ne suit plus votre progression jusqu'à ce que vous définissiez un nouvel objectif."
     },
     "metricsForm": {
       "consentNotice": "Données de santé facultatives, traitées uniquement sur ce serveur pour calculer votre plan, sur la base de votre consentement (Art. 9(2)(a) GDPR). Supprimez-les à tout moment avec Effacer ou en supprimant votre compte.",
@@ -211,9 +216,7 @@
       "toastCleared": "Informations effacées",
       "toastClearFailed": "Échec de l'effacement des informations",
       "title": "Vos informations",
-      "hideLabel": "Masquer",
       "editLabel": "Modifier",
-      "completeProfileLabel": "Complétez votre profil",
       "heightLabel": "Taille (cm)",
       "heightPlaceholder": "p. ex. 175",
       "birthYearLabel": "Année de naissance",

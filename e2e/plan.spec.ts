@@ -46,29 +46,35 @@ test.describe.serial('Weight Planner', () => {
     await expect(page.getByText('Weight tracked')).toBeVisible({ timeout: 10000 });
     await expect(weightDialog).toBeHidden();
 
-    // 2. Complete body metrics on the planner. Fresh user => "Your Details" is
-    //    expanded; wait for the height field before filling.
+    // 2. Complete body metrics on the planner (Your Details → Edit → sheet → Save).
     await gotoPlan(page);
     // Details and goal are missing, so the page leads with the setup card.
     await expect(page.getByTestId('plan-setup-card')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Weight Trend' })).toHaveCount(0);
-    const heightInput = page.locator('label:text-is("Height (cm)") + input');
+    // Details are a summary with Edit (the apps' pattern); the form is a sheet with Save.
+    await page.getByTestId('plan-details-edit').click();
+    const detailsSheet = page.getByTestId('plan-details-sheet');
+    const heightInput = detailsSheet.getByLabel('Height (cm)');
     await expect(heightInput).toBeVisible({ timeout: 10000 });
     await heightInput.fill('180');
-    await page.locator('label:text-is("Birth Year") + input').fill('1986');
+    await detailsSheet.getByLabel('Birth Year').fill('1986');
     await chooseOption(page, page.getByTestId('metrics-sex'), 'male');
     await chooseOption(page, page.getByTestId('metrics-activity'), 'moderate');
-    // Metrics autosave; the shared confirmation is the "Saved" toast.
+    await page.getByTestId('plan-details-save').click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(detailsSheet).toBeHidden();
 
     // 3. Set a by-rate goal: 130kg -> 80kg at 0.75 kg/week.
-    await page.locator('label:text-is("Target Weight") + span input').fill('80');
-    await page.getByRole('radio', { name: 'By rate' }).click();
-    const rateInput = page.getByPlaceholder('e.g. 0.5');
+    await page.getByTestId('plan-goal-edit').click();
+    const goalSheet = page.getByTestId('plan-goal-sheet');
+    await goalSheet.getByLabel('Target Weight').fill('80');
+    await goalSheet.getByRole('radio', { name: 'By rate' }).click();
+    const rateInput = goalSheet.getByPlaceholder('e.g. 0.5');
     await expect(rateInput).toBeVisible({ timeout: 10000 });
     await rateInput.fill('0.75');
-    // The goal autosaves; the shared confirmation is the "Saved" toast.
+    await page.getByTestId('plan-goal-save').click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(goalSheet).toBeHidden();
 
     // 4. A recommended daily budget should appear (~2600 kcal for this profile).
     await expect(page.getByRole('heading', { name: 'Recommended Budget' })).toBeVisible({ timeout: 15000 });
@@ -107,17 +113,18 @@ test.describe.serial('Weight Planner', () => {
     await gotoPlan(page); // metrics are already complete from the previous test
 
     // 130 -> 80kg by a date ~2 weeks out is a wildly unsafe pace.
-    await page.locator('label:text-is("Target Weight") + span input').fill('80');
-    await page.getByRole('radio', { name: 'By date' }).click();
-    const dateInput = page.locator('label:text-is("Target Date") + input[type="date"]');
+    await page.getByTestId('plan-goal-edit').click();
+    const goalSheet = page.getByTestId('plan-goal-sheet');
+    await goalSheet.getByLabel('Target Weight').fill('80');
+    await goalSheet.getByRole('radio', { name: 'By date' }).click();
+    const dateInput = goalSheet.getByLabel('Target Date');
     await expect(dateInput).toBeVisible({ timeout: 10000 });
     const nearFuture = new Date();
     nearFuture.setDate(nearFuture.getDate() + 14);
     const dateStr = nearFuture.toISOString().slice(0, 10);
     await dateInput.fill(dateStr);
-    // The date field is a controlled input — assert React state actually took
-    // the value, since autosave only fires once the goal is complete.
     await expect(dateInput).toHaveValue(dateStr);
+    await page.getByTestId('plan-goal-save').click();
 
     await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 10000 });
 
@@ -134,9 +141,8 @@ test.describe.serial('Weight Planner', () => {
     await login(page);
     await gotoPlan(page); // metrics are set by the earlier tests
 
-    // "Your Details" is collapsed once metrics are complete — expand it.
-    await page.getByRole('button', { name: /Your Details/ }).click();
-    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    // Clear sits on the details summary, next to Edit.
+    await page.getByTestId('plan-details-clear').click();
     await expect(page.getByText('Details cleared')).toBeVisible({ timeout: 10000 });
 
     // The privacy policy promises actual erasure — verify at the DB level.

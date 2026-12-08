@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -22,7 +23,7 @@ vi.mock('@/api/plan', () => ({
   abandonGoal: vi.fn(),
 }));
 
-import { getPlan } from '@/api/plan';
+import { abandonGoal, getPlan, updateMetrics } from '@/api/plan';
 
 // The server sends its disclaimer in English and the projected date as a bare
 // ISO day. The page shows both in the UI language: the disclaimer from the
@@ -110,14 +111,21 @@ describe('Plan setup', () => {
     expect(setup).toHaveTextContent('Complete your details');
     expect(screen.queryByTestId('plan-chart')).not.toBeInTheDocument();
     expect(screen.queryByTestId('plan-progress')).not.toBeInTheDocument();
-    // The details are open for filling, and come right after the setup card.
-    expect(screen.getByLabelText('Height (cm)')).toBeInTheDocument();
+    // The details come right after the setup card: a summary of dashes with
+    // Edit as the primary action (the apps' MetricsCard), no inline form.
+    const details = screen.getByTestId('plan-details');
+    expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument();
+    expect(within(details).getAllByText('—')).toHaveLength(4);
+    expect(within(details).getByTestId('plan-details-edit')).toHaveAttribute('data-variant', 'default');
+    expect(within(details).getByRole('button', { name: 'Clear' })).toBeDisabled();
+    expect(screen.getByTestId('plan-goal-edit')).toHaveTextContent('Set a goal');
+    expect(screen.queryByTestId('plan-goal-abandon')).not.toBeInTheDocument();
     expect(setup.compareDocumentPosition(screen.getByTestId('plan-details')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Weight is logged on Today; the missing step links there.
     expect(screen.getByRole('link', { name: /Today/ })).toHaveAttribute('href', '/dashboard');
   });
 
-  it('shows status, chart, goal and budget once everything is set, with the details folded', async () => {
+  it('shows status, chart, goal and budget once everything is set, with the details as a summary', async () => {
     vi.mocked(getPlan).mockResolvedValue(PLAN);
     renderPlan();
     expect(await screen.findByTestId('plan-chart')).toBeInTheDocument();
@@ -126,7 +134,39 @@ describe('Plan setup', () => {
     expect(screen.getByRole('heading', { name: 'Recommended Budget' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Calorie and macro goals/ })).toHaveAttribute('href', '/settings#goals');
     expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Your Details/ })).toHaveAttribute('aria-expanded', 'false');
+    const details = screen.getByTestId('plan-details');
+    expect(details).toHaveTextContent('180');
+    expect(details).toHaveTextContent('Moderate (3-5 days/week)');
+    expect(within(details).getByTestId('plan-details-edit')).toHaveAttribute('data-variant', 'outline');
+    expect(screen.getByTestId('plan-goal-edit')).toHaveTextContent('Edit goal');
+    expect(screen.getByTestId('plan-goal-abandon')).toBeInTheDocument();
+  });
+
+  it('edits the details in a sheet with an explicit Save', async () => {
+    vi.mocked(getPlan).mockResolvedValue(PLAN);
+    vi.mocked(updateMetrics).mockResolvedValue({ ok: true } as never);
+    const user = userEvent.setup();
+    renderPlan();
+    await user.click(await screen.findByTestId('plan-details-edit'));
+    const height = await screen.findByLabelText('Height (cm)');
+    await user.clear(height);
+    await user.type(height, '181');
+    expect(updateMetrics).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId('plan-details-save'));
+    expect(updateMetrics).toHaveBeenCalledWith(expect.objectContaining({ height_cm: 181, birth_year: 1990, sex: 'male', activity_level: 'moderate' }));
+    await waitFor(() => expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument());
+  });
+
+  it('abandons the goal only after confirming', async () => {
+    vi.mocked(getPlan).mockResolvedValue(PLAN);
+    vi.mocked(abandonGoal).mockResolvedValue({ ok: true } as never);
+    const user = userEvent.setup();
+    renderPlan();
+    await user.click(await screen.findByTestId('plan-goal-abandon'));
+    expect(abandonGoal).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Abandon goal' }));
+    expect(abandonGoal).toHaveBeenCalledTimes(1);
   });
 
   it('colours status: "On track" is a success-coloured badge with data-status', async () => {

@@ -203,13 +203,16 @@
       "budgetLabel": "Budget: ",
       "etaLabel": "Data obiettivo del piano: ",
       "weeksLabel_one": " settimana",
-      "weeksLabel_other": " settimane"
+      "weeksLabel_other": " settimane",
+      "setGoal": "Imposta un obiettivo",
+      "editGoal": "Modifica obiettivo",
+      "abandonGoal": "Abbandona obiettivo",
+      "abandonTitle": "Abbandonare questo obiettivo?",
+      "abandonBody": "La cronologia del peso resta. Il piano smette di seguire i progressi finché non imposti un nuovo obiettivo."
     },
     "metricsForm": {
       "title": "I tuoi dati",
-      "hideLabel": "Nascondi",
       "editLabel": "Modifica",
-      "completeProfileLabel": "Completa il tuo profilo",
       "heightLabel": "Altezza (cm)",
       "heightPlaceholder": "es. 175",
       "birthYearLabel": "Anno di nascita",

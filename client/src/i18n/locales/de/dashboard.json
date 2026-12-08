@@ -203,13 +203,16 @@
       "budgetLabel": "Budget: ",
       "etaLabel": "Zieldatum laut Plan: ",
       "weeksLabel_one": " Woche",
-      "weeksLabel_other": " Wochen"
+      "weeksLabel_other": " Wochen",
+      "setGoal": "Ziel setzen",
+      "editGoal": "Ziel bearbeiten",
+      "abandonGoal": "Ziel aufgeben",
+      "abandonTitle": "Dieses Ziel aufgeben?",
+      "abandonBody": "Dein Gewichtsverlauf bleibt erhalten. Der Plan verfolgt keinen Fortschritt mehr, bis du ein neues Ziel festlegst."
     },
     "metricsForm": {
       "title": "Deine Angaben",
-      "hideLabel": "Ausblenden",
       "editLabel": "Bearbeiten",
-      "completeProfileLabel": "Vervollständige dein Profil",
       "heightLabel": "Größe (cm)",
       "heightPlaceholder": "z. B. 175",
       "birthYearLabel": "Geburtsjahr",
