@@ -148,6 +148,13 @@ describe('Dashboard URL state and view switcher', () => {
     expect(screen.getAllByRole('button', { name: 'Add food' }).length).toBeGreaterThan(0);
   });
 
+  it("measures a linked user's day against their goal, not yours", async () => {
+    renderAt('/dashboard?user=2', { ...DASHBOARD, sharedViews: [self, { ...anna, dailyGoal: 1800 }] });
+    await screen.findByText('Tue, Nov 3 — Anna');
+    expect(await screen.findByLabelText('Calories: 0 / 1800 kcal')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Calories: 0 / 2000 kcal')).toBeNull();
+  });
+
   it('ignores ?user for someone who is not linked', async () => {
     renderAt('/dashboard?user=999');
     await screen.findByText('Tue, Nov 3 — You');

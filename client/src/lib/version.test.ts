@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isOutdated, isReleaseVersion, buildNewIssueUrl, canReportIssue } from './version';
+import { isOutdated, isReleaseVersion, displayVersion, buildNewIssueUrl, canReportIssue } from './version';
 
 describe('isOutdated', () => {
   it('flags a lower semver as outdated', () => {
@@ -23,6 +23,20 @@ describe('isReleaseVersion', () => {
     expect(isReleaseVersion('dev')).toBe(false);
     expect(isReleaseVersion('staging-abc123')).toBe(false);
     expect(isReleaseVersion('2.3.5')).toBe(true);
+  });
+  it('excludes image-tag builds', () => {
+    expect(isReleaseVersion('sha-bba89c11')).toBe(false);
+    expect(isReleaseVersion('v2.9.1')).toBe(true);
+  });
+});
+
+describe('displayVersion', () => {
+  it('prefixes a release with v and leaves a build tag as it is', () => {
+    expect(displayVersion('2.9.1')).toBe('v2.9.1');
+    expect(displayVersion('v2.9.1')).toBe('v2.9.1');
+    expect(displayVersion('sha-bba89c11')).toBe('sha-bba89c11');
+    expect(displayVersion('staging-abc')).toBe('staging-abc');
+    expect(displayVersion('dev')).toBe('dev');
   });
 });
 

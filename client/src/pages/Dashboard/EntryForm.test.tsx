@@ -101,8 +101,8 @@ describe('EntryForm validation', () => {
     await user.type(field('entry-macro-protein'), '2*15');
     await user.type(field('entry-macro-carbs'), '40');
 
-    expect(field('entry-calories')).toHaveAccessibleDescription('= 300');
-    expect(field('entry-macro-protein')).toHaveAccessibleDescription('= 30');
+    expect(field('entry-calories')).toHaveAccessibleDescription('= 300 kcal');
+    expect(field('entry-macro-protein')).toHaveAccessibleDescription('= 30 g');
     expect(screen.queryByTestId('entry-macro-carbs-preview')).toBeNull();
     // Overlaid in the input's own box, not on a line below it, so showing it
     // moves nothing (#7 of the review).
@@ -111,6 +111,14 @@ describe('EntryForm validation', () => {
 
     await user.click(track());
     expect(createEntry).toHaveBeenCalledWith(expect.objectContaining({ amount: 300, protein_g: 30, carbs_g: 40 }));
+  });
+
+  // One rule on every platform: a number field shows its unit (Settings, the apps).
+  it('shows the unit inside each empty number field', () => {
+    renderForm();
+    expect(screen.getByTestId('entry-calories-unit')).toHaveTextContent(/^kcal$/);
+    expect(screen.getByTestId('entry-calories-unit').parentElement).toBe(field('entry-calories').parentElement);
+    expect(screen.getByTestId('entry-macro-protein-unit')).toHaveTextContent(/^g$/);
   });
 
   // The "numeric" keypad has no * + . or , — the hint and the decimal comma
@@ -172,15 +180,18 @@ describe('EntryForm validation', () => {
 
   // The "= n" overlay sits inside the input; the input's right padding is
   // what keeps typed text from running under it.
-  it('pads the input for the preview only while one is shown', async () => {
+  it('pads the input for its unit, and wider while a preview is shown', async () => {
     const user = userEvent.setup();
     renderForm();
     const protein = field('entry-macro-protein');
+    const ch = () => Number(/(\d+)ch/.exec(protein.style.paddingRight)?.[1]);
+    expect(ch()).toBeGreaterThan(0);
+    const unitOnly = ch();
     await user.type(protein, '2*15');
-    expect(protein.style.paddingRight).toMatch(/^calc\(.*\d+ch.*\)$/);
+    expect(ch()).toBeGreaterThan(unitOnly);
     await user.clear(protein);
     await user.type(protein, '30');
-    expect(protein.style.paddingRight).toBe('');
+    expect(ch()).toBe(unitOnly);
   });
 
   it('saves a quick-add with the active language\'s decimal comma', async () => {

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useVersionInfo } from '@/hooks/useVersionInfo';
+import { displayVersion } from '@/lib/version';
 import { cn } from '@/lib/utils';
 
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=to.schauer.schautrack';
@@ -11,7 +12,7 @@ const PLAY_URL = 'https://play.google.com/store/apps/details?id=to.schauer.schau
 export function AboutLinks({ variant }: { variant: 'footer' | 'settings' }) {
   const { t } = useTranslation('common');
   const { current, outdated, repoUrl } = useVersionInfo();
-  const version = current ? (current.startsWith('staging') || current === 'dev' ? current : `v${current}`) : null;
+  const version = current ? displayVersion(current) : null;
   const source = repoUrl ?? 'https://github.com/schaurian/schautrack';
   const link = 'inline-flex min-h-11 items-center text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline lg:min-h-0';
 
