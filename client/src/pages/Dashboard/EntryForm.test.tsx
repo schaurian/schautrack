@@ -180,15 +180,18 @@ describe('EntryForm validation', () => {
 
   // The "= n" overlay sits inside the input; the input's right padding is
   // what keeps typed text from running under it.
-  it('pads the input for the preview only while one is shown', async () => {
+  it('pads the input for its unit, and wider while a preview is shown', async () => {
     const user = userEvent.setup();
     renderForm();
     const protein = field('entry-macro-protein');
+    const ch = () => Number(/(\d+)ch/.exec(protein.style.paddingRight)?.[1]);
+    expect(ch()).toBeGreaterThan(0);
+    const unitOnly = ch();
     await user.type(protein, '2*15');
-    expect(protein.style.paddingRight).toMatch(/^calc\(.*\d+ch.*\)$/);
+    expect(ch()).toBeGreaterThan(unitOnly);
     await user.clear(protein);
     await user.type(protein, '30');
-    expect(protein.style.paddingRight).toBe('');
+    expect(ch()).toBe(unitOnly);
   });
 
   it('saves a quick-add with the active language\'s decimal comma', async () => {
