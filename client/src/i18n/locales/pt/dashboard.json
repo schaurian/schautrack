@@ -203,13 +203,16 @@
       "budgetLabel": "Orçamento: ",
       "etaLabel": "Data-alvo do plano: ",
       "weeksLabel_one": " semana",
-      "weeksLabel_other": " semanas"
+      "weeksLabel_other": " semanas",
+      "setGoal": "Definir um objetivo",
+      "editGoal": "Editar objetivo",
+      "abandonGoal": "Abandonar objetivo",
+      "abandonTitle": "Abandonar este objetivo?",
+      "abandonBody": "O teu histórico de peso mantém-se. O plano deixa de acompanhar o progresso até definires um novo objetivo."
     },
     "metricsForm": {
       "title": "Os Seus Dados",
-      "hideLabel": "Ocultar",
       "editLabel": "Editar",
-      "completeProfileLabel": "Complete o seu perfil",
       "heightLabel": "Altura (cm)",
       "heightPlaceholder": "ex.: 175",
       "birthYearLabel": "Ano de Nascimento",

@@ -203,13 +203,16 @@
       "budgetLabel": "Budget: ",
       "etaLabel": "Streefdatum volgens plan: ",
       "weeksLabel_one": " week",
-      "weeksLabel_other": " weken"
+      "weeksLabel_other": " weken",
+      "setGoal": "Doel instellen",
+      "editGoal": "Doel bewerken",
+      "abandonGoal": "Doel opgeven",
+      "abandonTitle": "Dit doel opgeven?",
+      "abandonBody": "Je gewichtsgeschiedenis blijft bewaard. Het plan volgt geen voortgang meer tot je een nieuw doel instelt."
     },
     "metricsForm": {
       "title": "Jouw gegevens",
-      "hideLabel": "Verbergen",
       "editLabel": "Bewerken",
-      "completeProfileLabel": "Vul je profiel aan",
       "heightLabel": "Lengte (cm)",
       "heightPlaceholder": "bijv. 175",
       "birthYearLabel": "Geboortejaar",
