@@ -1298,6 +1298,8 @@ Today's AI-estimate allowance for this account.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `daily_limit` | `integer` or `null` | yes | The account's daily cap. `null` means unlimited. |
+| `photo_consent` | `boolean` | yes | The account agreed to send food photos to this `provider`. Clients ask before the first estimate while it is `false`; consent given for one provider does not cover another. |
+| `provider` | `string` or `null` | yes | The company a food photo is sent to for an estimate ("OpenAI", "Anthropic", "Google Gemini", "Ollama"), for the disclosure next to the photo picker. `null` when none is configured. |
 | `remaining` | `integer` or `null` | yes | Estimates left today. `null` means unlimited. |
 | `used_today` | `integer` | yes | Estimates used today, in the account's time zone. |
 
@@ -1965,6 +1967,7 @@ Account settings to change. Omit a field to leave it alone.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `ai_photo_consent` | `boolean` |  | `true` records consent to send food photos to the AI provider configured now (`422` when there is none); `false` withdraws it. |
 | `auto_calc_calories` | `boolean` |  | Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`. |
 | `daily_goal` | `integer` or `null` |  | Daily calorie goal, the same one the web app edits. `null` clears it. |
 | `enabled` | [`MacroTogglesPatch`](#macrotogglespatch) |  | Metrics to switch on or off; merged into the stored ones. |
