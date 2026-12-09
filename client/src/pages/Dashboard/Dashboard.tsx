@@ -65,7 +65,7 @@ export default function Dashboard() {
   // One gate for everything that writes: your own day only. A friend's day is
   // read-only, with no Add food anywhere.
   const canEdit = isSelf;
-  // Every "Add food" (FAB, header button, empty-day action) and the dialog hang off this.
+  // Every "Add food" (header buttons, empty-day action) and the dialog hang off this.
   const canAdd = isSelf;
 
   // A tab left open across midnight: follow the day only when the user was on
