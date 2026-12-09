@@ -24,12 +24,12 @@ import to.schauer.schautrack.ui.theme.lightStColors
 class StButtonTest {
 
     /** Composes a real StButton under [pref] and returns the content colour its label gets. */
-    private fun labelColour(pref: ThemePref, variant: StButtonVariant): Color? {
+    private fun labelColour(pref: ThemePref, variant: StButtonVariant, enabled: Boolean = true, loading: Boolean = false): Color? {
         var seen: Color? = null
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             SchautrackTheme(pref = pref) {
-                StButton(onClick = {}, variant = variant) { seen = LocalContentColor.current }
+                StButton(onClick = {}, variant = variant, enabled = enabled, loading = loading) { seen = LocalContentColor.current }
             }
         }
         shadowOf(Looper.getMainLooper()).idle()
@@ -49,6 +49,30 @@ class StButtonTest {
     @Test
     fun `default button label is primary-foreground`() {
         assertEquals(darkStColors().primaryFg, labelColour(ThemePref.Dark, StButtonVariant.Default))
+    }
+
+    @Test
+    fun `a disabled primary button is muted grey, not half-transparent sky`() {
+        for (pref in listOf(ThemePref.Dark, ThemePref.Light)) {
+            val c = if (pref == ThemePref.Dark) darkStColors() else lightStColors()
+            assertEquals("$pref label", c.mutedFg, labelColour(pref, StButtonVariant.Default, enabled = false))
+            val off = stButtonDisabledColors(StButtonVariant.Default, c)
+            assertEquals("$pref fill", c.muted, off.container)
+            assertEquals("$pref fill is opaque", 1f, off.container.alpha)
+        }
+    }
+
+    @Test
+    fun `a loading button keeps its colours`() {
+        assertEquals(darkStColors().primaryFg, labelColour(ThemePref.Dark, StButtonVariant.Default, loading = true))
+    }
+
+    @Test
+    fun `every disabled variant has an opaque, muted label`() {
+        for (c in listOf(darkStColors(), lightStColors())) for (v in StButtonVariant.entries) {
+            val off = stButtonDisabledColors(v, c)
+            assertEquals("$v dark=${c.isDark}", c.mutedFg, off.content)
+        }
     }
 
     @Test
