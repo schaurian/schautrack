@@ -12,6 +12,8 @@ export interface User {
   preferredAiProvider: string | null;
   hasAiKey: boolean;
   aiKeyLast4?: string;
+  /** Who food photos go to with consent on file ("OpenAI"); null when there is none (/api/settings). */
+  aiPhotoConsentProvider?: string | null;
   aiModel: string | null;
   aiDailyLimit: number | null;
   todosEnabled: boolean;

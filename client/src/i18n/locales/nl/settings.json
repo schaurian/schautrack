@@ -60,11 +60,17 @@
     "apiKeyPlaceholder": "Voer API-sleutel in",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Er is een globale API-sleutel geconfigureerd. AI-functies werken zonder dat je een eigen sleutel instelt.",
-    "clearAll": "Alles wissen",
     "keySaved": "API-sleutel opgeslagen",
     "keySaveFailed": "Opslaan van API-sleutel mislukt",
     "settingsCleared": "AI-instellingen gewist",
-    "clearFailed": "Wissen van AI-instellingen mislukt"
+    "clearFailed": "Wissen van AI-instellingen mislukt",
+    "keySavedHint": "Je API-sleutel die eindigt op {{last4}} is opgeslagen.",
+    "removeKey": "Mijn API-sleutel verwijderen",
+    "removeKeyHint": "Verwijdert je sleutel en zet aanbieder en model terug naar de standaard.",
+    "resetDefaults": "Standaard herstellen",
+    "consentGiven": "Eetfoto’s gaan naar {{provider}} als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.",
+    "consentWithdraw": "Toestemming voor foto’s intrekken",
+    "consentWithdrawn": "Toestemming ingetrokken. Schautrack vraagt het opnieuw voor de volgende foto-schatting."
   },
   "email": {
     "heading": "E-mailadres wijzigen",

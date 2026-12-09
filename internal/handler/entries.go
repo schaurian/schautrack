@@ -58,6 +58,15 @@ func aiProviderDisplayName(key string) *string {
 	return &name
 }
 
+// aiPhotoConsentName is the display name of the provider the user agreed to
+// send photos to, or nil when no consent is on file.
+func aiPhotoConsentName(user *model.User) *string {
+	if user.AIPhotoConsent == nil {
+		return nil
+	}
+	return aiProviderDisplayName(*user.AIPhotoConsent)
+}
+
 // aiPhotoConsented reports whether user agreed to send photos to provider.
 // Consent given for one provider does not cover another.
 func aiPhotoConsented(user *model.User, provider string) bool {

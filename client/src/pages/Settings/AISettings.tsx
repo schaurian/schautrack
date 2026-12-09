@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { saveAiSettings } from '@/api/settings';
+import { setAIPhotoConsent } from '@/api/ai';
 import { useToastStore } from '@/stores/toastStore';
 import { useAutosave } from '@/hooks/useAutosave';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,7 @@ export default function AISettings({ user, onSave }: Props) {
     onSave();
   }, [onSave]);
 
-  useAutosave(autoData, autoSaveFn, { delay: 1200 });
+  const autosave = useAutosave(autoData, autoSaveFn, { delay: 1200 });
 
   // The key is submitted explicitly on blur of its input, and the field is
   // only cleared after that save succeeds.
@@ -70,6 +71,21 @@ export default function AISettings({ user, onSave }: Props) {
     setLoading(false);
   };
 
+  const [withdrawing, setWithdrawing] = useState(false);
+  const handleWithdraw = async () => {
+    setWithdrawing(true);
+    try {
+      await setAIPhotoConsent(false);
+      onSave();
+      addToast('success', t('ai.consentWithdrawn'));
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : t('ai.clearFailed'));
+    }
+    setWithdrawing(false);
+  };
+
+  const hasSettings = user.hasAiKey || !!provider || !!model;
+
   return (
     <SettingsCard title={t('ai.heading')} data-testid="ai-settings-card">
       <div className="flex flex-col gap-4">
@@ -103,16 +119,34 @@ export default function AISettings({ user, onSave }: Props) {
             placeholder={user.hasAiKey ? t('ai.apiKeyMaskedPlaceholder', { last4: user.aiKeyLast4 }) : t('ai.apiKeyPlaceholder')}
             aria-describedby={!user.hasAiKey && user.hasGlobalAiKey ? 'ai-key-global' : undefined}
           />
+          {user.hasAiKey && (
+            <p data-testid="ai-key-saved" className="text-sm text-muted-foreground">{t('ai.keySavedHint', { last4: user.aiKeyLast4 })}</p>
+          )}
           {!user.hasAiKey && user.hasGlobalAiKey && (
             <p id="ai-key-global" className="text-sm text-muted-foreground">{t('ai.globalKeyNotice')}</p>
           )}
         </div>
+        {/* Provider and model save on their own; say so (review r1 #24: the card had no saved state). */}
+        <p data-testid="ai-settings-status" className="min-h-5 text-sm text-muted-foreground">
+          {autosave.status === 'saved' ? t('status.saved') : ''}
+        </p>
       </div>
-      <div className="flex justify-end border-t pt-4">
-        <LoadingButton type="button" variant="outline" className="w-full bg-transparent text-destructive hover:text-destructive sm:w-auto dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={handleClear} loading={loading}>
-          {t('ai.clearAll')}
-        </LoadingButton>
-      </div>
+      {user.aiPhotoConsentProvider && (
+        <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ai-consent-row">
+          <p className="text-sm text-muted-foreground">{t('ai.consentGiven', { provider: user.aiPhotoConsentProvider })}</p>
+          <LoadingButton type="button" variant="outline" className="w-full shrink-0 sm:w-auto" onClick={handleWithdraw} loading={withdrawing}>
+            {t('ai.consentWithdraw')}
+          </LoadingButton>
+        </div>
+      )}
+      {hasSettings && (
+        <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {user.hasAiKey ? <p className="text-sm text-muted-foreground">{t('ai.removeKeyHint')}</p> : <span />}
+          <LoadingButton type="button" variant="outline" className="w-full shrink-0 bg-transparent text-destructive hover:text-destructive sm:w-auto dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={handleClear} loading={loading}>
+            {user.hasAiKey ? t('ai.removeKey') : t('ai.resetDefaults')}
+          </LoadingButton>
+        </div>
+      )}
     </SettingsCard>
   );
 }

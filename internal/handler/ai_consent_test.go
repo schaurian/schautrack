@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -122,6 +123,21 @@ func TestSessionPhotoConsentIsStoredForTheSignedInUser(t *testing.T) {
 	if !aiPhotoConsented(user, "openai") || aiPhotoConsented(user, "claude") {
 		t.Error("consent must hold for the consented provider only")
 	}
+	// Settings shows the consent on file so it can be withdrawn (review r1 #24).
+	settingsConsent := func() any {
+		rec := httptest.NewRecorder()
+		Settings(e.Pool, "", entries.Settings, entries.Cfg)(rec, e.sessionRequest(http.MethodGet, "/api/settings", nil, e.UserID))
+		var body struct {
+			User map[string]any `json:"user"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.User["aiPhotoConsentProvider"]
+	}
+	if got := settingsConsent(); got != "OpenAI" {
+		t.Errorf("/api/settings aiPhotoConsentProvider = %v, want OpenAI", got)
+	}
 	if code := post(`{}`); code != http.StatusBadRequest {
 		t.Errorf("missing consent field: status %d, want 400", code)
 	}
@@ -130,5 +146,8 @@ func TestSessionPhotoConsentIsStoredForTheSignedInUser(t *testing.T) {
 	}
 	if p := e.storedConsent(e.UserID); p != nil {
 		t.Errorf("withdrawn consent stored as %q", *p)
+	}
+	if got := settingsConsent(); got != nil {
+		t.Errorf("/api/settings aiPhotoConsentProvider after withdrawal = %v, want null", got)
 	}
 }

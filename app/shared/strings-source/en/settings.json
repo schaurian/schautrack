@@ -123,7 +123,6 @@
     "apiKeyLabel": "API Key",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "apiKeyPlaceholder": "Enter API key",
-    "clearAll": "Clear All",
     "clearFailed": "Failed to clear AI settings",
     "globalKeyNotice": "A global API key is configured. AI features work without setting your own key.",
     "heading": "AI Settings",
@@ -133,7 +132,14 @@
     "modelPlaceholder": "e.g. gpt-4o",
     "provider": "Provider",
     "providerDefault": "Default",
-    "settingsCleared": "AI settings cleared"
+    "settingsCleared": "AI settings cleared",
+    "keySavedHint": "Your API key ending in {{last4}} is saved.",
+    "removeKey": "Remove my API key",
+    "removeKeyHint": "Removes your key and resets the provider and model to the defaults.",
+    "resetDefaults": "Reset to defaults",
+    "consentGiven": "Food photos go to {{provider}} when you tap Estimate. You agreed to this on first use.",
+    "consentWithdraw": "Withdraw photo consent",
+    "consentWithdrawn": "Photo consent withdrawn. Schautrack asks again before the next photo estimate."
   },
   "apiTokens": {
     "atLimit": "You have reached the maximum of {{max}} tokens. Revoke one to create another.",

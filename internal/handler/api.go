@@ -114,6 +114,8 @@ func Me(pool *pgxpool.Pool, adminEmail string, settingsCache *database.SettingsC
 				"hasAiKey":            user.AIKey != nil && *user.AIKey != "",
 				"hasGlobalAiKey":      hasGlobalAiKey,
 				"hasGlobalAiConfig":   hasGlobalAiConfig,
+				// Who photos go to with consent on file ("OpenAI"), or null: Settings offers to withdraw it.
+				"aiPhotoConsentProvider": aiPhotoConsentName(user),
 				"aiModel":             user.AIModel,
 				"aiDailyLimit":        user.AIDailyLimit,
 				"todosEnabled":        user.TodosEnabled,

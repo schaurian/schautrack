@@ -60,11 +60,17 @@
     "apiKeyPlaceholder": "Inserisci chiave API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "È configurata una chiave API globale. Le funzioni AI funzionano senza impostare una tua chiave.",
-    "clearAll": "Cancella tutto",
     "keySaved": "Chiave API salvata",
     "keySaveFailed": "Salvataggio della chiave API non riuscito",
     "settingsCleared": "Impostazioni AI cancellate",
-    "clearFailed": "Cancellazione delle impostazioni AI non riuscita"
+    "clearFailed": "Cancellazione delle impostazioni AI non riuscita",
+    "keySavedHint": "La tua chiave API che termina con {{last4}} è salvata.",
+    "removeKey": "Rimuovi la mia chiave API",
+    "removeKeyHint": "Rimuove la tua chiave e riporta fornitore e modello ai valori predefiniti.",
+    "resetDefaults": "Ripristina i valori predefiniti",
+    "consentGiven": "Le foto del cibo vanno a {{provider}} quando tocchi Stima. Hai acconsentito al primo utilizzo.",
+    "consentWithdraw": "Revoca il consenso per le foto",
+    "consentWithdrawn": "Consenso revocato. Schautrack lo chiederà di nuovo prima della prossima stima da foto."
   },
   "email": {
     "heading": "Cambia email",

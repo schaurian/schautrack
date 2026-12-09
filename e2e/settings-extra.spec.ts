@@ -76,7 +76,7 @@ test.describe.serial('Settings Extra', () => {
     }
 
     // Clean up AI settings
-    const clearBtn = page.getByRole('button', { name: 'Clear All' });
+    const clearBtn = page.getByRole('button', { name: /^(Remove my API key|Reset to defaults)$/ });
     if (await clearBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await clearBtn.click();
       await expect(page.getByText('AI settings cleared')).toBeVisible({ timeout: 5000 });
@@ -139,7 +139,7 @@ test.describe.serial('Settings Extra', () => {
     }
 
     // Clean up
-    const clearBtn = page.getByRole('button', { name: 'Clear All' });
+    const clearBtn = page.getByRole('button', { name: /^(Remove my API key|Reset to defaults)$/ });
     if (await clearBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
       await clearBtn.click();
     } else {
