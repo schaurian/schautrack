@@ -53,7 +53,7 @@ private fun hexColor(s: String?): Color? {
     val h = s?.trim()?.removePrefix("#") ?: return null
     if (h.length != 6) return null
     val v = h.toLongOrNull(16) ?: return null
-    return Color(0xFF000000 or v)
+    return Color(0xFF000000 or v) // raw-colour-ok: a colour parsed from the server's SVG
 }
 
 /** Parses the captcha SVG; null when it is not one (nothing to draw, so the text question stands alone). */
@@ -77,7 +77,7 @@ fun parseCaptchaSvg(svg: String): CaptchaDrawing? {
                 val ch = m.groupValues[3]
                 if (ch.isBlank()) continue
                 glyphs += CaptchaGlyph(
-                    ch, f("x") ?: 0f, f("y") ?: 0f, f("font-size") ?: 24f, hexColor(a["fill"]) ?: Color.White,
+                    ch, f("x") ?: 0f, f("y") ?: 0f, f("font-size") ?: 24f, hexColor(a["fill"]) ?: Color.White, // raw-colour-ok: SVG default fill
                     a["transform"]?.let { ROTATE.find(it)?.groupValues?.get(1)?.toFloatOrNull() } ?: 0f,
                 )
             }
