@@ -95,6 +95,7 @@ import to.schauer.schautrack.ui.design.StToastState
 import to.schauer.schautrack.ui.design.LocalStToastState
 import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.shell.NavState
+import to.schauer.schautrack.ui.settings.sections.SavedFoodsManager
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.today.DayPickerDialog
 import to.schauer.schautrack.ui.theme.StRadius
@@ -176,6 +177,7 @@ fun AddFoodSheet(
         AddFoodView.Scan -> stringResource(Res.string.dashboard__addfood_scan)
         AddFoodView.Photo -> stringResource(Res.string.dashboard__addfood_photo)
         AddFoodView.Saved -> stringResource(Res.string.dashboard__addfood_saved)
+        AddFoodView.Manage -> stringResource(Res.string.dashboard__savedfoods_modaltitle)
     }
     val manual = s.view == AddFoodView.Manual
     StSheet(
@@ -191,6 +193,7 @@ fun AddFoodSheet(
             AddFoodView.Scan -> ScanView(vm, s)
             AddFoodView.Photo -> PhotoView(vm, s)
             AddFoodView.Saved -> SavedView(vm, s)
+            AddFoodView.Manage -> SavedFoodsManager(apis, me, onSessionExpired, key = "saved-foods-add-food")
         }
     }
 }
@@ -750,6 +753,12 @@ private fun BarcodeResult(vm: AddFoodViewModel, p: BarcodePhase.Found) {
 @Composable
 private fun ColumnScope.SavedView(vm: AddFoodViewModel, s: AddFoodState) {
     val c = LocalStColors.current
+    // The web's Manage: edit, rename and delete saved foods without leaving Add food.
+    StButton(
+        stringResource(Res.string.dashboard__savedfoods_managebutton), { vm.show(AddFoodView.Manage) },
+        Modifier.align(Alignment.End).testTag("saved-manage"), variant = StButtonVariant.Ghost, size = StButtonSize.Sm,
+        icon = LucideIcons.Pencil,
+    )
     StTextField(
         s.search, vm::setSearch, placeholder = stringResource(Res.string.dashboard__savedfoods_searchplaceholder),
         leading = { Icon(LucideIcons.Search, null, tint = c.mutedFg, modifier = Modifier.size(16.dp)) },
@@ -786,6 +795,14 @@ private fun ColumnScope.SavedView(vm: AddFoodViewModel, s: AddFoodState) {
     }
 }
 
+/** The emoji slot is always there, so names line up with or without one (review r1 #12). */
+@Composable
+internal fun SavedEmojiSlot(emoji: String?) {
+    Box(Modifier.size(24.dp).testTag("saved-emoji-slot"), contentAlignment = Alignment.Center) {
+        emoji?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
 @Composable
 private fun SavedRow(vm: AddFoodViewModel, s: AddFoodState, food: SavedFood, g: SavedGroup) {
     val c = LocalStColors.current
@@ -801,7 +818,7 @@ private fun SavedRow(vm: AddFoodViewModel, s: AddFoodState, food: SavedFood, g: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        food.emoji?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        SavedEmojiSlot(food.emoji)
         Column(Modifier.weight(1f)) {
             Text(food.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val summary = savedSummary(food, vm.caloriesEnabled, vm.enabledMacros)

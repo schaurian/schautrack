@@ -223,6 +223,22 @@ class AddFoodViewModelTest {
         assertTrue(vm.state.value.photoConsentNeeded)
     }
 
+    // Design review r1 #12: Saved foods → Manage opens the manager in the sheet; Back returns to the list, re-read.
+    @Test
+    fun `back from the manager returns to the saved list and reloads it`() {
+        val f = FakeApis()
+        val vm = vm(f)
+        vm.show(AddFoodView.Saved)
+        val loads = f.foods.calls("saved").size
+        vm.show(AddFoodView.Manage)
+        assertEquals(AddFoodView.Manage, vm.state.value.view)
+        assertTrue(vm.back())
+        assertEquals(AddFoodView.Saved, vm.state.value.view)
+        assertTrue(f.foods.calls("saved").size > loads)
+        assertTrue(vm.back())
+        assertEquals(AddFoodView.Manual, vm.state.value.view)
+    }
+
     @Test
     fun `no estimate without the ai scope`() {
         val f = FakeApis()

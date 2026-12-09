@@ -309,7 +309,10 @@
     "toastInvalidValue": "Vul een getal in bij elke waarde die je invult.",
     "sharedHeading": "Met jou gedeeld",
     "chipTooltipOwner": " · gedeeld door {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, gedeeld door {{owner}}"
+    "chipSharedAriaLabel": "{{name}}, gedeeld door {{owner}}",
+    "editValues": "Waarden bewerken",
+    "editValuesAriaLabel": "Waarden van {{name}} bewerken",
+    "chipKcal": "{{value}} kcal"
   },
   "store": {
     "you": "Jij"

@@ -86,11 +86,36 @@ fun SavedFoodsSection(
     val vm: SavedFoodsViewModel = viewModel(key = "saved-foods-settings") { SavedFoodsViewModel(apis) }
     val s by vm.state.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
+    val enabledMacros = remember(me) { Metric.macros.filter { me.user.enabled[it] } }
+    SavedFoodsMessages(vm, me, events, onSessionExpired)
+
+    StCard(
+        modifier.fillMaxWidth().testTag("settings-saved-foods"),
+        title = stringResource(Res.string.settings__savedfoods_heading),
+        description = pluralStringResource(Res.plurals.settings__savedfoods_description, s.foods.size, s.foods.size),
+    ) {
+        StButton(
+            stringResource(Res.string.settings__savedfoods_manage), { open = true },
+            Modifier.fillMaxWidth().testTag("saved-foods-manage"), variant = StButtonVariant.Outline,
+        )
+    }
+    if (open) {
+        StSheet(
+            onDismissRequest = { open = false; vm.cancel() },
+            title = stringResource(Res.string.dashboard__savedfoods_modaltitle),
+            testTag = "saved-foods-sheet",
+        ) {
+            SavedFoodsManagerBody(vm, s, me.user.enabled.calories, enabledMacros)
+        }
+    }
+}
+
+/** Toasts and live reloads of a saved-foods manager; shared by Settings and the Add food sheet. */
+@Composable
+internal fun SavedFoodsMessages(vm: SavedFoodsViewModel, me: Me, events: SharedFlow<ServerEvent>?, onSessionExpired: () -> Unit) {
     val toasts = LocalStToastState.current
     val res = Strings
-    val enabledMacros = remember(me) { Metric.macros.filter { me.user.enabled[it] } }
-
-    LaunchedEffect(vm) {
+    if (events != null) LaunchedEffect(vm) {
         events.collect { if (it.name == "saved-food-change" && it.sourceUserId in listOf(null, me.user.id)) vm.load() }
     }
     LaunchedEffect(vm) {
@@ -115,26 +140,16 @@ fun SavedFoodsSection(
             }
         }
     }
+}
 
-    StCard(
-        modifier.fillMaxWidth().testTag("settings-saved-foods"),
-        title = stringResource(Res.string.settings__savedfoods_heading),
-        description = pluralStringResource(Res.plurals.settings__savedfoods_description, s.foods.size, s.foods.size),
-    ) {
-        StButton(
-            stringResource(Res.string.settings__savedfoods_manage), { open = true },
-            Modifier.fillMaxWidth().testTag("saved-foods-manage"), variant = StButtonVariant.Outline,
-        )
-    }
-    if (open) {
-        StSheet(
-            onDismissRequest = { open = false; vm.cancel() },
-            title = stringResource(Res.string.dashboard__savedfoods_modaltitle),
-            testTag = "saved-foods-sheet",
-        ) {
-            SavedFoodsManagerBody(vm, s, me.user.enabled.calories, enabledMacros)
-        }
-    }
+/** The manager on its own (search, + New, editable rows), for the Add food sheet's Saved foods → Manage. */
+@Composable
+internal fun SavedFoodsManager(apis: Apis, me: Me, onSessionExpired: () -> Unit, key: String) {
+    val vm: SavedFoodsViewModel = viewModel(key = key) { SavedFoodsViewModel(apis) }
+    val s by vm.state.collectAsStateWithLifecycle()
+    val enabledMacros = remember(me) { Metric.macros.filter { me.user.enabled[it] } }
+    SavedFoodsMessages(vm, me, null, onSessionExpired)
+    SavedFoodsManagerBody(vm, s, me.user.enabled.calories, enabledMacros)
 }
 
 @Composable

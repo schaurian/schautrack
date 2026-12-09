@@ -356,7 +356,10 @@
     "toastTrackFailed": "Failed to track",
     "toastUndoFailed": "Undo failed",
     "toastUpdateFailed": "Failed to update",
-    "undoLabel": "Undo"
+    "undoLabel": "Undo",
+    "editValues": "Edit values",
+    "editValuesAriaLabel": "Edit values of {{name}}",
+    "chipKcal": "{{value}} kcal"
   },
   "store": {
     "you": "You"
