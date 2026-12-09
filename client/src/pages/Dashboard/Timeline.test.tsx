@@ -83,3 +83,43 @@ describe('Timeline history strip', () => {
     expect(screen.getByRole('button', { name: 'Hide history' })).toBeInTheDocument();
   });
 });
+
+// Design review r1 #8: a 7-column week from the locale's first weekday, with a
+// weekday header and a legend; dates on hover (title) and tap (the dot picks the day).
+describe('Timeline week grid', () => {
+  const stats = ['2026-11-03', '2026-11-02', '2026-11-01', '2026-10-31', '2026-10-30', '2026-10-29', '2026-10-28']
+    .map((date, i) => ({ date, total: 1000, status: i === 0 ? 'pending' : 'under' }));
+
+  it('puts every day under its weekday, oldest week first, and explains the colours', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Timeline
+          sharedViews={[view({ dailyStats: stats as SharedView['dailyStats'] })]}
+          firstDay={1}
+          range={{ start: '2026-10-28', end: '2026-11-03', days: 7, preset: 7 }}
+          todayStr="2026-11-03"
+          selectedDate="2026-11-03"
+          viewedUserId={1}
+          onPick={vi.fn()}
+          onSelectUser={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    await expand();
+    expect(screen.getByTestId('week-header')).toHaveTextContent(/^MTWTFSS$/);
+    const cells = Array.from(screen.getByTestId('week-grid').children);
+    expect(screen.getByTestId('week-grid')).toHaveClass('grid-cols-7');
+    expect(cells).toHaveLength(14);
+    // 2026-10-28 is a Wednesday: two blank cells before it; 2026-11-03 (Tuesday) opens week two.
+    expect(cells[0]).not.toHaveAttribute('aria-label');
+    expect(cells[1]).not.toHaveAttribute('aria-label');
+    expect(cells[2].getAttribute('aria-label')).toMatch(/^2026-10-28:/);
+    expect(cells[8].getAttribute('aria-label')).toMatch(/^2026-11-03:/);
+    expect(cells[8]).toHaveAttribute('title', 'Tue, Nov 3 — in progress');
+    const legend = screen.getByTestId('timeline-legend');
+    for (const text of ['Today, still open', 'On goal', 'Slightly over or short', 'Well over a limit', 'Nothing logged']) {
+      expect(legend).toHaveTextContent(text);
+    }
+    expect(legend.querySelector('[data-legend="over_threshold"]')).toHaveClass('bg-destructive');
+  });
+});

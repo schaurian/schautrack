@@ -52,7 +52,7 @@ export interface WeightEntry {
 export interface DailyStat {
   date: string;
   total: number;
-  status: 'none' | 'zero' | 'under' | 'over' | 'over_threshold';
+  status: 'none' | 'zero' | 'under' | 'pending' | 'over' | 'over_threshold';
   overThreshold: boolean;
   /** The metric that decided an amber/red dot (absent for every other status). */
   reason?: { metric: string; mode: string; pct: number; direction: 'over' | 'under' };

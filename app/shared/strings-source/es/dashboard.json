@@ -430,5 +430,14 @@
     "title": "Completa tus datos",
     "body": "Añade tu altura, peso y objetivo para obtener un presupuesto diario.",
     "goalsLink": "Objetivos de calorías y macros"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Algo por encima o por debajo",
+      "overThreshold": "Muy por encima de un límite",
+      "pending": "Hoy, aún abierto",
+      "under": "En objetivo",
+      "zero": "Nada registrado"
+    }
   }
 }
