@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -92,7 +91,7 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("toast-action").performClick()
         waitFor(hasText("Edited oats"))
 
-        // Timeline: open it, switch to 30 days, tap your oldest dot (dots run newest first).
+        // Timeline: open it, switch to 30 days, tap your oldest dot (week rows run oldest first).
         tap(compose.onNodeWithTag("timeline-toggle"))
         waitForTag("range-30")
         tap(compose.onNodeWithTag("range-30"))
@@ -105,7 +104,7 @@ class TodayFlow : E2eBase() {
             throw AssertionError("timeline after range 30: ${seen.size} tags ${seen.take(40)}", e)
         }
         shot("timeline")
-        tap(compose.onAllNodes(tagPrefix("dot-self-")).onLast())
+        tap(compose.onAllNodes(tagPrefix("dot-self-")).onFirst())
         waitForTag("back-to-today")
         // That day has nothing logged: the web's empty day.
         waitForTag("empty-add")
@@ -172,7 +171,7 @@ class TodayFlow : E2eBase() {
         waitForTag("range-30")
         compose.onNodeWithTag("range-30").performScrollTo()
         shot("timeline")
-        tap(compose.onAllNodes(tagPrefix("dot-self-")).onLast())
+        tap(compose.onAllNodes(tagPrefix("dot-self-")).onFirst())
         waitForTag("empty-add")
         compose.onNodeWithTag("entries-card").performScrollTo()
         shot("today-empty")
