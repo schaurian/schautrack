@@ -223,6 +223,11 @@
     <string name="dashboard__addfood_date">Fecha</string>
     <string name="dashboard__addfood_methods">Formas de añadir</string>
     <string name="dashboard__addfood_photo">Foto</string>
+    <plurals name="dashboard__addfood_photoestimatesleft">
+        <item quantity="one">Te queda %1$s estimación por foto hoy</item>
+        <item quantity="many">Te quedan %1$s estimaciones por foto hoy</item>
+        <item quantity="other">Te quedan %1$s estimaciones por foto hoy</item>
+    </plurals>
     <string name="dashboard__addfood_saved">Alimentos guardados</string>
     <string name="dashboard__addfood_scan">Escanear código de barras</string>
     <string name="dashboard__addfood_trackhint">Introduce un nombre o calorías para registrar.</string>
@@ -570,9 +575,9 @@
     <string name="dashboard__todos_settimebutton">Elegir hora</string>
     <string name="dashboard__todos_specificdaysoption">Días específicos</string>
     <plurals name="dashboard__todos_streakdays">
-        <item quantity="one">%1$sd</item>
-        <item quantity="many">%1$sd</item>
-        <item quantity="other">%1$sd</item>
+        <item quantity="one">Racha de %1$s día</item>
+        <item quantity="many">Racha de %1$s días</item>
+        <item quantity="other">Racha de %1$s días</item>
     </plurals>
     <string name="dashboard__todos_timeofdayarialabel">Hora del día</string>
     <string name="dashboard__todos_toastcreatefailed">Error al crear la tarea</string>

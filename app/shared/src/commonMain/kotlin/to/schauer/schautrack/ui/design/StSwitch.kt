@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.theme.controlBorder
+import to.schauer.schautrack.ui.theme.switchThumb
 import to.schauer.schautrack.ui.theme.StSize
 
 /** The web's Switch: 32×18dp track (primary when on, input when off), background thumb; 44dp touch target. */
@@ -51,7 +53,7 @@ fun StSwitch(
                 .background(if (checked) c.primary else c.input, CircleShape),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.offset(x = x).size(16.dp).background(if (c.isDark && !checked) c.foreground else c.background, CircleShape))
+            Box(Modifier.offset(x = x).size(16.dp).background(c.switchThumb(checked), CircleShape))
         }
     }
 }
@@ -74,7 +76,7 @@ fun StCheckbox(
         Box(
             Modifier.alpha(if (enabled) 1f else 0.5f).size(16.dp)
                 .background(if (checked) c.primary else if (c.isDark) c.input.copy(alpha = 0.3f) else Color.Transparent, shape)
-                .border(1.dp, if (checked) c.primary else c.input, shape),
+                .border(1.dp, if (checked) c.primary else c.controlBorder, shape),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) Icon(LucideIcons.Check, contentDescription = null, tint = c.primaryFg, modifier = Modifier.size(14.dp))

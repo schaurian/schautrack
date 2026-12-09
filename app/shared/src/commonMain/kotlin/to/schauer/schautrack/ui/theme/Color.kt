@@ -107,8 +107,6 @@ data class StColors(
 )
 
 private val Sky400 = Color(0xFF38BDF8)
-private val Brand = Color(0xFF7E22CE)
-private val BrandFg = Color(0xFFF3E8FF)
 
 fun lightStColors(): StColors {
     val fg = Color(0xFF18181B)
@@ -122,7 +120,8 @@ fun lightStColors(): StColors {
         chart = listOf(Color(0xFF0369A1), Color(0xFF9333EA), Color(0xFF15803D), Color(0xFFB45309), Color(0xFFBE185D)),
         isDark = false,
         success = Color(0xFF15803D), successFg = White, warning = Color(0xFFB45309), warningFg = White,
-        brand = Brand, brandFg = BrandFg,
+        // The in-app logo tile takes the palette's sky, not the launcher icon's purple (review r1 #28).
+        brand = Color(0xFF0369A1), brandFg = White,
         macro = MacroColors(Color(0xFF4F46E5), Color(0xFF0E7490), Color(0xFF7C3AED), Color(0xFFC2410C), Color(0xFF4D7C0F), Color(0xFFBE185D)),
     )
 }
@@ -141,7 +140,22 @@ fun darkStColors(base: Color = DarkBase): StColors {
         chart = listOf(Sky400, Color(0xFFC084FC), Color(0xFF4ADE80), Color(0xFFFBBF24), Color(0xFFF472B6)),
         isDark = true,
         success = Color(0xFF4ADE80), successFg = Color(0xFF052E16), warning = Color(0xFFFBBF24), warningFg = Color(0xFF451A03),
-        brand = Brand, brandFg = BrandFg,
+        // The in-app logo tile takes the palette's sky, not the launcher icon's purple (review r1 #28).
+        brand = Sky400, brandFg = Color(0xFF082F49),
         macro = MacroColors(Color(0xFF8B95F9), Color(0xFF22D3EE), Color(0xFFA78BFA), Color(0xFFFB923C), Color(0xFFA3E635), Color(0xFFF472B6)),
     )
+}
+
+/**
+ * Outlines of unselected controls (checkboxes, segmented options): at least 3:1
+ * against the card in both themes (WCAG 1.4.11; review r1 P3). `input` (1.5:1
+ * on white) stays for field fills and the switch track.
+ */
+val StColors.controlBorder: Color get() = if (isDark) background.mix(Color.White, 40) else Color(0xFF858590)
+
+/** The switch knob: light keeps the white knob; dark draws "on" bright on the sky track and "off" as a quiet grey. */
+fun StColors.switchThumb(checked: Boolean): Color = when {
+    !isDark -> background
+    checked -> foreground
+    else -> mutedFg
 }

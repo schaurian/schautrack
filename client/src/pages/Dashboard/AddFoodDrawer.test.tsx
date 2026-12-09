@@ -195,10 +195,10 @@ describe.each([
   it('counts an AI estimate against the daily limit on the Photo button', async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent('4');
+    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^4 photo estimates left today$/);
     await user.click(screen.getByRole('button', { name: 'Photo' }));
     await user.click(await screen.findByRole('button', { name: 'Fake estimate' }));
-    await waitFor(() => expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent('3'));
+    await waitFor(() => expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 photo estimates left today$/));
     expect(nameField().value).toBe('Apple');
   });
 

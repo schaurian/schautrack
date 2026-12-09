@@ -1,9 +1,10 @@
 import { cn } from '@/lib/utils';
 
 /**
- * The Schautrack mark: a plate with a crossed fork and spoon on the purple
- * brand tile, as on the app icon. The tile and the mark come from the --brand
- * tokens; public/logo.svg is the same mark for favicons and the store images.
+ * The Schautrack mark: a plate with a crossed fork and spoon on the brand
+ * tile. In the app the --brand tokens follow the palette's primary (sky), so
+ * the tile matches the UI; public/logo.svg keeps the icon's purple for
+ * favicons and the store images.
  */
 export function Logo({ className, title }: { className?: string; title?: string }) {
   return (

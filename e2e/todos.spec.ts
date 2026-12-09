@@ -237,13 +237,13 @@ test.describe.serial('Todos', () => {
 
     await loginAndGo(page);
 
-    // Find the todo row — streak > 1 renders as "Nd" text in a span
+    // Find the todo row — streak > 1 renders as "N-day streak" (review r1 #22)
     const todoRow = page.locator('li').filter({ hasText: 'Streak Test Todo' });
     await todoRow.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
     await expect(todoRow).toBeVisible({ timeout: 10000 });
 
-    // The streak span shows "{streak}d" — for 3 consecutive days it should show "3d"
-    await expect(todoRow.getByText('3d')).toBeVisible({ timeout: 5000 });
+    // 3 consecutive days read "3-day streak", not a bare "3d"
+    await expect(todoRow.getByText('3-day streak')).toBeVisible({ timeout: 5000 });
 
     // Cleanup
     psql(`DELETE FROM todos WHERE id = ${todoId}`);
@@ -279,9 +279,9 @@ test.describe.serial('Todos', () => {
 
     // Streak is 1 (today only), so the "Nd" span is NOT rendered (streak > 1 is required)
     // Verify "3d" is not present (would mean streak was wrongly counted as 3)
-    await expect(todoRow.getByText('3d')).not.toBeVisible({ timeout: 2000 });
+    await expect(todoRow.getByText('3-day streak')).not.toBeVisible({ timeout: 2000 });
     // Also confirm "2d" is absent
-    await expect(todoRow.getByText('2d')).not.toBeVisible({ timeout: 2000 });
+    await expect(todoRow.getByText('2-day streak')).not.toBeVisible({ timeout: 2000 });
 
     // Cleanup
     psql(`DELETE FROM todos WHERE id = ${todoId}`);

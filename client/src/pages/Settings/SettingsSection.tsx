@@ -20,7 +20,8 @@ export function SettingsSection({ id, title, description, children, className }:
   const headingId = useId();
   return (
     <section id={id} aria-labelledby={headingId} className={cn('flex scroll-mt-36 flex-col gap-3 lg:scroll-mt-8', className)}>
-      <div className="flex flex-col gap-0.5 px-1">
+      {/* Flush with the cards below: the old px-1 set every heading off the card edge (review r1 P3). */}
+      <div className="flex flex-col gap-0.5" data-testid="settings-section-header">
         <h2 id={headingId} className="text-lg font-semibold tracking-tight">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
