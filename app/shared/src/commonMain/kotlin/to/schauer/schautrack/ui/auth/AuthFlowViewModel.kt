@@ -75,6 +75,8 @@ enum class CaptchaLoad { Loading, Ready, Failed }
 data class ForgotState(
     val email: String = "",
     val captchaQuestion: String = "",
+    /** The picture of the same challenge (GET /api/auth/captcha `svg`). */
+    val captchaSvg: String = "",
     val captchaLoad: CaptchaLoad = CaptchaLoad.Loading,
     val captcha: String = "",
 )
@@ -323,7 +325,7 @@ class AuthFlowViewModel(
         viewModelScope.launch {
             try {
                 val c = auth.captcha()
-                _state.update { it.copy(forgot = it.forgot.copy(captchaQuestion = c.question, captchaLoad = CaptchaLoad.Ready, captcha = "")) }
+                _state.update { it.copy(forgot = it.forgot.copy(captchaQuestion = c.question, captchaSvg = c.svg, captchaLoad = CaptchaLoad.Ready, captcha = "")) }
             } catch (_: ApiException) {
                 _state.update { it.copy(forgot = it.forgot.copy(captchaLoad = CaptchaLoad.Failed)) }
             }

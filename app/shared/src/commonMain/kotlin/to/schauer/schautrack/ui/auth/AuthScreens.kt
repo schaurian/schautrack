@@ -266,6 +266,7 @@ private fun ForgotPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifi
             CaptchaLoad.Ready -> CaptchaQuestion(
                 f.captchaQuestion, Res.string.auth__forgotpassword_captchafallbackquestion, f.captcha, { a -> vm.editForgot { it.copy(captcha = a) } },
                 stringResource(Res.string.auth__forgotpassword_captchalabel), "forgot-captcha", vm::submitForgot,
+                svg = f.captchaSvg, alt = stringResource(Res.string.auth__forgotpassword_captchaalttext),
             )
             CaptchaLoad.Failed -> Unit
         }

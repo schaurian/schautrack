@@ -164,6 +164,7 @@ class AuthFlowViewModelTest {
         val auth = FakeAuthApi()
         val vm = vm(auth, AuthScreen.ForgotPassword)
         assertEquals("one plus one?", vm.state.value.forgot.captchaQuestion)
+        assertEquals("the picture travels with the question", "<svg width=\"150\" height=\"50\"/>", vm.state.value.forgot.captchaSvg)
         vm.editForgot { it.copy(email = "ana@example.org", captcha = "2") }
         vm.submitForgot()
         assertEquals(listOf("ana@example.org", "2"), auth.calls("forgotPassword")[0].args)
