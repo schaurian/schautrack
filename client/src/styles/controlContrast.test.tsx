@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
-import css from './global.css?raw';
+// @ts-expect-error -- the client tsconfig has no node types; vitest runs this file in node.
+import { readFileSync } from 'node:fs';
 
 // Design review r1, P3: outlines of unselected controls (the todo checkbox,
 // outline toggles such as Limit/Target) reach 3:1 against the surface they sit
@@ -23,6 +24,9 @@ function contrast(a: [number, number, number], b: [number, number, number]) {
 const mix = (a: [number, number, number], b: [number, number, number], pct: number) =>
   a.map((c, i) => Math.round(c + (b[i] - c) * (pct / 100))) as [number, number, number];
 const token = (name: string, block: string) => block.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+
+// Read from disk: vitest stubs CSS imports, ?raw included.
+const css: string = readFileSync(new URL('./global.css', import.meta.url), 'utf8');
 
 const lightBlock = css.slice(css.indexOf(':root'), css.indexOf('.dark {'));
 const darkBlock = css.slice(css.indexOf('.dark {'));
