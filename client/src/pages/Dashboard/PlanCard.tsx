@@ -23,13 +23,13 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
   const weightUnit = data?.unit || contextUnit;
 
   // Trend labels mirror Plan.tsx (not exported there), in the status colours:
-  // green on track, amber off pace, red the wrong way.
+  // green on track, amber off pace or the wrong way (red is for limits only).
   const TREND_STATUS: Record<string, { label: string; status: Status }> = {
     ahead: { label: t('plan.card.trend.ahead'), status: 'success' },
     on_track: { label: t('plan.card.trend.onTrack'), status: 'success' },
     behind: { label: t('plan.card.trend.behind'), status: 'warning' },
     stalled: { label: t('plan.card.trend.stalled'), status: 'warning' },
-    wrong_direction: { label: t('plan.card.trend.wrongDirection'), status: 'danger' },
+    wrong_direction: { label: t('plan.card.trend.wrongDirection'), status: 'warning' },
     insufficient_data: { label: t('plan.card.trend.insufficientData'), status: 'none' },
   };
 

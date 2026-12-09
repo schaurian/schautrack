@@ -401,6 +401,9 @@
     <string name="dashboard__plan_chart_sparktitletarget">, target %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Weight Trend</string>
     <string name="dashboard__plan_disclaimer">This plan is an estimate based on standard formulas (Mifflin-St Jeor, or Katch-McArdle when a body-fat reading is available) and general activity guidelines. It is not medical advice — consult a healthcare professional before starting any weight-loss or weight-gain program, especially if you have underlying health conditions.</string>
+    <string name="dashboard__plan_goalform_abandonbody">Your weight history stays. The plan stops tracking progress until you set a new goal.</string>
+    <string name="dashboard__plan_goalform_abandongoal">Remove goal</string>
+    <string name="dashboard__plan_goalform_abandontitle">Remove this goal?</string>
     <string name="dashboard__plan_goalform_budgetlabel">Budget:\u0020</string>
     <string name="dashboard__plan_goalform_bydatebutton">By date</string>
     <string name="dashboard__plan_goalform_byratebutton">By rate</string>

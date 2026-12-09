@@ -105,4 +105,17 @@ func TestTrendAnalysis(t *testing.T) {
 	if got := TrendAnalysis(pts[:1], 80, 0.75, 30, now); got.Status != "insufficient_data" {
 		t.Fatalf("single point status = %q, want insufficient_data", got.Status)
 	}
+	// Design review r1 #9: two weigh-ins a week apart moving away from the
+	// target are not yet a trend; a third makes it one.
+	away := []WeightPoint{
+		{Date: now.AddDate(0, 0, -14), Weight: 74.0},
+		{Date: now.AddDate(0, 0, -7), Weight: 73.6},
+		{Date: now, Weight: 73.2},
+	}
+	if got := TrendAnalysis(away[1:], 75, 0.5, 30, now); got.Status != "insufficient_data" {
+		t.Fatalf("two readings: status = %q, want insufficient_data", got.Status)
+	}
+	if got := TrendAnalysis(away, 75, 0.5, 30, now); got.Status != "wrong_direction" {
+		t.Fatalf("three readings: status = %q, want wrong_direction", got.Status)
+	}
 }

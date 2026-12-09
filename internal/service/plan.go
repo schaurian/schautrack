@@ -217,6 +217,9 @@ type Trend struct {
 	Status         string
 }
 
+// MinTrendReadings is the fewest weigh-ins in the window a trend is fitted from.
+const MinTrendReadings = 3
+
 // TrendAnalysis fits a least-squares line over points within windowDays of now.
 func TrendAnalysis(points []WeightPoint, targetW, planRateKgPerWeek float64, windowDays int, now time.Time) Trend {
 	cutoff := now.AddDate(0, 0, -windowDays)
@@ -232,7 +235,10 @@ func TrendAnalysis(points []WeightPoint, targetW, planRateKgPerWeek float64, win
 		xs = append(xs, p.Date.Sub(t0).Hours()/24) // days
 		ys = append(ys, p.Weight)
 	}
-	if len(xs) < 2 || xs[len(xs)-1]-xs[0] < 7 {
+	// Three weigh-ins at least: two readings are a line through noise, and
+	// "trending away from your goal" from them alarmed people for nothing
+	// (design review r1 #9).
+	if len(xs) < MinTrendReadings || xs[len(xs)-1]-xs[0] < 7 {
 		return Trend{HasData: false, ProjectedWeeks: -1, Status: "insufficient_data"}
 	}
 	slopePerDay := leastSquaresSlope(xs, ys)
