@@ -361,6 +361,15 @@
   "store": {
     "you": "You"
   },
+  "timeline": {
+    "legend": {
+      "over": "Slightly over or short",
+      "overThreshold": "Well over a limit",
+      "pending": "Today, still open",
+      "under": "On goal",
+      "zero": "Nothing logged"
+    }
+  },
   "today": {
     "left": "{{amount}} left",
     "notSharedMacros": "Not shared: {{macros}}",
@@ -430,14 +439,5 @@
     "toastSaveFailed": "Failed to save weight",
     "toastTracked": "Weight tracked",
     "weightInUnitAriaLabel": "Weight in {{unit}}"
-  },
-  "timeline": {
-    "legend": {
-      "over": "Slightly over or short",
-      "overThreshold": "Well over a limit",
-      "pending": "Today, still open",
-      "under": "On goal",
-      "zero": "Nothing logged"
-    }
   }
 }
