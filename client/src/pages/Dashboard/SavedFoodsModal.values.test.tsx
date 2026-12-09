@@ -86,7 +86,7 @@ describe('SavedFoodsModal value editing', () => {
     await i18n.changeLanguage('de');
     const user = userEvent.setup();
     renderModal();
-    await user.click(await screen.findByRole('button', { name: '+ Neu' }));
+    await user.click(await screen.findByRole('button', { name: 'Neu' }));
     await user.keyboard('Brot{Enter}');
     // The draft row's calorie pill: invalid input is held inline...
     // The draft row renders above the list, so its pill comes first.
@@ -108,7 +108,7 @@ describe('SavedFoodsModal value editing', () => {
     await i18n.changeLanguage('de');
     const user = userEvent.setup();
     renderModal();
-    await user.click(await screen.findByRole('button', { name: '+ Neu' }));
+    await user.click(await screen.findByRole('button', { name: 'Neu' }));
     await user.keyboard('Brot{Enter}');
     await user.click((await screen.findAllByRole('button', { name: /Kalorien/ }))[0]);
     const input = document.activeElement as HTMLInputElement;
