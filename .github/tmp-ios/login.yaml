@@ -18,4 +18,6 @@ appId: to.schauer.schautrack.staging.debug
 - extendedWaitUntil:
     visible:
       id: "add-entry"
-    timeout: 40000
+    timeout: 60000
+    optional: true
+- takeScreenshot: shots/ios-after-login

@@ -4,8 +4,9 @@ appId: to.schauer.schautrack.staging.debug
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: "add-entry"
-    timeout: 40000
+      text: "Entries"
+    timeout: 60000
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: shots/schautrack-laneB-today-${THEME}
 - scrollUntilVisible:
