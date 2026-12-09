@@ -125,6 +125,18 @@ describe('Plan setup', () => {
     expect(screen.getByRole('link', { name: /Today/ })).toHaveAttribute('href', '/dashboard');
   });
 
+  // Design review r1 #20: a done step is a check and muted text, never struck through.
+  it('marks a finished setup step with a check and muted text, not a strikethrough', async () => {
+    vi.mocked(getPlan).mockResolvedValue({ ...PLAN, currentWeight: null, bmi: null, bmiCategory: null, goal: null, trend: null } as unknown as PlanResponse);
+    renderPlan();
+    const setup = await screen.findByTestId('plan-setup-card');
+    const done = setup.querySelector('[data-step="details"]')!;
+    expect(done).toHaveAttribute('data-done', 'true');
+    const label = within(done as HTMLElement).getByText('Your Details');
+    expect(label).toHaveClass('text-muted-foreground');
+    expect(label).not.toHaveClass('line-through');
+  });
+
   it('shows status, chart, goal and budget once everything is set, with the details as a summary', async () => {
     vi.mocked(getPlan).mockResolvedValue(PLAN);
     renderPlan();

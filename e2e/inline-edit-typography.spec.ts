@@ -113,7 +113,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await login(page);
       await openAddFood(page);
       await page.locator('input[placeholder="Breakfast, snack..."]').fill(ENTRY);
-      await page.locator('input[inputmode="tel"][placeholder="0"]').first().fill('250');
+      await page.getByTestId('entry-calories').fill('250');
       await page.locator('form button[type="submit"]').click();
       await expect(page.getByText('Entry tracked')).toBeVisible({ timeout: 5000 });
 

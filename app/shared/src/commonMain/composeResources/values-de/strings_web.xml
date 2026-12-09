@@ -576,8 +576,7 @@
     <string name="dashboard__viewswitcher_viewing">Ansicht: %1$s</string>
     <string name="dashboard__viewswitcher_you">Du</string>
     <string name="dashboard__weight_bodyfatarialabel">Körperfettanteil</string>
-    <string name="dashboard__weight_bodyfathint">Das zweite Feld ist dein Körperfettanteil in %, falls deine Waage ihn misst.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Körperfett %: trag zuerst oben ein Gewicht ein, dann wird es freigeschaltet.</string>
+    <string name="dashboard__weight_bodyfathint">Optional, wenn deine Waage ihn misst.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% Fett</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">vor 1 Tag</item>

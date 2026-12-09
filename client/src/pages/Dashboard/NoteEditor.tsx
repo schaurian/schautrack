@@ -11,6 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 const MAX_NOTE = 10000;
+/** The counter shows from here on. */
+const NOTE_COUNTER_FROM = 9000;
 
 interface Props {
   date: string;
@@ -109,9 +111,12 @@ export default function NoteEditor({ date, userId, canEdit }: Props) {
               data-autofocus=""
               className="min-h-36 resize-y"
             />
-            <p className={cn('text-right text-xs tabular-nums', draft.length > 9500 ? 'text-destructive' : 'text-muted-foreground')}>
-              {t('notes.charCount', { count: draft.length })}
-            </p>
+            {/* Only near the limit: a permanent "0 / 10000" was noise (design review r1 #10). */}
+            {draft.length >= NOTE_COUNTER_FROM && (
+              <p data-testid="note-count" className={cn('text-right text-xs tabular-nums', draft.length > 9500 ? 'text-destructive' : 'text-muted-foreground')}>
+                {t('notes.charCount', { count: draft.length })}
+              </p>
+            )}
           </div>
         </ResponsiveDialog>
       )}

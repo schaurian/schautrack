@@ -91,6 +91,28 @@ describe('WeightRow dialog', () => {
     expect(upsertWeight).toHaveBeenCalledWith({ date: '2026-10-24', weight: 72.4 });
   });
 
+  // Design review r1 #17: one row of buttons like the apps, nothing to save
+  // without a weight, and body fat unlocks as soon as a weight is typed.
+  it('unlocks body fat and Save once a weight is typed, with the buttons in one row', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WeightRow weightEntry={null} lastWeightEntry={last} weightUnit="kg" canEdit bodyFatEnabled selectedDate="2026-10-24" />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Add weight' }));
+    const fat = screen.getByLabelText('Body fat percentage');
+    expect(fat).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText('Optional, if your scale measures it.')).toBeInTheDocument();
+    expect(screen.getByTestId('dialog-footer')).toHaveClass('flex-row', 'justify-end');
+    expect(screen.getByTestId('dialog-footer')).not.toHaveClass('flex-col');
+    await user.type(screen.getByLabelText('Weight in kg'), '72.4');
+    expect(fat).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByText('Optional, if your scale measures it.')).toBeInTheDocument();
+  });
+
   it('saves nothing on Cancel', async () => {
     const user = userEvent.setup();
     renderOwn();

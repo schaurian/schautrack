@@ -576,8 +576,7 @@
     <string name="dashboard__viewswitcher_viewing">Je bekijkt %1$s</string>
     <string name="dashboard__viewswitcher_you">Jij</string>
     <string name="dashboard__weight_bodyfatarialabel">Vetpercentage</string>
-    <string name="dashboard__weight_bodyfathint">Het tweede vak is je vetpercentage, als je weegschaal dat meet.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Vetpercentage %: registreer eerst hierboven een gewicht, dan wordt het beschikbaar.</string>
+    <string name="dashboard__weight_bodyfathint">Optioneel, als je weegschaal het meet.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% vet</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">1 dag geleden</item>

@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -93,6 +94,9 @@ private fun FieldFrame(
  * The web's Input: 44dp, md radius, 1dp `input` border, `ring` border when
  * focused, 16sp text, placeholder in muted-foreground.
  */
+/** The web's disabled:opacity-50 for a whole input. */
+fun stFieldAlpha(enabled: Boolean): Float = if (enabled) 1f else 0.5f
+
 @Composable
 fun StTextField(
     value: String,
@@ -123,7 +127,7 @@ fun StTextField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = singleLine,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) c.foreground else c.foreground.copy(alpha = 0.5f), textAlign = textAlign),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.foreground, textAlign = textAlign),
             cursorBrush = SolidColor(c.foreground),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -132,7 +136,10 @@ fun StTextField(
             modifier = fieldModifier.fillMaxWidth().heightIn(min = minHeight),
             decorationBox = { inner ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = minHeight)
+                    // The whole field fades when disabled, frame and placeholder
+                    // too: dimming only the text left an empty disabled field
+                    // looking enabled (design review r1 #17).
+                    Modifier.fillMaxWidth().heightIn(min = minHeight).alpha(stFieldAlpha(enabled))
                         .background(stFieldFill(c), shape)
                         .border(1.dp, stFieldBorder(c, focused, isError), shape)
                         .padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 8.dp),

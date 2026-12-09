@@ -68,6 +68,36 @@ class NoteViewModelTest {
         assertEquals(Res.string.settings__status_saved, vm.state.value.toast)
     }
 
+    // Design review r1 #10: the note sheet saves on Save and closes only when the write landed.
+    @Test
+    fun `the sheet's Save writes the note now and reports whether it landed`() = runTest {
+        val notes = FakeNotesApi()
+        val vm = note(notes)
+        advanceUntilIdle()
+
+        var result: Boolean? = null
+        notes.failNext(ApiException(500, null, "boom"))
+        vm.saveNow("walked 5 km") { result = it }
+        advanceUntilIdle()
+        assertEquals(false, result)
+        assertEquals("", vm.state.value.text)
+        assertEquals(Res.string.dashboard__notes_toastsavefailed, vm.state.value.toast)
+
+        vm.saveNow("walked 5 km") { result = it }
+        advanceUntilIdle()
+        assertEquals(true, result)
+        assertEquals("walked 5 km", vm.state.value.text)
+        assertEquals(listOf("walked 5 km", "walked 5 km"), notes.puts())
+    }
+
+    @Test
+    fun `the character counter shows only near the limit`() {
+        assertFalse(noteCounterVisible(0))
+        assertFalse(noteCounterVisible(8_999))
+        assertTrue(noteCounterVisible(9_000))
+        assertTrue(noteCounterVisible(NOTE_MAX))
+    }
+
     @Test
     fun `leaving with unsaved text saves it at once, and nothing fires after the ViewModel is gone`() = runTest {
         val notes = FakeNotesApi()

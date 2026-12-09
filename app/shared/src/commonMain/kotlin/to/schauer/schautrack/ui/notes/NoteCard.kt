@@ -12,6 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import to.schauer.schautrack.ui.design.LucideIcons
+import to.schauer.schautrack.ui.design.StSheet
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,11 +50,11 @@ import to.schauer.schautrack.ui.todos.DayCardHeader
 import kotlinx.datetime.LocalDate
 
 /**
- * Today's note card (L3) for [date]: autosaves; read-only for a friend
- * ([userId] non-null with [readOnly]). Today places it.
+ * Today's note card (L3) for [date]: the note to read, and "Add a note" /
+ * "Edit note" opening a sheet with an explicit Save, as on the web; read-only
+ * for a friend ([userId] non-null with [readOnly]). Today places it.
  * Shown for self when `features.notes` is on; for a friend when they share
- * notes (else "Not shared"). Saves 800 ms after the last keystroke, and at
- * once when the card leaves the screen or the app stops.
+ * notes (else "Not shared").
  */
 @Composable
 fun NoteCard(
@@ -101,6 +108,7 @@ fun NoteCard(
     }
     // A linked account's day shows its note only when there is one to read (web NoteEditor: `!content && !canEdit` → nothing).
     if (!canEdit && (s.loading || s.failed || s.text.isEmpty())) return
+    var editing by rememberSaveable(date) { mutableStateOf(false) }
     StCard(modifier.testTag("note-card")) {
         DayCardHeader(title) {
             if (s.saving) {
@@ -110,12 +118,14 @@ fun NoteCard(
                     style = MaterialTheme.typography.bodySmall, color = c.mutedFg,
                 )
             }
-            if (canEdit && !s.loading) {
-                Text(
-                    pluralStringResource(Res.plurals.dashboard__notes_charcount, s.text.length, s.text.length),
-                    Modifier.testTag("note-count"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (s.text.length > NOTE_WARN) c.destructiveText else c.mutedFg,
+            // One pattern on every platform (design review r1 #10): the note
+            // is read on the card and written in a sheet, as on the web.
+            if (canEdit && !s.loading && !s.failed) {
+                StButton(
+                    stringResource(if (s.text.isEmpty()) Res.string.dashboard__daycards_addnote else Res.string.dashboard__daycards_editnote),
+                    { editing = true }, Modifier.testTag("note-edit"),
+                    variant = StButtonVariant.Outline, size = StButtonSize.Sm,
+                    icon = if (s.text.isEmpty()) LucideIcons.Plus else LucideIcons.Pencil,
                 )
             }
         }
@@ -125,13 +135,47 @@ fun NoteCard(
                 Text(stringResource(Res.string.common__ui_errorstate_body), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
                 StButton(stringResource(Res.string.common__ui_errorstate_retry), onClick = vm::load, variant = StButtonVariant.Ghost, size = StButtonSize.Sm)
             }
-            else -> StTextArea(
-                value = s.text,
-                onValueChange = vm::onTextChange,
-                placeholder = if (canEdit) stringResource(Res.string.dashboard__notes_placeholder) else null,
-                enabled = canEdit,
-                minHeight = 80.dp,
-                fieldModifier = Modifier.testTag("note-text"),
+            s.text.isNotEmpty() -> Text(
+                s.text, Modifier.testTag("note-text"),
+                style = MaterialTheme.typography.bodyMedium, color = c.mutedFg, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (editing) NoteSheet(s, initial = s.text, onSave = vm::saveNow, onClose = { editing = false })
+}
+
+/** The web's note dialog: a textarea, Cancel and Save; the counter only near the limit. */
+@Composable
+private fun NoteSheet(s: NoteState, initial: String, onSave: (String, (Boolean) -> Unit) -> Unit, onClose: () -> Unit) {
+    val c = LocalStColors.current
+    var draft by rememberSaveable { mutableStateOf(initial) }
+    StSheet(
+        onDismissRequest = onClose,
+        title = stringResource(if (initial.isEmpty()) Res.string.dashboard__daycards_addnote else Res.string.dashboard__daycards_editnote),
+        testTag = "note-sheet",
+        footer = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                StButton(stringResource(Res.string.common__ui_cancel), onClose, variant = StButtonVariant.Outline)
+                StButton(
+                    stringResource(Res.string.common__ui_save), { onSave(draft) { ok -> if (ok) onClose() } },
+                    Modifier.testTag("note-save"), loading = s.saving,
+                )
+            }
+        },
+    ) {
+        StTextArea(
+            value = draft,
+            onValueChange = { draft = it.take(NOTE_MAX) },
+            placeholder = stringResource(Res.string.dashboard__notes_placeholder),
+            minHeight = 144.dp,
+            fieldModifier = Modifier.testTag("note-input"),
+        )
+        if (noteCounterVisible(draft.length)) {
+            Text(
+                pluralStringResource(Res.plurals.dashboard__notes_charcount, draft.length, draft.length),
+                Modifier.fillMaxWidth().testTag("note-count"),
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End,
+                color = if (draft.length > NOTE_WARN) c.destructiveText else c.mutedFg,
             )
         }
     }

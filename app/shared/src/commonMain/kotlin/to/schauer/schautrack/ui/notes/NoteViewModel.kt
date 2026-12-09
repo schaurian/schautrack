@@ -26,6 +26,11 @@ import kotlinx.datetime.LocalDate
 const val NOTE_MAX = 10_000
 const val NOTE_WARN = 9_500
 
+/** The counter shows only from here, near the limit: a permanent "0 / 10000" was noise (design review r1 #10). */
+const val NOTE_COUNTER_FROM = 9_000
+
+fun noteCounterVisible(length: Int): Boolean = length >= NOTE_COUNTER_FROM
+
 /** Plan L3: autosave this long after the last keystroke. */
 const val NOTE_DEBOUNCE_MS = 800L
 
@@ -123,19 +128,39 @@ class NoteViewModel(
     }
 
     private fun save(content: String) {
+        saveScope.launch { write(content) }
+    }
+
+    /**
+     * The note sheet's Save (design review r1 #10: one "Add a note" sheet on
+     * every platform): writes [content] now; [onDone] gets whether it landed,
+     * so the sheet closes only on success and keeps the draft otherwise.
+     */
+    fun saveNow(content: String, onDone: (Boolean) -> Unit) {
+        if (readOnly || userId != null || _state.value.loading) return
+        val t = content.take(NOTE_MAX)
+        debounce?.cancel()
+        debounce = null
         saveScope.launch {
-            writes.withLock {
-                if (content == lastSaved) return@withLock
-                _state.update { it.copy(saving = true) }
-                try {
-                    notes.put(date, content)
-                    lastSaved = content
-                    _state.update { it.copy(saving = false, toast = Res.string.settings__status_saved) }
-                } catch (e: IOException) {
-                    _state.update { it.copy(saving = false, toast = Res.string.dashboard__notes_toastsavefailed) }
-                    if (e is ApiException && e.isUnauthorized) onSessionExpired()
-                }
-            }
+            val ok = write(t)
+            if (ok) _state.update { it.copy(text = t) }
+            onDone(ok)
+        }
+    }
+
+    /** One write at a time, so an older text never lands after a newer one. True when [content] is saved. */
+    private suspend fun write(content: String): Boolean = writes.withLock {
+        if (content == lastSaved) return@withLock true
+        _state.update { it.copy(saving = true) }
+        try {
+            notes.put(date, content)
+            lastSaved = content
+            _state.update { it.copy(saving = false, toast = Res.string.settings__status_saved) }
+            true
+        } catch (e: IOException) {
+            _state.update { it.copy(saving = false, toast = Res.string.dashboard__notes_toastsavefailed) }
+            if (e is ApiException && e.isUnauthorized) onSessionExpired()
+            false
         }
     }
 

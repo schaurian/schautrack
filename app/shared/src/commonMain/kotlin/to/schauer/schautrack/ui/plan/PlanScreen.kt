@@ -44,6 +44,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -80,6 +81,7 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Tab
 import to.schauer.schautrack.ui.today.DayPickerDialog
 import to.schauer.schautrack.ui.theme.LocalStColors
+import to.schauer.schautrack.ui.theme.StColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.weight.WeightHistorySheet
 import kotlinx.datetime.LocalDate
@@ -99,6 +101,10 @@ val TREND_STATUS = mapOf(
 
 /** The current calorie goal, named under the budget only when it differs: two equal numbers read as a contradiction (design review r1 #20). */
 fun currentGoalBesideBudget(goal: Int?, budget: Int): Int? = goal?.takeIf { it != budget }
+
+/** A setup step's label: a finished one is muted beside its check, never struck through, which read as deleted (design review r1 #20). */
+fun setupStepStyle(done: Boolean, base: TextStyle, c: StColors): TextStyle =
+    base.copy(color = if (done) c.mutedFg else c.foreground, textDecoration = TextDecoration.None)
 
 /** Percent covered from start to target, clamped 0..100 (works for loss and gain); null without a span or weight. */
 fun progressPct(plan: Plan): Float? {
@@ -419,10 +425,7 @@ private fun SetupCard(plan: Plan, onToday: () -> Unit) {
                         if (done) LucideIcons.CircleCheck else PlanIcons.Circle, contentDescription = null,
                         tint = if (done) c.foreground else c.mutedFg, modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(textDecoration = if (done) TextDecoration.LineThrough else null),
-                        color = if (done) c.mutedFg else c.foreground,
-                    )
+                    Text(label, Modifier.weight(1f), style = setupStepStyle(done, MaterialTheme.typography.bodyMedium, c))
                     if (key == "weight" && !done) {
                         StButton(stringResource(Res.string.common__nav_today), onToday, variant = StButtonVariant.Outline, size = StButtonSize.Sm, trailingIcon = PlanIcons.ArrowRight)
                     }

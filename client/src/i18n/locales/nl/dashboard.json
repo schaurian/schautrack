@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Gewicht",
+    "bodyFatAriaLabel": "Vetpercentage",
+    "bodyFatHint": "Optioneel, als je weegschaal het meet.",
+    "bodyFatPlaceholder": "% vet",
     "daysAgo_one": "1 dag geleden",
     "daysAgo_other": "{{count}} dagen geleden",
-    "weightInUnitAriaLabel": "Gewicht in {{unit}}",
-    "deleteEntryTitle": "Gewichtsitem verwijderen",
     "deleteButton": "Verwijderen",
-    "toastTracked": "Gewicht bijgehouden",
-    "toastSaveFailed": "Opslaan van gewicht mislukt",
-    "toastDeleteFailed": "Verwijderen van gewicht mislukt",
-    "bodyFatAriaLabel": "Vetpercentage",
-    "bodyFatNeedsWeight": "Vetpercentage %: registreer eerst hierboven een gewicht, dan wordt het beschikbaar.",
-    "toastBodyFatTracked": "Vetpercentage bijgehouden",
+    "deleteEntryTitle": "Gewichtsitem verwijderen",
+    "sectionTitle": "Gewicht",
     "toastBodyFatCleared": "Vetpercentage verwijderd",
     "toastBodyFatInvalid": "Vetpercentage moet tussen 0 en {{max}} % liggen",
     "toastBodyFatSaveFailed": "Opslaan van vetpercentage mislukt",
-    "bodyFatHint": "Het tweede vak is je vetpercentage, als je weegschaal dat meet.",
-    "bodyFatPlaceholder": "% vet"
+    "toastBodyFatTracked": "Vetpercentage bijgehouden",
+    "toastDeleteFailed": "Verwijderen van gewicht mislukt",
+    "toastSaveFailed": "Opslaan van gewicht mislukt",
+    "toastTracked": "Gewicht bijgehouden",
+    "weightInUnitAriaLabel": "Gewicht in {{unit}}"
   },
   "today": {
     "left": "nog {{amount}}",

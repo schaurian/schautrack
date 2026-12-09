@@ -190,13 +190,15 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
       onOpenChange={onOpenChange}
       title={weightEntry ? t('dayCards.editWeight') : t('dayCards.addWeight')}
       description={formatDay(selectedDate)}
+      // One row of buttons on phones too, like the apps' weight sheet (design review r1 #17).
+      footerRow
       footer={
         <>
           {weightEntry && (
             <Button
               type="button"
               variant="ghost"
-              className="text-destructive hover:text-destructive md:mr-auto"
+              className="mr-auto text-destructive hover:text-destructive"
               onClick={() => setConfirmDelete(true)}
               disabled={saving}
               aria-label={t('weight.deleteEntryTitle')}
@@ -207,7 +209,8 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {tc('ui.cancel')}
           </Button>
-          <LoadingButton type="submit" form="weight-form" loading={saving}>
+          {/* Nothing to save without a weight, as in the apps (design review r1 #17). */}
+          <LoadingButton type="submit" form="weight-form" loading={saving} disabled={!weightValid}>
             {tc('ui.save')}
           </LoadingButton>
         </>
@@ -245,9 +248,9 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
               placeholder={t('weight.bodyFatPlaceholder')}
               disabled={!bodyFatUsable}
             />
-            <p className="text-sm text-muted-foreground">
-              {bodyFatUsable ? t('weight.bodyFatHint') : t('weight.bodyFatNeedsWeight')}
-            </p>
+            {/* One hint either way: the field itself unlocks as soon as a
+                weight is typed (design review r1 #17). */}
+            <p className="text-sm text-muted-foreground">{t('weight.bodyFatHint')}</p>
           </div>
         )}
       </form>

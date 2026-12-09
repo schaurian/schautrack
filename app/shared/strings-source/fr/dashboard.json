@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Poids",
+    "bodyFatAriaLabel": "Pourcentage de masse grasse",
+    "bodyFatHint": "Facultatif, si votre balance la mesure.",
+    "bodyFatPlaceholder": "% gras",
     "daysAgo_one": "Il y a 1 jour",
     "daysAgo_other": "Il y a {{count}} jours",
-    "weightInUnitAriaLabel": "Poids en {{unit}}",
-    "deleteEntryTitle": "Supprimer l'entrée de poids",
     "deleteButton": "Supprimer",
-    "toastTracked": "Poids suivi",
-    "toastSaveFailed": "Échec de l'enregistrement du poids",
-    "toastDeleteFailed": "Échec de la suppression du poids",
-    "bodyFatAriaLabel": "Pourcentage de masse grasse",
-    "bodyFatNeedsWeight": "Masse grasse % : enregistrez d’abord un poids ci-dessus pour la débloquer.",
-    "toastBodyFatTracked": "Masse grasse suivie",
+    "deleteEntryTitle": "Supprimer l'entrée de poids",
+    "sectionTitle": "Poids",
     "toastBodyFatCleared": "Masse grasse supprimée",
     "toastBodyFatInvalid": "La masse grasse doit être comprise entre 0 et {{max}} %",
     "toastBodyFatSaveFailed": "Échec de l’enregistrement de la masse grasse",
-    "bodyFatHint": "La seconde case est votre % de masse grasse, si votre balance le mesure.",
-    "bodyFatPlaceholder": "% gras"
+    "toastBodyFatTracked": "Masse grasse suivie",
+    "toastDeleteFailed": "Échec de la suppression du poids",
+    "toastSaveFailed": "Échec de l'enregistrement du poids",
+    "toastTracked": "Poids suivi",
+    "weightInUnitAriaLabel": "Poids en {{unit}}"
   },
   "today": {
     "left": "{{amount}} restants",

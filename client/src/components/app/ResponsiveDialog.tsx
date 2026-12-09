@@ -21,6 +21,12 @@ export interface ResponsiveDialogProps {
   headerStart?: React.ReactNode;
   /** Sticky action row (primary action last, full width on mobile). */
   footer?: React.ReactNode;
+  /**
+   * Keep the footer buttons in one right-aligned row on phones too, as the
+   * apps' sheets do, instead of stacking them full width. For a footer of two
+   * or three short buttons.
+   */
+  footerRow?: boolean;
   /** Call e.preventDefault() to keep it open. */
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
   className?: string;
@@ -69,6 +75,7 @@ export function ResponsiveDialog({
   hideDescription,
   headerStart,
   footer,
+  footerRow = false,
   onEscapeKeyDown,
   className,
   bodyProps,
@@ -127,7 +134,13 @@ export function ResponsiveDialog({
     </div>
   );
   const foot = footer ? (
-    <div className="flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex-row md:justify-end md:px-6 md:pb-6">
+    <div
+      data-testid="dialog-footer"
+      className={cn(
+        'flex gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex-row md:justify-end md:px-6 md:pb-6',
+        footerRow ? 'flex-row items-center justify-end' : 'flex-col',
+      )}
+    >
       {footer}
     </div>
   ) : null;

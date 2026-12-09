@@ -121,6 +121,15 @@ describe('EntryForm validation', () => {
     expect(screen.getByTestId('entry-macro-protein-unit')).toHaveTextContent(/^g$/);
   });
 
+  // Design review r1 #18: a grey "0" read as a value already entered.
+  it('starts every amount field empty, with no "0" hint', () => {
+    renderForm();
+    for (const id of ['entry-calories', 'entry-macro-protein', 'entry-macro-carbs', 'entry-macro-fat']) {
+      expect(field(id)).toHaveValue('');
+      expect(field(id)).not.toHaveAttribute('placeholder');
+    }
+  });
+
   // The "numeric" keypad has no * + . or , — the hint and the decimal comma
   // would ask for keys the phone does not show.
   it('gives macros the same phone keypad as calories', () => {

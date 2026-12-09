@@ -584,8 +584,7 @@
     <string name="dashboard__viewswitcher_viewing">Viendo a %1$s</string>
     <string name="dashboard__viewswitcher_you">Tú</string>
     <string name="dashboard__weight_bodyfatarialabel">Porcentaje de grasa corporal</string>
-    <string name="dashboard__weight_bodyfathint">La segunda casilla es tu % de grasa corporal, si tu báscula lo mide.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Grasa corporal %: registra primero un peso arriba y se desbloqueará.</string>
+    <string name="dashboard__weight_bodyfathint">Opcional, si tu báscula la mide.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% grasa</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">Hace 1 día</item>
