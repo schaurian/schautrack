@@ -143,7 +143,7 @@ export default function TodayPanel({
   // A friend's macros they do not track are not shared. One line names them
   // all; a "Not shared" row per macro filled the card with non-data.
   const unshared = Array.isArray(sharedMacros) ? enabledMacros.filter((key) => !sharedMacros.includes(key)) : [];
-  const listFormat = new Intl.ListFormat(i18n.language, { style: 'narrow', type: 'unit' });
+  const listFormat = new Intl.ListFormat(i18n.language, { style: 'short', type: 'unit' });
 
   if (!caloriesEnabled && enabledMacros.length === 0) {
     return (
