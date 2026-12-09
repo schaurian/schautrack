@@ -67,7 +67,7 @@ private val MINUTES = (0 until 60 step 5).map { it.toString().padStart(2, '0') }
 
 /**
  * Todo definitions (L3), the web's TodoManager: each todo with its time and
- * schedule, Edit (inline form) and Remove, then "Add todo". Used inside the
+ * schedule, Edit (outline) and Remove (red text), then an outline "Add todo". Used inside the
  * Settings section and the Today card's "Manage todos" sheet. [startAdding]
  * opens the add form at once (the card's "Add a todo").
  */
@@ -131,15 +131,14 @@ fun TodoManager(
                 tag = "todo-add-form",
             )
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                StButton(
-                    stringResource(Res.string.dashboard__todos_addtodomanagerbutton),
-                    onClick = vm::startAdd,
-                    modifier = Modifier.testTag("todo-add"),
-                    size = StButtonSize.Sm,
-                    icon = LucideIcons.Plus,
-                )
-            }
+            // As the web's manager: an outline "Add todo" under the list, at its start.
+            StButton(
+                stringResource(Res.string.dashboard__todos_addtodomanagerbutton),
+                onClick = vm::startAdd,
+                modifier = Modifier.testTag("todo-add"),
+                variant = StButtonVariant.Outline,
+                icon = LucideIcons.Plus,
+            )
         }
     }
 }
@@ -175,7 +174,7 @@ private fun TodoDefinitionRow(t: Todo, saving: Boolean, onEdit: () -> Unit, onRe
         StButton(
             stringResource(Res.string.dashboard__todos_removebutton), onClick = onRemove,
             modifier = Modifier.testTag("todo-def-remove-${t.id}"),
-            variant = StButtonVariant.DestructiveOutline, size = StButtonSize.Sm, enabled = !saving,
+            variant = StButtonVariant.DestructiveGhost, size = StButtonSize.Sm, enabled = !saving,
         )
     }
 }
