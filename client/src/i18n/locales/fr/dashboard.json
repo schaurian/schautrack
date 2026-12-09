@@ -430,5 +430,14 @@
     "title": "Complétez vos informations",
     "body": "Ajoutez votre taille, votre poids et votre objectif pour obtenir un budget quotidien.",
     "goalsLink": "Objectifs de calories et de macros"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Un peu au-dessus ou en dessous",
+      "overThreshold": "Bien au-delà d’une limite",
+      "pending": "Aujourd’hui, en cours",
+      "under": "Objectif tenu",
+      "zero": "Rien de saisi"
+    }
   }
 }

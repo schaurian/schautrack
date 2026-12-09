@@ -430,5 +430,14 @@
     "title": "Vul je gegevens aan",
     "body": "Voeg je lengte, gewicht en doel toe voor een dagbudget.",
     "goalsLink": "Calorie- en macrodoelen"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Iets erboven of eronder",
+      "overThreshold": "Ruim boven een limiet",
+      "pending": "Vandaag, nog open",
+      "under": "Op doel",
+      "zero": "Niets gelogd"
+    }
   }
 }
