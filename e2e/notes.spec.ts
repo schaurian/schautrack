@@ -241,9 +241,11 @@ test.describe.serial('Daily Notes', () => {
     // Check maxLength attribute
     await expect(textarea).toHaveAttribute('maxLength', '10000');
 
-    // Verify counter is visible
+    // The counter shows only near the limit (design review r1 #10).
     await textarea.fill('abc');
-    await expect(page.getByRole('dialog').getByText('3/10000')).toBeVisible();
+    await expect(page.getByTestId('note-count')).toHaveCount(0);
+    await textarea.fill('x'.repeat(9000));
+    await expect(page.getByRole('dialog').getByTestId('note-count')).toContainText('9000');
     await page.keyboard.press('Escape');
 
     await ctx.close();
