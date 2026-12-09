@@ -72,7 +72,7 @@ export default function PasswordSettings() {
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-password">{t('password.newLabel')}</Label>
         <Input id="new-password" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" aria-describedby="new-password-rules" data-autofocus />
-        <p id="new-password-rules" className="text-xs text-muted-foreground">{t('password.rules', { count: MIN_PASSWORD_LENGTH })}</p>
+        <p id="new-password-rules" className="text-xs text-muted-foreground">{t('password.rules', { min: MIN_PASSWORD_LENGTH })}</p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-new-password">{t('password.confirmLabel')}</Label>
