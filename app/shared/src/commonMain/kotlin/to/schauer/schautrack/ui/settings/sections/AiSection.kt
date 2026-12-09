@@ -124,7 +124,7 @@ fun AiSection(
  * with a way to withdraw it.
  */
 @Composable
-internal fun AiSettingsActions(s: AiState, onRemoveKey: () -> Unit, onWithdraw: () -> Unit) {
+fun AiSettingsActions(s: AiState, onRemoveKey: () -> Unit, onWithdraw: () -> Unit) {
     if (s.photoConsentProvider != null) {
         StSeparator()
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
