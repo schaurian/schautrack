@@ -7,6 +7,7 @@ import { createSavedFood } from '@/api/savedFoods';
 import { MACRO_LABELS, computeCaloriesFromMacros } from '@/lib/macros';
 import { MAX_ENTRY_CALORIES, entryFieldErrorText, expressionPreview, validateEntryField, type FieldError } from '@/lib/entryValidation';
 import { ApiError } from '@/api/client';
+import { DateInput } from '@/components/app/DateInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingButton } from '@/components/app/LoadingButton';
@@ -419,9 +420,8 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="entry-date">{t('addFood.date')}</Label>
-          <Input
+          <DateInput
             id="entry-date"
-            type="date"
             aria-label={t('entries.entryDateAriaLabel')}
             className="w-auto"
             value={date}

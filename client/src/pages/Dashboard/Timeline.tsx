@@ -5,7 +5,7 @@ import type { SharedView } from '@/types';
 import { useDashboardStore } from '@/stores/dashboardStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/app/DateInput';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import ShareCard from './ShareCard';
@@ -100,9 +100,9 @@ export default function Timeline({ sharedViews, range, todayStr, selectedDate, v
 
           {showCustom && (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-              <Input type="date" data-testid="range-start" className="w-auto flex-1" value={customStart} max={todayStr} onChange={(e) => setCustomStart(e.target.value)} />
+              <DateInput data-testid="range-start" wrapperClassName="flex-1" className="w-full" value={customStart} max={todayStr} onChange={(e) => setCustomStart(e.target.value)} />
               <span className="text-sm text-muted-foreground">{t('dashboard.customRangeTo')}</span>
-              <Input type="date" data-testid="range-end" className="w-auto flex-1" value={customEnd} max={todayStr} onChange={(e) => setCustomEnd(e.target.value)} />
+              <DateInput data-testid="range-end" wrapperClassName="flex-1" className="w-full" value={customEnd} max={todayStr} onChange={(e) => setCustomEnd(e.target.value)} />
               <Button size="sm" onClick={handleCustomApply}>{t('dashboard.customRangeApply')}</Button>
             </div>
           )}
