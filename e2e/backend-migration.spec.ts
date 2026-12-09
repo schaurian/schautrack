@@ -24,7 +24,7 @@ test.describe('Go Backend Migration', () => {
       await page.waitForLoadState('domcontentloaded');
       await page.getByLabel('Email').fill(BCRYPT_USER_EMAIL);
       await page.getByLabel('Password').fill(BCRYPT_USER_PASSWORD);
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await page.waitForURL('/dashboard', { timeout: 15000 });
       await expect(page).toHaveURL(/\/dashboard/);
     } finally {
@@ -168,7 +168,7 @@ test.describe('Go Backend Migration', () => {
       await page.waitForLoadState('domcontentloaded');
       await page.getByLabel('Email').fill('test@test.com');
       await page.getByLabel('Password').fill('test1234test');
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await page.waitForURL('/dashboard', { timeout: 15000 });
 
       const cookies = await context.cookies();

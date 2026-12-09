@@ -30,7 +30,7 @@ test.describe('Saved food delete Undo', () => {
     await page.goto(`${baseURL}/login`);
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
 
     await page.getByRole('button', { name: 'Add food' }).click();

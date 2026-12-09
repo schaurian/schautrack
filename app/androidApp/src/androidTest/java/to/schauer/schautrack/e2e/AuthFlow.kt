@@ -146,7 +146,7 @@ class AuthFlow : E2eBase() {
         type("reset-password", "Parity-L6-pass-2")
         type("reset-confirm", "Parity-L6-pass-2")
         tap("reset-submit")
-        waitForTag("auth-notice") // "Password updated. You can now log in."
+        waitForTag("auth-notice") // "Password updated. You can now sign in."
         credentials(regEmail, "Parity-L6-pass-2")
         waitForTag("app-shell", 60_000)
         logout()
@@ -169,7 +169,7 @@ class AuthFlow : E2eBase() {
         waitForTag("lost2fa-code")
         type("lost2fa-code", codeFromMail(totpEmail, before2fa))
         tap("lost2fa-submit")
-        waitForTag("auth-notice") // "2FA removed. You can now log in."
+        waitForTag("auth-notice") // "2FA removed. You can now sign in."
         credentials(totpEmail, totpPassword)
         waitForTag("app-shell", 60_000) // no 2FA step any more
         logout()

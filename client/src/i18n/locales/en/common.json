@@ -9,7 +9,7 @@
     "name": "Schautrack"
   },
   "errorBoundary": {
-    "reload": "Reload Page",
+    "reload": "Reload page",
     "title": "Something went wrong",
     "unexpectedError": "An unexpected error occurred."
   },
@@ -45,8 +45,8 @@
     "account": "Account",
     "admin": "Admin",
     "dashboard": "Dashboard",
-    "login": "Login",
-    "logout": "Logout",
+    "login": "Sign in",
+    "logout": "Sign out",
     "main": "Main navigation",
     "pendingLinkRequests": "{{n}} pending link requests",
     "plan": "Plan",
@@ -125,11 +125,11 @@
       "passkeyFailed": "Passkey step-up failed",
       "stepUpFailed": "Step-up failed"
     },
-    "noMethods": "No re-authentication method available. Log out and back in to make this change, or set a password / add a passkey first.",
+    "noMethods": "No re-authentication method available. Sign out and back in to make this change, or set a password / add a passkey first.",
     "or": "or",
     "password": "Password",
     "title": "Confirm it's you",
-    "totpLabel": "2FA Code",
+    "totpLabel": "2FA code",
     "totpPlaceholder": "6-digit code or backup code",
     "usePasskey": "Use passkey"
   },
