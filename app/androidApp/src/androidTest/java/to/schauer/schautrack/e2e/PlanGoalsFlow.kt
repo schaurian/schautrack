@@ -110,11 +110,11 @@ class PlanGoalsFlow : E2eBase() {
         val budget = compose.onNodeWithTag("plan-budget-kcal").fetchSemanticsNode()
             .config[SemanticsProperties.Text].first().text.substringBefore(' ').trim()
         compose.onNodeWithTag("plan-apply-budget").performScrollTo().performClick()
-        // The current-goal line is already there (the old goal) before the apply lands: wait for
-        // its text, not its tag, or the assertion races the round trip.
+        // The current-goal line names the old goal while it differs from the budget; once the
+        // apply lands the two are equal and the line goes (design review r1 #20).
+        check(budget.isNotEmpty())
         compose.waitUntil(30_000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("plan-current-goal") and
-                androidx.compose.ui.test.hasText(budget, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("plan-current-goal")).fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("plan-status").performScrollTo()
         shot("plan")
