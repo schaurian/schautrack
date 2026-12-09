@@ -20,7 +20,8 @@
   --destructive: #b91c1c; --destructive-foreground: #ffffff;
   --success: #15803d;     --success-foreground: #ffffff;
   --warning: #b45309;     --warning-foreground: #ffffff;
-  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  /* The logo tile takes the palette's sky, not the app icon's purple (review r1 #28). */
+  --brand: var(--primary); --brand-foreground: var(--primary-foreground);
   --border: #e4e4e7;      --input: #d4d4d8;   --ring: #0284c7;
   /* Outlines of unselected controls (checkboxes, toggles): >= 3:1 on white and the sidebar (WCAG 1.4.11; review r1 P3). */
   --control-border: #858590;
@@ -50,7 +51,8 @@
   --destructive: #f87777; --destructive-foreground: #450a0a;
   --success: #4ade80;     --success-foreground: #052e16;
   --warning: #fbbf24;     --warning-foreground: #451a03;
-  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  /* The logo tile takes the palette's sky, not the app icon's purple (review r1 #28). */
+  --brand: var(--primary); --brand-foreground: var(--primary-foreground);
   --border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
   --input: color-mix(in srgb, var(--dark-base), #ffffff 22%);
   --control-border: color-mix(in srgb, var(--dark-base), #ffffff 40%);
