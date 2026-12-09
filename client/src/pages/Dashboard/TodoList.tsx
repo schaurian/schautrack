@@ -237,7 +237,7 @@ export default function TodoList({ date, userId, canEdit, timezone }: Props) {
                   >
                     <span
                       aria-hidden="true"
-                      className="grid size-5 place-items-center rounded-[4px] border border-input transition-colors group-hover/check:border-foreground group-data-[state=checked]/check:border-primary group-data-[state=checked]/check:bg-primary group-data-[state=checked]/check:text-primary-foreground"
+                      className="grid size-5 place-items-center rounded-[4px] border border-control-border transition-colors group-hover/check:border-foreground group-data-[state=checked]/check:border-primary group-data-[state=checked]/check:bg-primary group-data-[state=checked]/check:text-primary-foreground"
                     >
                       <CheckboxPrimitive.Indicator>
                         <Check className="size-3.5" />

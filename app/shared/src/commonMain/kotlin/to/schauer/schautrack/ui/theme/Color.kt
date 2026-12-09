@@ -145,3 +145,17 @@ fun darkStColors(base: Color = DarkBase): StColors {
         macro = MacroColors(Color(0xFF8B95F9), Color(0xFF22D3EE), Color(0xFFA78BFA), Color(0xFFFB923C), Color(0xFFA3E635), Color(0xFFF472B6)),
     )
 }
+
+/**
+ * Outlines of unselected controls (checkboxes, segmented options): at least 3:1
+ * against the card in both themes (WCAG 1.4.11; review r1 P3). `input` (1.5:1
+ * on white) stays for field fills and the switch track.
+ */
+val StColors.controlBorder: Color get() = if (isDark) background.mix(Color.White, 40) else Color(0xFF858590)
+
+/** The switch knob: light keeps the white knob; dark draws "on" bright on the sky track and "off" as a quiet grey. */
+fun StColors.switchThumb(checked: Boolean): Color = when {
+    !isDark -> background
+    checked -> foreground
+    else -> mutedFg
+}
