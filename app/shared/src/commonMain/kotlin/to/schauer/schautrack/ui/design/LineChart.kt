@@ -60,6 +60,9 @@ fun chartYRange(series: List<ChartSeries>): ClosedFloatingPointRange<Float> {
  * y labels in muted-foreground, one path per series with its dash, and optional
  * vertical [markers] (e.g. today) as dashed `border` lines. A legend row follows.
  */
+/** The healthy band's wash: grey read as the plot background, so its legend entry pointed at nothing (design review r1 #9). */
+const val BAND_ALPHA = 0.12f
+
 @Composable
 fun LineChart(
     series: List<ChartSeries>,
@@ -76,7 +79,7 @@ fun LineChart(
     yTicks: List<Float>? = null,
     /** A second scale's labels on the right (the web's body-fat axis); reserves its width. */
     rightTicks: List<AxisTick> = emptyList(),
-    /** A shaded y band behind the lines (the web's healthy range, `muted`). */
+    /** A shaded y band behind the lines (the web's healthy range: a faint `success` wash). */
     band: ClosedFloatingPointRange<Float>? = null,
     /** A highlighted point (the web's last weigh-in dot). */
     highlight: Pair<Float, Float>? = null,
@@ -103,7 +106,7 @@ fun LineChart(
             band?.let { b ->
                 val y0 = py(b.endInclusive).coerceIn(top, bottom)
                 val y1 = py(b.start).coerceIn(top, bottom)
-                if (y1 > y0) drawRect(c.muted, topLeft = Offset(left, y0), size = androidx.compose.ui.geometry.Size(right - left, y1 - y0))
+                if (y1 > y0) drawRect(c.success.copy(alpha = BAND_ALPHA), topLeft = Offset(left, y0), size = androidx.compose.ui.geometry.Size(right - left, y1 - y0))
             }
             val ticks = yTicks ?: (0..gridLines).map { i -> yr.start + (yr.endInclusive - yr.start) * i / gridLines }
             for (v in ticks) {

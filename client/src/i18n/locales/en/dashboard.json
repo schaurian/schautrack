@@ -226,8 +226,8 @@
     "disclaimer": "This plan is an estimate based on standard formulas (Mifflin-St Jeor, or Katch-McArdle when a body-fat reading is available) and general activity guidelines. It is not medical advice — consult a healthcare professional before starting any weight-loss or weight-gain program, especially if you have underlying health conditions.",
     "goalForm": {
       "abandonBody": "Your weight history stays. The plan stops tracking progress until you set a new goal.",
-      "abandonGoal": "Abandon goal",
-      "abandonTitle": "Abandon this goal?",
+      "abandonGoal": "Remove goal",
+      "abandonTitle": "Remove this goal?",
       "budgetLabel": "Budget: ",
       "byDateButton": "By date",
       "byRateButton": "By rate",

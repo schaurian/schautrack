@@ -139,7 +139,9 @@ describe('Plan setup', () => {
     expect(details).toHaveTextContent('Moderate (3-5 days/week)');
     expect(within(details).getByTestId('plan-details-edit')).toHaveAttribute('data-variant', 'outline');
     expect(screen.getByTestId('plan-goal-edit')).toHaveTextContent('Edit goal');
-    expect(screen.getByTestId('plan-goal-abandon')).toBeInTheDocument();
+    // Design review r1 P3: "Remove goal", a secondary (outline) button like Edit goal.
+    expect(screen.getByTestId('plan-goal-abandon')).toHaveTextContent('Remove goal');
+    expect(screen.getByTestId('plan-goal-abandon')).toHaveAttribute('data-variant', 'outline');
   });
 
   it('edits the details in a sheet with an explicit Save', async () => {
@@ -157,7 +159,7 @@ describe('Plan setup', () => {
     await waitFor(() => expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument());
   });
 
-  it('abandons the goal only after confirming', async () => {
+  it('removes the goal only after confirming', async () => {
     vi.mocked(getPlan).mockResolvedValue(PLAN);
     vi.mocked(abandonGoal).mockResolvedValue({ ok: true } as never);
     const user = userEvent.setup();
@@ -165,7 +167,7 @@ describe('Plan setup', () => {
     await user.click(await screen.findByTestId('plan-goal-abandon'));
     expect(abandonGoal).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Abandon goal' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remove goal' }));
     expect(abandonGoal).toHaveBeenCalledTimes(1);
   });
 
@@ -175,6 +177,27 @@ describe('Plan setup', () => {
     const badge = (await screen.findByText('On track')).closest('[data-slot="badge"]');
     expect(badge).toHaveAttribute('data-status', 'success');
     expect(badge).toHaveClass('text-success', 'border-success');
+  });
+
+  // Design review r1 #9: red is for limits; moving away from a goal is amber.
+  it('shows "Wrong direction" amber, not red', async () => {
+    vi.mocked(getPlan).mockResolvedValue({ ...PLAN, trend: { ...PLAN.trend!, status: 'wrong_direction' } });
+    renderPlan();
+    const badge = (await screen.findByText('Wrong direction')).closest('[data-slot="badge"]');
+    expect(badge).toHaveAttribute('data-status', 'warning');
+  });
+
+  // Design review r1 #20: the current goal is named only when it differs from the budget.
+  it('names the current calorie goal only when it differs from the budget', async () => {
+    const computed = { bmr: 1800, tdee: 2500, budgetKcal: 2000, budgetClamped: false, ratePerWeek: 0.5, etaWeeks: 15, etaDate: '2027-03-01', planCurve: [], bmrFormula: 'mifflin' };
+    vi.mocked(getPlan).mockResolvedValue({ ...PLAN, computed } as unknown as PlanResponse);
+    const { unmount } = renderPlan();
+    await screen.findByRole('heading', { name: 'Recommended Budget' });
+    expect(screen.queryByTestId('plan-current-goal')).not.toBeInTheDocument();
+    unmount();
+    vi.mocked(getPlan).mockResolvedValue({ ...PLAN, computed: { ...computed, budgetKcal: 2300 } } as unknown as PlanResponse);
+    renderPlan();
+    expect(await screen.findByTestId('plan-current-goal')).toHaveTextContent('Current calorie goal: 2000 kcal/day');
   });
 });
 

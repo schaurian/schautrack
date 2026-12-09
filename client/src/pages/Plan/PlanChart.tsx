@@ -55,6 +55,9 @@ const STROKE = {
   bodyFat: 'var(--chart-5)',
 } as const;
 const PLAN_DASH = '6 4';
+/** The healthy range: a faint green wash, distinct from the plot background. */
+const BAND_FILL = 'var(--success)';
+const BAND_OPACITY = 0.12;
 const TARGET_DASH = '2 4';
 
 /**
@@ -65,6 +68,30 @@ const TARGET_DASH = '2 4';
  */
 function startOfToday(timeZone: string | undefined): number {
   return parseLocalDate(todayInTz(timeZone)).getTime();
+}
+
+/**
+ * The plan curve up to the day it reaches the target, and no further: the
+ * weekly simulation overshoots on its last step (75.4 for a 75 target) and ran
+ * the axis days past the target date. The crossing is interpolated, so the
+ * line ends on the target line at the day the plan gets there.
+ */
+export function clampPlanToTarget(plan: { t: number; w: number }[], target: number | null): { t: number; w: number }[] {
+  if (target == null || plan.length < 2) return plan;
+  const rising = target >= plan[0].w;
+  const out = [plan[0]];
+  for (let i = 1; i < plan.length; i++) {
+    const prev = plan[i - 1];
+    const p = plan[i];
+    if (rising ? p.w < target : p.w > target) {
+      out.push(p);
+      continue;
+    }
+    const f = p.w === prev.w ? 1 : (target - prev.w) / (p.w - prev.w);
+    out.push({ t: Math.round(prev.t + f * (p.t - prev.t)), w: target });
+    break;
+  }
+  return out;
 }
 
 /** Y-axis ticks aimed for; the round-step snap lands within one or two of it. */
@@ -120,7 +147,9 @@ interface Row {
 /** A legend key drawn with the same stroke as its series. */
 function Swatch({ kind }: { kind: 'actual' | 'plan' | 'target' | 'bodyFat' | 'band' }) {
   if (kind === 'band') {
-    return <span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border bg-muted" />;
+    // The band's own tint: grey read as the plot background, so a legend
+    // entry pointed at nothing visible (design review r1 #9).
+    return <span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border border-success/40 bg-success/15" />;
   }
   const dash = kind === 'plan' ? PLAN_DASH : kind === 'target' ? TARGET_DASH : undefined;
   return (
@@ -167,7 +196,7 @@ export default function PlanChart({
     // Plan-curve weeks are offsets from today. Spark keeps the domain tight to
     // logged history (no axes to orient the reader), so it skips the curve.
     const today = startOfToday(timeZone);
-    const plan = isSpark ? [] : planCurve.map((p) => ({ t: today + p.week * 7 * DAY_MS, w: p.weight }));
+    const plan = isSpark ? [] : clampPlanToTarget(planCurve.map((p) => ({ t: today + p.week * 7 * DAY_MS, w: p.weight })), targetWeight);
 
     // One row per timestamp; recharts joins each series across the gaps.
     const byT = new Map<number, Row>();
@@ -182,7 +211,6 @@ export default function PlanChart({
     for (const p of actual) {
       const r = row(p.t);
       r.actual = p.w;
-      if (hasFat && typeof p.bf === 'number' && Number.isFinite(p.bf)) r.bodyFat = p.bf;
     }
     for (const p of plan) row(p.t).plan = p.w;
     const rows = [...byT.values()].sort((a, b) => a.t - b.t);
@@ -215,10 +243,9 @@ export default function PlanChart({
 
     const margin = isSpark
       ? { top: 3, right: 3, bottom: 3, left: 3 }
-      : { top: 10, right: hasFat ? 4 : 14, bottom: 4, left: 0 };
+      : { top: 10, right: 14, bottom: 4, left: 0 };
     const yAxisW = 42;
-    const fatAxisW = hasFat ? 34 : 0;
-    const plotW = size.width - margin.left - margin.right - yAxisW - fatAxisW;
+    const plotW = size.width - margin.left - margin.right - yAxisW;
     const candidateTs = [tMin, (tMin + tMax) / 2, tMax];
     const labelsFit =
       candidateTs.reduce((sum, ts) => sum + estTickLabelW(fmtTickDate(ts)), 0) + 2 * MIN_TICK_GAP <= plotW;
@@ -228,7 +255,7 @@ export default function PlanChart({
       rows,
       margin,
       yAxisW,
-      fatAxisW,
+      fatRows: fatPts.map((p) => ({ t: p.t, bodyFat: p.bf })),
       tDomain: [tMin, tMax] as [number, number],
       wDomain,
       fatDomain,
@@ -283,7 +310,7 @@ export default function PlanChart({
     );
   }
 
-  const { rows, margin, yAxisW, fatAxisW, tDomain, wDomain, fatDomain, last, xTicks, yTicks, fatTicks, band, todayT, hasPlan, hasFat } = layout;
+  const { rows, margin, yAxisW, fatRows, tDomain, wDomain, fatDomain, last, xTicks, yTicks, fatTicks, band, todayT, hasPlan, hasFat } = layout;
 
   const chart = (
     <figure className="m-0">
@@ -320,23 +347,8 @@ export default function PlanChart({
             width={yAxisW}
             hide={isSpark}
           />
-          {hasFat && fatDomain && (
-            <YAxis
-              yAxisId="bf"
-              orientation="right"
-              type="number"
-              domain={fatDomain}
-              ticks={fatTicks}
-              allowDataOverflow
-              tickFormatter={fmtPct}
-              tickLine={false}
-              axisLine={false}
-              tick={Y_TICK_STYLE}
-              width={fatAxisW}
-            />
-          )}
           {band && (
-            <ReferenceArea yAxisId="w" y1={band[0]} y2={band[1]} fill="var(--muted)" fillOpacity={1} stroke="none" ifOverflow="hidden" />
+            <ReferenceArea yAxisId="w" y1={band[0]} y2={band[1]} fill={BAND_FILL} fillOpacity={BAND_OPACITY} stroke="none" ifOverflow="hidden" data-testid="plan-healthy-band" />
           )}
           {todayT != null && (
             <ReferenceLine yAxisId="w" x={todayT} stroke="var(--border)" strokeDasharray="2 3" />
@@ -355,20 +367,6 @@ export default function PlanChart({
               strokeDasharray={PLAN_DASH}
               dot={false}
               activeDot={false}
-              connectNulls
-              isAnimationActive={false}
-            />
-          )}
-          {hasFat && (
-            <Line
-              yAxisId="bf"
-              dataKey="bodyFat"
-              name="bodyFat"
-              type="monotone"
-              stroke={STROKE.bodyFat}
-              strokeWidth={1.5}
-              dot={{ r: 2.5, fill: STROKE.bodyFat, stroke: 'none' }}
-              activeDot={{ r: 3.5 }}
               connectNulls
               isAnimationActive={false}
             />
@@ -427,16 +425,52 @@ export default function PlanChart({
     return <div className={className}>{chart}</div>;
   }
 
+  // Body fat in its own small chart on the same timeline (design review r1
+  // #9): a second y-axis in % beside kg made both scales hard to read.
+  const fatChart = hasFat && fatDomain && (
+    <figure className="m-0 flex flex-col gap-1" data-testid="plan-bodyfat-chart">
+      <figcaption className="px-2 text-sm font-medium">{t('plan.chart.legendBodyFat')}</figcaption>
+      <ChartContainer config={config} initialDimension={{ width: size.width, height: 96 }} className="aspect-auto h-24 w-full">
+        <ComposedChart data={fatRows} margin={margin} accessibilityLayer>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis dataKey="t" type="number" domain={tDomain} ticks={xTicks} interval={0} tick={false} tickLine={false} axisLine={{ stroke: 'var(--border)' }} height={4} />
+          <YAxis
+            type="number"
+            domain={fatDomain}
+            ticks={fatTicks}
+            allowDataOverflow
+            tickFormatter={fmtPct}
+            tickLine={false}
+            axisLine={false}
+            tick={Y_TICK_STYLE}
+            width={yAxisW}
+          />
+          <Line
+            dataKey="bodyFat"
+            name="bodyFat"
+            type="monotone"
+            stroke={STROKE.bodyFat}
+            strokeWidth={1.5}
+            dot={{ r: 2.5, fill: STROKE.bodyFat, stroke: 'none' }}
+            activeDot={{ r: 3.5 }}
+            connectNulls
+            isAnimationActive={false}
+          />
+        </ComposedChart>
+      </ChartContainer>
+    </figure>
+  );
+
   return (
     <Card className={cn('gap-3 py-4 lg:py-6', className)}>
       <CardHeader className="px-4 lg:px-6">{title}</CardHeader>
       <CardContent className="flex flex-col gap-3 px-2 lg:px-4">
         {chart}
+        {fatChart}
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 text-xs text-muted-foreground" data-testid="plan-chart-legend">
           <li className="inline-flex items-center gap-1.5"><Swatch kind="actual" />{t('plan.chart.legendActual')}</li>
           {hasPlan && <li className="inline-flex items-center gap-1.5"><Swatch kind="plan" />{t('plan.chart.legendPlan')}</li>}
           {targetWeight != null && <li className="inline-flex items-center gap-1.5"><Swatch kind="target" />{t('plan.chart.legendTarget')}</li>}
-          {hasFat && <li className="inline-flex items-center gap-1.5"><Swatch kind="bodyFat" />{t('plan.chart.legendBodyFat')}</li>}
           {/* Keyed off the clipped band: when it falls entirely off-chart there
               is nothing for this swatch to point at. */}
           {band && <li className="inline-flex items-center gap-1.5"><Swatch kind="band" />{t('plan.chart.legendHealthyRange')}</li>}

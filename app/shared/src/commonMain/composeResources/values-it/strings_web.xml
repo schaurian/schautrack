@@ -412,6 +412,9 @@
     <string name="dashboard__plan_chart_sparktitletarget">, obiettivo %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Andamento del peso</string>
     <string name="dashboard__plan_disclaimer">Questo piano è una stima basata su formule standard (Mifflin-St Jeor, oppure Katch-McArdle se è disponibile un valore di massa grassa) e su indicazioni generali sull’attività fisica. Non è un consiglio medico: consulta un professionista sanitario prima di iniziare qualsiasi programma per perdere o aumentare peso, soprattutto in presenza di patologie.</string>
+    <string name="dashboard__plan_goalform_abandonbody">La cronologia del peso resta. Il piano smette di seguire i progressi finché non imposti un nuovo obiettivo.</string>
+    <string name="dashboard__plan_goalform_abandongoal">Rimuovi obiettivo</string>
+    <string name="dashboard__plan_goalform_abandontitle">Rimuovere questo obiettivo?</string>
     <string name="dashboard__plan_goalform_budgetlabel">Budget:\u0020</string>
     <string name="dashboard__plan_goalform_bydatebutton">Per data</string>
     <string name="dashboard__plan_goalform_byratebutton">Per tasso</string>

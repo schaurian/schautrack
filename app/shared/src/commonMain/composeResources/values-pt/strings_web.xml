@@ -412,6 +412,9 @@
     <string name="dashboard__plan_chart_sparktitletarget">, meta %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Tendência de Peso</string>
     <string name="dashboard__plan_disclaimer">Este plano é uma estimativa baseada em fórmulas padrão (Mifflin-St Jeor, ou Katch-McArdle quando existe um valor de gordura corporal) e em orientações gerais de atividade. Não é aconselhamento médico — consulte um profissional de saúde antes de iniciar qualquer programa de perda ou ganho de peso, especialmente se tiver problemas de saúde.</string>
+    <string name="dashboard__plan_goalform_abandonbody">O teu histórico de peso mantém-se. O plano deixa de acompanhar o progresso até definires um novo objetivo.</string>
+    <string name="dashboard__plan_goalform_abandongoal">Remover objetivo</string>
+    <string name="dashboard__plan_goalform_abandontitle">Remover este objetivo?</string>
     <string name="dashboard__plan_goalform_budgetlabel">Orçamento:\u0020</string>
     <string name="dashboard__plan_goalform_bydatebutton">Por data</string>
     <string name="dashboard__plan_goalform_byratebutton">Por taxa</string>

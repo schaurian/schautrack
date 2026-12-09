@@ -412,6 +412,9 @@
     <string name="dashboard__plan_chart_sparktitletarget">, cible %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Tendance du poids</string>
     <string name="dashboard__plan_disclaimer">Ce plan est une estimation fondée sur des formules standard (Mifflin-St Jeor, ou Katch-McArdle si un taux de masse grasse est disponible) et des recommandations générales d’activité. Ce n’est pas un avis médical : consultez un professionnel de santé avant de commencer tout programme de perte ou de prise de poids, en particulier si vous avez des problèmes de santé.</string>
+    <string name="dashboard__plan_goalform_abandonbody">Votre historique de poids est conservé. Le plan ne suit plus votre progression jusqu'à ce que vous définissiez un nouvel objectif.</string>
+    <string name="dashboard__plan_goalform_abandongoal">Supprimer l'objectif</string>
+    <string name="dashboard__plan_goalform_abandontitle">Supprimer cet objectif ?</string>
     <string name="dashboard__plan_goalform_budgetlabel">Budget :\u0020</string>
     <string name="dashboard__plan_goalform_bydatebutton">Par date</string>
     <string name="dashboard__plan_goalform_byratebutton">Par rythme</string>

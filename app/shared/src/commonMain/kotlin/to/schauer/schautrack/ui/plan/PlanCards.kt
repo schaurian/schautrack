@@ -46,7 +46,7 @@ import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.platform.LocalPlatform
 
-/** The web's trend badge variants on the Today card: only "wrong direction" is destructive. */
+/** The web's trend badge labels on the Today card; amber for the wrong way, red is for limits only. */
 @Composable
 private fun cardTrendLabel(k: String): String? = when (k) {
     "ahead" -> stringResource(Res.string.dashboard__plan_card_trend_ahead)

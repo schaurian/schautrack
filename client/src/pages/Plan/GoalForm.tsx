@@ -118,7 +118,7 @@ export default function GoalForm({ goal, computed, warnings, weightUnit, metrics
             {goal ? t('plan.goalForm.editGoal') : t('plan.goalForm.setGoal')}
           </Button>
           {goal && (
-            <Button variant="ghost" onClick={() => setConfirmAbandon(true)} data-testid="plan-goal-abandon">
+            <Button variant="outline" onClick={() => setConfirmAbandon(true)} data-testid="plan-goal-abandon">
               {t('plan.goalForm.abandonGoal')}
             </Button>
           )}

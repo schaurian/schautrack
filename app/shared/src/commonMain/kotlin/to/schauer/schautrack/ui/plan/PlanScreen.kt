@@ -94,8 +94,11 @@ val BODY_FAT_STATUS = mapOf(
 )
 val TREND_STATUS = mapOf(
     "ahead" to PlanStatus.Success, "on_track" to PlanStatus.Success, "behind" to PlanStatus.Warning,
-    "stalled" to PlanStatus.Warning, "wrong_direction" to PlanStatus.Danger, "insufficient_data" to PlanStatus.None,
+    "stalled" to PlanStatus.Warning, "wrong_direction" to PlanStatus.Warning, "insufficient_data" to PlanStatus.None,
 )
+
+/** The current calorie goal, named under the budget only when it differs: two equal numbers read as a contradiction (design review r1 #20). */
+fun currentGoalBesideBudget(goal: Int?, budget: Int): Int? = goal?.takeIf { it != budget }
 
 /** Percent covered from start to target, clamped 0..100 (works for loss and gain); null without a span or weight. */
 fun progressPct(plan: Plan): Float? {
@@ -279,7 +282,7 @@ fun PlanScreen(
     }
     if (s.confirmAbandon) {
         StAlertDialog(
-            title = stringResource(Res.string.plan_abandon_title), text = stringResource(Res.string.plan_abandon_body), confirmLabel = stringResource(Res.string.plan_abandon_goal),
+            title = stringResource(Res.string.dashboard__plan_goalform_abandontitle), text = stringResource(Res.string.dashboard__plan_goalform_abandonbody), confirmLabel = stringResource(Res.string.dashboard__plan_goalform_abandongoal),
             onConfirm = vm::abandonGoal, onDismissRequest = vm::cancelAbandon, destructive = true, loading = s.abandoning,
         )
     }
@@ -464,7 +467,7 @@ private fun GoalCard(plan: Plan, onEdit: () -> Unit, onAbandon: () -> Unit) {
                 variant = if (g == null) StButtonVariant.Default else StButtonVariant.Outline, icon = if (g == null) null else LucideIcons.Pencil,
             )
             if (g != null) {
-                StButton(stringResource(Res.string.plan_abandon_goal), onAbandon, Modifier.testTag("plan-goal-abandon"), variant = StButtonVariant.Ghost)
+                StButton(stringResource(Res.string.dashboard__plan_goalform_abandongoal), onAbandon, Modifier.testTag("plan-goal-abandon"), variant = StButtonVariant.Outline)
             }
         }
     }
@@ -510,7 +513,7 @@ private fun BudgetCard(plan: Plan, applying: Boolean, onApply: () -> Unit, onGoa
                     },
                     style = MaterialTheme.typography.displaySmall, color = c.foreground, modifier = Modifier.testTag("plan-budget-kcal"),
                 )
-                plan.currentCalorieGoal?.let {
+                currentGoalBesideBudget(plan.currentCalorieGoal, comp.budgetKcal)?.let {
                     Text(
                         stringResource(Res.string.dashboard__plan_recommendedbudget_currentgoallabel, it), Modifier.testTag("plan-current-goal"),
                         style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,

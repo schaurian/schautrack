@@ -47,11 +47,12 @@ const TREND_STATUS: Record<string, Status> = {
   on_track: 'success',
   behind: 'warning',
   stalled: 'warning',
-  wrong_direction: 'danger',
+  // Amber, not red: moving away from a goal is a nudge, not an alarm (design review r1 #9).
+  wrong_direction: 'warning',
   insufficient_data: 'none',
 };
 
-/** Status as colour, icon and text: green on track, amber off pace, red the wrong way. */
+/** Status as colour, icon and text: green on track, amber off pace or the wrong way. */
 function StatusBadge({ status, children }: { status: Status; children: ReactNode }) {
   const Icon = status === 'success' ? Check : status === 'warning' ? TriangleAlert : status === 'danger' ? AlertCircle : Minus;
   return (
@@ -317,8 +318,10 @@ export default function Plan() {
               <div className="text-4xl font-semibold tracking-tight tabular-nums">
                 {Math.round(data.computed.budgetKcal)} <span className="text-base font-normal text-muted-foreground">{t('plan.kcalPerDayUnit')}</span>
               </div>
-              {data.currentCalorieGoal != null && (
-                <p className="text-sm text-muted-foreground">{t('plan.recommendedBudget.currentGoalLabel', { value: data.currentCalorieGoal })}</p>
+              {/* Two numbers, one line of why: the goal is what Today measures,
+                  the budget what this plan needs (design review r1 #20). */}
+              {data.currentCalorieGoal != null && data.currentCalorieGoal !== Math.round(data.computed.budgetKcal) && (
+                <p className="text-sm text-muted-foreground" data-testid="plan-current-goal">{t('plan.recommendedBudget.currentGoalLabel', { value: data.currentCalorieGoal })}</p>
               )}
               {data.computed.budgetClamped && (
                 <p data-status="warning" className="flex items-center gap-1 text-sm">

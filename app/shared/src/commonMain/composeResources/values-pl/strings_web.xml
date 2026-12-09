@@ -415,6 +415,9 @@
     <string name="dashboard__plan_chart_sparktitletarget">, cel %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Trend wagi</string>
     <string name="dashboard__plan_disclaimer">Ten plan to szacunek oparty na standardowych wzorach (Mifflin-St Jeor lub Katch-McArdle, gdy znany jest poziom tkanki tłuszczowej) i ogólnych zaleceniach dotyczących aktywności. Nie jest poradą medyczną — przed rozpoczęciem odchudzania lub przybierania na wadze skonsultuj się z lekarzem, zwłaszcza jeśli masz choroby współistniejące.</string>
+    <string name="dashboard__plan_goalform_abandonbody">Historia wagi zostaje. Plan przestaje śledzić postępy, dopóki nie ustawisz nowego celu.</string>
+    <string name="dashboard__plan_goalform_abandongoal">Usuń cel</string>
+    <string name="dashboard__plan_goalform_abandontitle">Usunąć ten cel?</string>
     <string name="dashboard__plan_goalform_budgetlabel">Budżet:\u0020</string>
     <string name="dashboard__plan_goalform_bydatebutton">Wg daty</string>
     <string name="dashboard__plan_goalform_byratebutton">Wg tempa</string>
