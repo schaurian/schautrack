@@ -225,6 +225,11 @@
     <string name="dashboard__addfood_trackhint">Wpisz nazwę lub kalorie, aby zapisać.</string>
     <string name="dashboard__aiphoto_analyzingtext">Analizowanie jedzenia...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Zrób zdjęcie</string>
+    <string name="dashboard__aiphoto_consentaccept">Zgadzam się i dalej</string>
+    <string name="dashboard__aiphoto_consentbody">Schautrack wysyła zdjęcie i opcjonalny opis tylko po dotknięciu Oszacuj.</string>
+    <string name="dashboard__aiphoto_consentdecline">Nie teraz</string>
+    <string name="dashboard__aiphoto_consentfailed">Nie udało się zapisać wyboru. Spróbuj ponownie.</string>
+    <string name="dashboard__aiphoto_consenttitle">Przed pierwszą wyceną ze zdjęcia</string>
     <string name="dashboard__aiphoto_contextplaceholder">Opisz jedzenie (opcjonalnie)</string>
     <string name="dashboard__aiphoto_errorcameraaccess">Nie udało się uzyskać dostępu do aparatu. Spróbuj zamiast tego przesłać zdjęcie.</string>
     <string name="dashboard__aiphoto_errorestimationfailed">Szacowanie nie powiodło się.</string>

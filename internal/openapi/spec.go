@@ -675,6 +675,8 @@ func schemas() map[string]*Schema {
 				"enabled after this patch, else `422` `auto-calc-requires-macros`."),
 			"features":             describedRef("FeaturesPatch", "Opt-ins to switch."),
 			"onboarding_completed": boolean("Mark the welcome tour done. Only `true` is accepted."),
+			"ai_photo_consent": boolean("`true` records consent to send food photos to the AI provider configured now " +
+				"(`422` when there is none); `false` withdraws it."),
 		}),
 
 		"EstimateInput": object("A food photo to estimate.", map[string]*Schema{
@@ -1442,7 +1444,11 @@ func paritySchemas() map[string]*Schema {
 			"used_today":  integer("Estimates used today, in the account's time zone."),
 			"daily_limit": nullInt("The account's daily cap. `null` means unlimited."),
 			"remaining":   nullInt("Estimates left today. `null` means unlimited."),
-		}, "used_today", "daily_limit", "remaining"),
+			"provider": nullStr("The company a food photo is sent to for an estimate (\"OpenAI\", \"Anthropic\", " +
+				"\"Google Gemini\", \"Ollama\"), for the disclosure next to the photo picker. `null` when none is configured."),
+			"photo_consent": boolean("The account agreed to send food photos to this `provider`. Clients ask before the " +
+				"first estimate while it is `false`; consent given for one provider does not cover another."),
+		}, "used_today", "daily_limit", "remaining", "provider", "photo_consent"),
 
 		"MacroGoalsPatch": perMetric("Goals to change. `null` clears that goal; an absent key is left alone.",
 			func(m string) *Schema {

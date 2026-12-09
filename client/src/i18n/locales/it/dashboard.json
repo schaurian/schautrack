@@ -14,7 +14,12 @@
     "errorCameraAccess": "Impossibile accedere alla fotocamera. Prova a caricare un'immagine.",
     "errorProcessImage": "Elaborazione dell'immagine non riuscita.",
     "errorEstimationFailed": "Stima non riuscita.",
-    "errorEstimationFailedRetry": "Stima non riuscita. Riprova."
+    "errorEstimationFailedRetry": "Stima non riuscita. Riprova.",
+    "consentTitle": "Prima della tua prima stima da foto",
+    "consentBody": "Schautrack invia la foto e la descrizione facoltativa solo quando tocchi Stima.",
+    "consentAccept": "Accetta e continua",
+    "consentDecline": "Non ora",
+    "consentFailed": "Impossibile salvare la scelta. Riprova."
   },
   "barcodeScan": {
     "modalTitle": "Scansiona codice a barre",

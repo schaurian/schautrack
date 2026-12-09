@@ -43,6 +43,9 @@ type User struct {
 	AIModel             *string         `json:"ai_model,omitempty"`
 	AIDailyLimit        *int            `json:"ai_daily_limit,omitempty"`
 	AIKeyLast4          *string         `json:"ai_key_last4,omitempty"`
+	// AIPhotoConsent is the provider key ("openai", …) the user agreed to send
+	// food photos to; nil = never asked. See ensureAIPhotoConsentSchema.
+	AIPhotoConsent *string `json:"-"`
 	MacrosEnabled       json.RawMessage `json:"macros_enabled"`
 	MacroGoals          json.RawMessage `json:"macro_goals"`
 	GoalThreshold       int             `json:"goal_threshold"`

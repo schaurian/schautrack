@@ -13,3 +13,11 @@ export function estimateCalories(data: { image: string; context?: string }) {
     body: JSON.stringify(data),
   });
 }
+
+/** Records (or withdraws) consent to send food photos to the configured AI provider. */
+export function setAIPhotoConsent(consent: boolean) {
+  return api<{ ok: boolean }>('/api/ai/consent', {
+    method: 'POST',
+    body: JSON.stringify({ consent }),
+  });
+}

@@ -27,6 +27,13 @@ type v1AIUsage struct {
 	UsedToday  int  `json:"used_today"`
 	DailyLimit *int `json:"daily_limit"` // nil = unlimited
 	Remaining  *int `json:"remaining"`   // nil = unlimited
+
+	// Provider names the company a food photo is sent to ("OpenAI", …), for
+	// the disclosure line next to the photo picker; nil = none configured.
+	Provider *string `json:"provider"`
+	// PhotoConsent: the user agreed to send photos to THIS provider (PATCH
+	// /me ai_photo_consent). Clients ask before the first estimate while false.
+	PhotoConsent bool `json:"photo_consent"`
 }
 
 // --- PATCH /me additions ----------------------------------------------------

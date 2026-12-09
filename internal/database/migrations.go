@@ -974,6 +974,23 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureAIPhotoConsentSchema records which AI provider a user agreed to send
+// food photos to, and when (Art. 7(1) GDPR: consent must be demonstrable).
+// The provider is stored, not just a flag: agreeing to send photos to one
+// company does not cover another, so the clients ask again when the operator
+// or the user switches provider (EntriesHandler.AIUsageV1, dashboard
+// aiPhotoConsent). There is deliberately no backfill: every existing account
+// must be asked once.
+func ensureAIPhotoConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			ALTER TABLE users
+				ADD COLUMN IF NOT EXISTS ai_photo_consent_provider TEXT,
+				ADD COLUMN IF NOT EXISTS ai_photo_consent_at TIMESTAMPTZ`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1026,6 +1043,7 @@ func migrationSteps() []migrationStep {
 		{"body_fat", ensureBodyFatSchema},
 		{"last_login", ensureLastLoginSchema},
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
+		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},

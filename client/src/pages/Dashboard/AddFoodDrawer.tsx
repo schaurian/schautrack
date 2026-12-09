@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useOverlayHistory, whenHistorySettled } from '@/hooks/useOverlayHistory';
 import { lazyRoute } from '@/lib/lazyRoute';
 import { cn } from '@/lib/utils';
+import { setAIPhotoConsent } from '@/api/ai';
 import type { AIUsage, DashboardData } from '@/types';
 import EntryForm, { type EntryFormHandle, type ScanResult } from './EntryForm';
 import SavedFoodsRow from './SavedFoodsRow';
@@ -23,7 +24,7 @@ export interface AddFoodDrawerProps {
   selectedDate: string;
   config: Pick<
     DashboardData,
-    'caloriesEnabled' | 'autoCalcCalories' | 'enabledMacros' | 'hasAiEnabled' | 'aiUsage' | 'aiProviderName' | 'barcodeEnabled'
+    'caloriesEnabled' | 'autoCalcCalories' | 'enabledMacros' | 'hasAiEnabled' | 'aiUsage' | 'aiProviderName' | 'aiPhotoConsent' | 'barcodeEnabled'
   >;
   /** Dashboard closes the dialog and invalidates ['dashboard'] and ['day-entries']. */
   onTracked: () => void;
@@ -59,6 +60,8 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
   if (view === 'photo') photoMounted.current = true;
 
   useEffect(() => setAiUsage(config.aiUsage), [config.aiUsage]);
+  const [aiConsent, setAiConsent] = useState(config.aiPhotoConsent);
+  useEffect(() => setAiConsent(config.aiPhotoConsent), [config.aiPhotoConsent]);
 
   useEffect(() => {
     if (open) return;
@@ -196,6 +199,11 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
               onBack={back}
               enabledMacros={config.enabledMacros}
               providerName={config.aiProviderName}
+              consented={aiConsent}
+              onConsent={async () => {
+                await setAIPhotoConsent(true);
+                setAiConsent(true);
+              }}
             />
           </Suspense>
         </div>

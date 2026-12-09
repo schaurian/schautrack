@@ -51,6 +51,10 @@ type V1Handler struct {
 	// without settings) reports nothing used and no cap.
 	AIUsage func(r *http.Request, user *model.User) (v1AIUsage, error)
 
+	// AIProvider is EntriesHandler.AIProviderKey: the provider a photo would go
+	// to, recorded by PATCH /me ai_photo_consent. Nil = none configured.
+	AIProvider func(r *http.Request, user *model.User) string
+
 	// TokenLimiter throttles per API token. It is applied inside the
 	// authenticated group, since the token it buckets by does not exist until
 	// RequireAPIToken has run. Nil disables it, which is what the route-parity

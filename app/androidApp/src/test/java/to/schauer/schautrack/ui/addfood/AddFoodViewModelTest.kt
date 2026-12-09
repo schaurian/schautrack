@@ -14,6 +14,7 @@ import to.schauer.schautrack.data.model.Link
 import to.schauer.schautrack.data.model.Links
 import to.schauer.schautrack.data.model.Macros
 import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.SavedFood
@@ -189,6 +190,37 @@ class AddFoodViewModelTest {
         assertEquals("320", s.form.calories)
         assertEquals(4, s.ai.usedToday)
         assertEquals(1, f.me.calls("me").size)
+    }
+
+    // Design review r1, P1 #3: nothing is sent before the user agreed, once, to send photos to the named provider.
+    @Test
+    fun `no estimate is sent before consent, and consenting records it on the server`() {
+        val f = FakeApis()
+        val asked = AiUsage(usedToday = 0, dailyLimit = null, remaining = null, provider = "Google Gemini", photoConsent = false)
+        f.me.patchResult = me(ai = asked.copy(photoConsent = true))
+        val vm = vm(f, me(ai = asked))
+        vm.show(AddFoodView.Photo)
+        assertTrue(vm.state.value.photoConsentNeeded)
+        vm.setPhoto("data:image/jpeg;base64,AAAA")
+        vm.estimate()
+        assertTrue(f.foods.calls("estimate").isEmpty())
+
+        vm.consentToPhotos()
+        assertEquals(MePatch(aiPhotoConsent = Optional.Value(true)), f.me.calls("patch").single().args[0])
+        assertFalse(vm.state.value.photoConsentNeeded)
+        assertEquals("Google Gemini", vm.state.value.ai.provider)
+        vm.estimate()
+        assertEquals(1, f.foods.calls("estimate").size)
+    }
+
+    @Test
+    fun `a failed consent keeps asking and says so`() {
+        val f = FakeApis()
+        f.me.failNext(RuntimeException("offline"))
+        val vm = vm(f, me(ai = AiUsage(dailyLimit = null, remaining = null, provider = "OpenAI", photoConsent = false)))
+        vm.consentToPhotos()
+        assertTrue(vm.state.value.consentFailed)
+        assertTrue(vm.state.value.photoConsentNeeded)
     }
 
     @Test

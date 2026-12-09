@@ -225,6 +225,11 @@
     <string name="dashboard__addfood_trackhint">Saisissez un nom ou des calories pour enregistrer.</string>
     <string name="dashboard__aiphoto_analyzingtext">Analyse de l'aliment...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Prendre une photo</string>
+    <string name="dashboard__aiphoto_consentaccept">Accepter et continuer</string>
+    <string name="dashboard__aiphoto_consentbody">Schautrack envoie la photo et votre description facultative uniquement lorsque vous touchez Estimer.</string>
+    <string name="dashboard__aiphoto_consentdecline">Pas maintenant</string>
+    <string name="dashboard__aiphoto_consentfailed">Impossible d'enregistrer votre choix. Veuillez réessayer.</string>
+    <string name="dashboard__aiphoto_consenttitle">Avant votre première estimation par photo</string>
     <string name="dashboard__aiphoto_contextplaceholder">Décrivez l'aliment (facultatif)</string>
     <string name="dashboard__aiphoto_errorcameraaccess">Impossible d'accéder à la caméra. Essayez plutôt de téléverser une photo.</string>
     <string name="dashboard__aiphoto_errorestimationfailed">Échec de l'estimation.</string>

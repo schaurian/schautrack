@@ -225,6 +225,11 @@
     <string name="dashboard__addfood_trackhint">Vul een naam of calorieën in om te registreren.</string>
     <string name="dashboard__aiphoto_analyzingtext">Eten wordt geanalyseerd...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Foto maken</string>
+    <string name="dashboard__aiphoto_consentaccept">Akkoord en doorgaan</string>
+    <string name="dashboard__aiphoto_consentbody">Schautrack stuurt de foto en je optionele beschrijving alleen wanneer je op Schatten tikt.</string>
+    <string name="dashboard__aiphoto_consentdecline">Niet nu</string>
+    <string name="dashboard__aiphoto_consentfailed">Je keuze kon niet worden opgeslagen. Probeer het opnieuw.</string>
+    <string name="dashboard__aiphoto_consenttitle">Voor je eerste schatting met een foto</string>
     <string name="dashboard__aiphoto_contextplaceholder">Beschrijf het eten (optioneel)</string>
     <string name="dashboard__aiphoto_errorcameraaccess">Geen toegang tot de camera. Probeer in plaats daarvan te uploaden.</string>
     <string name="dashboard__aiphoto_errorestimationfailed">Schatting mislukt.</string>

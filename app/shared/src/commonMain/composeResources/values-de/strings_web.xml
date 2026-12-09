@@ -225,6 +225,11 @@
     <string name="dashboard__addfood_trackhint">Gib einen Namen oder Kalorien ein, um zu erfassen.</string>
     <string name="dashboard__aiphoto_analyzingtext">Essen wird analysiert...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Foto aufnehmen</string>
+    <string name="dashboard__aiphoto_consentaccept">Zustimmen und weiter</string>
+    <string name="dashboard__aiphoto_consentbody">Schautrack sendet das Foto und deine optionale Beschreibung nur, wenn du auf Schätzen tippst.</string>
+    <string name="dashboard__aiphoto_consentdecline">Nicht jetzt</string>
+    <string name="dashboard__aiphoto_consentfailed">Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut.</string>
+    <string name="dashboard__aiphoto_consenttitle">Vor deiner ersten Foto-Schätzung</string>
     <string name="dashboard__aiphoto_contextplaceholder">Beschreibe das Essen (optional)</string>
     <string name="dashboard__aiphoto_errorcameraaccess">Kein Zugriff auf die Kamera möglich. Versuche stattdessen, ein Bild hochzuladen.</string>
     <string name="dashboard__aiphoto_errorestimationfailed">Schätzung fehlgeschlagen.</string>

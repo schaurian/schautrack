@@ -14,7 +14,12 @@
     "errorCameraAccess": "Impossible d'accéder à la caméra. Essayez plutôt de téléverser une photo.",
     "errorProcessImage": "Échec du traitement de l'image.",
     "errorEstimationFailed": "Échec de l'estimation.",
-    "errorEstimationFailedRetry": "Échec de l'estimation. Veuillez réessayer."
+    "errorEstimationFailedRetry": "Échec de l'estimation. Veuillez réessayer.",
+    "consentTitle": "Avant votre première estimation par photo",
+    "consentBody": "Schautrack envoie la photo et votre description facultative uniquement lorsque vous touchez Estimer.",
+    "consentAccept": "Accepter et continuer",
+    "consentDecline": "Pas maintenant",
+    "consentFailed": "Impossible d'enregistrer votre choix. Veuillez réessayer."
   },
   "barcodeScan": {
     "modalTitle": "Scanner un code-barres",

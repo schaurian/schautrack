@@ -14,7 +14,12 @@
     "errorCameraAccess": "Kein Zugriff auf die Kamera möglich. Versuche stattdessen, ein Bild hochzuladen.",
     "errorProcessImage": "Bild konnte nicht verarbeitet werden.",
     "errorEstimationFailed": "Schätzung fehlgeschlagen.",
-    "errorEstimationFailedRetry": "Schätzung fehlgeschlagen. Bitte versuche es erneut."
+    "errorEstimationFailedRetry": "Schätzung fehlgeschlagen. Bitte versuche es erneut.",
+    "consentTitle": "Vor deiner ersten Foto-Schätzung",
+    "consentBody": "Schautrack sendet das Foto und deine optionale Beschreibung nur, wenn du auf Schätzen tippst.",
+    "consentAccept": "Zustimmen und weiter",
+    "consentDecline": "Nicht jetzt",
+    "consentFailed": "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut."
   },
   "barcodeScan": {
     "modalTitle": "Barcode scannen",
