@@ -264,7 +264,8 @@ class AddFoodViewModelTest {
         val vm = vm(f)
         assertEquals(setOf(null, 7L), f.foods.calls("saved").map { it.args[0] }.toSet())
         assertEquals(listOf(null, 7L), vm.state.value.saved.map { it.ownerId })
-        assertEquals("f7@example.org", vm.state.value.saved[1].ownerName)
+        // Named like everywhere else: the link label, else the email's local part (design review r1 #5).
+        assertEquals("f7", vm.state.value.saved[1].ownerName)
     }
 
     /** Plan L2 test 5: tracking logs on the viewed day, not today. */
