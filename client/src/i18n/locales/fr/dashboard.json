@@ -309,7 +309,10 @@
     "toastInvalidValue": "Saisissez un nombre pour chaque valeur renseignée.",
     "sharedHeading": "Partagé avec vous",
     "chipTooltipOwner": " · partagé par {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, partagé par {{owner}}"
+    "chipSharedAriaLabel": "{{name}}, partagé par {{owner}}",
+    "editValues": "Modifier les valeurs",
+    "editValuesAriaLabel": "Modifier les valeurs de {{name}}",
+    "chipKcal": "{{value}} kcal"
   },
   "store": {
     "you": "Vous"

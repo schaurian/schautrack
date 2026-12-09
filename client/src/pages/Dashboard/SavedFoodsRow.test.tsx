@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedFood } from '@/types';
@@ -80,6 +80,14 @@ describe('SavedFoodsRow overflow', () => {
     await waitFor(() => {
       expect(trackSavedFood).toHaveBeenCalledWith(10, '2026-08-30', 1);
     });
+  });
+
+  // Design review r1 #12: a chip says what a tap logs.
+  it("shows each chip's calories next to its name", async () => {
+    renderRow();
+    const [chip1] = await screen.findAllByRole('button', { name: 'Food 1' });
+    expect(chip1).toHaveTextContent('Food 1100 kcal');
+    expect(within(chip1).getByTestId('chip-kcal')).toHaveTextContent('100 kcal');
   });
 
   it('folds the overflow away again', async () => {

@@ -321,7 +321,10 @@
     "toastInvalidValue": "Wpisz liczbę w każdym wypełnianym polu.",
     "sharedHeading": "Udostępnione tobie",
     "chipTooltipOwner": " · udostępnione przez {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, udostępnione przez {{owner}}"
+    "chipSharedAriaLabel": "{{name}}, udostępnione przez {{owner}}",
+    "editValues": "Edytuj wartości",
+    "editValuesAriaLabel": "Edytuj wartości: {{name}}",
+    "chipKcal": "{{value}} kcal"
   },
   "store": {
     "you": "Ty"

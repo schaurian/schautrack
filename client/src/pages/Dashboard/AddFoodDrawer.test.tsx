@@ -137,6 +137,8 @@ describe.each([
     await user.click(screen.getByRole('button', { name: 'Saved foods' }));
     await screen.findByRole('searchbox', { name: 'Search…' });
     expect(document.querySelector('[data-modal-layer="saved-foods"]')).not.toBeNull();
+    // Titled as in the apps while the manager shows (review r1 #12).
+    expect(screen.getByRole('dialog', { name: 'Saved foods' })).toBeInTheDocument();
 
     window.history.back();
     await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
@@ -213,7 +215,7 @@ describe.each([
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull());
     await settle();
     expect(screen.getByRole('searchbox', { name: 'Search…' })).toBeInTheDocument();
-    expect(dialog()).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Saved foods' })).toBeInTheDocument();
 
     // Back to the form, so the unmount below pops a single entry.
     await user.keyboard('{Escape}');

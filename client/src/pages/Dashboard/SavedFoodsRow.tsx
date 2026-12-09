@@ -271,6 +271,8 @@ function Chip({ food, loading, quantityPickerOpen, onTrack, onOpenQuantity, onCl
         >
           {food.emoji && <span className="text-base leading-none">{food.emoji}</span>}
           <span className="font-medium">{food.name}</span>
+          {/* The kcal a tap logs, visible like the apps' rows (review r1 #12); the name stays the chip's name. */}
+          {food.amount != null && <span aria-hidden="true" data-testid="chip-kcal" className="text-xs tabular-nums text-muted-foreground">{t('savedFoods.chipKcal', { value: food.amount })}</span>}
           {food.owner && <span className="text-xs text-muted-foreground">{food.owner}</span>}
         </button>
       </PopoverAnchor>

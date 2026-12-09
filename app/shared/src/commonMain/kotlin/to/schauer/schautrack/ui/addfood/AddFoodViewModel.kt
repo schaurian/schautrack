@@ -31,7 +31,8 @@ import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 /** The sheet's bodies; one shows at a time and Back returns to [Manual]. */
-enum class AddFoodView { Manual, Scan, Photo, Saved }
+/** [Manage] is the saved-foods manager, reached from Saved (the web's Manage; review r1 #12). */
+enum class AddFoodView { Manual, Scan, Photo, Saved, Manage }
 
 /** The web's QuantityStepper range (1–99), for the form's Qty and a chip's quantity. */
 const val MAX_QUANTITY = 99
@@ -210,6 +211,12 @@ class AddFoodViewModel(
             return true
         }
         if (_state.value.view == AddFoodView.Manual) return false
+        if (_state.value.view == AddFoodView.Manage) {
+            // Back from the manager is the Saved list again, re-read with the edits.
+            _state.update { it.copy(view = AddFoodView.Saved) }
+            loadSaved()
+            return true
+        }
         _state.update { it.copy(view = AddFoodView.Manual) }
         return true
     }

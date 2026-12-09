@@ -495,6 +495,7 @@
     <string name="dashboard__savedfoods_addbutton">Adicionar</string>
     <string name="dashboard__savedfoods_cancelbutton">Cancelar</string>
     <string name="dashboard__savedfoods_changeemojititle">Mudar emoji</string>
+    <string name="dashboard__savedfoods_chipkcal">%1$s kcal</string>
     <string name="dashboard__savedfoods_chipsharedarialabel">%1$s, partilhado por %2$s</string>
     <string name="dashboard__savedfoods_chiptooltipbase">Toque para registar %1$s</string>
     <string name="dashboard__savedfoods_chiptooltipdetails">\u0020— %1$s</string>
@@ -503,6 +504,8 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Escolher quantidade para %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Eliminar alimento guardado</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Nome (ex.: Papas de aveia)</string>
+    <string name="dashboard__savedfoods_editvalues">Editar valores</string>
+    <string name="dashboard__savedfoods_editvaluesarialabel">Editar valores de %1$s</string>
     <string name="dashboard__savedfoods_emptystate">Ainda não há alimentos guardados. Use o botão "Guardar" no formulário de registo, ou clique em "Novo".</string>
     <string name="dashboard__savedfoods_lessbutton">− menos</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
