@@ -55,7 +55,7 @@ class FakeAuthApi(private val baseUrl: String = "https://staging.schautrack.com"
     override fun sessionCookie(): String? = cookie
     override suspend fun authInfo(): AuthInfo { record("authInfo"); return authInfo }
     override suspend fun registrationInfo(): RegistrationInfo { record("registrationInfo"); return registrationInfo }
-    override suspend fun captcha(): Captcha { record("captcha"); return Captcha("one plus one?") }
+    override suspend fun captcha(): Captcha { record("captcha"); return Captcha("one plus one?", "<svg width=\"150\" height=\"50\"/>") }
     override suspend fun register(step: RegisterStep): RegisterResult {
         record("register", step); return registerResults.removeFirstOrNull() ?: RegisterResult.NeedVerification
     }

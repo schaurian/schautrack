@@ -207,11 +207,22 @@ fun AuthField(
     )
 }
 
-/** The plain-text captcha (the app cannot show the web's SVG): the question, then the answer field. */
+/**
+ * The captcha as the web shows it: the picture (when the server sent its [svg]),
+ * the plain-text question as the non-visual alternative, then the answer field.
+ */
 @Composable
-fun CaptchaQuestion(question: String, fallback: StringResource, value: String, onValueChange: (String) -> Unit, label: String, tag: String, onDone: () -> Unit) {
+fun CaptchaQuestion(
+    question: String, fallback: StringResource, value: String, onValueChange: (String) -> Unit, label: String, tag: String, onDone: () -> Unit,
+    svg: String = "", alt: String = "",
+) {
     val c = LocalStColors.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (svg.isNotBlank()) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CaptchaImage(svg, alt)
+            }
+        }
         if (question.isNotBlank()) {
             Text(stringResource(fallback, question), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg, modifier = Modifier.testTag("captcha-question"))
         }

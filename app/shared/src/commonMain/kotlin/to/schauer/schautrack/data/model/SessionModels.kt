@@ -28,7 +28,7 @@ data class RegistrationInfo(
     val legalEnabled: Boolean = false,
 )
 
-/** GET /api/auth/captcha: the plain-text [question] is what the app shows (the SVG is for the web). */
+/** GET /api/auth/captcha: the picture ([svg], drawn by CaptchaImage) and its plain-text alternative [question]. */
 @Serializable
 data class Captcha(val question: String = "", val svg: String = "")
 
