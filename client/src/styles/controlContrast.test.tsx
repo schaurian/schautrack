@@ -26,7 +26,7 @@ const mix = (a: [number, number, number], b: [number, number, number], pct: numb
 const token = (name: string, block: string) => block.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
 
 // Read from disk: vitest stubs CSS imports, ?raw included.
-const css: string = readFileSync(new URL('./global.css', import.meta.url), 'utf8');
+const css: string = readFileSync('src/styles/global.css', 'utf8'); // vitest runs from client/
 
 const lightBlock = css.slice(css.indexOf(':root'), css.indexOf('.dark {'));
 const darkBlock = css.slice(css.indexOf('.dark {'));
