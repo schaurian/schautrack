@@ -51,7 +51,11 @@
     "description_other": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s)."
   },
   "ai": {
+    "consentGiven": "Les photos de repas sont envoyées à {{provider}} quand tu appuies sur Estimer. Tu l’as accepté à la première utilisation.",
+    "consentWithdraw": "Retirer le consentement pour les photos",
+    "consentWithdrawn": "Consentement retiré. Schautrack redemandera avant la prochaine estimation photo.",
     "heading": "Paramètres IA",
+    "keySavedHint": "Ta clé API se terminant par {{last4}} est enregistrée.",
     "provider": "Fournisseur",
     "providerDefault": "Par défaut",
     "modelLabel": "Modèle (facultatif)",
@@ -62,15 +66,11 @@
     "globalKeyNotice": "Une clé API globale est configurée. Les fonctionnalités IA fonctionnent sans que vous définissiez votre propre clé.",
     "keySaved": "Clé API enregistrée",
     "keySaveFailed": "Échec de l'enregistrement de la clé API",
-    "settingsCleared": "Paramètres IA effacés",
-    "clearFailed": "Échec de l'effacement des paramètres IA",
-    "keySavedHint": "Ta clé API se terminant par {{last4}} est enregistrée.",
     "removeKey": "Supprimer ma clé API",
     "removeKeyHint": "Supprime ta clé et rétablit le fournisseur et le modèle par défaut.",
     "resetDefaults": "Rétablir les valeurs par défaut",
-    "consentGiven": "Les photos de repas sont envoyées à {{provider}} quand tu appuies sur Estimer. Tu l’as accepté à la première utilisation.",
-    "consentWithdraw": "Retirer le consentement pour les photos",
-    "consentWithdrawn": "Consentement retiré. Schautrack redemandera avant la prochaine estimation photo."
+    "settingsCleared": "Paramètres IA effacés",
+    "clearFailed": "Échec de l'effacement des paramètres IA"
   },
   "email": {
     "heading": "Modifier l'e-mail",

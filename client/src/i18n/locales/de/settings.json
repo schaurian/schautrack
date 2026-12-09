@@ -51,7 +51,11 @@
     "description_other": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert."
   },
   "ai": {
+    "consentGiven": "Essensfotos gehen an {{provider}}, wenn du auf Schätzen tippst. Du hast beim ersten Mal zugestimmt.",
+    "consentWithdraw": "Einwilligung für Fotos widerrufen",
+    "consentWithdrawn": "Einwilligung widerrufen. Schautrack fragt vor der nächsten Foto-Schätzung erneut.",
     "heading": "KI-Einstellungen",
+    "keySavedHint": "Dein API-Schlüssel mit der Endung {{last4}} ist gespeichert.",
     "provider": "Anbieter",
     "providerDefault": "Standard",
     "modelLabel": "Modell (optional)",
@@ -62,15 +66,11 @@
     "globalKeyNotice": "Ein globaler API-Schlüssel ist konfiguriert. KI-Funktionen funktionieren auch ohne eigenen Schlüssel.",
     "keySaved": "API-Schlüssel gespeichert",
     "keySaveFailed": "API-Schlüssel konnte nicht gespeichert werden",
-    "settingsCleared": "KI-Einstellungen gelöscht",
-    "clearFailed": "KI-Einstellungen konnten nicht gelöscht werden",
-    "keySavedHint": "Dein API-Schlüssel mit der Endung {{last4}} ist gespeichert.",
     "removeKey": "Meinen API-Schlüssel entfernen",
     "removeKeyHint": "Entfernt deinen Schlüssel und setzt Anbieter und Modell auf die Standardwerte zurück.",
     "resetDefaults": "Auf Standard zurücksetzen",
-    "consentGiven": "Essensfotos gehen an {{provider}}, wenn du auf Schätzen tippst. Du hast beim ersten Mal zugestimmt.",
-    "consentWithdraw": "Einwilligung für Fotos widerrufen",
-    "consentWithdrawn": "Einwilligung widerrufen. Schautrack fragt vor der nächsten Foto-Schätzung erneut."
+    "settingsCleared": "KI-Einstellungen gelöscht",
+    "clearFailed": "KI-Einstellungen konnten nicht gelöscht werden"
   },
   "email": {
     "heading": "E-Mail ändern",
