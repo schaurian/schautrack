@@ -386,7 +386,7 @@ private fun MethodsRow(vm: AddFoodViewModel, s: AddFoodState) {
  * "10" pill on the Photo tile and the "0 / 10" line read as a count of something unnamed.
  */
 @Composable
-internal fun PhotoEstimatesLeft(ai: to.schauer.schautrack.data.model.AiUsage, modifier: Modifier = Modifier) {
+fun PhotoEstimatesLeft(ai: to.schauer.schautrack.data.model.AiUsage, modifier: Modifier = Modifier) {
     val left = photoBadgeCount(ai) ?: return
     Text(
         pluralStringResource(Res.plurals.dashboard__addfood_photoestimatesleft, left, left),
