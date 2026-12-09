@@ -274,6 +274,9 @@
     }
   },
   "savedFoods": {
+    "chipKcal": "{{value}} kcal",
+    "editValues": "Modifica valori",
+    "editValuesAriaLabel": "Modifica valori di {{name}}",
     "sectionTitle": "Alimenti salvati",
     "manageButton": "Gestisci",
     "moreButton": "+ altri",
@@ -309,10 +312,7 @@
     "toastInvalidValue": "Inserisci un numero per ogni valore compilato.",
     "sharedHeading": "Condiviso con te",
     "chipTooltipOwner": " · condiviso da {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, condiviso da {{owner}}",
-    "editValues": "Modifica valori",
-    "editValuesAriaLabel": "Modifica valori di {{name}}",
-    "chipKcal": "{{value}} kcal"
+    "chipSharedAriaLabel": "{{name}}, condiviso da {{owner}}"
   },
   "store": {
     "you": "Tu"
