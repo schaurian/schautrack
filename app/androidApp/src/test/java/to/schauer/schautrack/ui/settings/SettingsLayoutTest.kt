@@ -65,6 +65,9 @@ class SettingsLayoutTest {
         val maxPx = width * activity.resources.displayMetrics.density + 0.5f
         for ((tag, n) in chips) {
             assertTrue("$tag ends at ${n.boundsInRoot.right}px, past the ${maxPx}px screen", n.boundsInRoot.right <= maxPx)
+            // ...and is not squeezed to nothing to get there (a Row would clip the last chips to 0 width).
+            val minPx = 48 * activity.resources.displayMetrics.density
+            assertTrue("$tag is ${n.size.width}px wide, squeezed below ${minPx}px", n.size.width >= minPx)
         }
     }
 }
