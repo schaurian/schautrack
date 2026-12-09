@@ -33,6 +33,22 @@ describe('firstWeekday', () => {
     expect(firstWeekday('en-GB')).toBe(1);
     expect(firstWeekday('en-US')).toBe(0);
   });
+
+  it('falls back to the region table where Intl.Locale has no week info', () => {
+    const proto = Intl.Locale.prototype as unknown as Record<string, unknown>;
+    const saved = ['getWeekInfo', 'weekInfo'].map((k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const);
+    for (const [k] of saved) Object.defineProperty(proto, k, { value: undefined, configurable: true });
+    try {
+      expect(firstWeekday('en-US')).toBe(0);
+      expect(firstWeekday('pt-BR')).toBe(0);
+      expect(firstWeekday('de-DE')).toBe(1);
+    } finally {
+      for (const [k, d] of saved) {
+        if (d) Object.defineProperty(proto, k, d);
+        else delete proto[k];
+      }
+    }
+  });
 });
 
 describe('weekdayLabels', () => {
