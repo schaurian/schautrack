@@ -1,0 +1,93 @@
+appId: to.schauer.schautrack.staging.debug
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "add-entry"
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-today-${THEME}
+- scrollUntilVisible:
+    element:
+      text: "Add a note"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: shots/schautrack-laneB-today-mid-${THEME}
+- tapOn:
+    text: "Add a note"
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-note-sheet-${THEME}
+- tapOn:
+    id: "sheet-close"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Add weight"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-weight-sheet-${THEME}
+- tapOn:
+    id: "sheet-close"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    id: "timeline-toggle"
+    optional: true
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      text: "On goal"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- takeScreenshot: shots/schautrack-laneB-timeline-${THEME}
+- scrollUntilVisible:
+    element:
+      text: "Weight Goal"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- takeScreenshot: shots/schautrack-laneB-today-bottom-${THEME}
+- tapOn:
+    text: "Plan"
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-plan-${THEME}
+- scrollUntilVisible:
+    element:
+      text: "Remove goal"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: shots/schautrack-laneB-plan-chart-${THEME}
+- scrollUntilVisible:
+    element:
+      text: "Apply as my calorie goal"
+    direction: DOWN
+    timeout: 10000
+    optional: true
+- takeScreenshot: shots/schautrack-laneB-plan-budget-${THEME}
+- tapOn:
+    text: "Today"
+    index: 0
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    id: "add-entry"
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-addfood-${THEME}
+- tapOn:
+    id: "sheet-close"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    text: "You"
+- waitForAnimationToEnd
+- tapOn:
+    text: "parity-test-b"
+- extendedWaitUntil:
+    visible:
+      text: "Friend lunch"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: shots/schautrack-laneB-friend-${THEME}
+- tapOn:
+    text: "Back to me"

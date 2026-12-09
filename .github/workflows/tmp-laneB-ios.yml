@@ -1,0 +1,48 @@
+# TEMPORARY (release-polish lane B): iOS simulator screenshots on w7 while w7
+# is unreachable over SSH. Lives only on the tmp-laneB-ios branch; never merged.
+name: tmp-laneB-ios
+on:
+  push:
+    branches: [tmp-laneB-ios]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: [self-hosted, macOS, ARM64, w7]
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: build and install the lane branch on the schautrack-ios simulator
+        shell: zsh -l {0}
+        run: zsh -l ~/schautrack-ios/sim.sh "${APP_REF}"
+        env:
+          APP_REF: ${{ 'laneb-timeline-weeks' }}
+      - name: shots (English UI, German region)
+        shell: zsh -l {0}
+        env:
+          PASSWORD: ${{ secrets.TMP_IOS_LANEB_PW }}
+        run: |
+          UDID=$(xcrun simctl list devices -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];print(next((x["udid"] for r in d.values() for x in r if x["name"]=="schautrack-ios"),""))')
+          echo "UDID=$UDID"
+          D=$PWD/.github/tmp-ios
+          rm -rf "$D/shots"; mkdir -p "$D/shots"
+          cd "$D"
+          MISE_MAESTRO_VERSION=cli-1.41.0 mise exec maestro@cli-1.41.0 -- maestro --port 7011 --device "$UDID" test \
+            -e EMAIL=parity-test-a@example.com -e PASSWORD="$PASSWORD" login.yaml > "$D/shots/login.log" 2>&1
+          echo "LOGIN EXIT=$?"; grep -E "❌|FAILED" "$D/shots/login.log" | grep -v -F "$PASSWORD" | head -5; rm -f "$D/shots/login.log"
+          for T in light dark; do
+            xcrun simctl ui "$UDID" appearance $T
+            MISE_MAESTRO_VERSION=cli-1.41.0 mise exec maestro@cli-1.41.0 -- maestro --port 7011 --device "$UDID" test \
+              -e THEME=$T shots.yaml > "$D/shots/shots-$T.log" 2>&1
+            echo "SHOTS_$T EXIT=$?"; grep -E "❌|FAILED" "$D/shots/shots-$T.log" | head -5
+          done
+          # Back to the simulator's defaults for the next user.
+          xcrun simctl ui "$UDID" appearance light
+          ls "$D/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-shots
+          path: .github/tmp-ios/shots
