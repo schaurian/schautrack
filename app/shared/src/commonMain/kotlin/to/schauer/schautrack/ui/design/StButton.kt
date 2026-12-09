@@ -77,22 +77,6 @@ fun stButtonDisabledColors(variant: StButtonVariant, c: StColors): StButtonColor
 }
 
 /**
- * Disabled, as the web's button.tsx: a solid neutral state rather than the
- * brand colour at half opacity (muddy on the dark base). Filled variants turn
- * muted with muted text; outline, ghost and link keep their surface and mute
- * the text.
- */
-fun stButtonDisabledColors(variant: StButtonVariant, c: StColors): StButtonColors {
-    val on = stButtonColors(variant, c)
-    return when (variant) {
-        StButtonVariant.Default, StButtonVariant.Secondary, StButtonVariant.Destructive -> StButtonColors(c.muted, c.mutedFg, null)
-        StButtonVariant.Outline -> StButtonColors(on.container, c.mutedFg, on.border)
-        StButtonVariant.DestructiveOutline -> StButtonColors(on.container, c.mutedFg, if (c.isDark) c.input else c.border)
-        StButtonVariant.Ghost, StButtonVariant.Link -> StButtonColors(Color.Transparent, c.mutedFg, null)
-    }
-}
-
-/**
  * The one button. [loading] shows a spinner in front of the label and blocks
  * clicks (the web's LoadingButton); it keeps its colours, since it is working,
  * not unavailable. Disabled uses [stButtonDisabledColors].
