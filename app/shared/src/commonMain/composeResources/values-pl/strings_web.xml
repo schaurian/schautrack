@@ -507,7 +507,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Wybierz ilość dla %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Usuń zapisany produkt</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Nazwa (np. Owsianka)</string>
-    <string name="dashboard__savedfoods_emptystate">Nie masz jeszcze zapisanych produktów. Użyj przycisku "Zapisz" w formularzu wpisu lub kliknij "+ Nowy".</string>
+    <string name="dashboard__savedfoods_emptystate">Nie masz jeszcze zapisanych produktów. Użyj przycisku "Zapisz" w formularzu wpisu lub kliknij "Nowy".</string>
     <string name="dashboard__savedfoods_lessbutton">− mniej</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">Zapisz %1$s×</item>
@@ -518,7 +518,7 @@
     <string name="dashboard__savedfoods_managebutton">Zarządzaj</string>
     <string name="dashboard__savedfoods_modaltitle">Zapisane produkty</string>
     <string name="dashboard__savedfoods_morebutton">+ więcej</string>
-    <string name="dashboard__savedfoods_newbutton">+ Nowy</string>
+    <string name="dashboard__savedfoods_newbutton">Nowy</string>
     <string name="dashboard__savedfoods_nomatches">Brak wyników.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Szukaj…</string>
     <string name="dashboard__savedfoods_sectiontitle">Szybkie dodawanie</string>

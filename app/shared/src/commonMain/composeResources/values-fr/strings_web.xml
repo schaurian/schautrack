@@ -503,7 +503,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Choisir la quantité pour %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Supprimer l'aliment enregistré</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Nom (p. ex. Porridge)</string>
-    <string name="dashboard__savedfoods_emptystate">Aucun aliment enregistré pour le moment. Utilisez le bouton « Enregistrer » du formulaire d'entrée, ou cliquez sur « + Nouveau ».</string>
+    <string name="dashboard__savedfoods_emptystate">Aucun aliment enregistré pour le moment. Utilisez le bouton « Enregistrer » du formulaire d'entrée, ou cliquez sur « Nouveau ».</string>
     <string name="dashboard__savedfoods_lessbutton">− moins</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">Enregistrer %1$s×</item>
@@ -513,7 +513,7 @@
     <string name="dashboard__savedfoods_managebutton">Gérer</string>
     <string name="dashboard__savedfoods_modaltitle">Aliments enregistrés</string>
     <string name="dashboard__savedfoods_morebutton">+ plus</string>
-    <string name="dashboard__savedfoods_newbutton">+ Nouveau</string>
+    <string name="dashboard__savedfoods_newbutton">Nouveau</string>
     <string name="dashboard__savedfoods_nomatches">Aucun résultat.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Rechercher…</string>
     <string name="dashboard__savedfoods_sectiontitle">Ajout rapide</string>

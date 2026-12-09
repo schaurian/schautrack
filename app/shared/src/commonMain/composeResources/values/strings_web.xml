@@ -499,7 +499,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Choose quantity for %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Delete saved food</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Name (e.g. Porridge)</string>
-    <string name="dashboard__savedfoods_emptystate">No saved foods yet. Use the "Save" button on the entry form, or hit "+ New".</string>
+    <string name="dashboard__savedfoods_emptystate">No saved foods yet. Use the "Save" button on the entry form, or hit "New".</string>
     <string name="dashboard__savedfoods_lessbutton">− less</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">Log %1$s×</item>
@@ -508,7 +508,7 @@
     <string name="dashboard__savedfoods_managebutton">Manage</string>
     <string name="dashboard__savedfoods_modaltitle">Saved foods</string>
     <string name="dashboard__savedfoods_morebutton">+ more</string>
-    <string name="dashboard__savedfoods_newbutton">+ New</string>
+    <string name="dashboard__savedfoods_newbutton">New</string>
     <string name="dashboard__savedfoods_nomatches">No matches.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Search…</string>
     <string name="dashboard__savedfoods_sectiontitle">Quick add</string>

@@ -499,7 +499,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Menge für %1$s auswählen</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Gespeichertes Lebensmittel löschen</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Name (z. B. Haferbrei)</string>
-    <string name="dashboard__savedfoods_emptystate">Noch keine gespeicherten Lebensmittel. Nutze den Button "Speichern" im Eintragsformular oder klicke auf "+ Neu".</string>
+    <string name="dashboard__savedfoods_emptystate">Noch keine gespeicherten Lebensmittel. Nutze den Button "Speichern" im Eintragsformular oder klicke auf "Neu".</string>
     <string name="dashboard__savedfoods_lessbutton">− weniger</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">%1$s× tracken</item>
@@ -508,7 +508,7 @@
     <string name="dashboard__savedfoods_managebutton">Verwalten</string>
     <string name="dashboard__savedfoods_modaltitle">Gespeicherte Lebensmittel</string>
     <string name="dashboard__savedfoods_morebutton">+ mehr</string>
-    <string name="dashboard__savedfoods_newbutton">+ Neu</string>
+    <string name="dashboard__savedfoods_newbutton">Neu</string>
     <string name="dashboard__savedfoods_nomatches">Keine Treffer.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Suchen…</string>
     <string name="dashboard__savedfoods_sectiontitle">Schnellzugriff</string>

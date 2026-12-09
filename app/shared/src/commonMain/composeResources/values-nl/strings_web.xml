@@ -499,7 +499,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Kies aantal voor %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Opgeslagen eten verwijderen</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Naam (bijv. Havermout)</string>
-    <string name="dashboard__savedfoods_emptystate">Nog geen opgeslagen eten. Gebruik de knop "Opslaan" op het formulier, of klik op "+ Nieuw".</string>
+    <string name="dashboard__savedfoods_emptystate">Nog geen opgeslagen eten. Gebruik de knop "Opslaan" op het formulier, of klik op "Nieuw".</string>
     <string name="dashboard__savedfoods_lessbutton">− minder</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">%1$s× bijhouden</item>
@@ -508,7 +508,7 @@
     <string name="dashboard__savedfoods_managebutton">Beheren</string>
     <string name="dashboard__savedfoods_modaltitle">Opgeslagen eten</string>
     <string name="dashboard__savedfoods_morebutton">+ meer</string>
-    <string name="dashboard__savedfoods_newbutton">+ Nieuw</string>
+    <string name="dashboard__savedfoods_newbutton">Nieuw</string>
     <string name="dashboard__savedfoods_nomatches">Geen resultaten.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Zoeken…</string>
     <string name="dashboard__savedfoods_sectiontitle">Snel toevoegen</string>
