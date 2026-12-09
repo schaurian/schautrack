@@ -57,8 +57,25 @@ fun stButtonColors(variant: StButtonVariant, c: StColors): StButtonColors = when
 }
 
 /**
+ * Disabled, as the web's button.tsx: a solid neutral state rather than the
+ * brand colour at half opacity (muddy on the dark base). Filled variants turn
+ * muted with muted text; outline, ghost and link keep their surface and mute
+ * the text.
+ */
+fun stButtonDisabledColors(variant: StButtonVariant, c: StColors): StButtonColors {
+    val on = stButtonColors(variant, c)
+    return when (variant) {
+        StButtonVariant.Default, StButtonVariant.Secondary, StButtonVariant.Destructive -> StButtonColors(c.muted, c.mutedFg, null)
+        StButtonVariant.Outline -> StButtonColors(on.container, c.mutedFg, on.border)
+        StButtonVariant.DestructiveOutline -> StButtonColors(on.container, c.mutedFg, if (c.isDark) c.input else c.border)
+        StButtonVariant.Ghost, StButtonVariant.Link -> StButtonColors(Color.Transparent, c.mutedFg, null)
+    }
+}
+
+/**
  * The one button. [loading] shows a spinner in front of the label and blocks
- * clicks (the web's LoadingButton). Disabled is the web's opacity 50%.
+ * clicks (the web's LoadingButton); it keeps its colours, since it is working,
+ * not unavailable. Disabled uses [stButtonDisabledColors].
  */
 @Composable
 fun StButton(
@@ -70,7 +87,9 @@ fun StButton(
     loading: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val colors = stButtonColors(variant, LocalStColors.current)
+    val c = LocalStColors.current
+    val colors = stButtonColors(variant, c)
+    val off = if (loading) colors else stButtonDisabledColors(variant, c)
     val active = enabled && !loading
     Button(
         onClick = onClick,
@@ -80,10 +99,10 @@ fun StButton(
         shape = RoundedCornerShape(StRadius.md),
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.container, contentColor = colors.content,
-            disabledContainerColor = colors.container.copy(alpha = colors.container.alpha * 0.5f),
-            disabledContentColor = colors.content.copy(alpha = 0.5f),
+            disabledContainerColor = off.container,
+            disabledContentColor = off.content,
         ),
-        border = colors.border?.let { BorderStroke(1.dp, if (active) it else it.copy(alpha = 0.5f)) },
+        border = (if (active) colors.border else off.border)?.let { BorderStroke(1.dp, it) },
         contentPadding = size.padding,
         elevation = null,
     ) {
