@@ -223,6 +223,10 @@
     <string name="dashboard__addfood_date">Date</string>
     <string name="dashboard__addfood_methods">Ways to add</string>
     <string name="dashboard__addfood_photo">Photo</string>
+    <plurals name="dashboard__addfood_photoestimatesleft">
+        <item quantity="one">%1$s photo estimate left today</item>
+        <item quantity="other">%1$s photo estimates left today</item>
+    </plurals>
     <string name="dashboard__addfood_saved">Saved foods</string>
     <string name="dashboard__addfood_scan">Scan barcode</string>
     <string name="dashboard__addfood_trackhint">Enter a name or calories to track.</string>

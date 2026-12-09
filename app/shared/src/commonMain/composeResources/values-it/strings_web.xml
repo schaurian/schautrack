@@ -223,6 +223,11 @@
     <string name="dashboard__addfood_date">Data</string>
     <string name="dashboard__addfood_methods">Modi per aggiungere</string>
     <string name="dashboard__addfood_photo">Foto</string>
+    <plurals name="dashboard__addfood_photoestimatesleft">
+        <item quantity="one">Ancora %1$s stima da foto oggi</item>
+        <item quantity="many">Ancora %1$s stime da foto oggi</item>
+        <item quantity="other">Ancora %1$s stime da foto oggi</item>
+    </plurals>
     <string name="dashboard__addfood_saved">Alimenti salvati</string>
     <string name="dashboard__addfood_scan">Scansiona codice a barre</string>
     <string name="dashboard__addfood_trackhint">Inserisci un nome o le calorie per registrare.</string>

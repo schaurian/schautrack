@@ -143,7 +143,7 @@ test.describe('AI Photo Estimation', () => {
     const aiButton = dialog.getByRole('button', { name: 'Photo' });
     await expect(aiButton).toBeVisible({ timeout: 10000 });
 
-    const counterBadge = aiButton.getByTestId('ai-usage-remaining');
+    const counterBadge = dialog.getByTestId('ai-usage-remaining');
     const initialText = await counterBadge.textContent({ timeout: 5000 }).catch(() => null);
 
     await aiButton.click();
@@ -168,7 +168,7 @@ test.describe('AI Photo Estimation', () => {
     if (initialText !== null) {
       const initialRemaining = parseInt(initialText, 10);
       if (!isNaN(initialRemaining)) {
-        await expect(counterBadge).toHaveText(String(initialRemaining - 1), { timeout: 5000 });
+        await expect(counterBadge).toHaveText(`${initialRemaining - 1} photo estimates left today`, { timeout: 5000 });
       }
     }
 
