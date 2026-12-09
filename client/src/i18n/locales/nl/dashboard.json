@@ -274,6 +274,9 @@
     }
   },
   "savedFoods": {
+    "chipKcal": "{{value}} kcal",
+    "editValues": "Waarden bewerken",
+    "editValuesAriaLabel": "Waarden van {{name}} bewerken",
     "sectionTitle": "Opgeslagen voeding",
     "manageButton": "Beheren",
     "moreButton": "+ meer",
@@ -309,10 +312,7 @@
     "toastInvalidValue": "Vul een getal in bij elke waarde die je invult.",
     "sharedHeading": "Met jou gedeeld",
     "chipTooltipOwner": " · gedeeld door {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, gedeeld door {{owner}}",
-    "editValues": "Waarden bewerken",
-    "editValuesAriaLabel": "Waarden van {{name}} bewerken",
-    "chipKcal": "{{value}} kcal"
+    "chipSharedAriaLabel": "{{name}}, gedeeld door {{owner}}"
   },
   "store": {
     "you": "Jij"

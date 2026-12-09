@@ -274,6 +274,9 @@
     }
   },
   "savedFoods": {
+    "chipKcal": "{{value}} kcal",
+    "editValues": "Werte bearbeiten",
+    "editValuesAriaLabel": "Werte von {{name}} bearbeiten",
     "sectionTitle": "Gespeicherte Lebensmittel",
     "manageButton": "Verwalten",
     "moreButton": "+ mehr",
@@ -309,10 +312,7 @@
     "toastInvalidValue": "Gib für jeden ausgefüllten Wert eine Zahl ein.",
     "sharedHeading": "Mit dir geteilt",
     "chipTooltipOwner": " · geteilt von {{owner}}",
-    "chipSharedAriaLabel": "{{name}}, geteilt von {{owner}}",
-    "editValues": "Werte bearbeiten",
-    "editValuesAriaLabel": "Werte von {{name}} bearbeiten",
-    "chipKcal": "{{value}} kcal"
+    "chipSharedAriaLabel": "{{name}}, geteilt von {{owner}}"
   },
   "store": {
     "you": "Du"
