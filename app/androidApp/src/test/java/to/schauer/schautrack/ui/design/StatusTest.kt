@@ -61,4 +61,12 @@ class StatusTest {
             assertEquals(c.mutedFg, ringArcColor(Status.None, c, null))
         }
     }
+
+    @Test
+    fun `a neutral delta has no icon, warning and over a triangle, success a check`() {
+        assertEquals(null, statusIconKind(Status.None))
+        assertEquals(StatusIconKind.Alert, statusIconKind(Status.Warning))
+        assertEquals(StatusIconKind.Alert, statusIconKind(Status.Danger))
+        assertEquals(StatusIconKind.Check, statusIconKind(Status.Success))
+    }
 }

@@ -48,6 +48,16 @@ import to.schauer.schautrack.ui.theme.StColors
  */
 enum class Status { Success, Warning, Danger, None }
 
+/** The icon beside a goal delta, as the web's StatusIcon: a check when on track, a triangle
+ *  for warning or over, nothing while neutral (a running day is not a warning). */
+enum class StatusIconKind { Check, Alert }
+
+fun statusIconKind(status: Status): StatusIconKind? = when (status) {
+    Status.Success -> StatusIconKind.Check
+    Status.Warning, Status.Danger -> StatusIconKind.Alert
+    Status.None -> null
+}
+
 /** Day-dot status, the `/days` vocabulary. */
 enum class DotStatus { Under, Pending, Over, OverThreshold, Zero, None;
     companion object {

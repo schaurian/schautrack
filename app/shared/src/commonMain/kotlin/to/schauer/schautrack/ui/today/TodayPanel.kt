@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.ui.design.LucideIcons
+import to.schauer.schautrack.ui.design.StatusIconKind
+import to.schauer.schautrack.ui.design.statusIconKind
 import to.schauer.schautrack.ui.design.MacroBar
 import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonVariant
@@ -119,10 +121,12 @@ private fun DeltaLine(d: GoalDelta, status: Status, small: Boolean = false, tag:
     val c = LocalStColors.current
     val color = statusTextColor(status, c)
     Row(Modifier.testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(
-            if (status == Status.Success) LucideIcons.Check else LucideIcons.TriangleAlert, null,
-            tint = color, modifier = Modifier.size(if (small) 12.dp else 14.dp),
-        )
+        statusIconKind(status)?.let { kind ->
+            Icon(
+                if (kind == StatusIconKind.Check) LucideIcons.Check else LucideIcons.TriangleAlert, null,
+                tint = color, modifier = Modifier.size(if (small) 12.dp else 14.dp),
+            )
+        }
         Text(
             deltaText(d),
             style = (if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).copy(fontFeatureSettings = "tnum"),
