@@ -138,6 +138,17 @@ func TestSessionPhotoConsentIsStoredForTheSignedInUser(t *testing.T) {
 	if got := settingsConsent(); got != "OpenAI" {
 		t.Errorf("/api/settings aiPhotoConsentProvider = %v, want OpenAI", got)
 	}
+	// A provider switch voids the consent: Settings must not claim photos go to OpenAI.
+	setProvider := func(p string) {
+		if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET preferred_ai_provider = $2 WHERE id = $1`, e.UserID, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setProvider("claude")
+	if got := settingsConsent(); got != nil {
+		t.Errorf("/api/settings aiPhotoConsentProvider after switching to claude = %v, want null", got)
+	}
+	setProvider("openai")
 	if code := post(`{}`); code != http.StatusBadRequest {
 		t.Errorf("missing consent field: status %d, want 400", code)
 	}

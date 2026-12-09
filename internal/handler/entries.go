@@ -34,7 +34,13 @@ type EntriesHandler struct {
 // photo estimate for user would go to: the operator's setting wins over the
 // user's preference, as in AIHandler.Estimate. "" = none configured.
 func (h *EntriesHandler) AIProviderKey(r *http.Request, user *model.User) string {
-	globalProvider := h.Settings.GetEffectiveSetting(r.Context(), "ai_provider", os.Getenv("AI_PROVIDER"))
+	return effectiveAIProvider(r, h.Settings, user)
+}
+
+// effectiveAIProvider is the provider photos go to for user: the admin's
+// global setting wins over the user's preference; "" when neither is set.
+func effectiveAIProvider(r *http.Request, settings *database.SettingsCache, user *model.User) string {
+	globalProvider := settings.GetEffectiveSetting(r.Context(), "ai_provider", os.Getenv("AI_PROVIDER"))
 	if globalProvider.Value != nil && *globalProvider.Value != "" {
 		return *globalProvider.Value
 	}
@@ -58,13 +64,14 @@ func aiProviderDisplayName(key string) *string {
 	return &name
 }
 
-// aiPhotoConsentName is the display name of the provider the user agreed to
-// send photos to, or nil when no consent is on file.
-func aiPhotoConsentName(user *model.User) *string {
-	if user.AIPhotoConsent == nil {
+// aiPhotoConsentName names the provider the user agreed to send photos to,
+// or nil when there is no consent for the provider in force (none on file,
+// or the provider has changed since, which voids it).
+func aiPhotoConsentName(user *model.User, provider string) *string {
+	if !aiPhotoConsented(user, provider) {
 		return nil
 	}
-	return aiProviderDisplayName(*user.AIPhotoConsent)
+	return aiProviderDisplayName(provider)
 }
 
 // aiPhotoConsented reports whether user agreed to send photos to provider.

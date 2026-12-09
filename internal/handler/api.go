@@ -191,7 +191,7 @@ func Settings(pool *pgxpool.Pool, adminEmail string, settingsCache *database.Set
 			"preferredAiProvider": user.PreferredAIProvider,
 			"hasAiKey":            hasAiKey,
 			// Who photos go to with consent on file ("OpenAI"), or null: Settings offers to withdraw it.
-			"aiPhotoConsentProvider": aiPhotoConsentName(user),
+			"aiPhotoConsentProvider": aiPhotoConsentName(user, effectiveAIProvider(r, settingsCache, user)),
 			"aiKeyLast4":             aiKeyLast4,
 			"aiModel":                user.AIModel,
 			"aiDailyLimit":           user.AIDailyLimit,
