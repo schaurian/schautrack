@@ -52,6 +52,8 @@ actual fun formatOneDecimal(v: Double): String = decimalFormatter(1, 1).stringFr
 
 actual fun formatMaxOneDecimal(v: Double): String = decimalFormatter(0, 1).stringFromNumber(NSNumber(v)) ?: v.toString()
 
+actual fun formatGroupedInt(v: Int): String = decimalFormatter(0, 0).apply { usesGroupingSeparator = true }.stringFromNumber(NSNumber(v)) ?: v.toString()
+
 actual fun isLetterOrDigitCodePoint(cp: Int): Boolean = NSCharacterSet.alphanumericCharacterSet.longCharacterIsMember(cp.toUInt())
 
 actual fun isWhitespaceCodePoint(cp: Int): Boolean = NSCharacterSet.whitespaceAndNewlineCharacterSet.longCharacterIsMember(cp.toUInt())

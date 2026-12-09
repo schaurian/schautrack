@@ -3,6 +3,12 @@ import type { MacroStatus } from '@/types';
 import { ringProgress, ringStroke } from '@/lib/ring';
 import { toStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
+
+/** The ring's goal line, "/ 3,157": grouped in the UI locale and spaced, the unit only when it is not kcal (design review r1 P3). */
+export function ringGoalText(goal: number, unit: string): string {
+  return `/ ${formatNumber(goal)}${unit !== 'kcal' ? unit : ''}`;
+}
 
 // SVG progress ring. The status is the stroke (lib/status.ts): solid success
 // green when on track, dashed warning amber when over within the threshold,
@@ -80,10 +86,10 @@ export function Ring({ value, goal, unit, label, macroKey, status, size = 76, de
           )}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          <span className={cn('font-semibold tabular-nums', large ? 'text-2xl' : 'text-sm')}>{value}</span>
+          <span className={cn('font-semibold tabular-nums', large ? 'text-2xl' : 'text-sm')}>{formatNumber(value)}</span>
           {hasGoal && (
             <span className={cn('mt-0.5 tabular-nums text-muted-foreground', large ? 'text-xs' : 'text-[10px]')}>
-              /{goal}{unit !== 'kcal' ? unit : ''}
+              {ringGoalText(goal ?? 0, unit)}
             </span>
           )}
         </div>

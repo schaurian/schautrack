@@ -40,6 +40,8 @@ actual fun qrMatrix(content: String): QrMatrix? = runCatching {
 actual fun formatMaxOneDecimal(v: Double): String =
     NumberFormat.getNumberInstance(formatLocale()).apply { maximumFractionDigits = 1; isGroupingUsed = false }.format(v)
 
+actual fun formatGroupedInt(v: Int): String = NumberFormat.getIntegerInstance().apply { isGroupingUsed = true }.format(v)
+
 actual fun logWarning(tag: String, message: String) {
     android.util.Log.w(tag, message)
 }
