@@ -85,8 +85,11 @@ class PlanChartAndCardsTest {
         val crossing = t0 + 21f + 0.3f / 0.7f * 7f
         assertEquals(crossing, d.plan.last().first, 0.01f)
         assertEquals(crossing, d.xRange.endInclusive, 0.01f)
-        // Losing: same rule from above.
-        assertEquals(listOf(0f to 80f, 7f to 79f, 12f to 78f), clampPlanToTarget(listOf(0f to 80f, 7f to 79f, 14f to 77.5f), 78f))
+        // Losing: same rule from above; 78 is two thirds of the way from 79 to 77.5.
+        val loss = clampPlanToTarget(listOf(0f to 80f, 7f to 79f, 14f to 77.5f), 78f)
+        assertEquals(listOf(0f to 80f, 7f to 79f), loss.dropLast(1))
+        assertEquals(7f + 7f * 2f / 3f, loss.last().first, 0.001f)
+        assertEquals(78f, loss.last().second, 0f)
     }
 
     @Test
