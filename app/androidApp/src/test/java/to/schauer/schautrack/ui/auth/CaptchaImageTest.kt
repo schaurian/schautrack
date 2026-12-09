@@ -44,7 +44,9 @@ class CaptchaImageTest {
 
     @Test
     fun `parses the server's captcha into a background, noise lines and rotated characters`() {
-        val d = assertNotNull(parseCaptchaSvg(serverSvg))
+        val d = parseCaptchaSvg(serverSvg)
+        assertNotNull(d)
+        d!!
         assertEquals(150f, d.width)
         assertEquals(50f, d.height)
         assertEquals(2, d.lines.size)
