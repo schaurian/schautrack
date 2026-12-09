@@ -172,6 +172,33 @@ describe('PlanChart plan line and body fat', () => {
     expect(clampPlanToTarget(plan, null)).toBe(plan);
   });
 
+  it('ends the x-axis on the day the plan reaches the target, not a week later', async () => {
+    env.TZ = 'UTC';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+    try {
+      const { container } = render(
+        <PlanChart
+          weightUnit="kg"
+          initialSize={SIZE}
+          timeZone="UTC"
+          targetWeight={75}
+          series={[
+            { date: '2026-10-21', weight: 74 },
+            { date: '2026-11-04', weight: 73.2 },
+          ]}
+          // Overshoots to 75.4 in week 4 (Dec 2); the target is crossed 3 days into it.
+          planCurve={[0, 1, 2, 3, 4].map((week, i) => ({ week, weight: [73.2, 73.7, 74.2, 74.7, 75.4][i] }))}
+        />,
+      );
+      const labels = await tickLabels(container);
+      expect(labels).toContain('Nov 28, 2026');
+      expect(labels).not.toContain('Dec 2, 2026');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws body fat in its own small chart, not on a second axis of the weight chart', async () => {
     const { container } = render(
       <PlanChart
