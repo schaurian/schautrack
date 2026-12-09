@@ -45,10 +45,10 @@
   },
   "savedFoods": {
     "heading": "Aliments enregistrés",
-    "description": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
+    "description": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré(s).",
     "manage": "Gérer les aliments enregistrés",
-    "description_one": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
-    "description_other": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s)."
+    "description_one": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré.",
+    "description_other": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistrés."
   },
   "ai": {
     "consentGiven": "Les photos de repas sont envoyées à {{provider}} quand tu appuies sur Estimer. Tu l’as accepté à la première utilisation.",
@@ -181,7 +181,7 @@
       "todos": "Tâches",
       "notes": "Notes",
       "updateFailed": "Échec de la mise à jour du partage",
-      "savedfoods": "Éléments d’ajout rapide"
+      "savedfoods": "Aliments enregistrés"
     }
   },
   "data": {
@@ -414,5 +414,8 @@
     "env": "ENV",
     "restart": "Redémarrage requis",
     "dangerous": "Dangereux"
+  },
+  "trackingFeatures": {
+    "heading": "Fonctions de suivi"
   }
 }

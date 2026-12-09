@@ -93,7 +93,7 @@ test.describe('Mobile touch targets and Add food placement', () => {
       // menu items themselves are 44px tall below lg.
       await page.getByRole('button', { name: 'Entry actions' }).first().click();
       // Measured once the menu's zoom-in has finished (it opens at 95% scale).
-      for (const name of ['Save as quick-add', 'Delete entry']) {
+      for (const name of ['Add to saved foods', 'Delete entry']) {
         const item = page.getByRole('menuitem', { name });
         await expect.poll(async () => (await item.boundingBox())?.height ?? 0, { message: `${name} menu item height` })
           .toBeGreaterThanOrEqual(MIN_TARGET);

@@ -261,7 +261,7 @@
       "notes": "Notes",
       "nutrition": "Nutrition",
       "readOnlyNote": "You share with them (read-only):",
-      "savedfoods": "Quick-add items",
+      "savedfoods": "Saved foods",
       "todos": "Todos",
       "updateFailed": "Failed to update sharing",
       "weight": "Weight"
@@ -361,9 +361,9 @@
     "yourVersion": "Your version: "
   },
   "savedFoods": {
-    "description": "Quick-add chips on the dashboard. {{count}} saved.",
-    "description_one": "Quick-add chips on the dashboard. {{count}} saved.",
-    "description_other": "Quick-add chips on the dashboard. {{count}} saved.",
+    "description": "Foods you add again with one tap. {{count}} saved.",
+    "description_one": "Foods you add again with one tap. {{count}} saved.",
+    "description_other": "Foods you add again with one tap. {{count}} saved.",
     "heading": "Saved foods",
     "manage": "Manage saved foods"
   },
@@ -418,5 +418,8 @@
     "backup": "Save your backup codes",
     "confirm": "Enter the code from your app",
     "scan": "Scan the QR code"
+  },
+  "trackingFeatures": {
+    "heading": "Tracking features"
   }
 }

@@ -44,11 +44,11 @@
     "toggleFailed": "Bijwerken van instelling mislukt"
   },
   "savedFoods": {
-    "heading": "Opgeslagen eten",
-    "description": "Snel-toevoegen-knopjes op het dashboard. {{count}} opgeslagen.",
-    "manage": "Opgeslagen eten beheren",
-    "description_one": "Snel-toevoegen-knopjes op het dashboard. {{count}} opgeslagen.",
-    "description_other": "Snel-toevoegen-knopjes op het dashboard. {{count}} opgeslagen."
+    "heading": "Opgeslagen voeding",
+    "description": "Eten dat je met één tik opnieuw toevoegt. {{count}} opgeslagen.",
+    "manage": "Opgeslagen voeding beheren",
+    "description_one": "Eten dat je met één tik opnieuw toevoegt. {{count}} opgeslagen.",
+    "description_other": "Eten dat je met één tik opnieuw toevoegt. {{count}} opgeslagen."
   },
   "ai": {
     "consentGiven": "Eetfoto’s gaan naar {{provider}} als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.",
@@ -181,7 +181,7 @@
       "todos": "Taken",
       "notes": "Notities",
       "updateFailed": "Bijwerken van delen mislukt",
-      "savedfoods": "Snelkeuze-items"
+      "savedfoods": "Opgeslagen voeding"
     }
   },
   "data": {
@@ -414,5 +414,8 @@
     "env": "ENV",
     "restart": "Herstart vereist",
     "dangerous": "Gevaarlijk"
+  },
+  "trackingFeatures": {
+    "heading": "Trackingfuncties"
   }
 }

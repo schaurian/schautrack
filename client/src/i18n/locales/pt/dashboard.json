@@ -103,8 +103,8 @@
     "aiLimitReachedTitle": "Limite diário de IA atingido",
     "estimateAiTitle": "Estimar com IA",
     "scanBarcodeLabel": "Ler código de barras",
-    "saveAsQuickAddLabel": "Guardar como adição rápida",
-    "saveAsTemplateTitle": "Guardar como modelo para adição rápida",
+    "saveAsQuickAddLabel": "Adicionar aos alimentos guardados",
+    "saveAsTemplateTitle": "Guarde este alimento para o adicionar novamente com um toque",
     "addNameAndValuesFirstTitle": "Adicione primeiro um nome e valores",
     "trackButton": "Registar",
     "emptyList": "Sem registos para este dia.",
@@ -117,7 +117,7 @@
     "toastTrackFailed": "Falha ao registar entrada",
     "toastSavedFood": "\"{{name}}\" guardado",
     "toastSaveFoodFailed": "Falha ao guardar comida",
-    "toastSavedAsQuickAdd": "\"{{name}}\" guardado como adição rápida",
+    "toastSavedAsQuickAdd": "\"{{name}}\" adicionado aos alimentos guardados",
     "toastSaveFailed": "Falha ao guardar",
     "toastUpdateFailed": "Falha ao atualizar registo",
     "toastDeleted": "Registo eliminado",
@@ -274,7 +274,7 @@
     }
   },
   "savedFoods": {
-    "sectionTitle": "Adição rápida",
+    "sectionTitle": "Alimentos guardados",
     "manageButton": "Gerir",
     "moreButton": "+ mais",
     "lessButton": "− menos",

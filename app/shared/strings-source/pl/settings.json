@@ -45,12 +45,12 @@
   },
   "savedFoods": {
     "heading": "Zapisane produkty",
-    "description": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}.",
+    "description": "Produkty dodawane ponownie jednym dotknięciem. Zapisano: {{count}}.",
     "manage": "Zarządzaj zapisanymi produktami",
-    "description_one": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}.",
-    "description_other": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}.",
-    "description_few": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}.",
-    "description_many": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}."
+    "description_one": "Produkty dodawane ponownie jednym dotknięciem. Zapisano: {{count}}.",
+    "description_other": "Produkty dodawane ponownie jednym dotknięciem. Zapisano: {{count}}.",
+    "description_few": "Produkty dodawane ponownie jednym dotknięciem. Zapisano: {{count}}.",
+    "description_many": "Produkty dodawane ponownie jednym dotknięciem. Zapisano: {{count}}."
   },
   "ai": {
     "consentGiven": "Zdjęcia posiłków trafiają do {{provider}}, gdy dotkniesz Oszacuj. Zgoda została udzielona przy pierwszym użyciu.",
@@ -185,7 +185,7 @@
       "todos": "Zadania",
       "notes": "Notatki",
       "updateFailed": "Nie udało się zaktualizować udostępniania",
-      "savedfoods": "Elementy szybkiego dodawania"
+      "savedfoods": "Zapisane produkty"
     }
   },
   "data": {
@@ -426,5 +426,8 @@
     "env": "ENV",
     "restart": "Wymagany restart",
     "dangerous": "Niebezpieczne"
+  },
+  "trackingFeatures": {
+    "heading": "Funkcje śledzenia"
   }
 }

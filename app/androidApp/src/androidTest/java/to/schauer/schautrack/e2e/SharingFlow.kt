@@ -58,9 +58,9 @@ class SharingFlow : E2eBase() {
         compose.waitForIdle()
     }
 
-    /** Settings → AI group → the saved-foods card's "Manage saved foods" sheet. */
+    /** Settings → Goals & tracking → the saved-foods card's "Manage saved foods" sheet. */
     private fun openSavedFoods() {
-        openSettings("ai", "settings-saved-foods")
+        openSettings("goals", "settings-saved-foods")
         compose.onNodeWithTag("saved-foods-manage").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("saved-foods-sheet")
     }

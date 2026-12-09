@@ -45,10 +45,10 @@
   },
   "savedFoods": {
     "heading": "Alimentos guardados",
-    "description": "Etiquetas de adição rápida no painel. {{count}} guardado(s).",
+    "description": "Alimentos que adiciona novamente com um toque. {{count}} guardado(s).",
     "manage": "Gerir alimentos guardados",
-    "description_one": "Etiquetas de adição rápida no painel. {{count}} guardado(s).",
-    "description_other": "Etiquetas de adição rápida no painel. {{count}} guardado(s)."
+    "description_one": "Alimentos que adiciona novamente com um toque. {{count}} guardado.",
+    "description_other": "Alimentos que adiciona novamente com um toque. {{count}} guardados."
   },
   "ai": {
     "consentGiven": "As fotos de comida vão para {{provider}} quando você toca em Estimar. Você concordou no primeiro uso.",
@@ -181,7 +181,7 @@
       "todos": "Tarefas",
       "notes": "Notas",
       "updateFailed": "Falha ao atualizar a partilha",
-      "savedfoods": "Itens de adição rápida"
+      "savedfoods": "Alimentos guardados"
     }
   },
   "data": {
@@ -414,5 +414,8 @@
     "env": "ENV",
     "restart": "Reinício necessário",
     "dangerous": "Perigoso"
+  },
+  "trackingFeatures": {
+    "heading": "Funcionalidades de registo"
   }
 }

@@ -10,7 +10,6 @@ import type { SettingsData } from '@/types';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/PageHeader';
 import { PageSkeleton } from '@/components/app/PageSkeleton';
 import { ErrorState } from '@/components/app/ErrorState';
@@ -127,11 +126,14 @@ function SettingsBody({ data, refresh }: { data: SettingsData; refresh: () => vo
     <>
       <SettingsSection id="goals" title={t('sections.goals')}>
         <MacroSettings user={data.user} onSave={refresh} />
-        <Card className="gap-0 divide-y px-4 py-2 shadow-none lg:px-6">
-          <TodoSettings user={data.user} onSave={refresh} />
-          <NoteSettings user={data.user} onSave={refresh} />
-          <BodyFatSettings user={data.user} onSave={refresh} />
-        </Card>
+        <SettingsCard title={t('trackingFeatures.heading')} className="gap-2" data-testid="tracking-features-card">
+          <div className="flex flex-col divide-y [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+            <TodoSettings user={data.user} onSave={refresh} />
+            <NoteSettings user={data.user} onSave={refresh} />
+            <BodyFatSettings user={data.user} onSave={refresh} />
+          </div>
+        </SettingsCard>
+        <SavedFoodsSettings />
       </SettingsSection>
 
       <SettingsSection id="preferences" title={t('sections.preferences')}>
@@ -150,7 +152,6 @@ function SettingsBody({ data, refresh }: { data: SettingsData; refresh: () => vo
 
       <SettingsSection id="ai" title={t('sections.ai')}>
         <AISettings user={data.user} onSave={refresh} />
-        <SavedFoodsSettings />
       </SettingsSection>
 
       <SettingsSection id="help" title={t('sections.help')}>
@@ -202,9 +203,11 @@ function SectionNav({ variant, pending }: { variant: 'chips' | 'list'; pending: 
   return (
     <nav
       aria-label={tc('nav.settings')}
-      className={cn(variant === 'chips' ? '-mx-4 overflow-x-auto px-4 lg:hidden [scrollbar-width:none]' : 'flex flex-col gap-1')}
+      className={cn(variant === 'chips' ? 'lg:hidden' : 'flex flex-col gap-1')}
+      data-testid={`settings-nav-${variant}`}
     >
-      <ul className={cn(variant === 'chips' ? 'flex w-max gap-1' : 'flex flex-col gap-1')}>
+      {/* Chips wrap on a phone: a horizontally scrolled strip hid "Help & about" past the edge (review r1 #23). */}
+      <ul className={cn(variant === 'chips' ? 'flex flex-wrap gap-1' : 'flex flex-col gap-1')}>
         {SECTIONS.map((id) => (
           <li key={id}>
             <Link

@@ -45,10 +45,10 @@
   },
   "savedFoods": {
     "heading": "Gespeicherte Lebensmittel",
-    "description": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert.",
+    "description": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert.",
     "manage": "Gespeicherte Lebensmittel verwalten",
-    "description_one": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert.",
-    "description_other": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert."
+    "description_one": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert.",
+    "description_other": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert."
   },
   "ai": {
     "consentGiven": "Essensfotos gehen an {{provider}}, wenn du auf Schätzen tippst. Du hast beim ersten Mal zugestimmt.",
@@ -181,7 +181,7 @@
       "todos": "Aufgaben",
       "notes": "Notizen",
       "updateFailed": "Freigabe konnte nicht aktualisiert werden",
-      "savedfoods": "Schnellauswahl"
+      "savedfoods": "Gespeicherte Lebensmittel"
     }
   },
   "data": {
@@ -414,5 +414,8 @@
     "env": "ENV",
     "restart": "Neustart erforderlich",
     "dangerous": "Gefährlich"
+  },
+  "trackingFeatures": {
+    "heading": "Tracking-Funktionen"
   }
 }
