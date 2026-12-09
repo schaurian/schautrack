@@ -28,8 +28,11 @@ import to.schauer.schautrack.ui.theme.StColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.theme.StSize
 
-/** The web Button's variants, plus `DestructiveOutline` (the Danger zone and delete confirms). */
-enum class StButtonVariant { Default, Outline, Secondary, Ghost, Link, Destructive, DestructiveOutline }
+/**
+ * The web Button's variants, plus `DestructiveOutline` (the Danger zone and delete confirms)
+ * and `DestructiveGhost`, the web's `ghost text-destructive` row action (a list row's Remove).
+ */
+enum class StButtonVariant { Default, Outline, Secondary, Ghost, Link, Destructive, DestructiveOutline, DestructiveGhost }
 
 /** The web Button's sizes at mobile width: default and sm are 44dp tall (touch target), lg 48, icon 44×44. */
 enum class StButtonSize(val height: Dp, val padding: PaddingValues) {
@@ -54,6 +57,23 @@ fun stButtonColors(variant: StButtonVariant, c: StColors): StButtonColors = when
     StButtonVariant.Link -> StButtonColors(Color.Transparent, c.primary, null)
     StButtonVariant.Destructive -> StButtonColors(if (c.isDark) c.destructive.copy(alpha = 0.6f) else c.destructive, White, null)
     StButtonVariant.DestructiveOutline -> StButtonColors(Color.Transparent, c.destructiveText, c.destructive)
+    StButtonVariant.DestructiveGhost -> StButtonColors(Color.Transparent, c.destructiveText, null)
+}
+
+/**
+ * Disabled, as the web's button.tsx: a solid neutral state rather than the
+ * brand colour at half opacity (muddy on the dark base). Filled variants turn
+ * muted with muted text; outline, ghost and link keep their surface and mute
+ * the text.
+ */
+fun stButtonDisabledColors(variant: StButtonVariant, c: StColors): StButtonColors {
+    val on = stButtonColors(variant, c)
+    return when (variant) {
+        StButtonVariant.Default, StButtonVariant.Secondary, StButtonVariant.Destructive -> StButtonColors(c.muted, c.mutedFg, null)
+        StButtonVariant.Outline -> StButtonColors(on.container, c.mutedFg, on.border)
+        StButtonVariant.DestructiveOutline -> StButtonColors(on.container, c.mutedFg, if (c.isDark) c.input else c.border)
+        StButtonVariant.Ghost, StButtonVariant.Link, StButtonVariant.DestructiveGhost -> StButtonColors(Color.Transparent, c.mutedFg, null)
+    }
 }
 
 /**

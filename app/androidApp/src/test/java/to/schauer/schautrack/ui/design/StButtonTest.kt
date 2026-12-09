@@ -82,11 +82,13 @@ class StButtonTest {
             for (v in StButtonVariant.entries) {
                 val bc = stButtonColors(v, c)
                 val redText = bc.content == c.destructive
-                val expectRedText = v == StButtonVariant.DestructiveOutline
+                val expectRedText = v == StButtonVariant.DestructiveOutline || v == StButtonVariant.DestructiveGhost
                 assertEquals("$v dark=$dark red text", expectRedText, redText)
             }
             assertEquals(c.destructive, stButtonColors(StButtonVariant.DestructiveOutline, c).border)
             assertNull(stButtonColors(StButtonVariant.Default, c).border)
+            // The row action (a todo's Remove): red text, no fill, no border — the web's ghost text-destructive.
+            assertEquals(StButtonColors(Color.Transparent, c.destructive, null), stButtonColors(StButtonVariant.DestructiveGhost, c))
         }
     }
 }

@@ -184,6 +184,13 @@ fun TodosCard(
             onDismissRequest = { managing = false; addOnOpen = false },
             title = title,
             testTag = "todos-manage-sheet",
+            // The web dialog's footer: Done closes the manager.
+            footer = {
+                StButton(
+                    stringResource(Res.string.dashboard__todos_donebutton), { managing = false; addOnOpen = false },
+                    Modifier.fillMaxWidth().testTag("todos-manage-done"), variant = StButtonVariant.Outline,
+                )
+            },
         ) {
             TodoManager(apis, onChanged = vm::load, onSessionExpired = onSessionExpired, startAdding = addOnOpen, key = "todo-manager-card-$date")
         }
