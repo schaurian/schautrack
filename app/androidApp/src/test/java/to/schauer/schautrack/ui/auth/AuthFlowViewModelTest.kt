@@ -180,4 +180,38 @@ class AuthFlowViewModelTest {
         assertEquals(listOf("", "New-password-12", "New-password-12"), auth.calls("resetPassword")[1].args)
         assertEquals(AuthExit.ToLogin(Msg(null, Res.string.auth__resetpassword_passwordupdatedsuccess)), vm.state.value.exit)
     }
+
+    @Test
+    fun `send a new reset code goes back to forgot with the address kept and a fresh captcha`() {
+        val auth = FakeAuthApi()
+        val vm = vm(auth, AuthScreen.ForgotPassword)
+        vm.editForgot { it.copy(email = "ana@example.org", captcha = "2") }
+        vm.submitForgot()
+        assertEquals(AuthScreen.ResetPassword, vm.state.value.screen)
+        val captchas = auth.calls("captcha").size
+
+        vm.sendNewResetCode()
+        val s = vm.state.value
+        assertEquals(AuthScreen.ForgotPassword, s.screen)
+        assertEquals("ana@example.org", s.forgot.email)
+        assertEquals("", s.forgot.captcha)
+        assertEquals(captchas + 1, auth.calls("captcha").size)
+    }
+
+    @Test
+    fun `register never offers SSO on iOS`() {
+        val name = to.schauer.schautrack.AppConfig.platformName
+        try {
+            val auth = FakeAuthApi().apply {
+                authInfo = to.schauer.schautrack.data.model.AuthInfo(oidc = to.schauer.schautrack.data.model.OidcProvider(label = "Google"))
+                registrationInfo = RegistrationInfo(registrationEnabled = true, inviteRequired = false)
+            }
+            to.schauer.schautrack.AppConfig.platformName = "Android"
+            assertTrue(vm(auth, AuthScreen.Register).state.value.register.showSso)
+            to.schauer.schautrack.AppConfig.platformName = "iOS"
+            assertFalse(vm(auth, AuthScreen.Register).state.value.register.showSso)
+        } finally {
+            to.schauer.schautrack.AppConfig.platformName = name
+        }
+    }
 }

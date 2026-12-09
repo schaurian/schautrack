@@ -55,41 +55,35 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 
 /**
- * The web's guest top bar: logo and name on the left, "Login" (ghost) and
- * "Register" on the right; 56dp, 1dp bottom border.
+ * The apps' own header on the signed-out screens: the logo and the name,
+ * centred, under the status bar. No "Login" / "Register" buttons: those are
+ * the web's site navigation, and in an app the card's own links (Create
+ * account, Back to login) and the system Back already do that job.
  */
 @Composable
-fun GuestHeader(onLogin: (() -> Unit)?, onRegister: (() -> Unit)?) {
+fun AuthAppHeader() {
     val c = LocalStColors.current
-    Column(Modifier.fillMaxWidth().background(c.background.copy(alpha = 0.95f)).windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Logo(size = 28.dp)
-                Text(stringResource(Res.string.common__app_name), style = MaterialTheme.typography.titleMedium, color = c.foreground)
-            }
-            StButton(stringResource(Res.string.common__nav_login), { onLogin?.invoke() }, variant = StButtonVariant.Ghost, modifier = Modifier.testTag("header-login"))
-            StButton(stringResource(Res.string.common__nav_register), { onRegister?.invoke() }, modifier = Modifier.testTag("header-register"))
-        }
-        StSeparator()
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 32.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) {}.testTag("auth-app-header"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    ) {
+        Logo(size = 36.dp)
+        Text(stringResource(Res.string.common__app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = c.foreground)
     }
 }
 
 /**
- * The web's AuthCard: a page-wide guest frame (header, then a centred
+ * The web's AuthCard in the app's frame: [AuthAppHeader], then a centred
  * max-w-sm card with an h1 title, an optional description, the body and a
- * footer row of secondary links over a top border).
+ * footer row of secondary links over a top border.
  */
 @Composable
 fun AuthPage(
     title: String,
     modifier: Modifier = Modifier,
     description: String? = null,
-    onLogin: (() -> Unit)? = null,
-    onRegister: (() -> Unit)? = null,
     footer: (@Composable RowScope.() -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -97,7 +91,7 @@ fun AuthPage(
     val c = LocalStColors.current
     val shape = RoundedCornerShape(StRadius.xl)
     Column(modifier.fillMaxSize().background(c.background)) {
-        GuestHeader(onLogin, onRegister)
+        AuthAppHeader()
         Column(
             Modifier.fillMaxWidth().weight(1f).imePadding().verticalScroll(rememberScrollState())
                 .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 24.dp),

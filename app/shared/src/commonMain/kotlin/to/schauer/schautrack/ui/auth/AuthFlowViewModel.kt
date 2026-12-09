@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.auth
 
+import to.schauer.schautrack.ssoOffered
 import to.schauer.schautrack.resources.*
 import org.jetbrains.compose.resources.StringResource
 import androidx.lifecycle.ViewModel
@@ -57,7 +58,7 @@ data class RegisterState(
             (!legalEnabled || (legalAccepted && healthConsent)) && (!inviteRequired || invite.isNotBlank())
 
     /** "Sign up with …" only where SSO is set up and no invite is needed (an SSO sign-up has no code to redeem). */
-    val showSso: Boolean get() = phase == RegisterPhase.Credentials && !inviteRequired && oidc != null
+    val showSso: Boolean get() = phase == RegisterPhase.Credentials && !inviteRequired && oidc != null && ssoOffered()
 }
 
 data class VerifyState(
@@ -349,6 +350,15 @@ class AuthFlowViewModel(
                 loadCaptcha()
             }
         }
+    }
+
+    /**
+     * "Send a new code" on Reset password: back to Forgot password with the
+     * address kept, a fresh captcha (the last one was spent) and an empty answer.
+     */
+    fun sendNewResetCode() {
+        _state.update { it.copy(screen = AuthScreen.ForgotPassword, error = null, notice = null, forgot = it.forgot.copy(captcha = ""), reset = ResetState()) }
+        loadCaptcha()
     }
 
     fun editReset(f: (ResetState) -> ResetState) = _state.update { it.copy(reset = f(it.reset), error = null) }

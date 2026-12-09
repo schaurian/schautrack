@@ -18,8 +18,13 @@ actual fun plainDecimalString(v: Double): String = BigDecimal.valueOf(v).stripTr
 
 actual fun deviceUsesDecimalComma(): Boolean = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator == ','
 
+/** The app language's locale for output (see formatLanguage); input parsing keeps the device's separator. */
+private fun formatLocale(): Locale = Locale.forLanguageTag(formatLocaleTag())
+
+actual fun uiLocaleTag(): String = Locale.getDefault().toLanguageTag()
+
 actual fun formatOneDecimal(v: Double): String =
-    NumberFormat.getNumberInstance(Locale.getDefault()).apply {
+    NumberFormat.getNumberInstance(formatLocale()).apply {
         minimumFractionDigits = 1; maximumFractionDigits = 1; isGroupingUsed = false
     }.format(v)
 
@@ -33,7 +38,7 @@ actual fun qrMatrix(content: String): QrMatrix? = runCatching {
 }.getOrNull()
 
 actual fun formatMaxOneDecimal(v: Double): String =
-    NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; isGroupingUsed = false }.format(v)
+    NumberFormat.getNumberInstance(formatLocale()).apply { maximumFractionDigits = 1; isGroupingUsed = false }.format(v)
 
 actual fun logWarning(tag: String, message: String) {
     android.util.Log.w(tag, message)

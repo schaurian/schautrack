@@ -120,24 +120,29 @@ fun AuthFlowContent(
         }
     }
     val toLogin = { onToLogin(null) }
-    val toRegister = { vm.go(AuthScreen.Register) }
     val tag = Modifier.testTag("auth-${s.screen.name.lowercase()}").then(modifier)
     when (s.screen) {
-        AuthScreen.Register -> RegisterPage(s, vm, tag, toLogin, toRegister, AppConfig.applicationId)
-        AuthScreen.VerifyEmail -> VerifyEmailPage(s, vm, tag, toLogin, toRegister)
-        AuthScreen.ForgotPassword -> ForgotPage(s, vm, tag, toLogin, toRegister)
-        AuthScreen.ResetPassword -> ResetPage(s, vm, tag, toLogin, toRegister)
-        AuthScreen.LostTwoFactor -> LostTwoFaPage(s, vm, tag, toLogin, toRegister)
+        AuthScreen.Register -> RegisterPage(s, vm, tag, toLogin, AppConfig.applicationId)
+        AuthScreen.VerifyEmail -> VerifyEmailPage(s, vm, tag, toLogin)
+        AuthScreen.ForgotPassword -> ForgotPage(s, vm, tag, toLogin)
+        AuthScreen.ResetPassword -> ResetPage(s, vm, tag, toLogin)
+        AuthScreen.LostTwoFactor -> LostTwoFaPage(s, vm, tag, toLogin)
     }
 }
 
 @Composable
-private fun RegisterPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, toRegister: () -> Unit, applicationId: String) {
+private fun RegisterPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, applicationId: String) {
     val r = s.register
     val c = LocalStColors.current
     AuthPage(
-        stringResource(Res.string.auth__register_title), modifier, onLogin = toLogin, onRegister = toRegister,
-        footer = { AuthLink(stringResource(Res.string.auth__register_alreadyhaveaccount), toLogin, Modifier.testTag("register-to-login")) },
+        stringResource(Res.string.auth__register_title), modifier,
+        // The question, then the action: only "Sign in" is the link.
+        footer = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(Res.string.auth__register_alreadyhaveaccount), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
+                AuthLink(stringResource(Res.string.auth__register_signin), toLogin, Modifier.testTag("register-to-login"))
+            }
+        },
     ) {
         when (r.phase) {
             RegisterPhase.Disabled -> NoticeAlert(Msg(res = Res.string.auth__register_registrationdisabled), info = true)
@@ -218,11 +223,11 @@ fun resendLabel(base: String, cooldown: Int): String =
     if (cooldown <= 0) base else "$base (${cooldown / 60}:${(cooldown % 60).toString().padStart(2, '0')})"
 
 @Composable
-private fun VerifyEmailPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, toRegister: () -> Unit) {
+private fun VerifyEmailPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit) {
     val v = s.verify
     AuthPage(
         stringResource(Res.string.auth__verifyemail_title), modifier, stringResource(Res.string.auth__verifyemail_description),
-        onLogin = toLogin, onRegister = toRegister,
+        footer = { AuthLink(stringResource(Res.string.auth__login_backtologin), toLogin, Modifier.testTag("verify-to-login")) },
     ) {
         ErrorAlert(s.error)
         NoticeAlert(s.notice)
@@ -246,10 +251,10 @@ private fun VerifyEmailPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: M
 }
 
 @Composable
-private fun ForgotPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, toRegister: () -> Unit) {
+private fun ForgotPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit) {
     val f = s.forgot
     AuthPage(
-        stringResource(Res.string.auth__forgotpassword_title), modifier, onLogin = toLogin, onRegister = toRegister,
+        stringResource(Res.string.auth__forgotpassword_title), modifier,
         footer = { AuthLink(stringResource(Res.string.auth__login_backtologin), toLogin) },
     ) {
         ErrorAlert(s.error)
@@ -275,11 +280,20 @@ private fun ForgotPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifi
 }
 
 @Composable
-private fun ResetPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, toRegister: () -> Unit) {
+private fun ResetPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit) {
     val r = s.reset
     AuthPage(
-        stringResource(Res.string.auth__resetpassword_title), modifier, onLogin = toLogin, onRegister = toRegister,
-        footer = { AuthLink(stringResource(Res.string.auth__resetpassword_backtologin), toLogin) },
+        stringResource(Res.string.auth__resetpassword_title), modifier,
+        // Where the code went, and a way to get another (a new code needs the captcha again).
+        description = when {
+            r.codeVerified -> null
+            s.forgot.email.isNotBlank() -> stringResource(Res.string.auth__resetpassword_sentto, s.forgot.email.trim())
+            else -> stringResource(Res.string.auth__resetpassword_senttounknown)
+        },
+        footer = {
+            AuthLink(stringResource(Res.string.auth__resetpassword_backtologin), toLogin)
+            if (!r.codeVerified) AuthLink(stringResource(Res.string.auth__resetpassword_sendnewcode), vm::sendNewResetCode, Modifier.testTag("reset-new-code"))
+        },
     ) {
         ErrorAlert(s.error)
         if (!r.codeVerified) {
@@ -302,13 +316,12 @@ private fun ResetPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifie
 }
 
 @Composable
-private fun LostTwoFaPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit, toRegister: () -> Unit) {
+private fun LostTwoFaPage(s: AuthFlowState, vm: AuthFlowViewModel, modifier: Modifier, toLogin: () -> Unit) {
     val l = s.lost2fa
     val request = l.step == TwoFaStep.Request
     AuthPage(
         stringResource(Res.string.auth__login_reset2fatitle), modifier,
         stringResource(if (request) Res.string.auth__login_reset2farequestdescription else Res.string.auth__login_reset2faverifydescription),
-        onLogin = toLogin, onRegister = toRegister,
         footer = { AuthLink(stringResource(Res.string.auth__login_backtologin), toLogin) },
     ) {
         ErrorAlert(s.error)

@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +36,7 @@ import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonSize
 import to.schauer.schautrack.ui.design.StButtonVariant
 import to.schauer.schautrack.ui.shell.NavState
+import to.schauer.schautrack.ssoOffered
 import to.schauer.schautrack.ui.shell.OidcRedirectBus
 import to.schauer.schautrack.ui.shell.Route
 import to.schauer.schautrack.ui.shell.Tab
@@ -171,11 +171,11 @@ private fun AccountBody(
                     if (info?.passkeysEnabled == true) {
                         AccountRow(
                             stringResource(Res.string.settings__passkey_heading), icon = AccountIcons.Fingerprint, divider = true,
-                            value = pluralStringResource(Res.plurals.settings__accountsections_passkeycount, user.passkeyCount, user.passkeyCount.toString()),
+                            value = passkeyRowValue(user.passkeyCount),
                             testTag = "account-passkeys", onClick = { vm.open(AccountSheet.Passkeys) },
                         )
                     }
-                    if (info?.oidc != null) {
+                    if (info?.oidc != null && ssoOffered()) {
                         AccountRow(
                             stringResource(Res.string.settings__oidc_heading), icon = AccountIcons.LogIn, divider = true,
                             value = stringResource(if (user.oidcLinked) Res.string.settings__link_linked else Res.string.settings__accountsections_notlinked),

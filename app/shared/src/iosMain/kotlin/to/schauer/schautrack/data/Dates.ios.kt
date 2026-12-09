@@ -11,7 +11,8 @@ import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterDecimalStyle
 import platform.Foundation.NSRelativeDateTimeFormatter
 import platform.Foundation.NSTimeZone
-import platform.Foundation.currentLocale
+import to.schauer.schautrack.platform.formatLanguage
+import to.schauer.schautrack.platform.formatNSLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
 
@@ -21,14 +22,14 @@ private fun LocalDate.utcNSDate(): NSDate = NSDate.dateWithTimeIntervalSince1970
 private fun mediumDateFormatter(): NSDateFormatter = NSDateFormatter().apply {
     dateStyle = NSDateFormatterMediumStyle
     timeStyle = NSDateFormatterNoStyle
-    locale = NSLocale.currentLocale
+    locale = formatNSLocale()
 }
 
 actual fun formatDateMedium(date: LocalDate): String =
     mediumDateFormatter().apply { timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0) }.stringFromDate(date.utcNSDate())
 
 actual fun formatDateSkeleton(date: LocalDate, skeleton: String, localeTag: String): String {
-    val locale = NSLocale(localeIdentifier = localeTag)
+    val locale = NSLocale(localeIdentifier = formatLanguage(localeTag))
     val pattern = NSDateFormatter.dateFormatFromTemplate(skeleton, 0u, locale) ?: skeleton
     return NSDateFormatter().apply {
         this.locale = locale
@@ -40,7 +41,7 @@ actual fun formatDateSkeleton(date: LocalDate, skeleton: String, localeTag: Stri
 actual fun formatDecimalFixed(value: Double, fractionDigits: Int): String =
     NSNumberFormatter().apply {
         numberStyle = NSNumberFormatterDecimalStyle
-        locale = NSLocale.currentLocale
+        locale = formatNSLocale()
         minimumFractionDigits = fractionDigits.toULong()
         maximumFractionDigits = fractionDigits.toULong()
     }.stringFromNumber(NSNumber(value)) ?: value.toString()
@@ -51,5 +52,5 @@ actual fun formatInstantMedium(iso: String): String? {
 }
 
 actual fun formatRelativeTime(epochMillis: Long): String =
-    NSRelativeDateTimeFormatter().apply { locale = NSLocale.currentLocale }
+    NSRelativeDateTimeFormatter().apply { locale = formatNSLocale() }
         .localizedStringForDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0), relativeToDate = NSDate())

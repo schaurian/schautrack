@@ -81,7 +81,8 @@
     "mismatch": "As novas palavras-passe não coincidem.",
     "updated": "Palavra-passe atualizada.",
     "updatedToast": "Palavra-passe atualizada",
-    "failed": "Falhou."
+    "failed": "Falhou.",
+    "rules": "Pelo menos {{min}} caracteres."
   },
   "twofa": {
     "heading": "Autenticação de Dois Fatores",
@@ -181,7 +182,7 @@
     "heading": "Dados",
     "exportLabel": "Exportar",
     "exportDescription": "Descarregue todos os seus registos como uma cópia de segurança JSON.",
-    "exportButton": "Exportar JSON",
+    "exportButton": "Transferir os meus dados",
     "importLabel": "Importar",
     "importDescription": "Restaure a partir de uma cópia de segurança JSON. Isto substitui todos os registos existentes.",
     "chooseFile": "Escolher um ficheiro…",
@@ -218,7 +219,23 @@
     "revokeFailed": "Não foi possível revogar o token",
     "scopesLabel": "Este token pode",
     "specLink": "Ver a referência da API.",
-    "usedOn": "Última utilização a {{date}}"
+    "usedOn": "Última utilização a {{date}}",
+    "scopeSummary": {
+      "full": "Acesso total",
+      "allExceptAi": "Acesso total exceto estimativas por foto com IA",
+      "viewOnly": "{{area}} (só leitura)",
+      "areas": {
+        "entries": "Registos de refeições",
+        "weight": "Peso",
+        "todos": "Tarefas",
+        "foods": "Alimentos guardados",
+        "notes": "Notas",
+        "plan": "Plano",
+        "links": "Partilha",
+        "settings": "Definições",
+        "ai": "Estimativas por foto com IA"
+      }
+    }
   },
   "confirmImport": {
     "title": "Substituir todos os registos?",
@@ -368,7 +385,8 @@
     "description": "Início de sessão, segurança e os seus dados",
     "notLinked": "Não associado",
     "passkeyCount_one": "{{count}} chave de acesso",
-    "passkeyCount_other": "{{count}} chaves de acesso"
+    "passkeyCount_other": "{{count}} chaves de acesso",
+    "passkeyNone": "Nenhuma"
   },
   "confirmUnlink": {
     "title": "Desassociar {{provider}}?",

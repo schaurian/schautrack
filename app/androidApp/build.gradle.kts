@@ -26,9 +26,10 @@ android {
         versionName = resolvedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Hosted production instance; schautrack.com itself is only the website now.
-        // Self-hosted servers are entered on the login screen.
-        buildConfigField("String", "DEFAULT_SERVER", "\"https://production.schautrack.com\"")
+        // No default server: there is no public hosted instance, so the login
+        // screen starts empty and remembers what the user typed. Only the
+        // staging flavor prefills its server.
+        buildConfigField("String", "DEFAULT_SERVER", "\"\"")
     }
 
     flavorDimensions += "env"

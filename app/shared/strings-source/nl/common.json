@@ -158,7 +158,6 @@
   "about": {
     "title": "Over",
     "version": "Versie {{version}}",
-    "source": "Broncode",
-    "googlePlay": "Ontdek het op Google Play"
+    "source": "Broncode"
   }
 }
