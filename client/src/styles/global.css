@@ -22,6 +22,8 @@
   --warning: #b45309;     --warning-foreground: #ffffff;
   --brand: #7e22ce;       --brand-foreground: #f3e8ff;
   --border: #e4e4e7;      --input: #d4d4d8;   --ring: #0284c7;
+  /* Outlines of unselected controls (checkboxes, toggles): >= 3:1 on white and the sidebar (WCAG 1.4.11; review r1 P3). */
+  --control-border: #858590;
   --macro-kcal: #4f46e5; --macro-protein: #0e7490; --macro-carbs: #7c3aed;
   --macro-fat: #c2410c;  --macro-fiber: #4d7c0f;   --macro-sugar: #be185d;
   --chart-1: #0369a1; --chart-2: #9333ea; --chart-3: #15803d; --chart-4: #b45309; --chart-5: #be185d;
@@ -51,6 +53,7 @@
   --brand: #7e22ce;       --brand-foreground: #f3e8ff;
   --border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
   --input: color-mix(in srgb, var(--dark-base), #ffffff 22%);
+  --control-border: color-mix(in srgb, var(--dark-base), #ffffff 40%);
   --ring: #38bdf8;
   --macro-kcal: #8b95f9; --macro-protein: #22d3ee; --macro-carbs: #a78bfa;
   --macro-fat: #fb923c;  --macro-fiber: #a3e635;   --macro-sugar: #f472b6;
@@ -78,7 +81,7 @@
   --color-macro-kcal: var(--macro-kcal); --color-macro-protein: var(--macro-protein);
   --color-macro-carbs: var(--macro-carbs); --color-macro-fat: var(--macro-fat);
   --color-macro-fiber: var(--macro-fiber); --color-macro-sugar: var(--macro-sugar);
-  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-border: var(--border); --color-input: var(--input); --color-control-border: var(--control-border); --color-ring: var(--ring);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);

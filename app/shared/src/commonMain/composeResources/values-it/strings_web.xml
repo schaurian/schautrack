@@ -570,9 +570,9 @@
     <string name="dashboard__todos_settimebutton">Scegli l'ora</string>
     <string name="dashboard__todos_specificdaysoption">Giorni specifici</string>
     <plurals name="dashboard__todos_streakdays">
-        <item quantity="one">%1$sg</item>
-        <item quantity="many">%1$sg</item>
-        <item quantity="other">%1$sg</item>
+        <item quantity="one">Serie di %1$s giorno</item>
+        <item quantity="many">Serie di %1$s giorni</item>
+        <item quantity="other">Serie di %1$s giorni</item>
     </plurals>
     <string name="dashboard__todos_timeofdayarialabel">Ora del giorno</string>
     <string name="dashboard__todos_toastcreatefailed">Creazione dell'attività non riuscita</string>

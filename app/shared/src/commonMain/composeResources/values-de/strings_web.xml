@@ -563,8 +563,8 @@
     <string name="dashboard__todos_settimebutton">Zeit wählen</string>
     <string name="dashboard__todos_specificdaysoption">Bestimmte Tage</string>
     <plurals name="dashboard__todos_streakdays">
-        <item quantity="one">%1$sT</item>
-        <item quantity="other">%1$sT</item>
+        <item quantity="one">%1$s Tag in Folge</item>
+        <item quantity="other">%1$s Tage in Folge</item>
     </plurals>
     <string name="dashboard__todos_timeofdayarialabel">Uhrzeit</string>
     <string name="dashboard__todos_toastcreatefailed">Aufgabe konnte nicht erstellt werden</string>

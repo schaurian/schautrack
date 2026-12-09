@@ -120,7 +120,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         stringResource(g.title),
-                        Modifier.padding(horizontal = 4.dp).semantics { heading() },
+                        Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 28.sp),
                         color = LocalStColors.current.foreground,
                     )

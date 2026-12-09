@@ -30,6 +30,7 @@ import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.theme.StSize
+import to.schauer.schautrack.ui.theme.controlBorder
 
 /**
  * The web's Tabs list: a muted lg-radius track with 3dp padding; the active tab
@@ -95,7 +96,7 @@ fun <T> StToggleGroup(
     val c = LocalStColors.current
     val outer = RoundedCornerShape(StRadius.md)
     Row(
-        modifier.heightIn(min = StSize.control).clip(outer).border(1.dp, c.input, outer).selectableGroup(),
+        modifier.heightIn(min = StSize.control).clip(outer).border(1.dp, c.controlBorder, outer).selectableGroup(),
     ) {
         items.forEachIndexed { i, (value, label) ->
             val on = value == selected
