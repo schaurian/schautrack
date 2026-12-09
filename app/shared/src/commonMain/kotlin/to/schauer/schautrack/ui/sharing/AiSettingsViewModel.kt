@@ -15,9 +15,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.api.AccountApi
+import to.schauer.schautrack.data.api.MeApi
 import to.schauer.schautrack.data.http.SessionExpired
 import to.schauer.schautrack.data.http.StepUpRequired
 import to.schauer.schautrack.data.model.AiSettingsInput
+import to.schauer.schautrack.data.model.AiUsage
+import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.SessionUser
 import kotlinx.io.IOException
@@ -42,6 +45,11 @@ data class AiState(
     val dailyLimit: Int? = null,
     val savingKey: Boolean = false,
     val clearing: Boolean = false,
+    /** The last provider/model save went through (review r1 #24: the card had no saved state). */
+    val saved: Boolean = false,
+    /** Who photos go to with the user's consent ("OpenAI"), or null: no consent on file to withdraw. */
+    val photoConsentProvider: String? = null,
+    val withdrawingConsent: Boolean = false,
 ) {
     /** The web's notice: the instance has a global key and the user has none of their own. */
     val showGlobalKeyNotice: Boolean get() = !hasKey && hasGlobalKey
@@ -59,8 +67,11 @@ class AiSettingsViewModel(
     private val account: AccountApi,
     private val onStepUp: (StepUpRequired, retry: () -> Unit) -> Unit,
     private val onSessionExpired: () -> Unit,
+    /** v1 /me, for withdrawing photo consent; null hides the row. */
+    private val meApi: MeApi? = null,
+    initialAi: AiUsage? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(AiState())
+    private val _state = MutableStateFlow(AiState(photoConsentProvider = initialAi?.consentedProvider()))
     val state: StateFlow<AiState> = _state.asStateFlow()
 
     private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -129,6 +140,24 @@ class AiSettingsViewModel(
         save(Res.string.settings__ai_keysavefailed, withKey = true, success = Res.string.settings__ai_keysaved)
     }
 
+    /** Withdraws photo consent; the next photo estimate asks again. */
+    fun withdrawPhotoConsent() {
+        val me = meApi ?: return
+        if (_state.value.withdrawingConsent) return
+        _state.update { it.copy(withdrawingConsent = true) }
+        viewModelScope.launch {
+            try {
+                val after = me.patch(MePatch(aiPhotoConsent = Optional.Value(false)))
+                _state.update { it.copy(withdrawingConsent = false, photoConsentProvider = after.user.ai.consentedProvider()) }
+                _notices.tryEmit(Notice(null, Res.string.settings__ai_consentwithdrawn))
+            } catch (e: Exception) {
+                _state.update { it.copy(withdrawingConsent = false) }
+                if (e is ApiException && e.isUnauthorized) onSessionExpired()
+                else _notices.tryEmit(Notice(null, Res.string.common__errors_failedtosave))
+            }
+        }
+    }
+
     fun clearAll() {
         if (_state.value.clearing) return
         _state.update { it.copy(clearing = true) }
@@ -138,7 +167,7 @@ class AiSettingsViewModel(
     private suspend fun runClear() {
         try {
             account.aiSettings(AiSettingsInput(clearSettings = Optional.Value("true")))
-            _state.update { it.copy(clearing = false, provider = "", model = "", savedModel = "", key = "", hasKey = false, keyLast4 = "", dailyLimit = null) }
+            _state.update { it.copy(clearing = false, provider = "", model = "", savedModel = "", key = "", hasKey = false, keyLast4 = "", dailyLimit = null, saved = false) }
             _notices.tryEmit(Notice(null, Res.string.settings__ai_settingscleared))
         } catch (e: IOException) {
             _state.update { it.copy(clearing = false) }
@@ -163,7 +192,7 @@ class AiSettingsViewModel(
             try {
                 account.aiSettings(input)
                 if (withKey) _state.update { it.copy(key = "", savingKey = false) }
-                _state.update { it.copy(savedModel = input.model.orElse("").orEmpty()) }
+                _state.update { it.copy(savedModel = input.model.orElse("").orEmpty(), saved = true) }
                 if (success != null) _notices.tryEmit(Notice(null, success))
                 // The server may have dropped the key on a provider switch: show what it holds now,
                 // without touching the fields the user may be typing in meanwhile.
@@ -183,3 +212,6 @@ class AiSettingsViewModel(
         }
     }
 }
+
+/** The provider the user agreed to send photos to, if that is still the provider in force. */
+private fun AiUsage.consentedProvider(): String? = provider?.takeIf { photoConsent }

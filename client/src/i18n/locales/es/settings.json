@@ -51,7 +51,11 @@
     "description_other": "Etiquetas de acceso rápido en el panel. {{count}} guardados."
   },
   "ai": {
+    "consentGiven": "Las fotos de comida se envían a {{provider}} cuando tocas Estimar. Lo aceptaste en el primer uso.",
+    "consentWithdraw": "Retirar el consentimiento de fotos",
+    "consentWithdrawn": "Consentimiento retirado. Schautrack volverá a preguntar antes de la próxima estimación por foto.",
     "heading": "Configuración de IA",
+    "keySavedHint": "Tu clave API que termina en {{last4}} está guardada.",
     "provider": "Proveedor",
     "providerDefault": "Predeterminado",
     "modelLabel": "Modelo (opcional)",
@@ -60,9 +64,11 @@
     "apiKeyPlaceholder": "Introduce la clave de API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Hay una clave de API global configurada. Las funciones de IA funcionan sin necesidad de establecer tu propia clave.",
-    "clearAll": "Borrar todo",
     "keySaved": "Clave de API guardada",
     "keySaveFailed": "Error al guardar la clave de API",
+    "removeKey": "Eliminar mi clave API",
+    "removeKeyHint": "Elimina tu clave y restablece el proveedor y el modelo a los valores predeterminados.",
+    "resetDefaults": "Restablecer valores predeterminados",
     "settingsCleared": "Configuración de IA borrada",
     "clearFailed": "Error al borrar la configuración de IA"
   },

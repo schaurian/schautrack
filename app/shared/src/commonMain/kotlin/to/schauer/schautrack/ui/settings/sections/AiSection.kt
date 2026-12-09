@@ -37,6 +37,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.sharing.AI_PROVIDERS
 import to.schauer.schautrack.ui.sharing.AiSettingsViewModel
+import to.schauer.schautrack.ui.sharing.AiState
 import to.schauer.schautrack.ui.theme.StRadius
 
 /**
@@ -55,7 +56,9 @@ fun AiSection(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: AiSettingsViewModel = viewModel(key = "ai-${apis.hashCode()}") { AiSettingsViewModel(apis.account, onStepUp, onSessionExpired) }
+    val vm: AiSettingsViewModel = viewModel(key = "ai-${apis.hashCode()}") {
+        AiSettingsViewModel(apis.account, onStepUp, onSessionExpired, meApi = apis.me, initialAi = me.user.ai)
+    }
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     val modelFocus = remember { booleanArrayOf(false) }
@@ -102,17 +105,51 @@ fun AiSection(
                     keyboardActions = KeyboardActions(onDone = { vm.commitKey(); focus.clearFocus() }),
                     fieldModifier = Modifier.testTag("ai-key").onFocusLost(keyFocus) { vm.commitKey() },
                 )
+                if (s.hasKey) {
+                    StHelperText(stringResource(Res.string.settings__ai_keysavedhint, s.keyLast4), modifier = Modifier.testTag("ai-key-saved"))
+                }
                 if (s.showGlobalKeyNotice) {
                     StHelperText(stringResource(Res.string.settings__ai_globalkeynotice), modifier = Modifier.testTag("ai-global-notice"))
                 }
             }
+            if (s.saved) StHelperText(stringResource(Res.string.settings__status_saved), modifier = Modifier.testTag("ai-saved"))
         }
+        AiSettingsActions(s, onRemoveKey = vm::clearAll, onWithdraw = vm::withdrawPhotoConsent)
+    }
+}
+
+/**
+ * Review r1 #24: "Remove my API key" (saying what else it resets) or, without a key,
+ * "Reset to defaults", instead of an unexplained "Clear All"; and the photo consent
+ * with a way to withdraw it.
+ */
+@Composable
+fun AiSettingsActions(s: AiState, onRemoveKey: () -> Unit, onWithdraw: () -> Unit) {
+    if (s.photoConsentProvider != null) {
         StSeparator()
-        StButton(
-            stringResource(Res.string.settings__ai_clearall), vm::clearAll,
-            modifier = Modifier.fillMaxWidth().testTag("ai-clear"),
-            variant = StButtonVariant.DestructiveOutline, loading = s.clearing,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StHelperText(
+                stringResource(Res.string.settings__ai_consentgiven, s.photoConsentProvider),
+                modifier = Modifier.testTag("ai-consent-given"),
+            )
+            StButton(
+                stringResource(Res.string.settings__ai_consentwithdraw), onWithdraw,
+                modifier = Modifier.fillMaxWidth().testTag("ai-consent-withdraw"),
+                variant = StButtonVariant.Outline, loading = s.withdrawingConsent,
+            )
+        }
+    }
+    // With a key the button names it; without one it only resets provider and model.
+    if (s.hasKey || s.provider.isNotEmpty() || s.savedModel.isNotEmpty()) {
+        StSeparator()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (s.hasKey) StHelperText(stringResource(Res.string.settings__ai_removekeyhint), modifier = Modifier.testTag("ai-clear-hint"))
+            StButton(
+                stringResource(if (s.hasKey) Res.string.settings__ai_removekey else Res.string.settings__ai_resetdefaults), onRemoveKey,
+                modifier = Modifier.fillMaxWidth().testTag("ai-clear"),
+                variant = StButtonVariant.DestructiveOutline, loading = s.clearing,
+            )
+        }
     }
 }
 

@@ -156,7 +156,7 @@ class SharingFlow : E2eBase() {
         compose.onNodeWithTag("alert-confirm").performSemanticsAction(SemanticsActions.OnClick)
         waitGone("link-row-")
 
-        // 6. AI: pick Claude; it survives the reload the save triggers; then Clear All.
+        // 6. AI: pick Claude; it survives the reload the save triggers; then Reset to defaults.
         openSettings("ai", "ai-provider")
         compose.onNodeWithTag("ai-provider").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onAllNodesWithText("Claude").onFirst().performSemanticsAction(SemanticsActions.OnClick)

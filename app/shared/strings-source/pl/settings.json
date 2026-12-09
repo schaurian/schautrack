@@ -53,7 +53,11 @@
     "description_many": "Pigułki szybkiego dodawania na panelu. Zapisano: {{count}}."
   },
   "ai": {
+    "consentGiven": "Zdjęcia posiłków trafiają do {{provider}}, gdy dotkniesz Oszacuj. Zgoda została udzielona przy pierwszym użyciu.",
+    "consentWithdraw": "Wycofaj zgodę na zdjęcia",
+    "consentWithdrawn": "Zgoda wycofana. Schautrack zapyta ponownie przed następnym oszacowaniem ze zdjęcia.",
     "heading": "Ustawienia AI",
+    "keySavedHint": "Twój klucz API kończący się na {{last4}} jest zapisany.",
     "provider": "Dostawca",
     "providerDefault": "Domyślny",
     "modelLabel": "Model (opcjonalnie)",
@@ -62,9 +66,11 @@
     "apiKeyPlaceholder": "Wpisz klucz API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Skonfigurowano globalny klucz API. Funkcje AI działają bez ustawiania własnego klucza.",
-    "clearAll": "Wyczyść wszystko",
     "keySaved": "Klucz API zapisany",
     "keySaveFailed": "Nie udało się zapisać klucza API",
+    "removeKey": "Usuń mój klucz API",
+    "removeKeyHint": "Usuwa klucz i przywraca domyślnego dostawcę i model.",
+    "resetDefaults": "Przywróć domyślne",
     "settingsCleared": "Ustawienia AI wyczyszczone",
     "clearFailed": "Nie udało się wyczyścić ustawień AI"
   },
