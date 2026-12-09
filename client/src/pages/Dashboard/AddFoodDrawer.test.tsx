@@ -53,6 +53,7 @@ const CONFIG: AddFoodDrawerProps['config'] = {
   hasAiEnabled: true,
   aiUsage: { used: 1, limit: 5, remaining: 4 } as AddFoodDrawerProps['config']['aiUsage'],
   aiProviderName: 'Test AI',
+  aiPhotoConsent: true,
   barcodeEnabled: true,
 };
 

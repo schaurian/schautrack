@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.AiUsage
+import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.data.model.BarcodeFood
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.EntryCreate
@@ -72,6 +73,9 @@ data class AddFoodState(
     val photoContext: String = "",
     val estimating: Boolean = false,
     val photoError: PhotoError? = null,
+    /** The photo consent is being saved / failed to save. */
+    val consenting: Boolean = false,
+    val consentFailed: Boolean = false,
     val confidence: String? = null,
     val barcode: BarcodePhase = BarcodePhase.Idle,
     val manualCode: String = "",
@@ -90,6 +94,13 @@ data class AddFoodState(
 
     /** Today's AI allowance is spent (`remaining == 0`; null = unlimited): the estimate is shown but disabled. */
     val aiBlocked: Boolean get() = ai.remaining == 0
+
+    /**
+     * First use: nothing is picked or sent before the user agrees, once, to send
+     * photos to the named provider (App Store 5.1.2, GDPR Art. 7). Consent names
+     * a provider, so a switched provider asks again (the server compares).
+     */
+    val photoConsentNeeded: Boolean get() = ai.provider != null && !ai.photoConsent
 }
 
 /** One-shot outcomes the sheet turns into toasts (it holds the string resources). */
@@ -353,7 +364,7 @@ class AddFoodViewModel(
     fun estimate() {
         val s = _state.value
         val photo = s.photo ?: return
-        if (!aiAvailable || s.aiBlocked || s.estimating) return
+        if (!aiAvailable || s.aiBlocked || s.estimating || s.photoConsentNeeded) return
         _state.update { it.copy(estimating = true, photoError = null) }
         viewModelScope.launch {
             try {
@@ -378,6 +389,21 @@ class AddFoodViewModel(
                 _state.update { it.copy(estimating = false, photoError = PhotoError.Estimation) }
             }
             refreshUsage()
+        }
+    }
+
+    /** "Agree and continue": records the consent on the server; the photo view opens once it is stored. */
+    fun consentToPhotos() {
+        if (_state.value.consenting) return
+        _state.update { it.copy(consenting = true, consentFailed = false) }
+        viewModelScope.launch {
+            try {
+                val me = apis.me.patch(MePatch(aiPhotoConsent = Optional.Value(true)))
+                _state.update { it.copy(consenting = false, ai = me.user.ai) }
+            } catch (e: Exception) {
+                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                _state.update { it.copy(consenting = false, consentFailed = true) }
+            }
         }
     }
 

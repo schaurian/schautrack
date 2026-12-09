@@ -11,6 +11,11 @@
   "aiPhoto": {
     "analyzingText": "Analyzing food...",
     "capturePhotoAriaLabel": "Capture photo",
+    "consentAccept": "Agree and continue",
+    "consentBody": "Schautrack sends the photo and your optional description only when you tap Estimate.",
+    "consentDecline": "Not now",
+    "consentFailed": "Could not save your choice. Please try again.",
+    "consentTitle": "Before your first photo estimate",
     "contextPlaceholder": "Describe the food (optional)",
     "errorCameraAccess": "Could not access camera. Try uploading instead.",
     "errorEstimationFailed": "Estimation failed.",

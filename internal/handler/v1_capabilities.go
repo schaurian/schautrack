@@ -40,6 +40,9 @@ type v1SettingsPatch struct {
 	AutoCalcCalories    *bool                 `json:"auto_calc_calories"`   // true needs protein, carbs, fat enabled AFTER the patch
 	Features            *v1FeaturesPatch      `json:"features"`             // todos, notes, body_fat
 	OnboardingCompleted *bool                 `json:"onboarding_completed"` // only true accepted; false → 422
+	// AIPhotoConsent true records consent to send food photos to the provider
+	// configured NOW (422 when there is none); false withdraws it.
+	AIPhotoConsent *bool `json:"ai_photo_consent"`
 }
 
 // UpdateMeV1 handles PATCH /api/v1/me.
@@ -170,6 +173,24 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		// What POST /api/onboarding/complete writes: the FIRST completion is
 		// kept, so replaying the tour does not move the date.
 		sets = append(sets, "onboarding_completed_at = COALESCE(onboarding_completed_at, NOW())")
+	}
+	if in.AIPhotoConsent != nil {
+		if *in.AIPhotoConsent {
+			provider := ""
+			if h.AIProvider != nil {
+				provider = h.AIProvider(r, v1User(r))
+			}
+			if provider == "" {
+				apierr.Write(w, r, apierr.Unprocessable("No AI provider is configured to consent to.",
+					apierr.InvalidParam{Name: "ai_photo_consent", Reason: "this server has no AI provider"}))
+				return
+			}
+			set("ai_photo_consent_provider", provider)
+			sets = append(sets, "ai_photo_consent_at = NOW()")
+		} else {
+			set("ai_photo_consent_provider", nil)
+			set("ai_photo_consent_at", nil)
+		}
 	}
 	// Checked only now: a present but empty `features` object switches
 	// nothing, and an UPDATE with no SET list is a syntax error, not a no-op.

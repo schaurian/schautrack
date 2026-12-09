@@ -151,6 +151,8 @@ export interface DashboardData {
   hasAiEnabled: boolean;
   aiUsage: AIUsage | null;
   aiProviderName: string | null;
+  /** The user agreed to send food photos to aiProviderName (asked once per provider). */
+  aiPhotoConsent: boolean;
   barcodeEnabled: boolean;
   caloriesEnabled: boolean;
   autoCalcCalories: boolean;

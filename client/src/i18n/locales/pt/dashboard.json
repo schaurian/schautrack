@@ -14,7 +14,12 @@
     "errorCameraAccess": "Não foi possível aceder à câmara. Tente carregar uma imagem.",
     "errorProcessImage": "Falha ao processar a imagem.",
     "errorEstimationFailed": "A estimativa falhou.",
-    "errorEstimationFailedRetry": "A estimativa falhou. Tente novamente."
+    "errorEstimationFailedRetry": "A estimativa falhou. Tente novamente.",
+    "consentTitle": "Antes da sua primeira estimativa por foto",
+    "consentBody": "O Schautrack envia a foto e a sua descrição opcional apenas quando toca em Estimar.",
+    "consentAccept": "Concordar e continuar",
+    "consentDecline": "Agora não",
+    "consentFailed": "Não foi possível guardar a sua escolha. Tente novamente."
   },
   "barcodeScan": {
     "modalTitle": "Ler Código de Barras",

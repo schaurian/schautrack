@@ -30,24 +30,42 @@ type EntriesHandler struct {
 	Settings *database.SettingsCache
 }
 
-func (h *EntriesHandler) getAIProviderName(r *http.Request, user *model.User) *string {
-	// Priority: env var > admin settings > user preference
+// AIProviderKey is the provider ("openai", "claude", "gemini", "ollama") a
+// photo estimate for user would go to: the operator's setting wins over the
+// user's preference, as in AIHandler.Estimate. "" = none configured.
+func (h *EntriesHandler) AIProviderKey(r *http.Request, user *model.User) string {
 	globalProvider := h.Settings.GetEffectiveSetting(r.Context(), "ai_provider", os.Getenv("AI_PROVIDER"))
-	var provider string
 	if globalProvider.Value != nil && *globalProvider.Value != "" {
-		provider = *globalProvider.Value
-	} else if user.PreferredAIProvider != nil && *user.PreferredAIProvider != "" {
-		provider = *user.PreferredAIProvider
+		return *globalProvider.Value
 	}
-	if provider == "" {
+	if user.PreferredAIProvider != nil && *user.PreferredAIProvider != "" {
+		return *user.PreferredAIProvider
+	}
+	return ""
+}
+
+// aiProviderDisplayName names the company a photo is sent to, for the
+// disclosure line every client shows next to the photo picker.
+func aiProviderDisplayName(key string) *string {
+	if key == "" {
 		return nil
 	}
 	names := map[string]string{"openai": "OpenAI", "claude": "Anthropic", "gemini": "Google Gemini", "ollama": "Ollama"}
-	name := names[provider]
+	name := names[key]
 	if name == "" {
-		name = provider
+		name = key
 	}
 	return &name
+}
+
+// aiPhotoConsented reports whether user agreed to send photos to provider.
+// Consent given for one provider does not cover another.
+func aiPhotoConsented(user *model.User, provider string) bool {
+	return provider != "" && user.AIPhotoConsent != nil && *user.AIPhotoConsent == provider
+}
+
+func (h *EntriesHandler) getAIProviderName(r *http.Request, user *model.User) *string {
+	return aiProviderDisplayName(h.AIProviderKey(r, user))
 }
 
 func (h *EntriesHandler) isBarcodeEnabled(ctx context.Context) bool {
@@ -365,6 +383,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 		"range":       map[string]any{"start": oldest, "end": newest, "days": len(dayOptions), "preset": nilInt(rangePreset)},
 		"weightEntry": viewWeight, "lastWeightEntry": lastWeightEntry,
 		"hasAiEnabled": hasAiEnabled, "aiUsage": aiUsage, "aiProviderName": h.getAIProviderName(r, user),
+		"aiPhotoConsent":  aiPhotoConsented(user, h.AIProviderKey(r, user)),
 		"barcodeEnabled":  h.isBarcodeEnabled(r.Context()),
 		"caloriesEnabled": caloriesEnabled, "autoCalcCalories": autoCalcCalories,
 		"enabledMacros": enabledMacros, "macroGoals": macroGoals,
@@ -412,16 +431,18 @@ func (h *EntriesHandler) aiDailyLimit(ctx context.Context, user *model.User, usi
 // positive cap), and an account with no key to estimate with gets a cap of 0
 // and nothing remaining, so a client never offers an estimate that must fail.
 func (h *EntriesHandler) AIUsageV1(r *http.Request, user *model.User) (v1AIUsage, error) {
+	provider := h.AIProviderKey(r, user)
 	enabled, usingGlobalKey := h.aiKeyState(r.Context(), user)
 	if !enabled {
 		zero := 0
-		return v1AIUsage{UsedToday: 0, DailyLimit: &zero, Remaining: &zero}, nil
+		return v1AIUsage{UsedToday: 0, DailyLimit: &zero, Remaining: &zero,
+			Provider: aiProviderDisplayName(provider), PhotoConsent: aiPhotoConsented(user, provider)}, nil
 	}
 	used, err := service.GetAIUsageToday(r.Context(), h.Pool, user.ID, aiUsageDay(r, user))
 	if err != nil {
 		return v1AIUsage{}, err
 	}
-	out := v1AIUsage{UsedToday: used}
+	out := v1AIUsage{UsedToday: used, Provider: aiProviderDisplayName(provider), PhotoConsent: aiPhotoConsented(user, provider)}
 	if limit := h.aiDailyLimit(r.Context(), user, usingGlobalKey); limit > 0 {
 		remaining := max(limit-used, 0)
 		out.DailyLimit, out.Remaining = &limit, &remaining

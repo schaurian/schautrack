@@ -66,6 +66,7 @@ const DASHBOARD = {
   hasAiEnabled: false,
   aiUsage: null,
   aiProviderName: null,
+  aiPhotoConsent: false,
   barcodeEnabled: false,
   caloriesEnabled: true,
   autoCalcCalories: false,

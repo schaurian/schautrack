@@ -527,6 +527,10 @@ private fun ColumnScope.PhotoView(vm: AddFoodViewModel, s: AddFoodState) {
     val pick = rememberPhotoPicker { data -> if (data != null) vm.setPhoto(data) }
     val take = rememberPhotoCapture(onResult = { data -> if (data != null) vm.setPhoto(data) }, onError = { cameraError = true })
 
+    if (s.photoConsentNeeded) {
+        PhotoConsent(vm, s)
+        return
+    }
     val usage = s.ai
     // "used / limit"; a limit of 0 means this account has no key to estimate with, which the alert below says.
     if (usage.dailyLimit != null && usage.dailyLimit > 0) {
@@ -579,6 +583,43 @@ private fun ColumnScope.PhotoView(vm: AddFoodViewModel, s: AddFoodState) {
         if (s.photoError == PhotoError.Estimation) stringResource(Res.string.dashboard__aiphoto_retrybutton) else stringResource(Res.string.dashboard__aiphoto_estimatebutton),
         vm::estimate, Modifier.fillMaxWidth().testTag("photo-estimate"),
         enabled = s.photo != null && !s.aiBlocked, loading = s.estimating,
+    )
+    s.ai.provider?.let { ProviderNotice(it) }
+}
+
+/** The one disclosure line every client shows on the photo view: where the photo goes. */
+@Composable
+private fun ProviderNotice(provider: String) {
+    Text(
+        stringResource(Res.string.dashboard__aiphoto_senttoprovidernotice, provider),
+        Modifier.fillMaxWidth().testTag("ai-provider-notice"),
+        style = MaterialTheme.typography.bodySmall, color = LocalStColors.current.mutedFg, textAlign = TextAlign.Center,
+    )
+}
+
+/** First use: agree to send photos to the configured provider before anything is picked or sent. */
+@Composable
+private fun ColumnScope.PhotoConsent(vm: AddFoodViewModel, s: AddFoodState) {
+    Text(
+        stringResource(Res.string.dashboard__aiphoto_consenttitle),
+        style = MaterialTheme.typography.titleSmall, color = LocalStColors.current.cardFg,
+    )
+    StAlert(
+        stringResource(Res.string.dashboard__aiphoto_senttoprovidernotice, s.ai.provider.orEmpty()),
+        Modifier.testTag("ai-photo-consent"),
+        description = stringResource(Res.string.dashboard__aiphoto_consentbody),
+        icon = LucideIcons.Lock,
+    )
+    if (s.consentFailed) {
+        StAlert(stringResource(Res.string.dashboard__aiphoto_consentfailed), variant = StAlertVariant.Destructive)
+    }
+    StButton(
+        stringResource(Res.string.dashboard__aiphoto_consentaccept), vm::consentToPhotos,
+        Modifier.fillMaxWidth().testTag("ai-photo-consent-accept"), loading = s.consenting,
+    )
+    StButton(
+        stringResource(Res.string.dashboard__aiphoto_consentdecline), { vm.back() },
+        Modifier.fillMaxWidth().testTag("ai-photo-consent-decline"), variant = StButtonVariant.Outline,
     )
 }
 

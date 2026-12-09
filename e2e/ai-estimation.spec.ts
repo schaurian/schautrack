@@ -16,6 +16,8 @@ test.describe('AI Photo Estimation', () => {
 
   test.beforeAll(() => {
     user = createIsolatedUser('ai');
+    // This spec is about the estimate; the first-use consent step has its own test in ai-modal.spec.ts.
+    psql(`UPDATE users SET ai_photo_consent_provider = 'openai', ai_photo_consent_at = NOW() WHERE id = :id`, { id: user.id });
   });
 
   async function loginAndGo(page: import('@playwright/test').Page, path = '/dashboard') {

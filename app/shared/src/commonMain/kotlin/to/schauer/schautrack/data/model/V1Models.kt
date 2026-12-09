@@ -74,6 +74,10 @@ data class AiUsage(
     @SerialName("daily_limit") val dailyLimit: Int? = null,
     /** null = unlimited. */
     val remaining: Int? = null,
+    /** The company a food photo goes to ("OpenAI", …), named next to the photo picker; null = none configured. */
+    val provider: String? = null,
+    /** The account agreed to send photos to [provider]; asked before the first estimate while false. */
+    @SerialName("photo_consent") val photoConsent: Boolean = false,
 )
 
 @Serializable
@@ -155,6 +159,8 @@ data class MePatch(
     @SerialName("auto_calc_calories") val autoCalcCalories: Optional<Boolean> = Optional.Absent,
     val features: Optional<FeaturesPatch> = Optional.Absent,
     @SerialName("onboarding_completed") val onboardingCompleted: Optional<Boolean> = Optional.Absent,
+    /** true records consent to send food photos to the configured AI provider; false withdraws it. */
+    @SerialName("ai_photo_consent") val aiPhotoConsent: Optional<Boolean> = Optional.Absent,
     val timezone: Optional<String> = Optional.Absent,
     @SerialName("weight_unit") val weightUnit: Optional<String> = Optional.Absent,
     /** null restores automatic. */

@@ -14,7 +14,12 @@
     "errorCameraAccess": "Geen toegang tot de camera. Probeer in plaats daarvan te uploaden.",
     "errorProcessImage": "Verwerken van afbeelding mislukt.",
     "errorEstimationFailed": "Schatting mislukt.",
-    "errorEstimationFailedRetry": "Schatting mislukt. Probeer het opnieuw."
+    "errorEstimationFailedRetry": "Schatting mislukt. Probeer het opnieuw.",
+    "consentTitle": "Voor je eerste schatting met een foto",
+    "consentBody": "Schautrack stuurt de foto en je optionele beschrijving alleen wanneer je op Schatten tikt.",
+    "consentAccept": "Akkoord en doorgaan",
+    "consentDecline": "Niet nu",
+    "consentFailed": "Je keuze kon niet worden opgeslagen. Probeer het opnieuw."
   },
   "barcodeScan": {
     "modalTitle": "Barcode scannen",

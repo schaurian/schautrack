@@ -14,7 +14,12 @@
     "errorCameraAccess": "Nie udało się uzyskać dostępu do aparatu. Spróbuj zamiast tego przesłać zdjęcie.",
     "errorProcessImage": "Nie udało się przetworzyć obrazu.",
     "errorEstimationFailed": "Szacowanie nie powiodło się.",
-    "errorEstimationFailedRetry": "Szacowanie nie powiodło się. Spróbuj ponownie."
+    "errorEstimationFailedRetry": "Szacowanie nie powiodło się. Spróbuj ponownie.",
+    "consentTitle": "Przed pierwszą wyceną ze zdjęcia",
+    "consentBody": "Schautrack wysyła zdjęcie i opcjonalny opis tylko po dotknięciu Oszacuj.",
+    "consentAccept": "Zgadzam się i dalej",
+    "consentDecline": "Nie teraz",
+    "consentFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie."
   },
   "barcodeScan": {
     "modalTitle": "Skanuj kod kreskowy",

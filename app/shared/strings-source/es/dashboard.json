@@ -14,7 +14,12 @@
     "errorCameraAccess": "No se pudo acceder a la cámara. Prueba a subir una foto en su lugar.",
     "errorProcessImage": "Error al procesar la imagen.",
     "errorEstimationFailed": "La estimación falló.",
-    "errorEstimationFailedRetry": "La estimación falló. Inténtalo de nuevo."
+    "errorEstimationFailedRetry": "La estimación falló. Inténtalo de nuevo.",
+    "consentTitle": "Antes de tu primera estimación por foto",
+    "consentBody": "Schautrack envía la foto y tu descripción opcional solo cuando tocas Estimar.",
+    "consentAccept": "Aceptar y continuar",
+    "consentDecline": "Ahora no",
+    "consentFailed": "No se pudo guardar tu elección. Inténtalo de nuevo."
   },
   "barcodeScan": {
     "modalTitle": "Escanear código de barras",

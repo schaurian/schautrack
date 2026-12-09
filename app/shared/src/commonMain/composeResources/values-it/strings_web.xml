@@ -228,6 +228,11 @@
     <string name="dashboard__addfood_trackhint">Inserisci un nome o le calorie per registrare.</string>
     <string name="dashboard__aiphoto_analyzingtext">Analisi del cibo in corso...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Scatta foto</string>
+    <string name="dashboard__aiphoto_consentaccept">Accetta e continua</string>
+    <string name="dashboard__aiphoto_consentbody">Schautrack invia la foto e la descrizione facoltativa solo quando tocchi Stima.</string>
+    <string name="dashboard__aiphoto_consentdecline">Non ora</string>
+    <string name="dashboard__aiphoto_consentfailed">Impossibile salvare la scelta. Riprova.</string>
+    <string name="dashboard__aiphoto_consenttitle">Prima della tua prima stima da foto</string>
     <string name="dashboard__aiphoto_contextplaceholder">Descrivi il cibo (facoltativo)</string>
     <string name="dashboard__aiphoto_errorcameraaccess">Impossibile accedere alla fotocamera. Prova a caricare un'immagine.</string>
     <string name="dashboard__aiphoto_errorestimationfailed">Stima non riuscita.</string>

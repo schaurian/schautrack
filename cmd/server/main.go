@@ -341,6 +341,7 @@ func main() {
 	// AI estimation
 	aiHandler := &handler.AIHandler{Pool: pool, Cfg: cfg, Settings: settingsCache}
 	r.With(strictLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/api/ai/estimate", aiHandler.Estimate)
+	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/api/ai/consent", entriesHandler.AIPhotoConsent)
 	warnUncappedAIKey(ctx, cfg, settingsCache)
 
 	// Personal access token management. Session-authenticated, NOT part of
@@ -382,6 +383,7 @@ func main() {
 		Barcode:      v1Barcode,
 		AIEstimate:   aiHandler.Estimate,
 		AIUsage:      entriesHandler.AIUsageV1,
+		AIProvider:   entriesHandler.AIProviderKey,
 		TokenLimiter: middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
 		// Injecting the handlers without the limiters that guard them made the
 		// API the cheap path to the expensive operations: RATE_LIMIT_API_TOKEN

@@ -5058,6 +5058,17 @@
             ],
             "description": "The account's daily cap. `null` means unlimited."
           },
+          "photo_consent": {
+            "type": "boolean",
+            "description": "The account agreed to send food photos to this `provider`. Clients ask before the first estimate while it is `false`; consent given for one provider does not cover another."
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The company a food photo is sent to for an estimate (\"OpenAI\", \"Anthropic\", \"Google Gemini\", \"Ollama\"), for the disclosure next to the photo picker. `null` when none is configured."
+          },
           "remaining": {
             "type": [
               "integer",
@@ -5073,7 +5084,9 @@
         "required": [
           "used_today",
           "daily_limit",
-          "remaining"
+          "remaining",
+          "provider",
+          "photo_consent"
         ]
       },
       "AppliedBudget": {
@@ -7250,6 +7263,10 @@
         "type": "object",
         "description": "Account settings to change. Omit a field to leave it alone.",
         "properties": {
+          "ai_photo_consent": {
+            "type": "boolean",
+            "description": "`true` records consent to send food photos to the AI provider configured now (`422` when there is none); `false` withdraws it."
+          },
           "auto_calc_calories": {
             "type": "boolean",
             "description": "Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`."

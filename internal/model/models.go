@@ -50,6 +50,7 @@ type User struct {
 	BirthYear           *int            `json:"birth_year,omitempty"`
 	Sex                 *string         `json:"sex,omitempty"`
 	ActivityLevel       *string         `json:"activity_level,omitempty"`
+	AIPhotoConsent      *string         `json:"-"` // provider key the user agreed to send food photos to; nil = never asked
 }
 
 type CalorieEntry struct {
