@@ -797,7 +797,7 @@ private fun ColumnScope.SavedView(vm: AddFoodViewModel, s: AddFoodState) {
 
 /** The emoji slot is always there, so names line up with or without one (review r1 #12). */
 @Composable
-internal fun SavedEmojiSlot(emoji: String?) {
+fun SavedEmojiSlot(emoji: String?) {
     Box(Modifier.size(24.dp).testTag("saved-emoji-slot"), contentAlignment = Alignment.Center) {
         emoji?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     }
