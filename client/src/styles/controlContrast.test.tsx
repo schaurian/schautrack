@@ -1,14 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
+import css from './global.css?raw';
 
 // Design review r1, P3: outlines of unselected controls (the todo checkbox,
 // outline toggles such as Limit/Target) reach 3:1 against the surface they sit
 // on (WCAG 1.4.11), and in dark mode the switch's "on" knob is the bright one.
-
-const css = readFileSync(new URL('./global.css', import.meta.url), 'utf8');
 
 function hex(h: string): [number, number, number] {
   const v = h.replace('#', '');
