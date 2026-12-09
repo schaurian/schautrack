@@ -11,19 +11,22 @@ appId: to.schauer.schautrack.staging.debug
 - takeScreenshot: shots/schautrack-laneB-today-${THEME}
 - scrollUntilVisible:
     element:
-      text: "Add a note"
+      text: "Add a note|Edit note"
     direction: DOWN
-    timeout: 15000
+    timeout: 20000
+    optional: true
 - takeScreenshot: shots/schautrack-laneB-today-mid-${THEME}
 - tapOn:
-    text: "Add a note"
+    text: "Add a note|Edit note"
+    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: shots/schautrack-laneB-note-sheet-${THEME}
 - tapOn:
     id: "sheet-close"
+    optional: true
 - waitForAnimationToEnd
 - tapOn:
-    text: "Add weight"
+    text: "Add weight|Edit weight"
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: shots/schautrack-laneB-weight-sheet-${THEME}
