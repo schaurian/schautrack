@@ -101,7 +101,7 @@ fun AppShell(
                         onBack = { nav.back() }, onSignedIn = { nav.back() },
                     )
                 }
-                // Clear of the Today FAB, as the web's Toaster offset is (App.tsx): an Undo toast never lands on it.
+                // Well above the tab bar, as the web Toaster offset is (App.tsx).
                 StToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = StSize.fab + 16.dp))
             }
         }

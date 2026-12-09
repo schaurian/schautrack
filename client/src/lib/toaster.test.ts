@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toasterPlacement } from './toaster';
 
 describe('toasterPlacement', () => {
-  it('lifts toasts above the tab bar and FAB below lg', () => {
+  it('lifts toasts clear of the tab bar below lg', () => {
     const p = toasterPlacement(false);
     expect(p.position).toBe('bottom-center');
     expect(p.mobileOffset).toEqual({ bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' });

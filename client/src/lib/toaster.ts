@@ -1,9 +1,9 @@
 import type { ToasterProps } from 'sonner';
 
 /**
- * Where toasts appear. Below lg: bottom-centre, clear of the Add food FAB that
- * sits above the tab bar (4.5rem + 3.5rem), so an Undo toast never lands on it
- * (mobile-shell spec). At lg there is no tab bar and no FAB, and that same
+ * Where toasts appear. Below lg: bottom-centre, lifted well clear of the tab bar
+ * (4.5rem) so an Undo toast never lands on it (mobile-shell spec); Add food
+ * lives in the Today header, not over the page. At lg there is no tab bar, and that same
  * 8.5rem lift put a toast in the middle of the page, over the cards: there it
  * goes to the bottom-right corner, off the content and away from the header's
  * Add food button (desktop-shell spec).

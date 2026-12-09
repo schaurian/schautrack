@@ -129,9 +129,20 @@ describe('Dashboard URL state and view switcher', () => {
   it('offers Add food on your own day', async () => {
     renderAt('/dashboard');
     await screen.findByText('Tue, Nov 3 — You');
-    // FAB and header button (CSS shows one per width; jsdom applies none).
+    // The header's two (CSS shows one per width; jsdom applies none).
     expect(screen.getAllByRole('button', { name: 'Add food' }).length).toBeGreaterThan(0);
     expect(screen.queryByText('Read-only')).toBeNull();
+  });
+
+  it('puts Add food in the page header, never as a floating button over the page', async () => {
+    renderAt('/dashboard');
+    await screen.findByText('Tue, Nov 3 — You');
+    const buttons = screen.getAllByRole('button', { name: 'Add food' });
+    // Below lg (the mobile one) and at lg, both in the header.
+    expect(screen.getByTestId('add-food-mobile').closest('header')).not.toBeNull();
+    expect(screen.getByTestId('add-food-mobile').className).toContain('lg:hidden');
+    for (const b of buttons) expect(b.className).not.toMatch(/\bfixed\b/);
+    expect(document.querySelector('[data-fab]')).toBeNull();
   });
 
   it("is read-only on a linked user's day, with a way back", async () => {
