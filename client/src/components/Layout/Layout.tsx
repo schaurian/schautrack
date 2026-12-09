@@ -29,12 +29,9 @@ export default function Layout() {
     <div className="group/shell min-h-screen overflow-x-hidden">
       <Sidebar />
       <div className="flex min-h-screen flex-col lg:pl-60">
-        {/* Bottom padding clears the tab bar on phones; with a FAB on the page
-            it grows to the FAB's top edge (4.5rem offset + 3.5rem height) plus
-            a gap, so the last card can always be scrolled clear of it. At lg
-            there is no tab bar and the FAB sits in the corner. No footer here:
-            the legal links live in Settings → Help & about. */}
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] group-has-[[data-fab]]/shell:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-10 lg:group-has-[[data-fab]]/shell:pb-10">
+        {/* Bottom padding clears the tab bar on phones; at lg there is no tab
+            bar. No footer here: the legal links live in Settings → Help & about. */}
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:px-8 lg:pb-10">
           <Suspense fallback={<PageSkeleton variant="list" />}>
             <Outlet />
           </Suspense>

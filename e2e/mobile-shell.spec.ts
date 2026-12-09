@@ -239,9 +239,8 @@ test.describe('Mobile shell (redesign)', () => {
     await ctx.close();
   });
 
-  test('the undo toast clears the FAB', async ({ browser }) => {
-    // Toast and FAB are both bottom-right fixed; the toast paints above the FAB
-    // (z-200 vs z-60), so at equal offsets Undo lands on top of the + button.
+  test('the undo toast clears the tab bar', async ({ browser }) => {
+    // The toast is bottom-fixed above the bottom tab bar; Undo must stay tappable.
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: MOBILE_VIEWPORT });
     const page = await ctx.newPage();
     await login(page);
@@ -267,17 +266,17 @@ test.describe('Mobile shell (redesign)', () => {
     const undo = toast.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeVisible({ timeout: 10000 });
 
-    const fabBox = await page.getByRole('button', { name: 'Add food' }).boundingBox();
-    expect(fabBox).not.toBeNull();
+    const navBox = await page.getByTestId('bottom-nav').boundingBox();
+    expect(navBox).not.toBeNull();
     // Measured once the toast has slid in: mid-animation it is still on its
     // way up from the bottom edge.
     await expect
       .poll(async () => { const b = await toast.boundingBox(); return b ? b.y + b.height : Infinity; })
-      .toBeLessThanOrEqual(fabBox!.y);
+      .toBeLessThanOrEqual(navBox!.y);
     const toastBox = await toast.boundingBox();
     expect(toastBox).not.toBeNull();
-    // The toast stack sits fully above the FAB, so Undo stays tappable.
-    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(fabBox!.y);
+    // The toast stack sits fully above the tab bar, so Undo stays tappable.
+    expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(navBox!.y);
 
     await ctx.close();
   });

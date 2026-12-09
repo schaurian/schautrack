@@ -65,7 +65,7 @@ export default function Dashboard() {
   // One gate for everything that writes: your own day only. A friend's day is
   // read-only, with no Add food anywhere.
   const canEdit = isSelf;
-  // Every "Add food" (FAB, header button, empty-day action) and the dialog hang off this.
+  // Every "Add food" (header buttons, empty-day action) and the dialog hang off this.
   const canAdd = isSelf;
 
   // A tab left open across midnight: follow the day only when the user was on
@@ -293,19 +293,12 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* One add-food flow at every width: below lg the FAB, at lg the header
-          button. Both open the same dialog, and only for your own day. */}
+      {/* One add-food flow at every width: the header's Add food button (below
+          lg in the row under the title, at lg beside the date). No floating
+          button: over the scrolling page it always covered some card's control.
+          Only for your own day. */}
       {canAdd && (
         <>
-          <Button
-            size="icon"
-            aria-label={t('entries.addFood')}
-            data-fab=""
-            onClick={() => setAddOpen(true)}
-            className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 size-14 rounded-2xl shadow-lg active:scale-95 lg:hidden"
-          >
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
           <AddFoodDrawer
             open={addOpen}
             onOpenChange={setAddOpen}

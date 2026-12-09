@@ -36,7 +36,7 @@ async function openDashboard(browser: import('@playwright/test').Browser, width:
   return { page, close: () => context.close() };
 }
 
-test.describe('Mobile touch targets and FAB clearance', () => {
+test.describe('Mobile touch targets and Add food placement', () => {
   test.beforeAll(() => {
     user = createIsolatedUser('touch-targets');
     psql(`UPDATE users SET onboarding_completed_at = NOW() WHERE id = ${user.id}`);
@@ -103,35 +103,29 @@ test.describe('Mobile touch targets and FAB clearance', () => {
       await close();
     });
 
-    test(`FAB covers nothing at the end of the page at ${width}px`, async ({ browser }) => {
+    test(`Add food covers nothing on first open at ${width}px`, async ({ browser }) => {
+      // The resting state counts, not only the scrolled end: a floating button
+      // over the page always sat on some card's control (a todo checkbox, Add
+      // weight). Add food lives in the sticky header instead, so nothing that
+      // scrolls can ever be under it.
       const { page, close } = await openDashboard(browser, width);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      // Let the scroll settle before measuring.
-      await page.waitForFunction(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1);
-
-      const fab = await box(page.getByRole('button', { name: 'Add food' }));
+      await expect(page.locator('[data-fab]')).toHaveCount(0);
+      const add = page.getByTestId('add-food-mobile');
+      await expect(add).toBeVisible();
+      expect(await add.evaluate((el) => !!el.closest('header'))).toBe(true);
+      const a = await box(add);
+      expect(a.width, 'Add food width').toBeGreaterThanOrEqual(44);
+      expect(a.height, 'Add food height').toBeGreaterThanOrEqual(44);
       const covered = await page.evaluate((f) => {
         const hit = (r: DOMRect) => r.width > 0 && r.left < f.x + f.width && f.x < r.right && r.top < f.y + f.height && f.y < r.bottom;
         const out: string[] = [];
-        for (const el of document.querySelectorAll('main a[href], main button, main input, main textarea, main [role=button]')) {
-          if (el.hasAttribute('data-fab')) continue;
-          if (hit(el.getBoundingClientRect())) out.push(el.getAttribute('aria-label') || el.getAttribute('href') || el.textContent?.trim() || el.tagName);
+        for (const el of document.querySelectorAll('main a[href], main button, main input, main textarea, main [role=button], main [role=checkbox]')) {
+          if (el.getAttribute('data-testid') === 'add-food-mobile' || el.contains(document.querySelector('[data-testid="add-food-mobile"]'))) continue;
+          if (hit(el.getBoundingClientRect())) out.push(el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName);
         }
-        const cards = document.querySelectorAll('main section');
-        const last = cards[cards.length - 1];
-        if (last && hit(last.getBoundingClientRect())) out.push('last card');
         return out;
-      }, fab);
-      expect(covered, 'elements under the FAB at the end of the page').toEqual([]);
-
-      // Not just "no overlap": the end of main's content and the last card end
-      // clear above the FAB's top edge, so the guarantee holds at every width.
-      // The authenticated shell has no footer any more.
-      const end = await box(page.locator('main > *').last());
-      expect(end.y + end.height, 'end of main content vs FAB top').toBeLessThanOrEqual(fab.y - 8);
-      const lastCard = await box(page.locator('main section').last());
-      expect(lastCard.y + lastCard.height, 'last card bottom vs FAB top').toBeLessThanOrEqual(fab.y - 16);
-
+      }, a);
+      expect(covered, 'controls overlapping Add food at rest').toEqual([]);
       await close();
     });
   }

@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,15 +63,15 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Tab
 import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.theme.LocalStColors
-import to.schauer.schautrack.ui.theme.StRadius
-import to.schauer.schautrack.ui.theme.StSize
 import to.schauer.schautrack.ui.todos.TodosCard
 
 /**
  * The Today tab (L1), laid out as the redesigned web Today on a phone: header
  * with the `‹ date ›` control and the view switcher, goal prompt, summary,
- * entries, todos, weight, note, timeline (collapsed), weight goal. The FAB
- * opens Add food with `nav.open(AddFoodOverlay(day))`, only on your own day.
+ * entries, todos, weight, note, timeline (collapsed), weight goal. The
+ * header's Add food button opens Add food with `nav.open(AddFoodOverlay(day))`,
+ * only on your own day. There is no floating button: over the scrolling page
+ * it always covered some card's control (a todo checkbox, Add weight).
  *
  * [viewModel] is a parameter so tests can hand in one they drive.
  */
@@ -118,7 +115,7 @@ fun TodayScreen(
 
     Box(modifier.fillMaxSize().testTag("today-screen")) {
         Column(Modifier.fillMaxSize()) {
-            DayHeader(s, vm)
+            DayHeader(s, vm, onAdd = if (s.canEdit && s.loaded) openAdd else null)
             if (!s.loaded) {
                 PageSkeleton(PageSkeletonVariant.Dashboard)
                 return@Column
@@ -131,7 +128,7 @@ fun TodayScreen(
                 return@Column
             }
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 72.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
@@ -158,9 +155,6 @@ fun TodayScreen(
                 Timeline(s, vm)
                 if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
             }
-        }
-        if (s.canEdit && s.loaded) {
-            Fab(stringResource(Res.string.dashboard__entries_addfood), openAdd, Modifier.align(Alignment.BottomEnd).padding(16.dp))
         }
     }
 
@@ -209,9 +203,12 @@ private fun NoticeToasts(s: TodayState, vm: TodayViewModel) {
     }
 }
 
-/** Header: title "Today", `‹ date ›`, and below it the view switcher and "Back to today". */
+/**
+ * Header: title "Today", `‹ date ›`, and below it the view switcher and "Back
+ * to today", with Add food ([onAdd], your own day only) at the row's end.
+ */
 @Composable
-private fun DayHeader(s: TodayState, vm: TodayViewModel) {
+private fun DayHeader(s: TodayState, vm: TodayViewModel, onAdd: (() -> Unit)?) {
     val c = LocalStColors.current
     var picking by rememberSaveable { mutableStateOf(false) }
     val label = if (s.isToday) stringResource(Res.string.dashboard__dashboard_todaylabel) else formatDayShort(s.selected)
@@ -237,9 +234,11 @@ private fun DayHeader(s: TodayState, vm: TodayViewModel) {
                 )
             }
         },
-        below = if (hasSwitcher || !s.isToday) {
+        below = if (hasSwitcher || !s.isToday || onAdd != null) {
             {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(
+                    Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -251,6 +250,13 @@ private fun DayHeader(s: TodayState, vm: TodayViewModel) {
                             variant = StButtonVariant.Ghost, size = StButtonSize.Sm, modifier = Modifier.testTag("back-to-today"),
                         )
                     }
+                }
+                if (onAdd != null) {
+                    StButton(
+                        stringResource(Res.string.dashboard__entries_addfood), onAdd,
+                        Modifier.testTag("add-entry"), icon = LucideIcons.Plus,
+                    )
+                }
                 }
             }
         } else null,
@@ -296,23 +302,6 @@ private fun ViewSwitcher(s: TodayState, vm: TodayViewModel) {
 }
 
 private const val SELF = -1L
-
-/** A category the linked account does not share with you. */
-/** The 56dp FAB (web: size-14, rounded-2xl, primary). */
-@Composable
-private fun Fab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = LocalStColors.current
-    Button(
-        onClick = onClick,
-        modifier = modifier.size(StSize.fab).testTag("add-entry").semantics { contentDescription = label },
-        shape = RoundedCornerShape(StRadius.fab),
-        colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.primaryFg),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp, pressedElevation = 2.dp),
-    ) {
-        Icon(LucideIcons.Plus, contentDescription = null, modifier = Modifier.size(24.dp))
-    }
-}
 
 /** A thin muted rule, used between list rows. */
 @Composable

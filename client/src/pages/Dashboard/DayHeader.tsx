@@ -22,8 +22,9 @@ interface Props {
 
 /**
  * "Today" title with ‹ date › on the right. The date opens a calendar; days
- * after the server's today are disabled there and on ›. At lg the header also
- * carries the one visible "Add food" button (the FAB is hidden at lg).
+ * after the server's today are disabled there and on ›. The header carries the
+ * one "Add food" button: at lg beside the date, below lg at the end of the row
+ * under the title (there is no floating button, which covered page content).
  */
 export default function DayHeader({ date, todayStr, setDate, onAddFood, children }: Props) {
   const { t } = useTranslation('dashboard');
@@ -102,10 +103,18 @@ export default function DayHeader({ date, todayStr, setDate, onAddFood, children
         </>
       }
     >
-      {(children || backToToday) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {children}
-          {backToToday}
+      {(children || backToToday || onAddFood) && (
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {children}
+            {backToToday}
+          </div>
+          {onAddFood && (
+            <Button className="shrink-0 lg:hidden" onClick={onAddFood} data-testid="add-food-mobile">
+              <Plus aria-hidden="true" />
+              {t('entries.addFood')}
+            </Button>
+          )}
         </div>
       )}
     </PageHeader>
