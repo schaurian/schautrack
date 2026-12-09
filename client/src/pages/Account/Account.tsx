@@ -37,6 +37,7 @@ import ReportIssueCard from '../Settings/ReportIssueCard';
 import { SettingsSection } from '../Settings/SettingsSection';
 import { AccountRow, RowGroup } from './AccountRow';
 import ImportData from './ImportData';
+import { passkeyRowValue } from '@/lib/scopes';
 
 type DialogId = 'email' | 'password' | 'twofa' | 'passkeys' | 'sso' | 'tokens' | 'import' | 'report';
 
@@ -168,7 +169,7 @@ export default function Account() {
                 <AccountRow
                   icon={Fingerprint}
                   label={t('passkey.heading')}
-                  value={t('accountSections.passkeyCount', { count: passkeyCount })}
+                  value={passkeyRowValue(passkeyCount, t)}
                   onClick={() => setOpen('passkeys')}
                 />
               )}

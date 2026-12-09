@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { resetPassword } from '@/api/auth';
 import { ApiError } from '@/api/client';
@@ -11,12 +11,16 @@ import type { LoginNotice } from '@/pages/Login/Login';
 
 type ResetValues = { code: string; password: string; confirmPassword: string };
 
+/** What Forgot Password hands over: the address the code went to. */
+export type ResetPasswordState = { email?: string };
+
 export default function ResetPassword() {
   const { t } = useTranslation('auth');
   const [codeVerified, setCodeVerified] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const sentTo = (useLocation().state as ResetPasswordState | null)?.email;
   const form = useForm<ResetValues>({ defaultValues: { code: '', password: '', confirmPassword: '' } });
 
   const onSubmit = async ({ code, password, confirmPassword }: ResetValues) => {
@@ -46,7 +50,20 @@ export default function ResetPassword() {
   return (
     <AuthCard
       title={t('resetPassword.title')}
-      footer={<Link to="/login" className={authLinkClass}>{t('resetPassword.backToLogin')}</Link>}
+      // Where the code went, and a way to get another: the code expires and
+      // mail gets lost. A new code needs the captcha again, so "Send a new
+      // code" goes back to Forgot Password with the address filled in.
+      description={codeVerified ? undefined : sentTo ? t('resetPassword.sentTo', { email: sentTo }) : t('resetPassword.sentToUnknown')}
+      footer={
+        <>
+          <Link to="/login" className={authLinkClass}>{t('resetPassword.backToLogin')}</Link>
+          {!codeVerified && (
+            <Link to="/forgot-password" state={{ email: sentTo } satisfies ResetPasswordState} className={authLinkClass}>
+              {t('resetPassword.sendNewCode')}
+            </Link>
+          )}
+        </>
+      }
     >
       {error && <ErrorAlert message={error} />}
       <Form {...form}>

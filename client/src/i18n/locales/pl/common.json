@@ -158,7 +158,6 @@
   "about": {
     "title": "O aplikacji",
     "version": "Wersja {{version}}",
-    "source": "Kod źródłowy",
-    "googlePlay": "Pobierz z Google Play"
+    "source": "Kod źródłowy"
   }
 }

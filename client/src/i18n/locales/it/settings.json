@@ -81,7 +81,8 @@
     "mismatch": "Le nuove password non corrispondono.",
     "updated": "Password aggiornata.",
     "updatedToast": "Password aggiornata",
-    "failed": "Non riuscito."
+    "failed": "Non riuscito.",
+    "rules": "Almeno {{min}} caratteri."
   },
   "twofa": {
     "heading": "Autenticazione a due fattori",
@@ -181,7 +182,7 @@
     "heading": "Dati",
     "exportLabel": "Esporta",
     "exportDescription": "Scarica tutte le tue voci come backup JSON.",
-    "exportButton": "Esporta JSON",
+    "exportButton": "Scarica i miei dati",
     "importLabel": "Importa",
     "importDescription": "Ripristina da un backup JSON. Questo sostituisce tutte le voci esistenti.",
     "chooseFile": "Scegli un file…",
@@ -218,7 +219,23 @@
     "revokeFailed": "Impossibile revocare il token",
     "scopesLabel": "Questo token può",
     "specLink": "Vedi il riferimento dell'API.",
-    "usedOn": "Usato l'ultima volta il {{date}}"
+    "usedOn": "Usato l'ultima volta il {{date}}",
+    "scopeSummary": {
+      "full": "Accesso completo",
+      "allExceptAi": "Accesso completo tranne le stime da foto con IA",
+      "viewOnly": "{{area}} (sola lettura)",
+      "areas": {
+        "entries": "Voci alimentari",
+        "weight": "Peso",
+        "todos": "Attività",
+        "foods": "Alimenti salvati",
+        "notes": "Note",
+        "plan": "Piano",
+        "links": "Condivisione",
+        "settings": "Impostazioni",
+        "ai": "Stime da foto con IA"
+      }
+    }
   },
   "confirmImport": {
     "title": "Sostituire tutte le voci?",
@@ -364,7 +381,8 @@
     "description": "Accesso, sicurezza e i tuoi dati",
     "notLinked": "Non collegato",
     "passkeyCount_one": "{{count}} passkey",
-    "passkeyCount_other": "{{count}} passkey"
+    "passkeyCount_other": "{{count}} passkey",
+    "passkeyNone": "Nessuna"
   },
   "confirmUnlink": {
     "title": "Scollegare {{provider}}?",

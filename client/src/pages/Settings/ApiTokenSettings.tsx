@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/format';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAtTokenLimit, isTokenExpired } from '@/lib/apiTokenLimits';
 import { useToastStore } from '@/stores/toastStore';
+import { scopeSummary } from '@/lib/scopes';
 
 /**
  * Personal access tokens for the public API (/api/v1).
@@ -187,7 +188,7 @@ export default function ApiTokenSettings() {
                   <div className="text-xs text-muted-foreground">
                     <code className="font-mono">{tok.prefix}…</code>
                     {' · '}
-                    {tok.scopes.join(', ')}
+                    <span title={tok.scopes.join(' ')}>{scopeSummary(tok.scopes, t)}</span>
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {tok.last_used_at ? t('apiTokens.usedOn', { date: formatDate(tok.last_used_at) }) : t('apiTokens.neverUsed')}

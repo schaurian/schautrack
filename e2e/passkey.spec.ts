@@ -58,7 +58,7 @@ test.describe('Passkeys', () => {
       expireStepUpGrace(user.id);
 
       // The Security row counts them before and after.
-      await expect(page.getByRole('button', { name: 'Passkeys' })).toHaveAccessibleDescription('0 passkeys', { timeout: 10000 });
+      await expect(page.getByRole('button', { name: 'Passkeys' })).toHaveAccessibleDescription('None', { timeout: 10000 });
       await openPasskeys(page);
 
       await page.getByPlaceholder(/passkey name/i).fill('Test Authenticator');
@@ -182,12 +182,12 @@ test.describe('Passkeys', () => {
 
       await closeDialog(page);
 
-      // Expire grace, then trigger Export JSON — it's gated by step-up
+      // Expire grace, then trigger Download my data — it's gated by step-up
       // but doesn't mutate persistent user state, so leftover state from a
       // failed assertion can't break later tests.
       expireStepUpGrace(user.id);
 
-      const exportBtn = page.getByRole('button', { name: 'Export JSON', exact: true });
+      const exportBtn = page.getByRole('button', { name: 'Download my data', exact: true });
       await exportBtn.scrollIntoViewIfNeeded();
 
       const [download] = await Promise.all([

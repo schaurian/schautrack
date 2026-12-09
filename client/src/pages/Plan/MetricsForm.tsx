@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ConsentNotice } from '@/components/app/ConsentNotice';
 
 /** Radix Select disallows an item with value="" — map this sentinel back to ''. */
 const NONE = '__none__';
@@ -82,7 +83,7 @@ export default function MetricsForm({ metrics, setup = false }: Props) {
             </div>
           ))}
         </dl>
-        {setup && <p className="text-xs text-muted-foreground">{t('plan.metricsForm.consentNotice')}</p>}
+        {setup && <ConsentNotice />}
         <div className="flex flex-wrap gap-2">
           <Button variant={setup ? 'default' : 'outline'} onClick={() => setEditing(true)} data-testid="plan-details-edit">
             <Pencil aria-hidden="true" />
@@ -173,7 +174,7 @@ function MetricsDialog({ metrics, onClose }: { metrics: PlanMetrics; onClose: ()
             </SelectContent>
           </Select>
         </div>
-        <p className="text-xs text-muted-foreground">{t('plan.metricsForm.consentNotice')}</p>
+        <ConsentNotice />
       </form>
     </ResponsiveDialog>
   );

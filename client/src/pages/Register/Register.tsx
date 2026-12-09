@@ -80,7 +80,14 @@ export default function Register() {
     }
   };
 
-  const loginLink = <Link to="/login" className={authLinkClass}>{t('register.alreadyHaveAccount')}</Link>;
+  // The question, then the action: "Already have an account? Sign in", with
+  // only "Sign in" as the link (the question alone read as a dead label).
+  const loginLink = (
+    <p className="text-muted-foreground">
+      {t('register.alreadyHaveAccount')}{' '}
+      <Link to="/login" className={authLinkClass}>{t('register.signIn')}</Link>
+    </p>
+  );
 
   if (registrationDisabled) {
     return (

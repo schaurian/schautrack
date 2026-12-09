@@ -83,7 +83,8 @@
     "mismatch": "Nowe hasła nie są zgodne.",
     "updated": "Hasło zaktualizowane.",
     "updatedToast": "Hasło zaktualizowane",
-    "failed": "Niepowodzenie."
+    "failed": "Niepowodzenie.",
+    "rules": "Co najmniej {{min}} znaków."
   },
   "twofa": {
     "heading": "Uwierzytelnianie dwuskładnikowe",
@@ -185,7 +186,7 @@
     "heading": "Dane",
     "exportLabel": "Eksport",
     "exportDescription": "Pobierz wszystkie swoje wpisy jako kopię zapasową JSON.",
-    "exportButton": "Eksportuj JSON",
+    "exportButton": "Pobierz moje dane",
     "importLabel": "Import",
     "importDescription": "Przywróć z kopii zapasowej JSON. To zastąpi wszystkie istniejące wpisy.",
     "chooseFile": "Wybierz plik…",
@@ -222,7 +223,23 @@
     "revokeFailed": "Nie udało się unieważnić tokena",
     "scopesLabel": "Ten token może",
     "specLink": "Zobacz dokumentację API.",
-    "usedOn": "Ostatnio użyto {{date}}"
+    "usedOn": "Ostatnio użyto {{date}}",
+    "scopeSummary": {
+      "full": "Pełny dostęp",
+      "allExceptAi": "Pełny dostęp bez szacowania ze zdjęć przez AI",
+      "viewOnly": "{{area}} (tylko odczyt)",
+      "areas": {
+        "entries": "Wpisy posiłków",
+        "weight": "Waga",
+        "todos": "Zadania",
+        "foods": "Zapisane produkty",
+        "notes": "Notatki",
+        "plan": "Plan",
+        "links": "Udostępnianie",
+        "settings": "Ustawienia",
+        "ai": "Szacowanie ze zdjęć przez AI"
+      }
+    }
   },
   "confirmImport": {
     "title": "Zastąpić wszystkie wpisy?",
@@ -372,7 +389,8 @@
     "passkeyCount_one": "{{count}} klucz dostępu",
     "passkeyCount_few": "{{count}} klucze dostępu",
     "passkeyCount_many": "{{count}} kluczy dostępu",
-    "passkeyCount_other": "{{count}} klucza dostępu"
+    "passkeyCount_other": "{{count}} klucza dostępu",
+    "passkeyNone": "Brak"
   },
   "confirmUnlink": {
     "title": "Odłączyć {{provider}}?",

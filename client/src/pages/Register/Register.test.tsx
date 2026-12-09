@@ -67,3 +67,15 @@ describe('Register: no consent step', () => {
     expect(container.querySelector('a[href="/terms"], a[href="/privacy"], a[href="/imprint"]')).toBeNull();
   });
 });
+
+describe('Register: sign-in link', () => {
+  it('asks "Already have an account?" and offers "Sign in" as the link', async () => {
+    vi.mocked(getAuthInfo).mockResolvedValue({} as AuthInfo);
+    vi.mocked(getRegistrationInfo).mockResolvedValue({ registrationEnabled: true, inviteRequired: false });
+    renderRegister();
+    const link = await screen.findByRole('link', { name: 'Sign in' });
+    expect(link).toHaveAttribute('href', '/login');
+    expect(screen.getByText(/Already have an account\?/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Already have an account/ })).toBeNull();
+  });
+});

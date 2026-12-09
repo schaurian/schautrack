@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { RotateCw } from 'lucide-react';
 import { forgotPassword, getCaptcha } from '@/api/auth';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadingButton } from '@/components/app/LoadingButton';
+import type { ResetPasswordState } from '@/pages/ResetPassword/ResetPassword';
 import { AuthCard, CaptchaImage, ErrorAlert, TextField, authLinkClass } from '@/pages/Login/AuthCard';
 
 type ForgotValues = { email: string; captcha: string };
@@ -21,7 +22,9 @@ export default function ForgotPassword() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const form = useForm<ForgotValues>({ defaultValues: { email: '', captcha: '' } });
+  // "Send a new code" on Reset Password comes back here with the address filled in.
+  const back = useLocation().state as ResetPasswordState | null;
+  const form = useForm<ForgotValues>({ defaultValues: { email: back?.email ?? '', captcha: '' } });
 
   const loadCaptcha = useCallback(() => {
     setCaptchaState('loading');
@@ -39,7 +42,9 @@ export default function ForgotPassword() {
 
     try {
       await forgotPassword({ email, captcha });
-      navigate('/reset-password');
+      // Reset Password says where the code went and offers to send a new one.
+      const sent: ResetPasswordState = { email };
+      navigate('/reset-password', { state: sent });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

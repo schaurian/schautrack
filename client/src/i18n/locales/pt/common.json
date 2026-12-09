@@ -158,7 +158,6 @@
   "about": {
     "title": "Sobre",
     "version": "Versão {{version}}",
-    "source": "Código-fonte",
-    "googlePlay": "Disponível no Google Play"
+    "source": "Código-fonte"
   }
 }

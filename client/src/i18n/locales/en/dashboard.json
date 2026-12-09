@@ -252,7 +252,7 @@
       "birthYearLabel": "Birth Year",
       "birthYearPlaceholder": "e.g. 1990",
       "clearButton": "Clear",
-      "consentNotice": "Optional health data, processed only on this server to compute your plan, based on your consent (Art. 9(2)(a) GDPR). Remove it anytime with Clear or by deleting your account.",
+      "consentNotice": "Optional health data, processed only on this server to compute your plan, based on your consent. Remove it anytime with Clear or by deleting your account.",
       "editLabel": "Edit",
       "heightLabel": "Height (cm)",
       "heightPlaceholder": "e.g. 175",
@@ -263,7 +263,9 @@
       "sexOther": "Other",
       "title": "Your Details",
       "toastCleared": "Details cleared",
-      "toastClearFailed": "Failed to clear details"
+      "toastClearFailed": "Failed to clear details",
+      "consentWhyLink": "Why we ask",
+      "consentWhy": "Weight, height, age and body fat are health data under the GDPR. Art. 9(2)(a) GDPR allows processing them only with your explicit consent, which you give by entering them. You can withdraw it at any time."
     },
     "percentToGoal": "{{percent}}% to goal",
     "progress": {
