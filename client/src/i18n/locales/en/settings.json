@@ -380,6 +380,9 @@
     "heading": "Todos",
     "toggleFailed": "Failed to update setting"
   },
+  "trackingFeatures": {
+    "heading": "Tracking features"
+  },
   "twofa": {
     "activate": "Activate",
     "backupCodesDescription": "Save these codes somewhere safe. Each code can only be used once to sign in if you lose your authenticator.",
@@ -414,8 +417,5 @@
     "backup": "Save your backup codes",
     "confirm": "Enter the code from your app",
     "scan": "Scan the QR code"
-  },
-  "trackingFeatures": {
-    "heading": "Tracking features"
   }
 }

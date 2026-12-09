@@ -90,6 +90,9 @@
     "failed": "Falhou.",
     "rules": "Pelo menos {{min}} caracteres."
   },
+  "trackingFeatures": {
+    "heading": "Funcionalidades de registo"
+  },
   "twofa": {
     "heading": "Autenticação de Dois Fatores",
     "setupFailed": "Configuração falhou.",
@@ -414,8 +417,5 @@
     "env": "ENV",
     "restart": "Reinício necessário",
     "dangerous": "Perigoso"
-  },
-  "trackingFeatures": {
-    "heading": "Funcionalidades de registo"
   }
 }

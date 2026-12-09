@@ -90,6 +90,9 @@
     "failed": "Mislukt.",
     "rules": "Minimaal {{min}} tekens."
   },
+  "trackingFeatures": {
+    "heading": "Trackingfuncties"
+  },
   "twofa": {
     "heading": "Tweefactorauthenticatie",
     "setupFailed": "Instellen mislukt.",
@@ -414,8 +417,5 @@
     "env": "ENV",
     "restart": "Herstart vereist",
     "dangerous": "Gevaarlijk"
-  },
-  "trackingFeatures": {
-    "heading": "Trackingfuncties"
   }
 }

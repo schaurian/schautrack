@@ -92,6 +92,9 @@
     "failed": "Niepowodzenie.",
     "rules": "Co najmniej {{min}} znaków."
   },
+  "trackingFeatures": {
+    "heading": "Funkcje śledzenia"
+  },
   "twofa": {
     "heading": "Uwierzytelnianie dwuskładnikowe",
     "setupFailed": "Konfiguracja nie powiodła się.",
@@ -426,8 +429,5 @@
     "env": "ENV",
     "restart": "Wymagany restart",
     "dangerous": "Niebezpieczne"
-  },
-  "trackingFeatures": {
-    "heading": "Funkcje śledzenia"
   }
 }

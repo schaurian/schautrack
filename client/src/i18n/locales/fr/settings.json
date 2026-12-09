@@ -90,6 +90,9 @@
     "failed": "Échec.",
     "rules": "Au moins {{min}} caractères."
   },
+  "trackingFeatures": {
+    "heading": "Fonctions de suivi"
+  },
   "twofa": {
     "heading": "Authentification à deux facteurs",
     "setupFailed": "Échec de la configuration.",
@@ -414,8 +417,5 @@
     "env": "ENV",
     "restart": "Redémarrage requis",
     "dangerous": "Dangereux"
-  },
-  "trackingFeatures": {
-    "heading": "Fonctions de suivi"
   }
 }

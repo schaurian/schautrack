@@ -90,6 +90,9 @@
     "failed": "Fehlgeschlagen.",
     "rules": "Mindestens {{min}} Zeichen."
   },
+  "trackingFeatures": {
+    "heading": "Tracking-Funktionen"
+  },
   "twofa": {
     "heading": "Zwei-Faktor-Authentifizierung",
     "setupFailed": "Einrichtung fehlgeschlagen.",
@@ -418,8 +421,5 @@
     "env": "ENV",
     "restart": "Neustart erforderlich",
     "dangerous": "Gefährlich"
-  },
-  "trackingFeatures": {
-    "heading": "Tracking-Funktionen"
   }
 }

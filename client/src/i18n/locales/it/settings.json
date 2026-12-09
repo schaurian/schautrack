@@ -90,6 +90,9 @@
     "failed": "Non riuscito.",
     "rules": "Almeno {{min}} caratteri."
   },
+  "trackingFeatures": {
+    "heading": "Funzioni di monitoraggio"
+  },
   "twofa": {
     "heading": "Autenticazione a due fattori",
     "setupFailed": "Configurazione non riuscita.",
@@ -414,8 +417,5 @@
     "env": "ENV",
     "restart": "Riavvio necessario",
     "dangerous": "Pericoloso"
-  },
-  "trackingFeatures": {
-    "heading": "Funzioni di monitoraggio"
   }
 }
