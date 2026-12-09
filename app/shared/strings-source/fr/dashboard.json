@@ -363,9 +363,9 @@
   },
   "today": {
     "left": "{{amount}} restants",
+    "notSharedMacros": "Non partagé : {{macros}}",
     "over": "+{{amount}} en trop",
-    "toGo": "encore {{amount}}",
-    "notSharedMacros": "Non partagé : {{macros}}"
+    "toGo": "encore {{amount}}"
   },
   "goalPrompt": {
     "body": "L'anneau et les carrés du jour se remplissent par rapport à votre objectif. Sans objectif, ils n'ont rien à mesurer.",

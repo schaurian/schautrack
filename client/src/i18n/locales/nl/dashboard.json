@@ -366,9 +366,9 @@
   },
   "today": {
     "left": "nog {{amount}}",
+    "notSharedMacros": "Niet gedeeld: {{macros}}",
     "over": "+{{amount}} te veel",
-    "toGo": "nog {{amount}} te gaan",
-    "notSharedMacros": "Niet gedeeld: {{macros}}"
+    "toGo": "nog {{amount}} te gaan"
   },
   "goalPrompt": {
     "body": "De ring en de dagvakjes vullen zich ten opzichte van je doel. Zonder doel hebben ze niets om te meten.",

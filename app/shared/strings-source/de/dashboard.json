@@ -363,9 +363,9 @@
   },
   "today": {
     "left": "noch {{amount}}",
+    "notSharedMacros": "Nicht geteilt: {{macros}}",
     "over": "+{{amount}} über",
-    "toGo": "noch {{amount}} bis Ziel",
-    "notSharedMacros": "Nicht geteilt: {{macros}}"
+    "toGo": "noch {{amount}} bis Ziel"
   },
   "goalPrompt": {
     "body": "Ring und Tagesquadrate füllen sich gegen dein Ziel. Ohne Ziel haben sie nichts zu messen.",
