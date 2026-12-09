@@ -345,8 +345,8 @@
         <item quantity="many">%1$s× macros</item>
         <item quantity="other">%1$s× macros</item>
     </plurals>
-    <string name="dashboard__entries_saveasquickaddlabel">Guardar como acceso rápido</string>
-    <string name="dashboard__entries_saveastemplatetitle">Guardar como plantilla para acceso rápido</string>
+    <string name="dashboard__entries_saveasquickaddlabel">Añadir a alimentos guardados</string>
+    <string name="dashboard__entries_saveastemplatetitle">Guarda este alimento para volver a añadirlo con un toque</string>
     <string name="dashboard__entries_savedannouncement">%1$s de %2$s guardado</string>
     <string name="dashboard__entries_savedlabel">Guardado</string>
     <string name="dashboard__entries_scanbarcodelabel">Escanear código de barras</string>
@@ -354,7 +354,7 @@
     <string name="dashboard__entries_toastdeletefailed">Error al eliminar la entrada</string>
     <string name="dashboard__entries_toastinvalidcalorieamount">Cantidad de calorías no válida</string>
     <string name="dashboard__entries_toastrestorefailed">Error al restaurar</string>
-    <string name="dashboard__entries_toastsavedasquickadd">Se guardó «%1$s» como acceso rápido</string>
+    <string name="dashboard__entries_toastsavedasquickadd">Se añadió «%1$s» a alimentos guardados</string>
     <string name="dashboard__entries_toastsavedfood">Se guardó «%1$s»</string>
     <string name="dashboard__entries_toastsavefailed">Error al guardar</string>
     <string name="dashboard__entries_toastsavefoodfailed">Error al guardar el alimento</string>
@@ -516,7 +516,7 @@
     <string name="dashboard__savedfoods_newbutton">Nuevo</string>
     <string name="dashboard__savedfoods_nomatches">Sin resultados.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Buscar…</string>
-    <string name="dashboard__savedfoods_sectiontitle">Acceso rápido</string>
+    <string name="dashboard__savedfoods_sectiontitle">Alimentos guardados</string>
     <string name="dashboard__savedfoods_sharedheading">Compartido contigo</string>
     <string name="dashboard__savedfoods_toastdeleted">Se eliminó %1$s</string>
     <string name="dashboard__savedfoods_toastdeletefailed">Error al eliminar</string>
@@ -825,7 +825,7 @@
     <string name="settings__link_share_notes">Notas</string>
     <string name="settings__link_share_nutrition">Nutrición</string>
     <string name="settings__link_share_readonlynote">Compartes con ellos (solo lectura):</string>
-    <string name="settings__link_share_savedfoods">Elementos de acceso rápido</string>
+    <string name="settings__link_share_savedfoods">Alimentos guardados</string>
     <string name="settings__link_share_todos">Tareas</string>
     <string name="settings__link_share_updatefailed">No se pudo actualizar el uso compartido</string>
     <string name="settings__link_share_weight">Peso</string>
@@ -901,9 +901,9 @@
     <string name="settings__reportissue_title">Informar de una incidencia</string>
     <string name="settings__reportissue_yourversion">Tu versión:\u0020</string>
     <plurals name="settings__savedfoods_description">
-        <item quantity="one">Etiquetas de acceso rápido en el panel. %1$s guardados.</item>
-        <item quantity="many">Etiquetas de acceso rápido en el panel. %1$s guardados.</item>
-        <item quantity="other">Etiquetas de acceso rápido en el panel. %1$s guardados.</item>
+        <item quantity="one">Alimentos que vuelves a añadir con un toque. %1$s guardado.</item>
+        <item quantity="many">Alimentos que vuelves a añadir con un toque. %1$s guardados.</item>
+        <item quantity="other">Alimentos que vuelves a añadir con un toque. %1$s guardados.</item>
     </plurals>
     <string name="settings__savedfoods_heading">Alimentos guardados</string>
     <string name="settings__savedfoods_manage">Gestionar alimentos guardados</string>
@@ -918,6 +918,7 @@
     <string name="settings__todo_description">Gestiona tus tareas en el panel.</string>
     <string name="settings__todo_heading">Tareas</string>
     <string name="settings__todo_togglefailed">Error al actualizar la configuración</string>
+    <string name="settings__trackingfeatures_heading">Funciones de seguimiento</string>
     <string name="settings__twofa_activate">Activar</string>
     <string name="settings__twofa_backupcodesdescription">Guarda estos códigos en un lugar seguro. Cada código solo se puede usar una vez para iniciar sesión si pierdes tu autenticador.</string>
     <string name="settings__twofa_backupcodestitle">Códigos de respaldo</string>

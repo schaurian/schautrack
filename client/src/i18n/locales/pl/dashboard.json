@@ -107,8 +107,8 @@
     "aiLimitReachedTitle": "Osiągnięto dzienny limit AI",
     "estimateAiTitle": "Oszacuj za pomocą AI",
     "scanBarcodeLabel": "Skanuj kod kreskowy",
-    "saveAsQuickAddLabel": "Zapisz jako szybkie dodawanie",
-    "saveAsTemplateTitle": "Zapisz jako szablon do szybkiego dodawania",
+    "saveAsQuickAddLabel": "Dodaj do zapisanych produktów",
+    "saveAsTemplateTitle": "Zapisz ten produkt, aby dodać go ponownie jednym dotknięciem",
     "addNameAndValuesFirstTitle": "Najpierw dodaj nazwę i wartości",
     "trackButton": "Śledź",
     "emptyList": "Brak wpisów na ten dzień.",
@@ -121,7 +121,7 @@
     "toastTrackFailed": "Nie udało się zapisać wpisu",
     "toastSavedFood": "Zapisano \"{{name}}\"",
     "toastSaveFoodFailed": "Nie udało się zapisać jedzenia",
-    "toastSavedAsQuickAdd": "Zapisano \"{{name}}\" jako szybkie dodawanie",
+    "toastSavedAsQuickAdd": "Dodano \"{{name}}\" do zapisanych produktów",
     "toastSaveFailed": "Nie udało się zapisać",
     "toastUpdateFailed": "Nie udało się zaktualizować wpisu",
     "toastDeleted": "Wpis usunięty",
@@ -282,7 +282,7 @@
     }
   },
   "savedFoods": {
-    "sectionTitle": "Szybkie dodawanie",
+    "sectionTitle": "Zapisane produkty",
     "manageButton": "Zarządzaj",
     "moreButton": "+ więcej",
     "lessButton": "− mniej",

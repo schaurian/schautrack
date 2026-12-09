@@ -45,10 +45,10 @@
   },
   "savedFoods": {
     "heading": "Alimentos guardados",
-    "description": "Etiquetas de acceso rápido en el panel. {{count}} guardados.",
+    "description": "Alimentos que vuelves a añadir con un toque. {{count}} guardados.",
     "manage": "Gestionar alimentos guardados",
-    "description_one": "Etiquetas de acceso rápido en el panel. {{count}} guardados.",
-    "description_other": "Etiquetas de acceso rápido en el panel. {{count}} guardados."
+    "description_one": "Alimentos que vuelves a añadir con un toque. {{count}} guardado.",
+    "description_other": "Alimentos que vuelves a añadir con un toque. {{count}} guardados."
   },
   "ai": {
     "consentGiven": "Las fotos de comida se envían a {{provider}} cuando tocas Estimar. Lo aceptaste en el primer uso.",
@@ -89,6 +89,9 @@
     "updatedToast": "Contraseña actualizada",
     "failed": "Error.",
     "rules": "Al menos {{min}} caracteres."
+  },
+  "trackingFeatures": {
+    "heading": "Funciones de seguimiento"
   },
   "twofa": {
     "heading": "Autenticación de dos factores",
@@ -181,7 +184,7 @@
       "todos": "Tareas",
       "notes": "Notas",
       "updateFailed": "No se pudo actualizar el uso compartido",
-      "savedfoods": "Elementos de acceso rápido"
+      "savedfoods": "Alimentos guardados"
     }
   },
   "data": {

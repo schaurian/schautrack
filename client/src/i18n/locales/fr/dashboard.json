@@ -103,8 +103,8 @@
     "aiLimitReachedTitle": "Limite quotidienne d'IA atteinte",
     "estimateAiTitle": "Estimer avec l'IA",
     "scanBarcodeLabel": "Scanner un code-barres",
-    "saveAsQuickAddLabel": "Enregistrer en ajout rapide",
-    "saveAsTemplateTitle": "Enregistrer comme modèle pour l'ajout rapide",
+    "saveAsQuickAddLabel": "Ajouter aux aliments enregistrés",
+    "saveAsTemplateTitle": "Enregistrer cet aliment pour l'ajouter à nouveau d'un geste",
     "addNameAndValuesFirstTitle": "Ajoutez d'abord un nom et des valeurs",
     "trackButton": "Suivre",
     "emptyList": "Aucune entrée pour ce jour.",
@@ -117,7 +117,7 @@
     "toastTrackFailed": "Échec du suivi de l'entrée",
     "toastSavedFood": "« {{name}} » enregistré",
     "toastSaveFoodFailed": "Échec de l'enregistrement de l'aliment",
-    "toastSavedAsQuickAdd": "« {{name}} » enregistré en ajout rapide",
+    "toastSavedAsQuickAdd": "« {{name}} » ajouté aux aliments enregistrés",
     "toastSaveFailed": "Échec de l'enregistrement",
     "toastUpdateFailed": "Échec de la mise à jour de l'entrée",
     "toastDeleted": "Entrée supprimée",
@@ -274,7 +274,7 @@
     }
   },
   "savedFoods": {
-    "sectionTitle": "Ajout rapide",
+    "sectionTitle": "Aliments enregistrés",
     "manageButton": "Gérer",
     "moreButton": "+ plus",
     "lessButton": "− moins",
