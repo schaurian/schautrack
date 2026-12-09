@@ -305,6 +305,7 @@
     <string name="dashboard__daydot_status_none">geen items</string>
     <string name="dashboard__daydot_status_over">boven doel</string>
     <string name="dashboard__daydot_status_overthreshold">ruim boven doel</string>
+    <string name="dashboard__daydot_status_pending">Bezig</string>
     <string name="dashboard__daydot_status_under">onder doel</string>
     <string name="dashboard__daydot_status_zero">geen items</string>
     <string name="dashboard__dayheader_backtotoday">Terug naar vandaag</string>

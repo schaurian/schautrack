@@ -16,6 +16,7 @@ interface Props {
 
 const DOT_STATUS: Record<DotStatus, Status> = {
   under: 'success',
+  pending: 'none',
   over: 'warning',
   over_threshold: 'danger',
   zero: 'none',
@@ -30,6 +31,7 @@ export default function DayDot({ date, status, reason, isToday, isSelected, onCl
   const { t } = useTranslation('dashboard');
   const statusLabels: Record<string, string> = {
     under: t('dayDot.status.under'),
+    pending: t('dayDot.status.pending'),
     over: t('dayDot.status.over'),
     over_threshold: t('dayDot.status.overThreshold'),
     zero: t('dayDot.status.zero'),

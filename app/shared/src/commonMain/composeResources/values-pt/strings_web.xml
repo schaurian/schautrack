@@ -306,6 +306,7 @@
     <string name="dashboard__daydot_status_none">sem registos</string>
     <string name="dashboard__daydot_status_over">acima do objetivo</string>
     <string name="dashboard__daydot_status_overthreshold">muito acima do objetivo</string>
+    <string name="dashboard__daydot_status_pending">Em curso</string>
     <string name="dashboard__daydot_status_under">abaixo do objetivo</string>
     <string name="dashboard__daydot_status_zero">sem registos</string>
     <string name="dashboard__dayheader_backtotoday">Voltar a hoje</string>

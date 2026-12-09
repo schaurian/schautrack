@@ -66,7 +66,7 @@ type v1DayStat struct {
 	Calories   int            `json:"calories"`
 	Macros     map[string]int `json:"macros"` // protein,carbs,fat,fiber,sugar grams
 	EntryCount int            `json:"entry_count"`
-	Status     string         `json:"status"` // none|zero|under|over|over_threshold (buildDailyStats vocabulary)
+	Status     string         `json:"status"` // none|zero|under|pending|over|over_threshold (buildDailyStats vocabulary)
 	Reason     *v1DotReason   `json:"reason"` // set only for over / over_threshold
 }
 

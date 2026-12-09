@@ -184,7 +184,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	dailyStats := buildDailyStats(dayOptions, totalsByDate, dailyGoal, enabledMacros, macroGoals, macroModes, macroTotalsByDate, mu.GoalThreshold)
+	dailyStats := buildDailyStats(dayOptions, totalsByDate, dailyGoal, enabledMacros, macroGoals, macroModes, macroTotalsByDate, mu.GoalThreshold, todayStr)
 
 	caloriesEnabled := true
 	if v, ok := mu.MacrosEnabled["calories"]; ok && v == false {
@@ -194,7 +194,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 
 	var calorieStatus service.MacroStatus
 	if caloriesEnabled {
-		calorieStatus = service.ComputeMacroStatus(todayTotal, dailyGoal, macroModes["calories"], mu.GoalThreshold)
+		calorieStatus = service.ComputeDayStatus(todayTotal, dailyGoal, macroModes["calories"], mu.GoalThreshold, false)
 	}
 
 	goalStatus := "unset"
@@ -223,7 +223,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			goalPtr = &goal
 		}
-		macroStatuses[key] = service.ComputeMacroStatus(total, goalPtr, macroModes[key], mu.GoalThreshold)
+		macroStatuses[key] = service.ComputeDayStatus(total, goalPtr, macroModes[key], mu.GoalThreshold, false)
 	}
 
 	// Weight
@@ -302,7 +302,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 				if len(linkEnabledMacros) > 0 {
 					linkMacroTotals = linkMacroAll
 				}
-				stats = buildDailyStats(linkDayOptions, linkTotals, linkGoal, linkEnabledMacros, linkMacroGoals, linkMacroModes, linkMacroTotals, lmu.GoalThreshold)
+				stats = buildDailyStats(linkDayOptions, linkTotals, linkGoal, linkEnabledMacros, linkMacroGoals, linkMacroModes, linkMacroTotals, lmu.GoalThreshold, linkTodayStr)
 				dailyGoalOut = linkGoal
 				goalThresholdOut = lmu.GoalThreshold
 			}
@@ -527,7 +527,7 @@ func (h *EntriesHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		macroTotalsByDate, _ = service.GetMacroTotalsByDate(r.Context(), h.Pool, targetUserID, oldest, newest)
 	}
 
-	dailyStats := buildDailyStats(dayOptions, totalsByDate, dailyGoal, enabledMacros, macroGoals, macroModes, macroTotalsByDate, threshold)
+	dailyStats := buildDailyStats(dayOptions, totalsByDate, dailyGoal, enabledMacros, macroGoals, macroModes, macroTotalsByDate, threshold, todayStrTz)
 
 	goalStatus := "unset"
 	var goalDelta *int

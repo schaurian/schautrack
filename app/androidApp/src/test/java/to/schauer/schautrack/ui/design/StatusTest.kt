@@ -38,6 +38,7 @@ class StatusTest {
     fun `day statuses parse from the days vocabulary`() {
         assertEquals(DotStatus.OverThreshold, DotStatus.parse("over_threshold"))
         assertEquals(DotStatus.Zero, DotStatus.parse("zero"))
+        assertEquals(DotStatus.Pending, DotStatus.parse("pending"))
         assertEquals(DotStatus.None, DotStatus.parse("bogus"))
     }
 

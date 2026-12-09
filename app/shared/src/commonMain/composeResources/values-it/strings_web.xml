@@ -306,6 +306,7 @@
     <string name="dashboard__daydot_status_none">nessuna voce</string>
     <string name="dashboard__daydot_status_over">sopra l'obiettivo</string>
     <string name="dashboard__daydot_status_overthreshold">ben oltre l'obiettivo</string>
+    <string name="dashboard__daydot_status_pending">In corso</string>
     <string name="dashboard__daydot_status_under">sotto l'obiettivo</string>
     <string name="dashboard__daydot_status_zero">nessuna voce</string>
     <string name="dashboard__dayheader_backtotoday">Torna a oggi</string>

@@ -32,8 +32,11 @@ var MacroGoalModes = map[string]string{
 	"sugar":    "limit",
 }
 
+// DotStatusRank orders the dot statuses from best to worst. "pending" is a day
+// that is still running with nothing decided yet: it outranks "under" (one
+// metric still open keeps the day open) but never a real overshoot.
 var DotStatusRank = map[string]int{
-	"none": 0, "zero": 1, "under": 2, "over": 3, "over_threshold": 4,
+	"none": 0, "zero": 1, "under": 2, "pending": 3, "over": 4, "over_threshold": 5,
 }
 
 // MacroUser is a minimal interface for macro functions.
@@ -106,6 +109,15 @@ type MacroStatus struct {
 	StatusText  string `json:"statusText"`
 }
 
+// StatusPending is the class of a goal on a day that is not over yet and whose
+// outcome is still open: a limit not yet reached, a target not yet met. It is
+// drawn neutral, never as a judgement (design review r1 #7).
+const StatusPending = "macro-stat--pending"
+
+// ComputeMacroStatus judges a finished day. Red (danger) means over a limit by
+// more than the threshold, and only that: a limit exceeded within the
+// threshold is amber, and a missed target is amber however far it was missed —
+// not eating enough protein is not the same failure as overeating.
 func ComputeMacroStatus(total int, goal *int, mode string, threshold int) MacroStatus {
 	if goal == nil || *goal == 0 {
 		return MacroStatus{StatusClass: "", StatusText: "No goal set"}
@@ -120,11 +132,7 @@ func ComputeMacroStatus(total int, goal *int, mode string, threshold int) MacroS
 			}
 			return MacroStatus{StatusClass: "macro-stat--success", StatusText: "Goal met"}
 		}
-		under := g - total
-		if under*100 > g*threshold {
-			return MacroStatus{StatusClass: "macro-stat--danger", StatusText: strconv.Itoa(under) + " remaining"}
-		}
-		return MacroStatus{StatusClass: "macro-stat--warning", StatusText: strconv.Itoa(under) + " remaining"}
+		return MacroStatus{StatusClass: "macro-stat--warning", StatusText: strconv.Itoa(g-total) + " remaining"}
 	}
 
 	// Limit mode
@@ -138,6 +146,21 @@ func ComputeMacroStatus(total int, goal *int, mode string, threshold int) MacroS
 	return MacroStatus{StatusClass: "macro-stat--warning", StatusText: strconv.Itoa(over) + " over"}
 }
 
+// ComputeDayStatus is ComputeMacroStatus for a day that may still be running.
+// A day that is not over is coloured only once its outcome is settled — a
+// limit already exceeded, a target already met; until then it is pending.
+func ComputeDayStatus(total int, goal *int, mode string, threshold int, dayOver bool) MacroStatus {
+	s := ComputeMacroStatus(total, goal, mode, threshold)
+	if dayOver || goal == nil || *goal == 0 {
+		return s
+	}
+	settled := (mode == "target" && total >= *goal) || (mode != "target" && total > *goal)
+	if settled {
+		return s
+	}
+	return MacroStatus{StatusClass: StatusPending, StatusText: s.StatusText}
+}
+
 func ComputeDotStatus(statusClass string) string {
 	switch statusClass {
 	case "macro-stat--success":
@@ -146,6 +169,8 @@ func ComputeDotStatus(statusClass string) string {
 		return "over_threshold"
 	case "macro-stat--warning":
 		return "over"
+	case StatusPending:
+		return "pending"
 	default:
 		return "over"
 	}

@@ -95,7 +95,26 @@ class TodayViewModelTest {
         assertEquals(Status.Danger, macroStatus(2300, 2000, "limit", 10))
         assertEquals(Status.None, macroStatus(2300, null, "limit", 10))
         assertEquals(Status.Warning, macroStatus(140, 150, "target", 15))
-        assertEquals(Status.Danger, macroStatus(100, 150, "target", 15))
+        // Design review r1 #7: a missed target is amber however far it was missed; red is for limits.
+        assertEquals(Status.Warning, macroStatus(100, 150, "target", 15))
+    }
+
+    // Design review r1 #7: today is not judged until its outcome is settled.
+    @Test
+    fun `today is neutral until its outcome is settled`() {
+        assertEquals(Status.None, macroStatus(1900, 2000, "limit", 10, dayOver = false))
+        assertEquals(Status.None, macroStatus(30, 140, "target", 10, dayOver = false))
+        assertEquals(Status.Success, macroStatus(140, 140, "target", 10, dayOver = false))
+        assertEquals(Status.Danger, macroStatus(2300, 2000, "limit", 10, dayOver = false))
+
+        fake.entries.entries += entry(1, "2026-11-03", 1500, protein = 20)
+        fake.entries.entries += entry(2, "2026-11-02", 1500, protein = 20)
+        val vm = vm(me(today = "2026-11-03"))
+        settle()
+        assertEquals("today, under the limit: no verdict yet", Status.None, vm.state.value.calorieStatus)
+        vm.selectDay(LocalDate.parse("2026-11-02"))
+        settle()
+        assertEquals("yesterday, under the limit: on goal", Status.Success, vm.state.value.calorieStatus)
     }
 
     // Round-2 finding 2 — the day lists entries as the web does: newest logged time first, not insertion order.

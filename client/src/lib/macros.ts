@@ -33,7 +33,14 @@ export function getEnabledMacros(macrosEnabled: Record<string, boolean>): MacroK
   return MACRO_KEYS.filter((key) => macrosEnabled[key] === true);
 }
 
-export function computeMacroStatus(total: number, goal: number | null, mode: string, threshold: number): { statusClass: string; statusText: string } {
+/**
+ * The colour a goal earns (Go service.ComputeDayStatus, app macroStatus). Red
+ * (danger) means over a limit by more than the threshold and nothing else; a
+ * limit exceeded within it, or a missed target, is amber. A day that is not
+ * over (`dayOver` false) is coloured only once its outcome is settled — a limit
+ * already exceeded, a target already met; until then it is pending (neutral).
+ */
+export function computeMacroStatus(total: number, goal: number | null, mode: string, threshold: number, dayOver = true): { statusClass: string; statusText: string } {
   if (goal == null || goal === 0) {
     return { statusClass: '', statusText: i18n.t('macros.noGoalSet', { ns: 'common' }) };
   }
@@ -44,17 +51,18 @@ export function computeMacroStatus(total: number, goal: number | null, mode: str
         ? { statusClass: 'macro-stat--success', statusText: i18n.t('macros.overTarget', { ns: 'common', amount: over }) }
         : { statusClass: 'macro-stat--success', statusText: i18n.t('macros.goalMet', { ns: 'common' }) };
     }
-    const under = goal - total;
-    return under * 100 > goal * threshold
-      ? { statusClass: 'macro-stat--danger', statusText: i18n.t('macros.remaining', { ns: 'common', amount: under }) }
-      : { statusClass: 'macro-stat--warning', statusText: i18n.t('macros.remaining', { ns: 'common', amount: under }) };
+    const statusText = i18n.t('macros.remaining', { ns: 'common', amount: goal - total });
+    return { statusClass: dayOver ? 'macro-stat--warning' : STATUS_PENDING, statusText };
   }
   // Limit mode
   if (total <= goal) {
-    return { statusClass: 'macro-stat--success', statusText: i18n.t('macros.remaining', { ns: 'common', amount: goal - total }) };
+    return { statusClass: dayOver ? 'macro-stat--success' : STATUS_PENDING, statusText: i18n.t('macros.remaining', { ns: 'common', amount: goal - total }) };
   }
   const over = total - goal;
   return over * 100 > goal * threshold
     ? { statusClass: 'macro-stat--danger', statusText: i18n.t('macros.over', { ns: 'common', amount: over }) }
     : { statusClass: 'macro-stat--warning', statusText: i18n.t('macros.over', { ns: 'common', amount: over }) };
 }
+
+/** A goal on a running day whose outcome is still open: drawn neutral, never judged. */
+export const STATUS_PENDING = 'macro-stat--pending';

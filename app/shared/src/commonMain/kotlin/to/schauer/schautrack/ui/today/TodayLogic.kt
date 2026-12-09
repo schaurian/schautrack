@@ -30,19 +30,20 @@ const val DEFAULT_RANGE = 14
 const val MAX_RANGE_DAYS = 400
 
 /**
- * The web's computeMacroStatus (lib/macros.ts) as a [Status]: limit mode is
- * success up to the goal, then warning within [threshold] percent and danger
- * beyond it; target mode is success at or past the goal, then warning within
- * the threshold below it and danger further below. No goal → none.
+ * The web's computeMacroStatus (lib/macros.ts) as a [Status]. Red (danger)
+ * means over a limit by more than [threshold] percent and nothing else: a limit
+ * exceeded within it, or a missed target, is a warning. A day that is not over
+ * ([dayOver] false) is coloured only once its outcome is settled — a limit
+ * already exceeded, a target already met; until then it is [Status.None]
+ * (neutral, drawn in the macro's own colour). No goal → none.
  */
-fun macroStatus(total: Int, goal: Int?, mode: String, threshold: Int): Status {
+fun macroStatus(total: Int, goal: Int?, mode: String, threshold: Int, dayOver: Boolean = true): Status {
     if (goal == null || goal == 0) return Status.None
     if (mode == "target") {
         if (total >= goal) return Status.Success
-        val under = goal - total
-        return if (under.toLong() * 100 > goal.toLong() * threshold) Status.Danger else Status.Warning
+        return if (dayOver) Status.Warning else Status.None
     }
-    if (total <= goal) return Status.Success
+    if (total <= goal) return if (dayOver) Status.Success else Status.None
     val over = total - goal
     return if (over.toLong() * 100 > goal.toLong() * threshold) Status.Danger else Status.Warning
 }
@@ -67,7 +68,7 @@ fun dayStatusToStatus(s: DotStatus): Status = when (s) {
     DotStatus.Under -> Status.Success
     DotStatus.Over -> Status.Warning
     DotStatus.OverThreshold -> Status.Danger
-    DotStatus.Zero, DotStatus.None -> Status.None
+    DotStatus.Pending, DotStatus.Zero, DotStatus.None -> Status.None
 }
 
 /** The goal prompt on Today (web shouldShowGoalPrompt): own view, calories tracked, no goal yet. */

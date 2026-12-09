@@ -112,7 +112,8 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
         {hasGoal && (
           <div
             data-testid={`macro-bar-${macroKey}`}
-            className={cn('h-full rounded-full transition-[width] duration-500 ease-out', STATUS_BAR[st])}
+            // No verdict yet (today, still open): the macro's own colour, as the ring does.
+            className={cn('h-full rounded-full transition-[width] duration-500 ease-out', st === 'none' ? (MACRO_SWATCH[macroKey] ?? STATUS_BAR.none) : STATUS_BAR[st])}
             style={{ width: `${pct}%` }}
           />
         )}

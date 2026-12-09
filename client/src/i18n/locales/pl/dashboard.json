@@ -71,12 +71,13 @@
   },
   "dayDot": {
     "status": {
-      "under": "poniżej celu",
+      "missedTarget": "cel nieosiągnięty",
+      "none": "brak wpisów",
       "over": "powyżej celu",
       "overThreshold": "znacznie powyżej celu",
-      "zero": "brak wpisów",
-      "none": "brak wpisów",
-      "missedTarget": "cel nieosiągnięty"
+      "pending": "W toku",
+      "under": "poniżej celu",
+      "zero": "brak wpisów"
     },
     "reason": {
       "over": "{{metric}} {{pct}}% ponad",

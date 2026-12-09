@@ -143,10 +143,15 @@ export default function Dashboard() {
   const viewThreshold = isSelf ? dashboard?.user.goalThreshold : activeView?.goalThreshold;
   const viewMacroGoals = useMemo(() => (isSelf ? (dashboard?.macroGoals ?? {}) : {}), [isSelf, dashboard?.macroGoals]);
 
+  // The viewed account's today is still running: it is judged only once its
+  // outcome is settled (computeMacroStatus). A friend's today is their own date.
+  const viewToday = (isSelf ? dashboard?.todayStr : activeView?.todayStr) ?? dashboard?.todayStr ?? '';
+  const dayOver = selectedDate < viewToday;
+
   const selectedCalorieStatus = useMemo(() => {
     if (!dashboard) return { statusClass: '', statusText: '' };
-    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0);
-  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf]);
+    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0, dayOver);
+  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf, dayOver]);
 
   const selectedMacroStatuses = useMemo(() => {
     if (!dashboard) return {};
@@ -154,10 +159,10 @@ export default function Dashboard() {
     for (const key of dashboard.enabledMacros) {
       const total = selectedMacroTotals[key] || 0;
       const goal = viewMacroGoals[key] ?? null;
-      statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold);
+      statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold, dayOver);
     }
     return statuses;
-  }, [selectedMacroTotals, dashboard, viewMacroGoals]);
+  }, [selectedMacroTotals, dashboard, viewMacroGoals, dayOver]);
 
   if (isError && !dashboard) {
     return <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />;

@@ -114,15 +114,18 @@ data class TodayState(
 
     val calorieStatus: Status
         get() = if (canEdit) {
-            macroStatus(totalCalories, calorieGoal, me.user.goalModes.calories, me.user.goalThreshold)
+            macroStatus(totalCalories, calorieGoal, me.user.goalModes.calories, me.user.goalThreshold, dayOver)
         } else {
             val stat = viewedRow?.days?.firstOrNull { it.date == selected.toString() }
             if (stat != null && stat.reason?.metric == Metric.Calories.key) dayStatusToStatus(DotStatus.parse(stat.status))
-            else macroStatus(totalCalories, calorieGoal, "limit", viewedRow?.threshold ?: 0)
+            else macroStatus(totalCalories, calorieGoal, "limit", viewedRow?.threshold ?: 0, dayOver)
         }
 
+    /** Today is still running: its goals are judged only once their outcome is settled (design review r1 #7). */
+    val dayOver: Boolean get() = selected < today
+
     fun macroStatusOf(m: Metric): Status =
-        if (canEdit) macroStatus(macroTotal(m), macroGoal(m), me.user.goalModes[m], me.user.goalThreshold) else Status.None
+        if (canEdit) macroStatus(macroTotal(m), macroGoal(m), me.user.goalModes[m], me.user.goalThreshold, dayOver) else Status.None
 }
 
 /**

@@ -176,7 +176,7 @@ func TestBuildDailyStats(t *testing.T) {
 		stats := buildDailyStats(
 			[]string{"2025-03-15"},
 			map[string]int{"2025-03-15": 1500},
-			nil, nil, nil, nil, nil, 10,
+			nil, nil, nil, nil, nil, 10, "",
 		)
 		if len(stats) != 1 {
 			t.Fatalf("got %d stats, want 1", len(stats))
@@ -193,7 +193,7 @@ func TestBuildDailyStats(t *testing.T) {
 		stats := buildDailyStats(
 			[]string{"2025-03-15"},
 			map[string]int{"2025-03-15": 1500},
-			g(2000), nil, nil, nil, nil, 10,
+			g(2000), nil, nil, nil, nil, 10, "",
 		)
 		if stats[0].Status != "under" {
 			t.Errorf("status = %q, want \"under\"", stats[0].Status)
@@ -204,7 +204,7 @@ func TestBuildDailyStats(t *testing.T) {
 		stats := buildDailyStats(
 			[]string{"2025-03-15"},
 			map[string]int{"2025-03-15": 2100},
-			g(2000), nil, nil, nil, nil, 10,
+			g(2000), nil, nil, nil, nil, 10, "",
 		)
 		if stats[0].Status != "over" {
 			t.Errorf("status = %q, want \"over\"", stats[0].Status)
@@ -215,7 +215,7 @@ func TestBuildDailyStats(t *testing.T) {
 		stats := buildDailyStats(
 			[]string{"2025-03-15"},
 			map[string]int{"2025-03-15": 2201},
-			g(2000), nil, nil, nil, nil, 10,
+			g(2000), nil, nil, nil, nil, 10, "",
 		)
 		if stats[0].Status != "over_threshold" {
 			t.Errorf("status = %q, want \"over_threshold\"", stats[0].Status)
@@ -229,7 +229,7 @@ func TestBuildDailyStats(t *testing.T) {
 		stats := buildDailyStats(
 			[]string{"2025-03-15"},
 			map[string]int{},
-			g(2000), nil, nil, nil, nil, 10,
+			g(2000), nil, nil, nil, nil, 10, "",
 		)
 		if stats[0].Status != "zero" {
 			t.Errorf("status = %q, want \"zero\"", stats[0].Status)
@@ -242,7 +242,7 @@ func TestBuildDailyStats(t *testing.T) {
 			"2025-03-15": 1500,
 			"2025-03-14": 2100,
 		}
-		stats := buildDailyStats(days, totals, g(2000), nil, nil, nil, nil, 10)
+		stats := buildDailyStats(days, totals, g(2000), nil, nil, nil, nil, 10, "")
 		if len(stats) != 3 {
 			t.Fatalf("got %d stats, want 3", len(stats))
 		}
@@ -263,12 +263,67 @@ func TestBuildDailyStats(t *testing.T) {
 			map[string]int{"protein": 150},
 			map[string]string{"protein": "target"},
 			map[string]map[string]int{"2025-03-15": {"protein": 50}},
-			10,
+			10, "",
 		)
-		// Calories under goal = "under", protein 50/150 target = "danger" -> "over_threshold"
-		// WorstDotStatus picks over_threshold
+		// Calories under goal = "under", protein 50/150 target missed = amber "over"
+		// (a missed target is never red); WorstDotStatus picks over.
+		if stats[0].Status != "over" {
+			t.Errorf("status = %q, want \"over\"", stats[0].Status)
+		}
+	})
+
+	// Design review r1 #7: red means over a limit, nothing else. A missed
+	// protein target must not outrank a real calorie overshoot.
+	t.Run("a calorie overshoot outranks a missed target", func(t *testing.T) {
+		stats := buildDailyStats(
+			[]string{"2025-03-15"},
+			map[string]int{"2025-03-15": 2500},
+			g(2000),
+			[]string{"protein"},
+			map[string]int{"protein": 150},
+			map[string]string{"protein": "target"},
+			map[string]map[string]int{"2025-03-15": {"protein": 10}},
+			10, "2025-03-16",
+		)
 		if stats[0].Status != "over_threshold" {
-			t.Errorf("status = %q, want \"over_threshold\"", stats[0].Status)
+			t.Fatalf("status = %q, want over_threshold", stats[0].Status)
+		}
+		if r := stats[0].Reason; r == nil || r.Metric != "calories" {
+			t.Errorf("reason = %+v, want calories", r)
+		}
+	})
+
+	// Today is still running: an open outcome is pending, never a verdict.
+	t.Run("today is pending until its outcome is settled", func(t *testing.T) {
+		today := "2025-03-15"
+		run := func(total, protein int) dailyStat {
+			return buildDailyStats(
+				[]string{today},
+				map[string]int{today: total},
+				g(2000),
+				[]string{"protein"},
+				map[string]int{"protein": 150},
+				map[string]string{"protein": "target"},
+				map[string]map[string]int{today: {"protein": protein}},
+				10, today,
+			)[0]
+		}
+		if st := run(1500, 50); st.Status != "pending" || st.Reason != nil {
+			t.Errorf("under the limit, short of the target: %q %+v, want pending without a reason", st.Status, st.Reason)
+		}
+		if st := run(1500, 150); st.Status != "pending" {
+			t.Errorf("target met, limit still open: %q, want pending", st.Status)
+		}
+		if st := run(2500, 50); st.Status != "over_threshold" {
+			t.Errorf("limit already exceeded today: %q, want over_threshold", st.Status)
+		}
+		yesterday := buildDailyStats(
+			[]string{"2025-03-14"},
+			map[string]int{"2025-03-14": 1500},
+			g(2000), nil, nil, nil, nil, 10, today,
+		)[0]
+		if yesterday.Status != "under" {
+			t.Errorf("a past day under its limit: %q, want under", yesterday.Status)
 		}
 	})
 }
@@ -291,7 +346,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			map[string]int{"protein": 110, "fat": 70},
 			map[string]string{"protein": "target"},
 			map[string]map[string]int{day: {"protein": 134, "fat": 92}},
-			10,
+			10, "",
 		)
 		if stats[0].Status != "over_threshold" {
 			t.Fatalf("status = %q, want over_threshold", stats[0].Status)
@@ -317,7 +372,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			map[string]int{"carbs": 200, "sugar": 40},
 			nil,
 			map[string]map[string]int{day: {"carbs": 240, "sugar": 60}},
-			10,
+			10, "",
 		)
 		if r := stats[0].Reason; r == nil || r.Metric != "sugar" {
 			t.Errorf("reason = %+v, want sugar", r)
@@ -329,7 +384,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			[]string{day},
 			map[string]int{day: 2240},
 			g(2200),
-			nil, nil, nil, nil, 10,
+			nil, nil, nil, nil, 10, "",
 		)
 		// 40/2200 = 1.8% over, rounded to 2.
 		want := dotReason{Metric: "calories", Mode: "limit", Pct: 2, Direction: "over"}
@@ -339,7 +394,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 	})
 
 	t.Run("missed target reports under", func(t *testing.T) {
-		// Protein target 110, ate 60: 45.5% short, red.
+		// Protein target 110, ate 60: 45.5% short, amber (never red).
 		stats := buildDailyStats(
 			[]string{day},
 			map[string]int{day: 1500},
@@ -348,7 +403,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			map[string]int{"protein": 110},
 			map[string]string{"protein": "target"},
 			map[string]map[string]int{day: {"protein": 60}},
-			10,
+			10, "",
 		)
 		want := dotReason{Metric: "protein", Mode: "target", Pct: 45, Direction: "under"}
 		if r := stats[0].Reason; r == nil || *r != want {
@@ -361,7 +416,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			[]string{day},
 			map[string]int{day: 2201},
 			g(2200),
-			nil, nil, nil, nil, 10,
+			nil, nil, nil, nil, 10, "",
 		)
 		if r := stats[0].Reason; r == nil || r.Pct != 1 {
 			t.Errorf("reason = %+v, want pct 1", r)
@@ -373,7 +428,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			[]string{day},
 			map[string]int{day: 2240},
 			g(2200),
-			nil, nil, nil, nil, 10,
+			nil, nil, nil, nil, 10, "",
 		)
 		b, err := json.Marshal(stats[0].Reason)
 		if err != nil {
@@ -389,7 +444,7 @@ func TestBuildDailyStatsReason(t *testing.T) {
 			[]string{"2026-10-25", "2026-10-26"},
 			map[string]int{"2026-10-25": 1500},
 			g(2200),
-			nil, nil, nil, nil, 10,
+			nil, nil, nil, nil, 10, "",
 		)
 		for _, s := range stats {
 			if s.Reason != nil {

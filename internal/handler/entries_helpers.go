@@ -277,11 +277,15 @@ func getDayRollup(ctx context.Context, pool *pgxpool.Pool, userID int, oldest, n
 	return totals, macros, counts, nil
 }
 
-func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal *int, enabledMacros []string, macroGoals map[string]int, macroModes map[string]string, macroTotalsByDate map[string]map[string]int, threshold int) []dailyStat {
+// buildDailyStats rates each day. today is the account's own current date (in
+// its timezone): that day is still running, so a goal whose outcome is open
+// there is "pending", not a verdict (service.ComputeDayStatus).
+func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal *int, enabledMacros []string, macroGoals map[string]int, macroModes map[string]string, macroTotalsByDate map[string]map[string]int, threshold int, today string) []dailyStat {
 	stats := make([]dailyStat, 0, len(dayOptions))
 	for _, dateStr := range dayOptions {
 		total := totalsByDate[dateStr]
 		_, hasEntries := totalsByDate[dateStr]
+		dayOver := dateStr != today
 		var statuses []string
 		var pick *dotCandidate
 		reasonStatus := ""
@@ -299,7 +303,7 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 				if m, ok := macroModes["calories"]; ok {
 					calMode = m
 				}
-				cs := service.ComputeMacroStatus(total, dailyGoal, calMode, threshold)
+				cs := service.ComputeDayStatus(total, dailyGoal, calMode, threshold, dayOver)
 				dot := service.ComputeDotStatus(cs.StatusClass)
 				statuses = append(statuses, dot)
 				if *dailyGoal > 0 {
@@ -323,7 +327,7 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 				if mode == "" {
 					mode = "limit"
 				}
-				ms := service.ComputeMacroStatus(macroTotal, &goal, mode, threshold)
+				ms := service.ComputeDayStatus(macroTotal, &goal, mode, threshold, dayOver)
 				dot := service.ComputeDotStatus(ms.StatusClass)
 				statuses = append(statuses, dot)
 				consider(dot, dotCandidate{Metric: key, Total: macroTotal, Goal: goal, Mode: mode})

@@ -69,12 +69,13 @@
   },
   "dayDot": {
     "status": {
-      "under": "abaixo do objetivo",
+      "missedTarget": "meta não atingida",
+      "none": "sem registos",
       "over": "acima do objetivo",
       "overThreshold": "muito acima do objetivo",
-      "zero": "sem registos",
-      "none": "sem registos",
-      "missedTarget": "meta não atingida"
+      "pending": "Em curso",
+      "under": "abaixo do objetivo",
+      "zero": "sem registos"
     },
     "reason": {
       "over": "{{metric}} {{pct}}% acima",
