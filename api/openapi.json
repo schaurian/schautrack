@@ -5279,11 +5279,12 @@
           },
           "status": {
             "type": "string",
-            "description": "The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or `over_threshold` (over by more than the threshold).",
+            "description": "The status dot: `none` (no goal), `zero` (nothing logged), `under`, `pending` (the account's today, with a limit not yet reached or a target not yet met: still open, not a verdict), `over` (a limit exceeded within the threshold, or a target missed), or `over_threshold` (a limit exceeded by more than the threshold).",
             "enum": [
               "none",
               "zero",
               "under",
+              "pending",
               "over",
               "over_threshold"
             ]

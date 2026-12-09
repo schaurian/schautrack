@@ -1369,7 +1369,7 @@ One day's totals and status.
 | `entry_count` | `integer` | yes | How many entries the day has. |
 | `macros` | `object` | yes | Total macros logged, grams. Your own day lists all five; a linked account's (`?user=`) only the macros that account tracks, the others are not shared. |
 | `reason` | [`DotReason`](#dotreason) or `null` | yes | Set only when `status` is `over` or `over_threshold`. |
-| `status` | `none` \| `zero` \| `under` \| `over` \| `over_threshold` | yes | The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or `over_threshold` (over by more than the threshold). |
+| `status` | `none` \| `zero` \| `under` \| `pending` \| `over` \| `over_threshold` | yes | The status dot: `none` (no goal), `zero` (nothing logged), `under`, `pending` (the account's today, with a limit not yet reached or a target not yet met: still open, not a verdict), `over` (a limit exceeded within the threshold, or a target missed), or `over_threshold` (a limit exceeded by more than the threshold). |
 
 #### macros
 
