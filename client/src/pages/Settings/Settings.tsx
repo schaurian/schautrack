@@ -82,7 +82,7 @@ export default function Settings() {
 
   if (authLoading || isLoading || !data) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full">
         <PageSkeleton variant="form" />
       </div>
     );
@@ -98,7 +98,7 @@ export default function Settings() {
   const pending = data.incomingRequests.length;
 
   return (
-    <div className="mx-auto w-full max-w-5xl" data-testid="settings-page">
+    <div className="w-full" data-testid="settings-page">
       <PageHeader title={tc('nav.settings')} description={t('sections.description')}>
         <SectionNav variant="chips" pending={pending} />
       </PageHeader>

@@ -11,6 +11,7 @@ import { computeMacroStatus } from '@/lib/macros';
 import { formatDay } from '@/lib/format';
 import { followToday } from '@/lib/date';
 import { useDayRollover } from '@/hooks/useDayRollover';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { shouldShowGoalPrompt } from '@/lib/goalFeedback';
 import { EmptyState } from '@/components/app/EmptyState';
 import { ErrorState } from '@/components/app/ErrorState';
@@ -41,6 +42,8 @@ export default function Dashboard() {
   const { user, isLoading: authLoading } = useRequireAuth();
   const { rangePreset, rangeStart, rangeEnd } = useDashboardStore();
   const [addOpen, setAddOpen] = useState(false);
+  // Tailwind's lg: the two-column Today.
+  const wide = useMediaQuery('(min-width: 1024px)');
 
   const { data: dashboard, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['dashboard', rangePreset, rangeStart, rangeEnd],
@@ -169,6 +172,26 @@ export default function Dashboard() {
   const entries = dayData?.entries ?? [];
   const entriesLoaded = !!dayData;
 
+  // Weight and the note sit under Entries on desktop, so the left column
+  // does not end in empty space while the right one runs on; on a phone they
+  // keep the apps' order, after Todos (design review r1 #19).
+  const dayCards = (
+    <>
+      {showCat('weight') && (
+        <WeightRow
+          weightEntry={weightData?.entry || null}
+          lastWeightEntry={weightData?.lastWeight || null}
+          weightUnit={dashboard.weightUnit}
+          canEdit={canEdit}
+          selectedDate={selectedDate}
+          bodyFatEnabled={!!user?.bodyFatEnabled}
+        />
+      )}
+
+      {userId && showCat('notes') && <NoteEditor date={selectedDate} userId={userId} canEdit={canEdit} />}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
       <DayHeader date={selectedDate} todayStr={dashboard.todayStr} setDate={setDate} onAddFood={openAdd}>
@@ -181,7 +204,7 @@ export default function Dashboard() {
         <GoalPromptCard userId={dashboard.user.id} />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6" data-testid="today-grid">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7 lg:gap-6">
           {showCat('nutrition') && (
             <TodayPanel
@@ -239,6 +262,8 @@ export default function Dashboard() {
               )}
             </section>
           )}
+
+          {wide && dayCards}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-5 lg:gap-6">
@@ -246,18 +271,8 @@ export default function Dashboard() {
             <TodoList date={selectedDate} userId={userId} canEdit={canEdit} timezone={dashboard.timeZone || 'UTC'} />
           )}
 
-          {showCat('weight') && (
-            <WeightRow
-              weightEntry={weightData?.entry || null}
-              lastWeightEntry={weightData?.lastWeight || null}
-              weightUnit={dashboard.weightUnit}
-              canEdit={canEdit}
-              selectedDate={selectedDate}
-              bodyFatEnabled={!!user?.bodyFatEnabled}
-            />
-          )}
+          {!wide && dayCards}
 
-          {userId && showCat('notes') && <NoteEditor date={selectedDate} userId={userId} canEdit={canEdit} />}
 
           <Timeline
             sharedViews={dashboard.sharedViews}

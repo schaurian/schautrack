@@ -176,3 +176,46 @@ describe('Dashboard URL state and view switcher', () => {
     expect(screen.getByRole('button', { name: 'Add your first food' })).toBeInTheDocument();
   });
 });
+
+// Design review r1 #19: on desktop, Weight sits under Entries in the left
+// column; on a phone it keeps the apps' order, in the second group after Todos.
+describe('Dashboard desktop layout', () => {
+  beforeEach(async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    await i18n.changeLanguage('en');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubWide(wide: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: wide && query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+  }
+
+  it('puts Weight under Entries in the left column at lg', async () => {
+    stubWide(true);
+    renderAt('/dashboard', DASHBOARD);
+    const weight = await screen.findByRole('heading', { name: 'Weight' });
+    const [left, right] = [...screen.getByTestId('today-grid').children];
+    expect(left).toContainElement(weight);
+    expect(left).toContainElement(screen.getByRole('heading', { name: /Entries/ }));
+    expect(right).not.toContainElement(weight);
+  });
+
+  it('keeps Weight in the second column group on a phone', async () => {
+    stubWide(false);
+    renderAt('/dashboard', DASHBOARD);
+    const weight = await screen.findByRole('heading', { name: 'Weight' });
+    const [left, right] = [...screen.getByTestId('today-grid').children];
+    expect(right).toContainElement(weight);
+    expect(left).not.toContainElement(weight);
+  });
+});

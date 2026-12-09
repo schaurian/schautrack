@@ -88,7 +88,7 @@ export default function Admin() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
+    <div className="flex w-full flex-col">
       {header}
       <div className="pt-4 lg:pt-0">{body}</div>
     </div>
