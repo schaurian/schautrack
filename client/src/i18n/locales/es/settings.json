@@ -81,7 +81,8 @@
     "mismatch": "Las nuevas contraseñas no coinciden.",
     "updated": "Contraseña actualizada.",
     "updatedToast": "Contraseña actualizada",
-    "failed": "Error."
+    "failed": "Error.",
+    "rules": "Al menos {{min}} caracteres."
   },
   "twofa": {
     "heading": "Autenticación de dos factores",
@@ -181,7 +182,7 @@
     "heading": "Datos",
     "exportLabel": "Exportar",
     "exportDescription": "Descarga todas tus entradas como una copia de seguridad JSON.",
-    "exportButton": "Exportar JSON",
+    "exportButton": "Descargar mis datos",
     "importLabel": "Importar",
     "importDescription": "Restaura desde una copia de seguridad JSON. Esto reemplaza todas las entradas existentes.",
     "chooseFile": "Elige un archivo…",
@@ -218,7 +219,23 @@
     "revokeFailed": "No se pudo revocar el token",
     "scopesLabel": "Este token puede",
     "specLink": "Ver la referencia de la API.",
-    "usedOn": "Usado por última vez el {{date}}"
+    "usedOn": "Usado por última vez el {{date}}",
+    "scopeSummary": {
+      "full": "Acceso total",
+      "allExceptAi": "Acceso total salvo estimaciones por foto con IA",
+      "viewOnly": "{{area}} (solo lectura)",
+      "areas": {
+        "entries": "Registros de comida",
+        "weight": "Peso",
+        "todos": "Tareas",
+        "foods": "Alimentos guardados",
+        "notes": "Notas",
+        "plan": "Plan",
+        "links": "Compartir",
+        "settings": "Ajustes",
+        "ai": "Estimaciones por foto con IA"
+      }
+    }
   },
   "confirmImport": {
     "title": "¿Reemplazar todas las entradas?",
@@ -364,7 +381,8 @@
     "description": "Inicio de sesión, seguridad y tus datos",
     "notLinked": "No vinculado",
     "passkeyCount_one": "{{count}} llave de acceso",
-    "passkeyCount_other": "{{count}} llaves de acceso"
+    "passkeyCount_other": "{{count}} llaves de acceso",
+    "passkeyNone": "Ninguna"
   },
   "confirmUnlink": {
     "title": "¿Desvincular {{provider}}?",

@@ -35,6 +35,15 @@ export function displayVersion(version: string): string {
   return isReleaseVersion(version) && !version.startsWith('v') ? `v${version}` : version;
 }
 
+/** The version AboutLinks shows: in the guest footer only a release
+ *  (`v2.9.1`), never a build tag like `sha-594fd6ba`; under Settings → Help &
+ *  about whatever the server reports. Null hides the line. */
+export function aboutVersion(current: string | null | undefined, where: 'footer' | 'settings'): string | null {
+  if (!current) return null;
+  if (where === 'footer' && !isReleaseVersion(current)) return null;
+  return displayVersion(current);
+}
+
 /** Substitute a provider new-issue URL template's {title}/{body} tokens with
  *  URL-encoded values. */
 export function buildNewIssueUrl(template: string, title: string, body: string): string {

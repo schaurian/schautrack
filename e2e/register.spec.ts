@@ -44,7 +44,7 @@ test.describe('Registration', () => {
     await page.getByText('Create account').click();
     await expect(page).toHaveURL(/\/register/);
 
-    await page.getByText('Already have an account?').click();
+    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await context.close();

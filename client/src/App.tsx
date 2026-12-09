@@ -7,6 +7,8 @@ import { useSSE } from '@/hooks/useSSE';
 import { setOn401 } from '@/api/client';
 import { queryClient } from './main';
 import { Toaster } from '@/components/ui/sonner';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { toasterPlacement } from '@/lib/toaster';
 import StepUpModal from '@/components/StepUpModal';
 import AppRouter from './router';
 import i18n, { isSupportedLanguage } from '@/i18n';
@@ -14,6 +16,7 @@ import i18n, { isSupportedLanguage } from '@/i18n';
 export default function App() {
   const { fetchUser, isInitialized, user, clearUser } = useAuthStore();
   const navigate = useNavigate();
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
 
@@ -49,12 +52,7 @@ export default function App() {
     <>
       {user && <SSEProvider />}
       <Toaster
-        position="bottom-center"
-        // Clear of the Add food FAB, which sits above the tab bar below lg
-        // (4.5rem + 3.5rem) and in the corner at lg: an Undo toast must never
-        // land on top of it (desktop-shell / mobile-shell specs).
-        mobileOffset={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' }}
-        offset={{ bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' }}
+        {...toasterPlacement(isDesktop)}
         toastOptions={{
           classNames: {
             // pointer-events: an open Radix dialog sets none on <body>, and the

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isOutdated, isReleaseVersion, displayVersion, buildNewIssueUrl, canReportIssue } from './version';
+import { isOutdated, isReleaseVersion, displayVersion, buildNewIssueUrl, canReportIssue, aboutVersion } from './version';
 
 describe('isOutdated', () => {
   it('flags a lower semver as outdated', () => {
@@ -70,5 +70,21 @@ describe('canReportIssue', () => {
   it('blocks while loading or without a template', () => {
     expect(canReportIssue({ ...base, loading: true })).toBe(false);
     expect(canReportIssue({ ...base, hasTemplate: false })).toBe(false);
+  });
+});
+
+describe('aboutVersion', () => {
+  it('shows a release in the footer and under Help & about', () => {
+    expect(aboutVersion('2.9.1', 'footer')).toBe('v2.9.1');
+    expect(aboutVersion('2.9.1', 'settings')).toBe('v2.9.1');
+  });
+  it('keeps a build tag out of the footer but shows it under Help & about', () => {
+    expect(aboutVersion('sha-594fd6ba', 'footer')).toBeNull();
+    expect(aboutVersion('sha-594fd6ba', 'settings')).toBe('sha-594fd6ba');
+    expect(aboutVersion('dev', 'footer')).toBeNull();
+  });
+  it('shows nothing before the version has loaded', () => {
+    expect(aboutVersion(null, 'footer')).toBeNull();
+    expect(aboutVersion(undefined, 'settings')).toBeNull();
   });
 });

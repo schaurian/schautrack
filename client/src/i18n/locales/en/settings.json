@@ -12,6 +12,7 @@
     "notLinked": "Not linked",
     "passkeyCount_one": "{{count}} passkey",
     "passkeyCount_other": "{{count}} passkeys",
+    "passkeyNone": "None",
     "profile": "Profile",
     "security": "Security",
     "support": "Support"
@@ -158,6 +159,22 @@
     "revoked": "Revoked \"{{name}}\"",
     "revokeFailed": "Failed to revoke the token",
     "scopesLabel": "This token may",
+    "scopeSummary": {
+      "allExceptAi": "Full access except AI photo estimates",
+      "areas": {
+        "ai": "AI photo estimates",
+        "entries": "Food entries",
+        "foods": "Saved foods",
+        "links": "Sharing",
+        "notes": "Notes",
+        "plan": "Plan",
+        "settings": "Settings",
+        "todos": "Todos",
+        "weight": "Weight"
+      },
+      "full": "Full access",
+      "viewOnly": "{{area}} (view only)"
+    },
     "specLink": "View the API reference.",
     "usedOn": "Last used {{date}}"
   },
@@ -190,7 +207,7 @@
   },
   "data": {
     "chooseFile": "Choose a file…",
-    "exportButton": "Export JSON",
+    "exportButton": "Download my data",
     "exportDescription": "Download all your entries as a JSON backup.",
     "exportLabel": "Export",
     "heading": "Data",
@@ -308,6 +325,7 @@
     "heading": "Change Password",
     "mismatch": "New passwords do not match.",
     "newLabel": "New Password",
+    "rules": "At least {{min}} characters.",
     "submit": "Update Password",
     "updated": "Password updated.",
     "updatedToast": "Password updated"

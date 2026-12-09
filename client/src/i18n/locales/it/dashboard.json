@@ -223,7 +223,7 @@
       "sexFemale": "Femmina",
       "sexOther": "Altro",
       "activityLevelLabel": "Livello di attività",
-      "consentNotice": "Dati sanitari facoltativi, elaborati solo su questo server per calcolare il tuo piano, in base al tuo consenso (Art. 9(2)(a) GDPR). Rimuovili in qualsiasi momento con Cancella o eliminando il tuo account.",
+      "consentNotice": "Dati sanitari facoltativi, elaborati solo su questo server per calcolare il tuo piano, in base al tuo consenso. Rimuovili in qualsiasi momento con Cancella o eliminando il tuo account.",
       "clearButton": "Cancella",
       "toastCleared": "Dati cancellati",
       "toastClearFailed": "Cancellazione dei dati non riuscita",
@@ -233,7 +233,9 @@
         "moderate": "Moderato (3-5 giorni/settimana)",
         "active": "Attivo (6-7 giorni/settimana)",
         "veryActive": "Molto attivo (lavoro fisico o 2 volte/giorno)"
-      }
+      },
+      "consentWhyLink": "Perché lo chiediamo",
+      "consentWhy": "Peso, altezza, età e grasso corporeo sono dati relativi alla salute ai sensi del GDPR. L'art. 9(2)(a) del GDPR ne consente il trattamento solo con il tuo consenso esplicito, che dai inserendoli. Puoi revocarlo in qualsiasi momento."
     },
     "chart": {
       "title": "Andamento del peso",

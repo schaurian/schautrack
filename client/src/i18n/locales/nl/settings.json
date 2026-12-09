@@ -81,7 +81,8 @@
     "mismatch": "Nieuwe wachtwoorden komen niet overeen.",
     "updated": "Wachtwoord bijgewerkt.",
     "updatedToast": "Wachtwoord bijgewerkt",
-    "failed": "Mislukt."
+    "failed": "Mislukt.",
+    "rules": "Minimaal {{min}} tekens."
   },
   "twofa": {
     "heading": "Tweefactorauthenticatie",
@@ -181,7 +182,7 @@
     "heading": "Gegevens",
     "exportLabel": "Exporteren",
     "exportDescription": "Download al je items als een JSON-back-up.",
-    "exportButton": "JSON exporteren",
+    "exportButton": "Mijn gegevens downloaden",
     "importLabel": "Importeren",
     "importDescription": "Herstellen vanuit een JSON-back-up. Dit vervangt alle bestaande items.",
     "chooseFile": "Kies een bestand…",
@@ -218,7 +219,23 @@
     "revokeFailed": "Token intrekken mislukt",
     "scopesLabel": "Dit token mag",
     "specLink": "Bekijk de API-referentie.",
-    "usedOn": "Laatst gebruikt op {{date}}"
+    "usedOn": "Laatst gebruikt op {{date}}",
+    "scopeSummary": {
+      "full": "Volledige toegang",
+      "allExceptAi": "Volledige toegang behalve AI-fotoschattingen",
+      "viewOnly": "{{area}} (alleen lezen)",
+      "areas": {
+        "entries": "Voedingsregistraties",
+        "weight": "Gewicht",
+        "todos": "Taken",
+        "foods": "Opgeslagen voedingsmiddelen",
+        "notes": "Notities",
+        "plan": "Plan",
+        "links": "Delen",
+        "settings": "Instellingen",
+        "ai": "AI-fotoschattingen"
+      }
+    }
   },
   "confirmImport": {
     "title": "Alle items vervangen?",
@@ -364,7 +381,8 @@
     "description": "Inloggen, beveiliging en je gegevens",
     "notLinked": "Niet gekoppeld",
     "passkeyCount_one": "{{count}} passkey",
-    "passkeyCount_other": "{{count}} passkeys"
+    "passkeyCount_other": "{{count}} passkeys",
+    "passkeyNone": "Geen"
   },
   "confirmUnlink": {
     "title": "{{provider}} ontkoppelen?",

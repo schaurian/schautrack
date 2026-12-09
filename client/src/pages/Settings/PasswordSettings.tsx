@@ -9,6 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingButton } from '@/components/app/LoadingButton';
 
+/** The server's rule for a new password (the same one sign-up states). */
+export const MIN_PASSWORD_LENGTH = 10;
+
+/** Update Password only once both fields hold a long-enough password (a mismatch still gets its message on submit). */
+export function canSubmitPassword(newPw: string, confirm: string): boolean {
+  return newPw.length >= MIN_PASSWORD_LENGTH && confirm.length > 0;
+}
+
 export default function PasswordSettings() {
   const { t } = useTranslation('settings');
   const [newPw, setNewPw] = useState('');
@@ -63,13 +71,14 @@ export default function PasswordSettings() {
       */}
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-password">{t('password.newLabel')}</Label>
-        <Input id="new-password" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required minLength={10} autoComplete="new-password" data-autofocus />
+        <Input id="new-password" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" aria-describedby="new-password-rules" data-autofocus />
+        <p id="new-password-rules" className="text-xs text-muted-foreground">{t('password.rules', { min: MIN_PASSWORD_LENGTH })}</p>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-new-password">{t('password.confirmLabel')}</Label>
         <Input id="confirm-new-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
       </div>
-      <LoadingButton type="submit" className="w-full" loading={loading}>{t('password.submit')}</LoadingButton>
+      <LoadingButton type="submit" className="w-full" loading={loading} disabled={!canSubmitPassword(newPw, confirm)}>{t('password.submit')}</LoadingButton>
     </form>
   );
 }

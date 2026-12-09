@@ -51,7 +51,7 @@ test.describe('Data Export / Import', () => {
     expireStepUpGrace(user.id);
 
     // Click Export — step-up modal gates the request.
-    const exportBtn = page.getByRole('button', { name: 'Export JSON', exact: true });
+    const exportBtn = page.getByRole('button', { name: 'Download my data', exact: true });
     await exportBtn.scrollIntoViewIfNeeded({ timeout: 10000 });
 
     const [download] = await Promise.all([

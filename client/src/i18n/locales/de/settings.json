@@ -81,7 +81,8 @@
     "mismatch": "Die neuen Passwörter stimmen nicht überein.",
     "updated": "Passwort aktualisiert.",
     "updatedToast": "Passwort aktualisiert",
-    "failed": "Fehlgeschlagen."
+    "failed": "Fehlgeschlagen.",
+    "rules": "Mindestens {{min}} Zeichen."
   },
   "twofa": {
     "heading": "Zwei-Faktor-Authentifizierung",
@@ -181,7 +182,7 @@
     "heading": "Daten",
     "exportLabel": "Export",
     "exportDescription": "Lade alle deine Einträge als JSON-Backup herunter.",
-    "exportButton": "JSON exportieren",
+    "exportButton": "Meine Daten herunterladen",
     "importLabel": "Import",
     "importDescription": "Aus einem JSON-Backup wiederherstellen. Dadurch werden alle vorhandenen Einträge ersetzt.",
     "chooseFile": "Datei auswählen…",
@@ -218,7 +219,23 @@
     "revokeFailed": "Token konnte nicht widerrufen werden",
     "scopesLabel": "Dieses Token darf",
     "specLink": "Zur API-Referenz.",
-    "usedOn": "Zuletzt verwendet {{date}}"
+    "usedOn": "Zuletzt verwendet {{date}}",
+    "scopeSummary": {
+      "full": "Vollzugriff",
+      "allExceptAi": "Vollzugriff außer KI-Fotoschätzungen",
+      "viewOnly": "{{area}} (nur lesen)",
+      "areas": {
+        "entries": "Einträge",
+        "weight": "Gewicht",
+        "todos": "Aufgaben",
+        "foods": "Gespeicherte Lebensmittel",
+        "notes": "Notizen",
+        "plan": "Plan",
+        "links": "Teilen",
+        "settings": "Einstellungen",
+        "ai": "KI-Fotoschätzungen"
+      }
+    }
   },
   "confirmImport": {
     "title": "Alle Einträge ersetzen?",
@@ -364,7 +381,8 @@
     "description": "Anmeldung, Sicherheit und deine Daten",
     "notLinked": "Nicht verknüpft",
     "passkeyCount_one": "{{count}} Passkey",
-    "passkeyCount_other": "{{count}} Passkeys"
+    "passkeyCount_other": "{{count}} Passkeys",
+    "passkeyNone": "Keine"
   },
   "confirmUnlink": {
     "title": "{{provider}} trennen?",

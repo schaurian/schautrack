@@ -1,18 +1,21 @@
 import { useTranslation } from 'react-i18next';
 import { useVersionInfo } from '@/hooks/useVersionInfo';
-import { displayVersion } from '@/lib/version';
+import { aboutVersion } from '@/lib/version';
 import { cn } from '@/lib/utils';
 
-const PLAY_URL = 'https://play.google.com/store/apps/details?id=to.schauer.schautrack';
-
 /**
- * Version, source code and the Play Store, in one place: the guest
- * footer and Settings → Help & about. The authenticated shell has no footer.
+ * Version and source code, in one place: the guest footer and Settings →
+ * Help & about. The authenticated shell has no footer.
+ *
+ * No store links: the apps are not public yet, and a "Get it on Google Play"
+ * that leads to a closed test is a dead end. The footer shows only a release
+ * version (`v2.9.1`); a staging build's `sha-…` tag is jargon there and is
+ * shown under Help & about only.
  */
 export function AboutLinks({ variant }: { variant: 'footer' | 'settings' }) {
   const { t } = useTranslation('common');
   const { current, outdated, repoUrl } = useVersionInfo();
-  const version = current ? displayVersion(current) : null;
+  const version = aboutVersion(current, variant);
   const source = repoUrl ?? 'https://github.com/schaurian/schautrack';
   const link = 'inline-flex min-h-11 items-center text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline lg:min-h-0';
 
@@ -20,9 +23,6 @@ export function AboutLinks({ variant }: { variant: 'footer' | 'settings' }) {
     <>
       <a href={source} target="_blank" rel="noopener noreferrer" className={link} title={outdated ? t('footer.updateAvailable') : undefined}>
         {t('about.source')}
-      </a>
-      <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className={link}>
-        {t('about.googlePlay')}
       </a>
       {version && (
         <span className={cn('text-xs tabular-nums', outdated ? 'text-destructive' : 'text-muted-foreground')}>
