@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createIsolatedUser, openAddFood } from './fixtures/helpers';
+import { createIsolatedUser, openAddFood, psql } from './fixtures/helpers';
 
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
 let user: { email: string; password: string; id: string };
@@ -7,6 +7,7 @@ let user: { email: string; password: string; id: string };
 test.describe('AI Photo Modal', () => {
   test.beforeAll(() => {
     user = createIsolatedUser('ai-modal');
+    psql(`UPDATE users SET ai_photo_consent_provider = NULL, ai_photo_consent_at = NULL WHERE id = :id`, { id: user.id });
   });
 
   test('AI button opens modal with tabs', async ({ browser }) => {
@@ -28,6 +29,15 @@ test.describe('AI Photo Modal', () => {
     // The photo view inside Add food (the scanner layer).
     const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
+
+    // First use: the configured provider (compose.test.yml: openai) is named and
+    // nothing is captured before the user agrees; the answer is stored.
+    await expect(modal.getByTestId('ai-photo-consent')).toBeVisible();
+    await expect(modal.getByText('Your photo will be sent to OpenAI for analysis')).toBeVisible();
+    await expect(modal.getByRole('radio', { name: 'Camera' })).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Agree and continue' }).click();
+    await expect(modal.getByTestId('ai-photo-consent')).toHaveCount(0);
+    expect(psql(`SELECT ai_photo_consent_provider FROM users WHERE id = :id`, { id: user.id })).toBe('openai');
     await expect(modal.getByText('AI Calorie Estimate')).toBeVisible();
 
     await expect(modal.getByRole('radio', { name: 'Camera' })).toBeVisible();

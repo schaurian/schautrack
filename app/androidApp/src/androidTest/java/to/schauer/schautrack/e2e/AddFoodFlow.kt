@@ -256,7 +256,15 @@ class AddFoodFlow : E2eBase() {
             compose.onNodeWithTag("add-food-photo").assertDoesNotExist()
         } else if (me.server.features.aiEstimate && "ai:estimate" in me.token.scopes) {
             compose.onNodeWithTag("add-food-photo").performClick()
+            // First use: the configured provider is named and nothing is picked before the user agrees.
+            if (me.user.ai.provider != null && !me.user.ai.photoConsent) {
+                waitForTag("ai-photo-consent")
+                compose.onNode(hasText(me.user.ai.provider!!, substring = true)).assertExists()
+                shotAs(Mode.Light, "addfood-photo-consent")
+                compose.onNodeWithTag("ai-photo-consent-accept").performClick()
+            }
             waitForTag("photo-estimate")
+            me.user.ai.provider?.let { compose.onNodeWithTag("ai-provider-notice").assertExists() }
             if (me.user.ai.remaining == 0) {
                 compose.onNodeWithTag("ai-limit").assertExists()
                 compose.onNodeWithTag("photo-estimate").assertIsNotEnabled()
