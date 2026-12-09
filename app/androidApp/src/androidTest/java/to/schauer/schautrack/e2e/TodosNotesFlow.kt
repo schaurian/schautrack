@@ -161,10 +161,13 @@ class TodosNotesFlow : E2eBase() {
         }
 
         val text = "Ate late; walked 5 km (L3 e2e)"
-        compose.onNodeWithTag("note-text").performTextReplacement(text)
-        shown.value = false // leave at once, well inside the 800 ms debounce: the flush must save it
-        compose.waitForIdle()
+        click("note-edit")
+        waitForTag("note-input")
+        compose.onNodeWithTag("note-input").performTextReplacement(text)
+        click("note-save")
         waitUntil("the note reached the server") { runBlocking { apis.notes.get(today) }.content == text }
+        shown.value = false // leave and come back: the card shows what the server holds
+        compose.waitForIdle()
 
         shown.value = true // come back
         waitForTag("note-text")

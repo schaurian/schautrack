@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Gewicht",
+    "bodyFatAriaLabel": "Körperfettanteil",
+    "bodyFatHint": "Optional, wenn deine Waage ihn misst.",
+    "bodyFatPlaceholder": "% Fett",
     "daysAgo_one": "vor 1 Tag",
     "daysAgo_other": "vor {{count}} Tagen",
-    "weightInUnitAriaLabel": "Gewicht in {{unit}}",
-    "deleteEntryTitle": "Gewichtseintrag löschen",
     "deleteButton": "Löschen",
-    "toastTracked": "Gewicht getrackt",
-    "toastSaveFailed": "Gewicht konnte nicht gespeichert werden",
-    "toastDeleteFailed": "Gewicht konnte nicht gelöscht werden",
-    "bodyFatAriaLabel": "Körperfettanteil",
-    "bodyFatNeedsWeight": "Körperfett %: trag zuerst oben ein Gewicht ein, dann wird es freigeschaltet.",
-    "toastBodyFatTracked": "Körperfett getrackt",
+    "deleteEntryTitle": "Gewichtseintrag löschen",
+    "sectionTitle": "Gewicht",
     "toastBodyFatCleared": "Körperfett entfernt",
     "toastBodyFatInvalid": "Körperfett muss zwischen 0 und {{max}} % liegen",
     "toastBodyFatSaveFailed": "Körperfett konnte nicht gespeichert werden",
-    "bodyFatHint": "Das zweite Feld ist dein Körperfettanteil in %, falls deine Waage ihn misst.",
-    "bodyFatPlaceholder": "% Fett"
+    "toastBodyFatTracked": "Körperfett getrackt",
+    "toastDeleteFailed": "Gewicht konnte nicht gelöscht werden",
+    "toastSaveFailed": "Gewicht konnte nicht gespeichert werden",
+    "toastTracked": "Gewicht getrackt",
+    "weightInUnitAriaLabel": "Gewicht in {{unit}}"
   },
   "today": {
     "left": "noch {{amount}}",

@@ -110,6 +110,10 @@ val AddFoodScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
  * the body and never stack; Back returns to Manual). The shell shows it for an
  * `AddFoodOverlay`; [onSaved] runs after an entry was created.
  */
+
+/** Amount fields start empty with no "0" hint: a grey 0 read as a value already entered (design review r1 #18). */
+val AMOUNT_PLACEHOLDER: String? = null
+
 @Composable
 fun AddFoodSheet(
     apis: Apis,
@@ -317,7 +321,7 @@ private fun AmountInput(
     val c = LocalStColors.current
     StTextField(
         value, { if (!readOnly) onChange(it.take(AmountExpression.MAX_LENGTH)) }, modifier,
-        label = label, placeholder = "0", isError = err != null, enabled = !readOnly,
+        label = label, placeholder = AMOUNT_PLACEHOLDER, isError = err != null, enabled = !readOnly,
         helper = err?.let { checkText(it, s.form.qty, computed = false) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         trailing = {

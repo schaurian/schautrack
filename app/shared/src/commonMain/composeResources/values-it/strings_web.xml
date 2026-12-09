@@ -584,8 +584,7 @@
     <string name="dashboard__viewswitcher_viewing">Stai guardando %1$s</string>
     <string name="dashboard__viewswitcher_you">Tu</string>
     <string name="dashboard__weight_bodyfatarialabel">Percentuale di grasso corporeo</string>
-    <string name="dashboard__weight_bodyfathint">Il secondo campo è la tua percentuale di grasso corporeo, se la bilancia la misura.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Grasso corporeo %: registra prima un peso qui sopra e si sbloccherà.</string>
+    <string name="dashboard__weight_bodyfathint">Facoltativo, se la tua bilancia lo misura.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% grasso</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">1 giorno fa</item>

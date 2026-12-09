@@ -592,8 +592,7 @@
     <string name="dashboard__viewswitcher_viewing">Przeglądasz: %1$s</string>
     <string name="dashboard__viewswitcher_you">Ty</string>
     <string name="dashboard__weight_bodyfatarialabel">Procent tkanki tłuszczowej</string>
-    <string name="dashboard__weight_bodyfathint">Drugie pole to Twój procent tkanki tłuszczowej, jeśli waga go mierzy.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Tkanka tłuszczowa %: najpierw zapisz wagę powyżej, wtedy pole się odblokuje.</string>
+    <string name="dashboard__weight_bodyfathint">Opcjonalnie, jeśli Twoja waga go mierzy.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% tł.</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">1 dzień temu</item>

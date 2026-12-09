@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -109,12 +110,14 @@ class IntegrationFlow : E2eBase() {
         }
         check(ENTRY in saved) { "save-as-food from the entry menu did not reach the server: $saved" }
 
-        // L3's note card autosaves on Today.
-        tap(compose.onNodeWithTag("note-text"))
-        compose.onNodeWithTag("note-text").performTextReplacement(NOTE)
+        // L3's note card: "Add a note" opens the sheet; Save writes it.
+        tap(compose.onNodeWithTag("note-edit"))
+        waitForTag("note-input")
+        compose.onNodeWithTag("note-input").performTextReplacement(NOTE)
         hideKeyboard()
-        Thread.sleep(1_500) // the 800 ms autosave debounce, then the save
-        waitGone(tagPrefix("note-saving"))
+        tap(compose.onNodeWithTag("note-save"))
+        waitGone(hasTestTag("note-sheet"))
+        waitForTag("note-text")
         shot("seam-today-cards")
 
         // L5's Help → replay the tour → L1 shows it on Today.

@@ -576,8 +576,7 @@
     <string name="dashboard__viewswitcher_viewing">Viewing %1$s</string>
     <string name="dashboard__viewswitcher_you">You</string>
     <string name="dashboard__weight_bodyfatarialabel">Body fat percentage</string>
-    <string name="dashboard__weight_bodyfathint">The second box is your body fat %, if your scale measures it.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Body fat %: log a weight above first, then it unlocks.</string>
+    <string name="dashboard__weight_bodyfathint">Optional, if your scale measures it.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% fat</string>
     <plurals name="dashboard__weight_daysago">
         <item quantity="one">1 day ago</item>

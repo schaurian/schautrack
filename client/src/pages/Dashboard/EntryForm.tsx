@@ -364,7 +364,6 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
                 className={cn('tabular-nums', autoCalcCalories && 'cursor-not-allowed bg-muted text-muted-foreground')}
                 type="text"
                 inputMode="tel"
-                placeholder="0"
                 value={autoCalcCalories ? (computedCalories ?? '') : amount}
                 onChange={(e) => { setAmount(e.target.value); clearError('calories'); }}
                 readOnly={autoCalcCalories}
@@ -395,7 +394,6 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
                     // * + . or , so neither an expression nor a decimal
                     // could be typed on a phone.
                     inputMode="tel"
-                    placeholder="0"
                     value={macros[key] || ''}
                     onChange={(e) => handleMacroChange(key, e.target.value)}
                   />

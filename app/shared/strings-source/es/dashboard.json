@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Peso",
+    "bodyFatAriaLabel": "Porcentaje de grasa corporal",
+    "bodyFatHint": "Opcional, si tu báscula la mide.",
+    "bodyFatPlaceholder": "% grasa",
     "daysAgo_one": "Hace 1 día",
     "daysAgo_other": "Hace {{count}} días",
-    "weightInUnitAriaLabel": "Peso en {{unit}}",
-    "deleteEntryTitle": "Eliminar entrada de peso",
     "deleteButton": "Eliminar",
-    "toastTracked": "Peso registrado",
-    "toastSaveFailed": "Error al guardar el peso",
-    "toastDeleteFailed": "Error al eliminar el peso",
-    "bodyFatAriaLabel": "Porcentaje de grasa corporal",
-    "bodyFatNeedsWeight": "Grasa corporal %: registra primero un peso arriba y se desbloqueará.",
-    "toastBodyFatTracked": "Grasa corporal registrada",
+    "deleteEntryTitle": "Eliminar entrada de peso",
+    "sectionTitle": "Peso",
     "toastBodyFatCleared": "Grasa corporal eliminada",
     "toastBodyFatInvalid": "La grasa corporal debe estar entre 0 y {{max}} %",
     "toastBodyFatSaveFailed": "Error al guardar la grasa corporal",
-    "bodyFatHint": "La segunda casilla es tu % de grasa corporal, si tu báscula lo mide.",
-    "bodyFatPlaceholder": "% grasa"
+    "toastBodyFatTracked": "Grasa corporal registrada",
+    "toastDeleteFailed": "Error al eliminar el peso",
+    "toastSaveFailed": "Error al guardar el peso",
+    "toastTracked": "Peso registrado",
+    "weightInUnitAriaLabel": "Peso en {{unit}}"
   },
   "today": {
     "left": "quedan {{amount}}",

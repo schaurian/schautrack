@@ -142,7 +142,7 @@ private fun WeightSheet(s: TodayState, vm: TodayViewModel, onClose: () -> Unit) 
                 bodyFat, { bodyFat = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) },
                 label = stringResource(Res.string.dashboard__weight_bodyfatarialabel),
                 placeholder = stringResource(Res.string.dashboard__weight_bodyfatplaceholder),
-                helper = stringResource(if (bodyFatUsable) Res.string.dashboard__weight_bodyfathint else Res.string.dashboard__weight_bodyfatneedsweight),
+                helper = stringResource(Res.string.dashboard__weight_bodyfathint),
                 enabled = bodyFatUsable,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 fieldModifier = Modifier.testTag("body-fat-input"),

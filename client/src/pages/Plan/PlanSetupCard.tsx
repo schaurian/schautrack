@@ -38,7 +38,8 @@ export default function PlanSetupCard({ hasDetails, hasWeight, hasGoal }: {
             return (
               <li key={step.key} data-step={step.key} data-done={step.done} className="flex min-h-12 items-center gap-3 px-3 py-2">
                 <Icon className={cn('size-5 shrink-0', step.done ? 'text-foreground' : 'text-muted-foreground')} aria-hidden="true" />
-                <span className={cn('flex-1 text-sm', step.done && 'text-muted-foreground line-through')}>{step.label}</span>
+                {/* Muted beside its check, never struck through: that read as deleted (design review r1 #20). */}
+                <span className={cn('flex-1 text-sm', step.done && 'text-muted-foreground')}>{step.label}</span>
                 {step.key === 'weight' && !step.done && (
                   <Button asChild variant="outline" size="sm">
                     <Link to="/dashboard">

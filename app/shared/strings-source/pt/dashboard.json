@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Peso",
+    "bodyFatAriaLabel": "Percentagem de gordura corporal",
+    "bodyFatHint": "Opcional, se a sua balança a medir.",
+    "bodyFatPlaceholder": "% gordura",
     "daysAgo_one": "há 1 dia",
     "daysAgo_other": "há {{count}} dias",
-    "weightInUnitAriaLabel": "Peso em {{unit}}",
-    "deleteEntryTitle": "Eliminar registo de peso",
     "deleteButton": "Eliminar",
-    "toastTracked": "Peso registado",
-    "toastSaveFailed": "Falha ao guardar peso",
-    "toastDeleteFailed": "Falha ao eliminar peso",
-    "bodyFatAriaLabel": "Percentagem de gordura corporal",
-    "bodyFatNeedsWeight": "Gordura corporal %: registe primeiro um peso acima para desbloquear.",
-    "toastBodyFatTracked": "Gordura corporal registada",
+    "deleteEntryTitle": "Eliminar registo de peso",
+    "sectionTitle": "Peso",
     "toastBodyFatCleared": "Gordura corporal removida",
     "toastBodyFatInvalid": "A gordura corporal deve estar entre 0 e {{max}} %",
     "toastBodyFatSaveFailed": "Falha ao guardar gordura corporal",
-    "bodyFatHint": "A segunda caixa é a sua % de gordura corporal, se a balança a medir.",
-    "bodyFatPlaceholder": "% gordura"
+    "toastBodyFatTracked": "Gordura corporal registada",
+    "toastDeleteFailed": "Falha ao eliminar peso",
+    "toastSaveFailed": "Falha ao guardar peso",
+    "toastTracked": "Peso registado",
+    "weightInUnitAriaLabel": "Peso em {{unit}}"
   },
   "today": {
     "left": "faltam {{amount}}",

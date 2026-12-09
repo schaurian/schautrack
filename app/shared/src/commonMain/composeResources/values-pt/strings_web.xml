@@ -584,8 +584,7 @@
     <string name="dashboard__viewswitcher_viewing">A ver %1$s</string>
     <string name="dashboard__viewswitcher_you">Você</string>
     <string name="dashboard__weight_bodyfatarialabel">Percentagem de gordura corporal</string>
-    <string name="dashboard__weight_bodyfathint">A segunda caixa é a sua % de gordura corporal, se a balança a medir.</string>
-    <string name="dashboard__weight_bodyfatneedsweight">Gordura corporal %: registe primeiro um peso acima para desbloquear.</string>
+    <string name="dashboard__weight_bodyfathint">Opcional, se a sua balança a medir.</string>
     <string name="dashboard__weight_bodyfatplaceholder">% gordura</string>
     <plurals name="dashboard__weight_daysago" tools:ignore="ImpliedQuantity">
         <item quantity="one">há 1 dia</item>

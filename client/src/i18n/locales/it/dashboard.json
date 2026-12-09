@@ -353,23 +353,22 @@
     }
   },
   "weight": {
-    "sectionTitle": "Peso",
+    "bodyFatAriaLabel": "Percentuale di grasso corporeo",
+    "bodyFatHint": "Facoltativo, se la tua bilancia lo misura.",
+    "bodyFatPlaceholder": "% grasso",
     "daysAgo_one": "1 giorno fa",
     "daysAgo_other": "{{count}} giorni fa",
-    "weightInUnitAriaLabel": "Peso in {{unit}}",
-    "deleteEntryTitle": "Elimina voce di peso",
     "deleteButton": "Elimina",
-    "toastTracked": "Peso registrato",
-    "toastSaveFailed": "Salvataggio del peso non riuscito",
-    "toastDeleteFailed": "Eliminazione del peso non riuscita",
-    "bodyFatAriaLabel": "Percentuale di grasso corporeo",
-    "bodyFatNeedsWeight": "Grasso corporeo %: registra prima un peso qui sopra e si sbloccherà.",
-    "toastBodyFatTracked": "Grasso corporeo registrato",
+    "deleteEntryTitle": "Elimina voce di peso",
+    "sectionTitle": "Peso",
     "toastBodyFatCleared": "Grasso corporeo rimosso",
     "toastBodyFatInvalid": "Il grasso corporeo deve essere tra 0 e {{max}} %",
     "toastBodyFatSaveFailed": "Salvataggio del grasso corporeo non riuscito",
-    "bodyFatHint": "Il secondo campo è la tua percentuale di grasso corporeo, se la bilancia la misura.",
-    "bodyFatPlaceholder": "% grasso"
+    "toastBodyFatTracked": "Grasso corporeo registrato",
+    "toastDeleteFailed": "Eliminazione del peso non riuscita",
+    "toastSaveFailed": "Salvataggio del peso non riuscito",
+    "toastTracked": "Peso registrato",
+    "weightInUnitAriaLabel": "Peso in {{unit}}"
   },
   "today": {
     "left": "{{amount}} rimanenti",
