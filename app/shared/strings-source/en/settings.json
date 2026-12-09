@@ -1,6 +1,6 @@
 {
   "account": {
-    "logout": "Logout"
+    "logout": "Sign out"
   },
   "accountSections": {
     "admin": "Administration",
@@ -18,15 +18,15 @@
     "passkeyNone": "None"
   },
   "admin": {
-    "appSettingsHeading": "Application Settings",
+    "appSettingsHeading": "Application settings",
     "boolFalse": "false",
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
     "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Copied!",
-    "copyLink": "Copy Link",
-    "createInvite": "Create Invite",
+    "copyLink": "Copy link",
+    "createInvite": "Create invite",
     "createInviteFailed": "Failed to create invite",
     "dangerousBadge": "⚠ Dangerous",
     "dangerousPrompt": "Changing {{envVar}} has irreversible consequences:\n\n{{help}}\n\nType {{phrase}} to confirm.",
@@ -37,7 +37,7 @@
     "emailOptionalPlaceholder": "Email (optional)",
     "envBadge": "ENV",
     "expiresOn": "expires {{date}}",
-    "inviteCodesHeading": "Invite Codes",
+    "inviteCodesHeading": "Invite codes",
     "inviteUnredeemable": "cannot be redeemed — delete and reissue",
     "lastLoginLabel": "Last login",
     "lastLoginUnknownTitle": "No login recorded since this was introduced",
@@ -60,7 +60,7 @@
     "sections": {
       "ai": {
         "description": "Photo-based calorie estimation. Provider keys set here are the global fallback when users don't have their own.",
-        "title": "AI Features"
+        "title": "AI features"
       },
       "features": {
         "description": "",
@@ -72,7 +72,7 @@
       },
       "legal": {
         "description": "",
-        "title": "Legal Pages"
+        "title": "Legal pages"
       },
       "oidc": {
         "description": "Single sign-on via an OpenID Connect provider. Set issuer + client id + client secret to enable.",
@@ -88,7 +88,7 @@
       },
       "seo": {
         "description": "",
-        "title": "SEO / Deployment"
+        "title": "SEO / deployment"
       },
       "smtp": {
         "description": "Outgoing mail for password reset, email verification, etc.",
@@ -120,7 +120,7 @@
     "users": "Users"
   },
   "ai": {
-    "apiKeyLabel": "API Key",
+    "apiKeyLabel": "API key",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "apiKeyPlaceholder": "Enter API key",
     "clearFailed": "Failed to clear AI settings",
@@ -128,7 +128,7 @@
     "consentWithdraw": "Withdraw photo consent",
     "consentWithdrawn": "Photo consent withdrawn. Schautrack asks again before the next photo estimate.",
     "globalKeyNotice": "A global API key is configured. AI features work without setting your own key.",
-    "heading": "AI Settings",
+    "heading": "AI settings",
     "keySaved": "API key saved",
     "keySavedHint": "Your API key ending in {{last4}} is saved.",
     "keySaveFailed": "Failed to save API key",
@@ -190,7 +190,7 @@
   },
   "bodyFat": {
     "description": "Log a body-fat percentage with each weigh-in. Powers lean/fat mass and a more accurate calorie budget.",
-    "heading": "Track Body Fat",
+    "heading": "Track body fat",
     "toggleFailed": "Failed to update setting"
   },
   "confirmDeleteUser": {
@@ -211,9 +211,9 @@
     "title": "Unlink {{provider}}?"
   },
   "danger": {
-    "deleteAccount": "Delete Account",
+    "deleteAccount": "Delete account",
     "description": "Permanently delete your account and all data.",
-    "heading": "Danger Zone"
+    "heading": "Danger zone"
   },
   "data": {
     "chooseFile": "Choose a file…",
@@ -229,10 +229,10 @@
   },
   "email": {
     "current": "Current: {{email}}",
-    "heading": "Change Email",
-    "newEmailLabel": "New Email",
+    "heading": "Change email",
+    "newEmailLabel": "New email",
     "requestFailed": "Failed to request email change.",
-    "submit": "Send Verification Code"
+    "submit": "Send verification code"
   },
   "footer": {
     "bugReport": "Spotted a bug or missing a feature?",
@@ -246,7 +246,7 @@
     "accept": "Accept",
     "cancel": "Cancel",
     "decline": "Decline",
-    "heading": "Account Links",
+    "heading": "Account links",
     "incoming": "Incoming",
     "labelUpdateFailed": "Failed to update label",
     "linked": "Linked",
@@ -256,7 +256,7 @@
     "requestFailed": "Failed to send link request",
     "requestLabel": "Link by email",
     "respondFailed": "Failed to respond to link",
-    "sendRequest": "Send Request",
+    "sendRequest": "Send request",
     "share": {
       "notes": "Notes",
       "nutrition": "Nutrition",
@@ -272,7 +272,7 @@
     "autoCalculate": "Auto-calculate calories",
     "calories": "Calories",
     "goalPlaceholder": "Goal",
-    "heading": "Nutrition Goals",
+    "heading": "Nutrition goals",
     "modeLimit": "Limit",
     "modeTarget": "Target",
     "threshold": "Threshold",
@@ -282,7 +282,7 @@
   },
   "note": {
     "description": "Write a daily note on the dashboard for any date.",
-    "heading": "Daily Notes",
+    "heading": "Daily notes",
     "toggleFailed": "Failed to update setting"
   },
   "oidc": {
@@ -294,7 +294,7 @@
       "oidc_step_up_mismatch": "That sign-in account is not linked to your user. Sign in with the linked account to confirm."
     },
     "genericError": "Something went wrong.",
-    "heading": "Single Sign-On",
+    "heading": "Single sign-on",
     "link": "Link",
     "success": {
       "oidc_linked": "Sign-in provider linked to your account.",
@@ -311,14 +311,14 @@
     "heading": "Welcome tour"
   },
   "passkey": {
-    "add": "Add Passkey",
+    "add": "Add passkey",
     "countUsed": "{{count}} of 10 passkeys used.",
     "countUsed_one": "{{count}} of 10 passkeys used.",
     "countUsed_other": "{{count}} of 10 passkeys used.",
     "defaultName": "Passkey",
     "empty": "No passkeys registered. Add one for passwordless login.",
     "heading": "Passkeys",
-    "namePlaceholder": "Passkey name (e.g., Phone, Laptop)",
+    "namePlaceholder": "Passkey name (e.g., phone, laptop)",
     "neverUsed": "Never used",
     "registered": "Passkey registered",
     "registerFailed": "Passkey registration failed",
@@ -330,12 +330,12 @@
     "usedOn": "Used {{date}}"
   },
   "password": {
-    "confirmLabel": "Confirm Password",
+    "confirmLabel": "Confirm password",
     "failed": "Failed.",
-    "heading": "Change Password",
+    "heading": "Change password",
     "mismatch": "New passwords do not match.",
-    "newLabel": "New Password",
-    "submit": "Update Password",
+    "newLabel": "New password",
+    "submit": "Update password",
     "updated": "Password updated.",
     "updatedToast": "Password updated",
     "rules": "At least {{min}} characters."
@@ -347,7 +347,7 @@
     },
     "weightUnit": {
       "kg": "Kilograms (kg)",
-      "label": "Weight Unit",
+      "label": "Weight unit",
       "lb": "Pounds (lb)"
     }
   },
@@ -356,8 +356,8 @@
     "description": "Found a bug or missing a feature? This opens a pre-filled issue on the project tracker.",
     "latestAvailable": " — v{{latest}} is available",
     "olderVersion": "You're on an older version. Please <issues>browse the open issues</issues> first — your issue may already be reported or fixed.",
-    "submit": "Report an Issue",
-    "title": "Report an Issue",
+    "submit": "Report an issue",
+    "title": "Report an issue",
     "yourVersion": "Your version: "
   },
   "savedFoods": {
@@ -390,11 +390,11 @@
   "twofa": {
     "activate": "Activate",
     "backupCodesDescription": "Save these codes somewhere safe. Each code can only be used once to sign in if you lose your authenticator.",
-    "backupCodesTitle": "Backup Codes",
+    "backupCodesTitle": "Backup codes",
     "cancel": "Cancel",
     "copied": "Copied!",
     "copy": "Copy",
-    "copyAll": "Copy All",
+    "copyAll": "Copy all",
     "disableButton": "Disable 2FA",
     "disabled": "2FA disabled.",
     "disableFailed": "Failed to disable 2FA.",
@@ -404,9 +404,9 @@
     "enabledSuccess": "2FA enabled successfully.",
     "enabledWithCodes": "2FA enabled. Save your backup codes below.",
     "enableFailed": "Failed to enable 2FA.",
-    "heading": "Two-Factor Authentication",
+    "heading": "Two-factor authentication",
     "invalidCode": "Invalid code.",
-    "qrAlt": "2FA QR Code",
+    "qrAlt": "2FA QR code",
     "regenerateBackupCodes": "Regenerate backup codes",
     "regenerated": "New backup codes generated. Save them now.",
     "regenerateFailed": "Failed to regenerate codes.",
@@ -414,7 +414,7 @@
     "scanQr": "Scan this QR code with your authenticator app:",
     "setupButton": "Setup 2FA",
     "setupFailed": "Setup failed.",
-    "verificationCodeLabel": "Verification Code",
+    "verificationCodeLabel": "Verification code",
     "verificationCodePlaceholder": "Enter 6-digit code"
   },
   "twofaSteps": {

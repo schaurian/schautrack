@@ -17,7 +17,7 @@ test.describe.serial('Settings', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -29,7 +29,7 @@ test.describe.serial('Settings', () => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 15000 });
     await ctx.close();
   });
 
@@ -80,7 +80,7 @@ test.describe.serial('Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     // The Calories row: find the label containing "Calories" span, go up to its parent row div,
     // then find the goal input sibling. Calories is the first macro row so its goal input is first.
@@ -101,7 +101,7 @@ test.describe.serial('Settings', () => {
     await page.reload();
     await page.waitForURL(/\/settings/);
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     const reloadedInput = page.getByPlaceholder('Goal').first();
     await expect(reloadedInput).toHaveValue(newGoal, { timeout: 5000 });
@@ -121,7 +121,7 @@ test.describe.serial('Settings', () => {
     await loginAndGo(page, '/settings');
 
     // Daily Notes is a Switch row in Settings → Goals & tracking.
-    const notesToggle = page.getByRole('switch', { name: 'Daily Notes' });
+    const notesToggle = page.getByRole('switch', { name: 'Daily notes' });
     await notesToggle.scrollIntoViewIfNeeded();
 
     if ((await notesToggle.getAttribute('aria-checked')) !== 'true') {
@@ -144,7 +144,7 @@ test.describe.serial('Settings', () => {
     // Re-enable notes to restore state
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
-    const notesToggle2 = page.getByRole('switch', { name: 'Daily Notes' });
+    const notesToggle2 = page.getByRole('switch', { name: 'Daily notes' });
     await notesToggle2.click();
     await expect(notesToggle2).toHaveAttribute('aria-checked', 'true', { timeout: 3000 });
     await page.waitForTimeout(600);
@@ -193,7 +193,7 @@ test.describe.serial('Settings', () => {
     await loginAndGo(page, '/settings');
 
     // Wait for the page to fully render
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 15000 });
 
     // Without any user interaction, "Saved" must not appear within 2 seconds of load
     await expect(page.getByText('Saved', { exact: true })).not.toBeVisible({ timeout: 2000 });
@@ -206,7 +206,7 @@ test.describe.serial('Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 15000 });
 
     // --- Calorie goal autosave ---
     // Calories is always the first row so its goal input is the first placeholder="Goal" input

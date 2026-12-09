@@ -23,7 +23,7 @@ test.describe.serial('Language selector + autodetect', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     await page.goto(`${baseURL}/settings`);
     await page.waitForLoadState('domcontentloaded');

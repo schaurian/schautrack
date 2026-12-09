@@ -37,7 +37,7 @@ test.describe.serial('Body Fat Tracking', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -148,7 +148,7 @@ test.describe.serial('Body Fat Tracking', () => {
     await page.goto(`${baseURL}/plan`);
     await page.waitForURL(/\/plan/);
 
-    await expect(page.getByText('Body Fat', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Body fat', { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('25.0')).toBeVisible({ timeout: 5000 });
     // 79.5 kg at 25% -> 59.6 lean / 19.9 fat (rounded to one decimal server-side).
     await expect(page.getByText('59.6 kg lean · 19.9 kg fat')).toBeVisible({ timeout: 5000 });

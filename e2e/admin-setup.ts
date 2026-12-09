@@ -20,7 +20,7 @@ setup('authenticate as admin', async ({ page }) => {
 
   await page.getByLabel('Email').fill(ADMIN_EMAIL);
   await page.getByLabel('Password').fill(ADMIN_PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await page.waitForURL('/dashboard', { timeout: 15000 });
 

@@ -35,7 +35,7 @@ test.describe.serial('Bcrypt Migration', () => {
       await page.waitForLoadState('domcontentloaded');
       await page.getByLabel('Email').fill(BCRYPT_EMAIL);
       await page.getByLabel('Password').fill(BCRYPT_PASSWORD);
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
       await page.waitForURL(/\/dashboard/, { timeout: 15000 });
       await expect(page).toHaveURL(/\/dashboard/);
@@ -59,7 +59,7 @@ test.describe.serial('Bcrypt Migration', () => {
       await page.waitForLoadState('domcontentloaded');
       await page.getByLabel('Email').fill(BCRYPT_EMAIL);
       await page.getByLabel('Password').fill(BCRYPT_PASSWORD);
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await page.waitForURL(/\/dashboard/, { timeout: 15000 });
 
       // Change the password. The account-level rows live on /account since the
@@ -68,17 +68,17 @@ test.describe.serial('Bcrypt Migration', () => {
       await page.waitForURL(/\/account/);
 
       // Account -> Security -> Change Password opens the form in a dialog.
-      await page.getByRole('button', { name: 'Change Password' }).click({ timeout: 10000 });
-      await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
+      await page.getByRole('button', { name: 'Change password' }).click({ timeout: 10000 });
+      await expect(page.getByRole('dialog', { name: 'Change password' })).toBeVisible({ timeout: 5000 });
 
       // Expire the step-up grace server-side (deterministic) so the modal
       // triggers, forcing a password re-verification — that's what exercises
       // the bcrypt hash code path.
       expireStepUpGrace(bcryptUserId);
 
-      await page.getByLabel('New Password').fill(newPassword);
-      await page.getByLabel('Confirm Password').fill(newPassword);
-      await page.getByRole('button', { name: 'Update Password' }).click();
+      await page.getByLabel('New password').fill(newPassword);
+      await page.getByLabel('Confirm password').fill(newPassword);
+      await page.getByRole('button', { name: 'Update password' }).click();
 
       // Step-up modal triggers the password verification, which is what
       // exercises the bcrypt → argon2id migration path on the legacy hash.

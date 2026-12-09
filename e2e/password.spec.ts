@@ -21,7 +21,7 @@ test.describe('Password Change', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 
@@ -33,13 +33,13 @@ test.describe('Password Change', () => {
     await page.waitForURL('/account');
 
     // Account → Security → Change Password opens the form in a dialog.
-    await page.getByRole('button', { name: 'Change Password' }).click();
-    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change password' })).toBeVisible({ timeout: 5000 });
 
-    await page.getByLabel('New Password').fill('newpassword123');
-    await page.getByLabel('Confirm Password').fill('differentpassword');
+    await page.getByLabel('New password').fill('newpassword123');
+    await page.getByLabel('Confirm password').fill('differentpassword');
 
-    await page.getByRole('button', { name: 'Update Password' }).click();
+    await page.getByRole('button', { name: 'Update password' }).click();
 
     await expect(page.getByText(/not match|mismatch/i)).toBeVisible({ timeout: 5000 });
     // Step-up modal should not have appeared — we caught the mismatch locally.
@@ -60,13 +60,13 @@ test.describe('Password Change', () => {
     // so the password change below actually triggers the step-up modal.
     expireStepUpGrace(user.id);
 
-    await page.getByRole('button', { name: 'Change Password' }).click();
-    await expect(page.getByRole('dialog', { name: 'Change Password' })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change password' })).toBeVisible({ timeout: 5000 });
 
     // Change password — step-up modal will gate the request.
-    await page.getByLabel('New Password').fill('newtest1234test');
-    await page.getByLabel('Confirm Password').fill('newtest1234test');
-    await page.getByRole('button', { name: 'Update Password' }).click();
+    await page.getByLabel('New password').fill('newtest1234test');
+    await page.getByLabel('Confirm password').fill('newtest1234test');
+    await page.getByRole('button', { name: 'Update password' }).click();
     await completeStepUp(page, user.password);
     await expect(page.getByText(/password updated/i).first()).toBeVisible({ timeout: 5000 });
 
@@ -74,9 +74,9 @@ test.describe('Password Change', () => {
     // Refresh the grace server-side (deterministic) so UI latency can't push the
     // second change past STEP_UP_TTL and spuriously re-prompt.
     refreshStepUpGrace(user.id);
-    await page.getByLabel('New Password').fill(user.password);
-    await page.getByLabel('Confirm Password').fill(user.password);
-    await page.getByRole('button', { name: 'Update Password' }).click();
+    await page.getByLabel('New password').fill(user.password);
+    await page.getByLabel('Confirm password').fill(user.password);
+    await page.getByRole('button', { name: 'Update password' }).click();
     await expect(page.getByText(/password updated/i).first()).toBeVisible({ timeout: 5000 });
 
     await ctx.close();

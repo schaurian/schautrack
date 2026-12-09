@@ -15,7 +15,7 @@ test.describe('Mobile Viewport', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -40,7 +40,7 @@ test.describe('Mobile Viewport', () => {
     await loginAndGo(page, '/settings');
 
     await expect(page.getByText('Something went wrong')).not.toBeVisible({ timeout: 3000 });
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 15000 });
     await ctx.close();
   });
 
@@ -51,7 +51,7 @@ test.describe('Mobile Viewport', () => {
     await page.goto(`${baseURL}/login`);
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByLabel('Password')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Log In' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 
     await ctx.close();
   });

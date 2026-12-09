@@ -125,8 +125,8 @@ class AuthFlowViewModelTest {
         vm.resend()
         assertEquals(2, auth.calls("resendVerification").size)
         assertEquals(Res.string.auth__verifyemail_newcodesent, vm.state.value.notice?.res)
-        assertEquals("Resend Code (1:05)", resendLabel("Resend Code", 65))
-        assertEquals("Resend Code", resendLabel("Resend Code", 0))
+        assertEquals("Resend code (1:05)", resendLabel("Resend code", 65))
+        assertEquals("Resend code", resendLabel("Resend code", 0))
     }
 
     /** Plan L6 test 6: lost 2FA asks for email + password first, then the emailed code; never the code first. */

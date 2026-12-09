@@ -17,7 +17,7 @@ test.describe('AI Photo Modal', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
 
     const dialog = await openAddFood(page);
@@ -38,7 +38,7 @@ test.describe('AI Photo Modal', () => {
     await modal.getByRole('button', { name: 'Agree and continue' }).click();
     await expect(modal.getByTestId('ai-photo-consent')).toHaveCount(0);
     expect(psql(`SELECT ai_photo_consent_provider FROM users WHERE id = :id`, { id: user.id })).toBe('openai');
-    await expect(modal.getByText('AI Calorie Estimate')).toBeVisible();
+    await expect(modal.getByText('AI calorie estimate')).toBeVisible();
 
     await expect(modal.getByRole('radio', { name: 'Camera' })).toBeVisible();
     await expect(modal.getByRole('radio', { name: 'Upload' })).toBeVisible();
