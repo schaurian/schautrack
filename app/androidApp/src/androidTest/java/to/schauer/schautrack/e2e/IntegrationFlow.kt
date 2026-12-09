@@ -115,7 +115,7 @@ class IntegrationFlow : E2eBase() {
         waitForTag("note-input")
         compose.onNodeWithTag("note-input").performTextReplacement(NOTE)
         hideKeyboard()
-        tap(compose.onNodeWithTag("note-save"))
+        compose.onNodeWithTag("note-save").performClick()
         waitGone(hasTestTag("note-sheet"))
         waitForTag("note-text")
         shot("seam-today-cards")
