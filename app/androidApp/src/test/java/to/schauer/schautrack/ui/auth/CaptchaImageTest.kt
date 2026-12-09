@@ -22,6 +22,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import to.schauer.schautrack.resources.Res
+import to.schauer.schautrack.resources.auth__forgotpassword_captchafallbackquestion
 import to.schauer.schautrack.ui.theme.SchautrackTheme
 import to.schauer.schautrack.ui.theme.ThemePref
 import java.time.Duration
@@ -74,7 +76,7 @@ class CaptchaImageTest {
         activity.setContent {
             SchautrackTheme(pref = ThemePref.Light) {
                 CaptchaQuestion(
-                    "What is one plus one?", to.schauer.schautrack.resources.Res.string.auth__forgotpassword_captchafallbackquestion,
+                    "What is one plus one?", Res.string.auth__forgotpassword_captchafallbackquestion,
                     "", {}, "Answer", "forgot-captcha", {}, svg = serverSvg, alt = "Captcha",
                 )
             }
