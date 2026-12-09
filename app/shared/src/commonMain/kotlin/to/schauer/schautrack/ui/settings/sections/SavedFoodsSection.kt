@@ -148,7 +148,7 @@ private fun SavedFoodsManagerBody(vm: SavedFoodsViewModel, s: SavedFoodsState, c
             fieldModifier = Modifier.testTag("saved-foods-search"),
         )
         if (s.draft?.id != null || s.draft == null) {
-            StButton(stringResource(Res.string.dashboard__savedfoods_newbutton), vm::startNew, Modifier.testTag("saved-foods-new"), size = StButtonSize.Sm)
+            StButton(stringResource(Res.string.dashboard__savedfoods_newbutton), vm::startNew, Modifier.testTag("saved-foods-new"), size = StButtonSize.Sm, icon = LucideIcons.Plus)
         }
     }
     s.draft?.takeIf { it.id == null }?.let { DraftEditor(vm, s, it, caloriesEnabled, macros) }
