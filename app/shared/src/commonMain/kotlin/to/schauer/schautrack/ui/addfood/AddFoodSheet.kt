@@ -111,9 +111,6 @@ val AddFoodScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
  * `AddFoodOverlay`; [onSaved] runs after an entry was created.
  */
 
-/** Amount fields start empty with no "0" hint: a grey 0 read as a value already entered (design review r1 #18). */
-val AMOUNT_PLACEHOLDER: String? = null
-
 @Composable
 fun AddFoodSheet(
     apis: Apis,

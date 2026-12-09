@@ -36,6 +36,9 @@ enum class AddFoodView { Manual, Scan, Photo, Saved }
 /** The web's QuantityStepper range (1–99), for the form's Qty and a chip's quantity. */
 const val MAX_QUANTITY = 99
 
+/** Amount fields start empty with no "0" hint: a grey 0 read as a value already entered (design review r1 #18). */
+val AMOUNT_PLACEHOLDER: String? = null
+
 /** The manual form as typed: amounts are expressions, evaluated on Track. */
 data class ManualForm(
     val name: String = "",
