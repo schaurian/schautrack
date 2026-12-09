@@ -112,7 +112,7 @@ export default function Account() {
 
   if (authLoading || isLoading || !data) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full">
         <PageSkeleton variant="list" />
       </div>
     );

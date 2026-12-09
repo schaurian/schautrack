@@ -146,7 +146,7 @@ export default function Plan() {
 
   if (isError && !data) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col">
+      <div className="flex w-full flex-col">
         {header}
         <ErrorState error={error} onRetry={() => void refetch()} retrying={isRefetching} />
       </div>
@@ -155,7 +155,7 @@ export default function Plan() {
 
   if (authLoading || isLoading || !data) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:gap-0">
+      <div className="flex w-full flex-col gap-4 lg:gap-0">
         {header}
         <PlanSkeleton />
       </div>
@@ -408,7 +408,7 @@ export default function Plan() {
       ];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
+    <div className="flex w-full flex-col">
       {header}
       <div className="flex flex-col gap-4 pt-4 lg:gap-6 lg:pt-0">
         {sections.map(([key, node]) => (
