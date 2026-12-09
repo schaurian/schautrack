@@ -421,7 +421,11 @@
     "saved": "Zapisane produkty",
     "backToForm": "Wróć do formularza",
     "trackHint": "Wpisz nazwę lub kalorie, aby zapisać.",
-    "date": "Data"
+    "date": "Data",
+    "photoEstimatesLeft_one": "Dziś zostało {{count}} oszacowanie ze zdjęcia",
+    "photoEstimatesLeft_other": "Dziś zostało {{count}} oszacowań ze zdjęcia",
+    "photoEstimatesLeft_few": "Dziś zostały {{count}} oszacowania ze zdjęcia",
+    "photoEstimatesLeft_many": "Dziś zostało {{count}} oszacowań ze zdjęcia"
   },
   "emptyDay": {
     "title": "Jeszcze nic nie zapisano",

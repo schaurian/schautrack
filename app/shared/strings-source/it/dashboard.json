@@ -403,7 +403,9 @@
     "saved": "Alimenti salvati",
     "backToForm": "Torna al modulo",
     "trackHint": "Inserisci un nome o le calorie per registrare.",
-    "date": "Data"
+    "date": "Data",
+    "photoEstimatesLeft_one": "Ancora {{count}} stima da foto oggi",
+    "photoEstimatesLeft_other": "Ancora {{count}} stime da foto oggi"
   },
   "emptyDay": {
     "title": "Ancora nessuna registrazione",

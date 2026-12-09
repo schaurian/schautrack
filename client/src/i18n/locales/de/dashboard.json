@@ -403,7 +403,9 @@
     "saved": "Gespeicherte Lebensmittel",
     "backToForm": "Zurück zum Formular",
     "trackHint": "Gib einen Namen oder Kalorien ein, um zu erfassen.",
-    "date": "Datum"
+    "date": "Datum",
+    "photoEstimatesLeft_one": "Heute noch {{count}} Foto-Schätzung",
+    "photoEstimatesLeft_other": "Heute noch {{count}} Foto-Schätzungen"
   },
   "emptyDay": {
     "title": "Noch nichts erfasst",

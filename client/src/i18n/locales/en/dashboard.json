@@ -4,6 +4,8 @@
     "date": "Date",
     "methods": "Ways to add",
     "photo": "Photo",
+    "photoEstimatesLeft_one": "{{count}} photo estimate left today",
+    "photoEstimatesLeft_other": "{{count}} photo estimates left today",
     "saved": "Saved foods",
     "scan": "Scan barcode",
     "trackHint": "Enter a name or calories to track."

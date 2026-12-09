@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -63,7 +62,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
@@ -375,11 +373,25 @@ private fun MethodsRow(vm: AddFoodViewModel, s: AddFoodState) {
         if (vm.aiAvailable) {
             MethodTile(
                 stringResource(Res.string.dashboard__addfood_photo), LucideIcons.Camera, "add-food-photo",
-                count = photoBadgeCount(s.ai), enabled = !s.aiBlocked,
+                enabled = !s.aiBlocked,
             ) { vm.show(AddFoodView.Photo) }
         }
         MethodTile(stringResource(Res.string.dashboard__addfood_saved), LucideIcons.Bookmark, "add-food-saved") { vm.show(AddFoodView.Saved) }
     }
+    if (vm.aiAvailable) PhotoEstimatesLeft(s.ai, Modifier.testTag("ai-usage-remaining"))
+}
+
+/**
+ * "10 photo estimates left today" while a daily limit applies (review r1 #22): the bare
+ * "10" pill on the Photo tile and the "0 / 10" line read as a count of something unnamed.
+ */
+@Composable
+internal fun PhotoEstimatesLeft(ai: to.schauer.schautrack.data.model.AiUsage, modifier: Modifier = Modifier) {
+    val left = photoBadgeCount(ai) ?: return
+    Text(
+        pluralStringResource(Res.plurals.dashboard__addfood_photoestimatesleft, left, left),
+        modifier, style = MaterialTheme.typography.bodySmall, color = LocalStColors.current.mutedFg,
+    )
 }
 
 @Composable
@@ -387,7 +399,6 @@ private fun RowScope.MethodTile(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tag: String,
-    count: Int? = null,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -403,17 +414,6 @@ private fun RowScope.MethodTile(
         ) {
             Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
             Text(text, style = MaterialTheme.typography.bodySmall, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
-        // The web's remaining-estimates pill in the tile's top-right corner.
-        if (count != null) {
-            val pill = RoundedCornerShape(50)
-            Text(
-                count.toString(),
-                Modifier.align(Alignment.TopEnd).padding(4.dp).clip(pill).border(1.dp, c.border, pill).background(c.background)
-                    .padding(horizontal = 4.dp).defaultMinSize(minWidth = 12.dp).testTag("ai-usage-remaining"),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-                color = c.mutedFg, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
         }
     }
 }
@@ -532,14 +532,8 @@ private fun ColumnScope.PhotoView(vm: AddFoodViewModel, s: AddFoodState) {
         PhotoConsent(vm, s)
         return
     }
-    val usage = s.ai
-    // "used / limit"; a limit of 0 means this account has no key to estimate with, which the alert below says.
-    if (usage.dailyLimit != null && usage.dailyLimit > 0) {
-        Text(
-            "${usage.usedToday} / ${usage.dailyLimit}",
-            style = MaterialTheme.typography.bodySmall, color = c.mutedFg, modifier = Modifier.testTag("ai-usage"),
-        )
-    }
+    // A limit of 0 means this account has no key to estimate with, which the alert below says.
+    PhotoEstimatesLeft(s.ai, Modifier.testTag("ai-usage"))
     if (s.aiBlocked) {
         StAlert(stringResource(Res.string.dashboard__entries_ailimitreachedtitle), Modifier.testTag("ai-limit"), variant = StAlertVariant.Destructive)
     }

@@ -403,7 +403,9 @@
     "saved": "Alimentos guardados",
     "backToForm": "Volver al formulario",
     "trackHint": "Introduce un nombre o calorías para registrar.",
-    "date": "Fecha"
+    "date": "Fecha",
+    "photoEstimatesLeft_one": "Te queda {{count}} estimación por foto hoy",
+    "photoEstimatesLeft_other": "Te quedan {{count}} estimaciones por foto hoy"
   },
   "emptyDay": {
     "title": "Aún no hay registros",

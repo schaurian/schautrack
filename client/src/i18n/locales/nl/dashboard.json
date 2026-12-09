@@ -403,7 +403,9 @@
     "saved": "Opgeslagen voeding",
     "backToForm": "Terug naar het formulier",
     "trackHint": "Vul een naam of calorieën in om te registreren.",
-    "date": "Datum"
+    "date": "Datum",
+    "photoEstimatesLeft_one": "Vandaag nog {{count}} foto-schatting",
+    "photoEstimatesLeft_other": "Vandaag nog {{count}} foto-schattingen"
   },
   "emptyDay": {
     "title": "Nog niets geregistreerd",

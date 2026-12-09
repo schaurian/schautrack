@@ -156,11 +156,16 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
               onClick={() => go('photo')}
               disabled={aiDisabled}
               title={aiDisabled ? t('entries.aiLimitReachedTitle') : t('entries.estimateAiTitle')}
-              count={aiLimited ? aiUsage.remaining : undefined}
             />
           )}
           <MethodButton icon={Bookmark} label={t('addFood.saved')} onClick={() => go('manage')} />
         </div>
+        {config.hasAiEnabled && aiLimited && (
+          // Says what the number is (review r1 #22): a bare "10" on the Photo tile read as a notification count.
+          <p data-testid="ai-usage-remaining" className="-mt-3 text-xs text-muted-foreground tabular-nums">
+            {t('addFood.photoEstimatesLeft', { count: aiUsage.remaining })}
+          </p>
+        )}
 
         <SavedFoodsRow selectedDate={selectedDate} onTracked={() => onOpenChange(false)} onManage={() => go('manage')} />
 
@@ -218,34 +223,24 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
   );
 }
 
-function MethodButton({ icon: Icon, label, onClick, disabled, title, count }: {
+function MethodButton({ icon: Icon, label, onClick, disabled, title }: {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
   onClick: () => void;
   disabled?: boolean;
   title?: string;
-  count?: number;
 }) {
   return (
     <Button
       type="button"
       variant="outline"
-      className="relative h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-2 py-2 text-xs whitespace-normal lg:h-auto"
+      className="h-auto min-h-16 min-w-0 flex-1 flex-col gap-1 px-2 py-2 text-xs whitespace-normal lg:h-auto"
       onClick={onClick}
       disabled={disabled}
       title={title}
     >
       <Icon className="size-5" aria-hidden />
       <span className="leading-tight">{label}</span>
-      {count !== undefined && (
-        <span
-          data-testid="ai-usage-remaining"
-          aria-hidden="true"
-          className="absolute top-1 right-1 min-w-5 rounded-full border bg-background px-1 text-[0.625rem] leading-4 font-semibold tabular-nums text-muted-foreground"
-        >
-          {count}
-        </span>
-      )}
     </Button>
   );
 }
