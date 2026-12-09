@@ -74,10 +74,9 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
   mode: string;
   status: MacroStatus;
   showDelta: boolean;
-  /** false: not shared; null: not known yet. */
+  /** null: not known yet. Unshared macros are listed in one line instead. */
   shared: boolean | null;
 }) {
-  const { t } = useTranslation('common');
   const deltaText = useDeltaText();
 
   if (shared === null) {
@@ -85,14 +84,6 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
       <div className="flex flex-col gap-1.5" aria-hidden="true">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-2 w-full" />
-      </div>
-    );
-  }
-  if (!shared) {
-    return (
-      <div className="flex items-baseline justify-between gap-2 text-sm" data-status="none" data-testid={`macro-row-${macroKey}`}>
-        <MacroLabel macroKey={macroKey} label={label} />
-        <span className="text-muted-foreground">{t('ui.notShared')}</span>
       </div>
     );
   }
@@ -145,10 +136,14 @@ export default function TodayPanel({
   dailyGoal, todayTotal, caloriesEnabled, calorieStatus,
   enabledMacros, macroGoals, todayMacroTotals, macroStatuses, macroModes, showDeltas, sharedMacros,
 }: Props) {
-  const { t } = useTranslation('dashboard');
+  const { t, i18n } = useTranslation('dashboard');
   const deltaText = useDeltaText();
   const calorieDelta = caloriesEnabled && showDeltas ? goalDelta(todayTotal, dailyGoal, macroModes?.calories || 'limit') : null;
   const calorieSt = toStatus(calorieStatus.statusClass);
+  // A friend's macros they do not track are not shared. One line names them
+  // all; a "Not shared" row per macro filled the card with non-data.
+  const unshared = Array.isArray(sharedMacros) ? enabledMacros.filter((key) => !sharedMacros.includes(key)) : [];
+  const listFormat = new Intl.ListFormat(i18n.language, { style: 'narrow', type: 'unit' });
 
   if (!caloriesEnabled && enabledMacros.length === 0) {
     return (
@@ -193,7 +188,7 @@ export default function TodayPanel({
       )}
       {enabledMacros.length > 0 && (
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {enabledMacros.map((key) => (
+          {enabledMacros.filter((key) => !unshared.includes(key)).map((key) => (
             <MacroRow
               key={key}
               macroKey={key}
@@ -203,9 +198,14 @@ export default function TodayPanel({
               mode={macroModes?.[key] || 'limit'}
               showDelta={showDeltas}
               status={macroStatuses[key] || { statusClass: '', statusText: '' }}
-              shared={sharedMacros === undefined ? true : sharedMacros === null ? null : sharedMacros.includes(key)}
+              shared={sharedMacros === null ? null : true}
             />
           ))}
+          {unshared.length > 0 && (
+            <p data-testid="macros-not-shared" className="text-sm text-muted-foreground">
+              {t('today.notSharedMacros', { macros: listFormat.format(unshared.map((key) => MACRO_LABELS[key as MacroKey]?.label || key)) })}
+            </p>
+          )}
         </div>
       )}
     </section>

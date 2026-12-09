@@ -364,7 +364,8 @@
   "today": {
     "left": "quedan {{amount}}",
     "over": "+{{amount}} de más",
-    "toGo": "faltan {{amount}}"
+    "toGo": "faltan {{amount}}",
+    "notSharedMacros": "No compartido: {{macros}}"
   },
   "goalPrompt": {
     "body": "El anillo y los cuadros de cada día se llenan según tu objetivo. Sin él no tienen nada que medir.",

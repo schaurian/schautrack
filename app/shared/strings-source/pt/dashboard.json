@@ -364,7 +364,8 @@
   "today": {
     "left": "faltam {{amount}}",
     "over": "+{{amount}} acima",
-    "toGo": "faltam {{amount}}"
+    "toGo": "faltam {{amount}}",
+    "notSharedMacros": "Não partilhado: {{macros}}"
   },
   "goalPrompt": {
     "body": "O anel e os quadrados dos dias se preenchem em relação à sua meta. Sem ela, não há nada para medir.",

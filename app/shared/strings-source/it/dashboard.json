@@ -364,7 +364,8 @@
   "today": {
     "left": "{{amount}} rimanenti",
     "over": "+{{amount}} in eccesso",
-    "toGo": "ne mancano {{amount}}"
+    "toGo": "ne mancano {{amount}}",
+    "notSharedMacros": "Non condiviso: {{macros}}"
   },
   "goalPrompt": {
     "body": "L'anello e i quadratini dei giorni si riempiono rispetto al tuo obiettivo. Senza, non hanno nulla da misurare.",

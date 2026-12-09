@@ -240,7 +240,8 @@ private fun LinkRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        link.displayName, Modifier.weight(1f, fill = false),
+                        // The full email when unlabelled (web LinkSettings): here it identifies the link.
+                        link.label?.takeIf { it.isNotBlank() } ?: link.email, Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = c.foreground,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

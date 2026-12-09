@@ -385,7 +385,8 @@
   "today": {
     "left": "zostało {{amount}}",
     "over": "+{{amount}} powyżej",
-    "toGo": "brakuje {{amount}}"
+    "toGo": "brakuje {{amount}}",
+    "notSharedMacros": "Nieudostępnione: {{macros}}"
   },
   "goalPrompt": {
     "body": "Pierścień i kwadraty dni wypełniają się względem twojego celu. Bez niego nie mają czego mierzyć.",

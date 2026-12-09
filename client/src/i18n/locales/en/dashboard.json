@@ -356,7 +356,8 @@
   "today": {
     "left": "{{amount}} left",
     "over": "+{{amount}} over",
-    "toGo": "{{amount}} to go"
+    "toGo": "{{amount}} to go",
+    "notSharedMacros": "Not shared: {{macros}}"
   },
   "todos": {
     "addButton": "Add",

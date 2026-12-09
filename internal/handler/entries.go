@@ -264,10 +264,7 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			label := link.Email
-			if link.Label != nil && strings.TrimSpace(*link.Label) != "" {
-				label = *link.Label
-			}
+			label := linkViewLabel(link.Email, link.Label)
 
 			// Nutrition dots only when nutrition is shared; otherwise empty.
 			// The calorie goal + threshold are nutrition data too — leave them

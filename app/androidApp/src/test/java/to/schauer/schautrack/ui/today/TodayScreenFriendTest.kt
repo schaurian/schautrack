@@ -86,6 +86,14 @@ class TodayScreenFriendTest {
             if (n.config.getOrNull(SemanticsProperties.TestTag) == "entry-macros") {
                 out += "entry-macros=" + n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
             }
+            // Text under a few tagged nodes, as "<tag>=<text>", and their top edge, as "<tag>@top=<px>".
+            val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+            if (tag in setOf("macros-not-shared", "view-switcher", "back-to-me", "read-only-badge")) {
+                fun texts(x: SemanticsNode): List<String> =
+                    x.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + x.children.flatMap(::texts)
+                out += "$tag=" + texts(n).joinToString("")
+                out += "$tag@center=" + n.boundsInRoot.center.y.toInt()
+            }
             n.children.forEach(::walk)
         }
         walk(root.semanticsOwner.unmergedRootSemanticsNode)
@@ -132,9 +140,9 @@ class TodayScreenFriendTest {
     fun `friend view shows only the macros the friend tracks`() {
         val t = tags(viewFriend = true, friendMacros = mapOf("calories" to true, "protein" to true))
         assertTrue(t.toString(), "macro-row-protein" in t)
-        assertFalse("protein is tracked by the friend: $t", "macro-not-shared-protein" in t)
-        assertTrue("carbs are not tracked by the friend: $t", "macro-not-shared-carbs" in t)
-        assertTrue("fat is not tracked by the friend: $t", "macro-not-shared-fat" in t)
+        // Design review r1 #21: one line names every unshared macro, no row each.
+        assertTrue("one not-shared line naming carbs and fat: $t", "macros-not-shared=Not shared: Carbs, Fat" in t)
+        assertFalse("no row for an unshared macro: $t", "macro-row-carbs" in t || "macro-row-fat" in t)
         val line = t.single { it.startsWith("entry-macros=") }
         assertTrue(line, "30" in line)
         assertFalse("no carbs or fat grams under the friend's entry: $line", "70" in line || "20" in line)
@@ -143,8 +151,26 @@ class TodayScreenFriendTest {
     @Test
     fun `own view shows every macro you track`() {
         val t = tags(viewFriend = false)
-        assertTrue(t.toString(), t.none { it.startsWith("macro-not-shared-") })
+        assertTrue(t.toString(), t.none { it.startsWith("macros-not-shared") })
         val line = t.single { it.startsWith("entry-macros=") }
         assertTrue(line, "30" in line && "70" in line && "20" in line)
+    }
+
+    // Design review r1 #5: an unlabelled friend is named by the email's local
+    // part, not the full address that clipped mid-character in the picker.
+    @Test
+    fun `an unlabelled friend is named by the email local part`() {
+        val t = tags(viewFriend = true)
+        assertTrue(t.toString(), "view-switcher=kim" in t)
+        assertTrue(t.toString(), t.none { it.contains("kim@example.org") })
+    }
+
+    // Design review r1 P3: "Back to me" sat on a bare line of its own on a phone.
+    @Test
+    fun `back to me sits on the picker's row`() {
+        val t = tags(viewFriend = true)
+        fun center(tag: String) = t.single { it.startsWith("$tag@center=") }.substringAfter('=').toInt()
+        assertTrue(t.toString(), center("back-to-me") == center("view-switcher"))
+        assertTrue(t.toString(), center("read-only-badge") == center("view-switcher"))
     }
 }

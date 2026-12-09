@@ -103,20 +103,25 @@ describe('TodayPanel remaining/over feedback', () => {
 });
 
 describe("TodayPanel on a friend's day", () => {
-  it('prints "Not shared" for a macro the friend does not share, never a 0 / goal bar', () => {
-    renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein', 'carbs'], sharedMacros: ['protein'] });
-    const carbs = screen.getByTestId('macro-row-carbs');
-    expect(carbs).toHaveTextContent('Not shared');
-    expect(carbs).not.toHaveTextContent('0 /');
+  it('names every macro the friend does not share in one line, never a 0 / goal bar or a row each', () => {
+    renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein', 'carbs', 'fat'], sharedMacros: ['protein'] });
+    expect(screen.getByTestId('macros-not-shared')).toHaveTextContent(/^Not shared: Carbs, Fat$/);
+    expect(screen.queryByTestId('macro-row-carbs')).toBeNull();
+    expect(screen.queryByTestId('macro-row-fat')).toBeNull();
     expect(screen.queryByTestId('macro-bar-carbs')).toBeNull();
     expect(screen.queryByRole('img', { name: /^Carbs:/ })).toBeNull();
     // The shared macro still shows its value.
     expect(screen.getByRole('img', { name: /^Protein: 40 \/ 110 g$/ })).toBeInTheDocument();
   });
 
+  it('prints no not-shared line when the friend shares every macro', () => {
+    renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein'], sharedMacros: ['protein'] });
+    expect(screen.queryByTestId('macros-not-shared')).toBeNull();
+  });
+
   it('shows neither a bar nor "Not shared" while the shared list is loading', () => {
     renderPanel({ total: 900, goal: 2200, protein: 40, showDeltas: false, macros: ['protein', 'carbs'], sharedMacros: null });
-    expect(screen.queryByText('Not shared')).toBeNull();
+    expect(screen.queryByTestId('macros-not-shared')).toBeNull();
     expect(screen.queryByTestId('macro-bar-carbs')).toBeNull();
   });
 });

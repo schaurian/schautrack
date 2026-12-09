@@ -264,24 +264,34 @@ private fun DayHeader(s: TodayState, vm: TodayViewModel) {
     }
 }
 
-/** "Whose day": you plus each linked account; a linked day adds "Read-only" and "Back to me". */
+/**
+ * "Whose day": you plus each linked account; a linked day adds "Read-only" and
+ * "Back to me". One row that never wraps: the picker's name gives way with an
+ * ellipsis before "Back to me" drops to a bare line of its own.
+ */
 @Composable
 private fun ViewSwitcher(s: TodayState, vm: TodayViewModel) {
     val you = stringResource(Res.string.dashboard__viewswitcher_you)
     val options = listOf(SELF to you) + s.links.map { it.userId to it.displayName }
-    StSelect(
-        value = s.viewUserId ?: SELF,
-        options = options,
-        onSelect = { id -> vm.selectUser(id.takeIf { it != SELF }) },
-        modifier = Modifier.widthIn(min = 128.dp, max = 224.dp),
-        testTag = "view-switcher",
-    )
-    if (!s.canEdit) {
-        StBadge(stringResource(Res.string.dashboard__viewswitcher_readonly), Modifier.testTag("read-only-badge"), variant = StBadgeVariant.Outline)
-        StButton(
-            stringResource(Res.string.dashboard__viewswitcher_backtome), { vm.selectUser(null) },
-            variant = StButtonVariant.Ghost, size = StButtonSize.Sm, modifier = Modifier.testTag("back-to-me"),
+    Row(
+        Modifier.testTag("view-switcher-row"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StSelect(
+            value = s.viewUserId ?: SELF,
+            options = options,
+            onSelect = { id -> vm.selectUser(id.takeIf { it != SELF }) },
+            modifier = Modifier.weight(1f, fill = false).widthIn(min = 96.dp, max = 224.dp),
+            testTag = "view-switcher",
         )
+        if (!s.canEdit) {
+            StBadge(stringResource(Res.string.dashboard__viewswitcher_readonly), Modifier.testTag("read-only-badge"), variant = StBadgeVariant.Outline)
+            StButton(
+                stringResource(Res.string.dashboard__viewswitcher_backtome), { vm.selectUser(null) },
+                variant = StButtonVariant.Outline, size = StButtonSize.Sm, modifier = Modifier.testTag("back-to-me"),
+            )
+        }
     }
 }
 

@@ -515,6 +515,7 @@
     <string name="dashboard__savedfoods_undolabel">Undo</string>
     <string name="dashboard__store_you">You</string>
     <string name="dashboard__today_left">%1$s left</string>
+    <string name="dashboard__today_notsharedmacros">Not shared: %1$s</string>
     <string name="dashboard__today_over">+%1$s over</string>
     <string name="dashboard__today_togo">%1$s to go</string>
     <string name="dashboard__todos_addbutton">Add</string>

@@ -23,16 +23,22 @@ export default function ViewSwitcher({ sharedViews, selfId, userId, isSelf, setU
   const others = sharedViews.filter((v) => !v.isSelf && v.userId !== selfId);
   if (others.length === 0) return null;
 
+  // One row that never wraps: the picker gives up width (its name ends in an
+  // ellipsis) before "Read-only" or "Back to me" drop to a line of their own.
   return (
-    <>
+    <div className="flex min-w-0 max-w-full items-center gap-2" data-testid="view-switcher-row">
       <Select value={String(userId)} onValueChange={(v) => setUser(Number(v))}>
-        <SelectTrigger className="w-auto min-w-32 max-w-56" aria-label={t('viewSwitcher.label')} data-testid="view-switcher">
+        <SelectTrigger
+          className="w-auto min-w-0 max-w-56 shrink lg:max-w-80 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+          aria-label={t('viewSwitcher.label')}
+          data-testid="view-switcher"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={String(selfId)}>{t('viewSwitcher.you')}</SelectItem>
           {others.map((v) => (
-            <SelectItem key={v.userId} value={String(v.userId)}>
+            <SelectItem key={v.userId} value={String(v.userId)} title={v.email}>
               {viewLabel(v, t)}
             </SelectItem>
           ))}
@@ -40,12 +46,12 @@ export default function ViewSwitcher({ sharedViews, selfId, userId, isSelf, setU
       </Select>
       {!isSelf && (
         <>
-          <Badge variant="outline">{t('viewSwitcher.readOnly')}</Badge>
-          <Button variant="ghost" size="sm" onClick={() => setUser(selfId)}>
+          <Badge variant="outline" className="shrink-0">{t('viewSwitcher.readOnly')}</Badge>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => setUser(selfId)}>
             {t('viewSwitcher.backToMe')}
           </Button>
         </>
       )}
-    </>
+    </div>
   );
 }
