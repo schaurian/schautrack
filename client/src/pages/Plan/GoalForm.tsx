@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { DateInput } from '@/components/app/DateInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -230,7 +231,7 @@ function GoalDialog({ goal, weightUnit, metricsComplete, onClose }: {
         ) : (
           <div className="flex flex-col gap-2">
             <Label htmlFor="goal-target-date">{t('plan.goalForm.targetDateLabel')}</Label>
-            <Input id="goal-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+            <DateInput id="goal-target-date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
         )}
 
