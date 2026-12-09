@@ -22,7 +22,7 @@ test.describe('Error Handling', () => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('test@test.com');
     await page.getByLabel('Password').fill('wrongpassword1');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Should show error message
     await expect(page.getByText(/invalid|incorrect|wrong/i)).toBeVisible({ timeout: 5000 });
@@ -40,7 +40,7 @@ test.describe('Error Handling', () => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('nobody@nowhere.com');
     await page.getByLabel('Password').fill('somepassword1');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Should show error (generic — don't reveal user existence)
     await expect(page.getByText(/invalid|incorrect|wrong|error/i)).toBeVisible({ timeout: 5000 });

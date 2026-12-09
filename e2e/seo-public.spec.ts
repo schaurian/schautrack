@@ -32,7 +32,7 @@ test.describe('Public Pages & SEO', () => {
     // Login form should be present
     await expect(page.getByLabel('Email')).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel('Password')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByRole('button', { name: /log in/i })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 5000 });
 
     // Should not have redirected to a 404
     await expect(page).not.toHaveURL(/\/404/);

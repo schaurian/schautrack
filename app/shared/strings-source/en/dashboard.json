@@ -23,7 +23,7 @@
     "errorProcessImage": "Failed to process image.",
     "estimateButton": "Estimate",
     "foodPreviewAlt": "Food preview",
-    "modalTitle": "AI Calorie Estimate",
+    "modalTitle": "AI calorie estimate",
     "retakeButton": "Retake",
     "retryButton": "Retry",
     "selectImageText": "Select an image of your food",
@@ -31,7 +31,7 @@
     "startingCamera": "Starting camera..."
   },
   "barcodeScan": {
-    "addEntryButton": "Add Entry",
+    "addEntryButton": "Add entry",
     "attributionLinkText": "Open Food Facts",
     "attributionPrefix": "Barcode data is sent to and provided by",
     "calPer100g": "{{value}} kcal per 100g",
@@ -46,11 +46,11 @@
     "lookingUpText": "Looking up {{barcode}}...",
     "lookUpButton": "Look up",
     "manualTab": "Manual",
-    "modalTitle": "Scan Barcode",
-    "scanAnotherButton": "Scan Another",
+    "modalTitle": "Scan barcode",
+    "scanAnotherButton": "Scan another",
     "servingSizeSuffix": " · serving: {{size}}",
     "startingCamera": "Starting camera...",
-    "tryAgainButton": "Try Again",
+    "tryAgainButton": "Try again",
     "uploadPhotoText": "Upload a photo of a barcode"
   },
   "dashboard": {
@@ -199,7 +199,7 @@
       "unavailable": "Recommended budget unavailable right now."
     },
     "card": {
-      "title": "Weight Goal",
+      "title": "Weight goal",
       "trend": {
         "ahead": "Ahead",
         "behind": "Behind",
@@ -222,7 +222,7 @@
       "noDataMessage": "Log more weigh-ins to see your trend",
       "sparkTitle": "Weight trend sparkline",
       "sparkTitleTarget": ", target {{value}} {{unit}}",
-      "title": "Weight Trend"
+      "title": "Weight trend"
     },
     "disclaimer": "This plan is an estimate based on standard formulas (Mifflin-St Jeor, or Katch-McArdle when a body-fat reading is available) and general activity guidelines. It is not medical advice — consult a healthcare professional before starting any weight-loss or weight-gain program, especially if you have underlying health conditions.",
     "goalForm": {
@@ -237,9 +237,9 @@
       "paceLabel": "Pace",
       "ratePlaceholder": "e.g. 0.5",
       "rateUnitLabel": "{{unit}}/week",
-      "targetDateLabel": "Target Date",
-      "targetWeightLabel": "Target Weight",
-      "title": "Goal Setup",
+      "targetDateLabel": "Target date",
+      "targetWeightLabel": "Target weight",
+      "title": "Goal setup",
       "weeksLabel_one": " week",
       "weeksLabel_other": " weeks"
     },
@@ -250,10 +250,10 @@
         "light": "Light (1-3 days/week)",
         "moderate": "Moderate (3-5 days/week)",
         "sedentary": "Sedentary (little or no exercise)",
-        "veryActive": "Very Active (physical job or 2x/day)"
+        "veryActive": "Very active (physical job or 2x/day)"
       },
-      "activityLevelLabel": "Activity Level",
-      "birthYearLabel": "Birth Year",
+      "activityLevelLabel": "Activity level",
+      "birthYearLabel": "Birth year",
       "birthYearPlaceholder": "e.g. 1990",
       "clearButton": "Clear",
       "completeProfileLabel": "Complete your profile",
@@ -267,7 +267,7 @@
       "sexLabel": "Sex",
       "sexMale": "Male",
       "sexOther": "Other",
-      "title": "Your Details",
+      "title": "Your details",
       "toastCleared": "Details cleared",
       "toastClearFailed": "Failed to clear details",
       "consentWhyLink": "Why we ask",
@@ -285,16 +285,16 @@
       "formulaKatch": "Based on Katch-McArdle, from {{lean}} {{unit}} of lean mass",
       "formulaMifflin": "Based on Mifflin-St Jeor. Log a body-fat percentage for a lean-mass estimate.",
       "formulaMifflinStale": "Based on Mifflin-St Jeor — your body-fat reading is {{days}} days old, too old to estimate lean mass from. Log a new one.",
-      "title": "Recommended Budget"
+      "title": "Recommended budget"
     },
     "status": {
       "addHeightWeight": "Add height & weight",
       "bmiLabel": "BMI",
-      "bodyFatLabel": "Body Fat",
+      "bodyFatLabel": "Body fat",
       "bodyFatMeasured": "Measured {{date}}",
       "bodyFatStale": "{{days}} days old — not used for your budget",
-      "currentWeightLabel": "Current Weight",
-      "healthyRangeLabel": "Healthy Range",
+      "currentWeightLabel": "Current weight",
+      "healthyRangeLabel": "Healthy range",
       "leanFatSplit": "{{lean}} {{unit}} lean · {{fat}} {{unit}} fat",
       "title": "Status"
     },
@@ -331,7 +331,7 @@
     "chipTooltipOwner": " · shared by {{owner}}",
     "chooseQuantityAriaLabel": "Choose quantity for {{name}}",
     "deleteSavedFoodAriaLabel": "Delete saved food",
-    "draftNamePlaceholder": "Name (e.g. Porridge)",
+    "draftNamePlaceholder": "Name (e.g. porridge)",
     "emptyState": "No saved foods yet. Use the \"Save\" button on the entry form, or hit \"New\".",
     "lessButton": "− less",
     "logQuantityButton": "Log {{count}}×",

@@ -106,7 +106,7 @@ test.describe('Barcode Extended', () => {
     await expect(modal.getByText('Test Cereal Bar')).toBeVisible({ timeout: 5000 });
 
     // Use the result: back to the form, pre-filled
-    await modal.getByRole('button', { name: 'Add Entry' }).click();
+    await modal.getByRole('button', { name: 'Add entry' }).click();
     await expect(modal).toBeHidden();
     // Focus stays inside Add food (back on the Scan button), not on <body>.
     await expect

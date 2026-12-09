@@ -73,7 +73,7 @@ test.describe('Invite-Only Registration', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // The invite code field should be visible when registration requires invite
-    await expect(page.getByLabel('Invite Code')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByLabel('Invite code')).toBeVisible({ timeout: 10000 });
 
     await context.close();
   });
@@ -94,7 +94,7 @@ test.describe('Invite-Only Registration', () => {
 
     // The invite code field appears after the registration-info API call
     // If not visible, reload to force a fresh API call
-    const inviteField = page.getByLabel('Invite Code');
+    const inviteField = page.getByLabel('Invite code');
     if (!await inviteField.isVisible({ timeout: 5000 }).catch(() => false)) {
       await page.reload();
       await page.waitForLoadState('networkidle');
@@ -108,13 +108,13 @@ test.describe('Invite-Only Registration', () => {
     await page.locator('#password').fill('invitepass1234');
     await page.locator('#confirm-password').fill('invitepass1234');
     await expect(inviteField).toBeVisible({ timeout: 10000 });
-    await page.getByLabel('Invite Code').fill(code);
+    await page.getByLabel('Invite code').fill(code);
     await page.getByRole('button', { name: 'Continue' }).click();
 
     // Step 2: captcha
     await expect(page.getByLabel('Captcha')).toBeVisible({ timeout: 5000 });
     await page.getByLabel('Captcha').fill('bypass');
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.getByRole('button', { name: 'Create account', exact: true }).click();
 
     // Should succeed — redirect to verify-email or dashboard
     await page.waitForURL(/\/verify-email|\/dashboard/, { timeout: 15000 });
@@ -134,8 +134,8 @@ test.describe('Invite-Only Registration', () => {
     await page.getByLabel('Email').fill(`invite-bad-${Date.now()}@test.com`);
     await page.locator('#password').fill('invitepass1234');
     await page.locator('#confirm-password').fill('invitepass1234');
-    await expect(page.getByLabel('Invite Code')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('Invite Code').fill('INVALID-CODE-XXXXXX');
+    await expect(page.getByLabel('Invite code')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Invite code').fill('INVALID-CODE-XXXXXX');
     await page.getByRole('button', { name: 'Continue' }).click();
 
     // Server rejects invalid invite code in step 1 — error shown immediately
@@ -166,8 +166,8 @@ test.describe('Invite-Only Registration', () => {
     await page.getByLabel('Email').fill(`invite-expired-${Date.now()}@test.com`);
     await page.locator('#password').fill('invitepass1234');
     await page.locator('#confirm-password').fill('invitepass1234');
-    await expect(page.getByLabel('Invite Code')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('Invite Code').fill(expiredCode);
+    await expect(page.getByLabel('Invite code')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Invite code').fill(expiredCode);
     await page.getByRole('button', { name: 'Continue' }).click();
 
     // Server rejects expired invite code in step 1
@@ -197,8 +197,8 @@ test.describe('Invite-Only Registration', () => {
     await page.getByLabel('Email').fill(`invite-used-${Date.now()}@test.com`);
     await page.locator('#password').fill('invitepass1234');
     await page.locator('#confirm-password').fill('invitepass1234');
-    await expect(page.getByLabel('Invite Code')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('Invite Code').fill(usedCode);
+    await expect(page.getByLabel('Invite code')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Invite code').fill(usedCode);
     await page.getByRole('button', { name: 'Continue' }).click();
 
     // Server rejects already-used invite code in step 1
@@ -222,7 +222,7 @@ test.describe('Invite-Only Registration', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Invite code field should NOT be visible in open registration mode
-    await expect(page.getByLabel('Invite Code')).not.toBeVisible({ timeout: 5000 });
+    await expect(page.getByLabel('Invite code')).not.toBeVisible({ timeout: 5000 });
 
     await context.close();
   });

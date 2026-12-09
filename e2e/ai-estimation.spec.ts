@@ -25,7 +25,7 @@ test.describe('AI Photo Estimation', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -56,7 +56,7 @@ test.describe('AI Photo Estimation', () => {
 
     const modal = dialog.locator('[data-modal-layer="scanner"]');
     await expect(modal).toBeVisible();
-    await expect(modal.getByText('AI Calorie Estimate')).toBeVisible();
+    await expect(modal.getByText('AI calorie estimate')).toBeVisible();
 
     await expect(modal.getByRole('radio', { name: 'Camera' })).toBeVisible();
     await expect(modal.getByRole('radio', { name: 'Upload' })).toBeVisible();

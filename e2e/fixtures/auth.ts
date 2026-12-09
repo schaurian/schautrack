@@ -19,7 +19,7 @@ export async function login(page: Page) {
   await page.waitForLoadState('domcontentloaded');
   await page.getByLabel('Email').fill('test@test.com');
   await page.getByLabel('Password').fill('test1234test');
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL('/dashboard', { timeout: 15000 });
 }
 

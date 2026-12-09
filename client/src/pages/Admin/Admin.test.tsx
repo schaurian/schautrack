@@ -169,7 +169,7 @@ describe('Admin tabs', () => {
   it('opens the tab the hash names', async () => {
     renderAdmin('/admin#invites');
     expect(await screen.findByRole('tab', { name: 'Invites' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('heading', { name: 'Invite Codes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Invite codes' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /^Users \(/ })).not.toBeInTheDocument();
   });
 
@@ -178,7 +178,7 @@ describe('Admin tabs', () => {
     renderAdmin();
     await u.click(await screen.findByRole('tab', { name: 'Settings' }));
     expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('heading', { name: 'Application Settings' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Application settings' })).toBeVisible();
   });
 });
 

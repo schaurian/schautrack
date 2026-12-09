@@ -15,7 +15,7 @@ test.describe('Captcha', () => {
     for (let i = 0; i < 3; i++) {
       await page.getByLabel('Email').fill('captcha-test@test.com');
       await page.getByLabel('Password').fill('wrongpassword123');
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       // Wait for the error to appear before the next attempt
       await expect(page.getByText(/Invalid credentials/i)).toBeVisible({ timeout: 5000 });
     }
@@ -43,7 +43,7 @@ test.describe('Captcha', () => {
     for (let i = 0; i < 3; i++) {
       await page.getByLabel('Email').fill('captcha-test@test.com');
       await page.getByLabel('Password').fill('wrongpassword123');
-      await page.getByRole('button', { name: 'Log In' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByText(/Invalid credentials/i)).toBeVisible({ timeout: 5000 });
     }
 
@@ -60,7 +60,7 @@ test.describe('Captcha', () => {
     // rather than "Invalid captcha", which proves the captcha itself was accepted.
     await page.getByLabel('Email').fill('captcha-test@test.com');
     await page.getByLabel('Password').fill('wrongpassword123');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // The server accepted the captcha — the error is now about credentials, not captcha
     await expect(page.getByText(/Invalid credentials/i)).toBeVisible({ timeout: 5000 });

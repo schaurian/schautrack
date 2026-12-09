@@ -21,7 +21,7 @@ test.describe.serial('Weight Planner', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 
@@ -30,7 +30,7 @@ test.describe.serial('Weight Planner', () => {
     await page.waitForURL(/\/plan/, { timeout: 10000 });
     // Wait for the ['plan'] query to resolve and the page to render (not the
     // loading spinner) before interacting.
-    await expect(page.getByRole('heading', { name: 'Goal Setup' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Goal setup' })).toBeVisible({ timeout: 15000 });
   }
 
   test('happy path: log weight, complete metrics, set a by-rate goal, apply budget', async ({ browser }) => {
@@ -50,14 +50,14 @@ test.describe.serial('Weight Planner', () => {
     await gotoPlan(page);
     // Details and goal are missing, so the page leads with the setup card.
     await expect(page.getByTestId('plan-setup-card')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Weight Trend' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Weight trend' })).toHaveCount(0);
     // Details are a summary with Edit (the apps' pattern); the form is a sheet with Save.
     await page.getByTestId('plan-details-edit').click();
     const detailsSheet = page.getByTestId('plan-details-sheet');
     const heightInput = detailsSheet.getByLabel('Height (cm)');
     await expect(heightInput).toBeVisible({ timeout: 10000 });
     await heightInput.fill('180');
-    await detailsSheet.getByLabel('Birth Year').fill('1986');
+    await detailsSheet.getByLabel('Birth year').fill('1986');
     await chooseOption(page, page.getByTestId('metrics-sex'), 'male');
     await chooseOption(page, page.getByTestId('metrics-activity'), 'moderate');
     await page.getByTestId('plan-details-save').click();
@@ -67,7 +67,7 @@ test.describe.serial('Weight Planner', () => {
     // 3. Set a by-rate goal: 130kg -> 80kg at 0.75 kg/week.
     await page.getByTestId('plan-goal-edit').click();
     const goalSheet = page.getByTestId('plan-goal-sheet');
-    await goalSheet.getByLabel('Target Weight').fill('80');
+    await goalSheet.getByLabel('Target weight').fill('80');
     await goalSheet.getByRole('radio', { name: 'By rate' }).click();
     const rateInput = goalSheet.getByPlaceholder('e.g. 0.5');
     await expect(rateInput).toBeVisible({ timeout: 10000 });
@@ -77,10 +77,10 @@ test.describe.serial('Weight Planner', () => {
     await expect(goalSheet).toBeHidden();
 
     // 4. A recommended daily budget should appear (~2600 kcal for this profile).
-    await expect(page.getByRole('heading', { name: 'Recommended Budget' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Recommended budget' })).toBeVisible({ timeout: 15000 });
     // Everything is set now: setup gives way to the status and the chart.
     await expect(page.getByTestId('plan-setup-card')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Weight Trend' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weight trend' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Calorie and macro goals' })).toHaveAttribute('href', '/settings#goals');
     const budgetLocator = page.getByText(/\d{3,4}\s*kcal\/day/).first();
     await expect(budgetLocator).toBeVisible({ timeout: 15000 });
@@ -96,7 +96,7 @@ test.describe.serial('Weight Planner', () => {
     // 6. The dashboard PlanCard should now show the weight-goal summary.
     await page.goto(`${baseURL}/dashboard`);
     await page.waitForURL(/\/dashboard/, { timeout: 10000 });
-    await expect(page.getByRole('heading', { name: 'Weight Goal' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Weight goal' })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/130\.0\s*kg\s*→\s*80\.0\s*kg/)).toBeVisible({ timeout: 10000 });
 
     // Calorie goal should have moved off the isolated-user default of 2000.
@@ -115,9 +115,9 @@ test.describe.serial('Weight Planner', () => {
     // 130 -> 80kg by a date ~2 weeks out is a wildly unsafe pace.
     await page.getByTestId('plan-goal-edit').click();
     const goalSheet = page.getByTestId('plan-goal-sheet');
-    await goalSheet.getByLabel('Target Weight').fill('80');
+    await goalSheet.getByLabel('Target weight').fill('80');
     await goalSheet.getByRole('radio', { name: 'By date' }).click();
-    const dateInput = goalSheet.getByLabel('Target Date');
+    const dateInput = goalSheet.getByLabel('Target date');
     await expect(dateInput).toBeVisible({ timeout: 10000 });
     const nearFuture = new Date();
     nearFuture.setDate(nearFuture.getDate() + 14);

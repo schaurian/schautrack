@@ -18,7 +18,7 @@ function ensureDeleteUser(): string {
   return psql(`INSERT INTO users (email, password_hash, email_verified) VALUES ('${DELETE_EMAIL}', '${hash}', true) RETURNING id`);
 }
 
-test.describe('Delete Account', () => {
+test.describe('Delete account', () => {
   test.beforeAll(() => {
     deleteUserId = ensureDeleteUser();
   });
@@ -32,7 +32,7 @@ test.describe('Delete Account', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(DELETE_EMAIL);
     await page.getByLabel('Password').fill(DELETE_PASSWORD);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('/dashboard', { timeout: 15000 });
 
     // Navigate to the delete account page
@@ -41,13 +41,13 @@ test.describe('Delete Account', () => {
 
     // The delete page now shows just a confirm checkbox + button — credential
     // re-prompt is handled by the step-up modal.
-    await expect(page.getByRole('heading', { name: 'Delete Account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Delete account' })).toBeVisible();
 
     // Expire the step-up grace server-side (deterministic) so the modal triggers.
     expireStepUpGrace(deleteUserId);
 
     // Disabled, with a hint saying why, until the box is ticked.
-    const deleteBtn = page.getByRole('button', { name: 'Delete My Account' });
+    const deleteBtn = page.getByRole('button', { name: 'Delete my account' });
     await expect(deleteBtn).toBeDisabled();
     await expect(page.getByText('Tick the box to confirm.')).toBeVisible();
 
@@ -72,7 +72,7 @@ test.describe('Delete Account', () => {
     await verifyPage.waitForLoadState('domcontentloaded');
     await verifyPage.getByLabel('Email').fill(DELETE_EMAIL);
     await verifyPage.getByLabel('Password').fill(DELETE_PASSWORD);
-    await verifyPage.getByRole('button', { name: 'Log In' }).click();
+    await verifyPage.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Should get an error — the account no longer exists
     await expect(verifyPage.getByText(/Invalid credentials/i)).toBeVisible({ timeout: 5000 });
@@ -84,7 +84,7 @@ test.describe('Delete Account', () => {
     const u = createIsolatedUser('delete-disabled');
     const { context, page } = await loginUser(browser, u.email, u.password);
     await page.goto('/delete');
-    const deleteBtn = page.getByRole('button', { name: 'Delete My Account' });
+    const deleteBtn = page.getByRole('button', { name: 'Delete my account' });
     await expect(deleteBtn).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('checkbox')).not.toBeChecked();
     await expect(deleteBtn).toBeDisabled();
@@ -103,7 +103,7 @@ test.describe('Delete Account', () => {
     const { context, page } = await loginUser(browser, u.email, u.password);
     await page.goto('/account');
     // The Danger zone row is a router Link to /delete.
-    await page.getByRole('link', { name: 'Delete Account' }).click();
+    await page.getByRole('link', { name: 'Delete account' }).click();
     await expect(page).toHaveURL(/\/delete$/, { timeout: 10000 });
     await page.getByRole('checkbox').check();
     await page.getByRole('link', { name: 'Cancel' }).click();
@@ -116,7 +116,7 @@ test.describe('Delete Account', () => {
     await p2.goto('/login');
     await p2.getByLabel('Email').fill(u.email);
     await p2.getByLabel('Password').fill(u.password);
-    await p2.getByRole('button', { name: 'Log In' }).click();
+    await p2.getByRole('button', { name: 'Sign in', exact: true }).click();
     await p2.waitForURL('/dashboard', { timeout: 15000 });
     await again.close();
   });

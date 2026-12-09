@@ -41,7 +41,7 @@ test.describe('Passkeys', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('/dashboard', { timeout: 15000 });
   }
 
@@ -109,7 +109,7 @@ test.describe('Passkeys', () => {
       // Log out, then sign in with the passkey (no password). Already on
       // /account, which is where the app's single Logout now lives.
       await closeDialog(page);
-      await page.getByRole('button', { name: 'Logout' }).click();
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
       await page.waitForURL(/\/login|\/$/, { timeout: 10000 });
 
       // The passkey sign-in must stamp users.last_login_at on its own (the

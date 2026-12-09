@@ -6,7 +6,7 @@ test.describe('Authentication', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill('test@test.com');
     await page.getByLabel('Password').fill('test1234test');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('/dashboard', { timeout: 15000 });
     await expect(page).toHaveURL(/\/dashboard/);
   });
@@ -17,7 +17,7 @@ test.describe('Authentication', () => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('nobody-auth-spec@test.com');
     await page.getByLabel('Password').fill('wrongpassword123');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     const alert = page.getByRole('alert');
     await expect(alert).toBeVisible({ timeout: 5000 });
@@ -45,12 +45,12 @@ test.describe('Authentication', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill('test@test.com');
     await page.getByLabel('Password').fill('test1234test');
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('/dashboard', { timeout: 15000 });
 
     // Now logout — it lives on /account, no longer in the desktop sidebar.
     await page.goto('/account');
-    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).not.toHaveURL(/\/dashboard/, { timeout: 10000 });
   });
 });

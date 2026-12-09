@@ -30,7 +30,7 @@ test.describe.serial('Todos', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -437,7 +437,7 @@ test.describe('Todo time picker on a phone', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(u.email);
     await page.getByLabel('Password').fill(u.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 

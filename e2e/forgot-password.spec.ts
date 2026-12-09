@@ -5,7 +5,7 @@ const FORGOT_EMAIL = 'forgot-test@test.com';
 const FORGOT_PASSWORD_INITIAL = 'forgot1234test';
 const FORGOT_PASSWORD_NEW = 'newpassword1234test';
 
-test.describe('Forgot Password', () => {
+test.describe('Forgot password', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(() => {
@@ -41,7 +41,7 @@ test.describe('Forgot Password', () => {
     await expect(page.getByLabel('Captcha')).toBeVisible({ timeout: 5000 });
     await page.getByLabel('Captcha').fill('bypass');
 
-    await page.getByRole('button', { name: 'Send Reset Code' }).click();
+    await page.getByRole('button', { name: 'Send reset code' }).click();
 
     // Should redirect to /reset-password
     await page.waitForURL(/\/reset-password/, { timeout: 10000 });
@@ -52,17 +52,17 @@ test.describe('Forgot Password', () => {
     expect(code).toMatch(/^\d{6}$/);
 
     // Step 3: enter the code on the reset-password page
-    await expect(page.getByLabel('Reset Code')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('Reset Code').fill(code);
-    await page.getByRole('button', { name: 'Verify Code' }).click();
+    await expect(page.getByLabel('Reset code')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Reset code').fill(code);
+    await page.getByRole('button', { name: 'Verify code' }).click();
 
     // Step 4: code verified — new password form should appear
-    await expect(page.getByLabel('New Password')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByLabel('Confirm Password')).toBeVisible();
+    await expect(page.getByLabel('New password')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByLabel('Confirm password')).toBeVisible();
 
-    await page.getByLabel('New Password').fill(FORGOT_PASSWORD_NEW);
-    await page.getByLabel('Confirm Password').fill(FORGOT_PASSWORD_NEW);
-    await page.getByRole('button', { name: 'Reset Password' }).click();
+    await page.getByLabel('New password').fill(FORGOT_PASSWORD_NEW);
+    await page.getByLabel('Confirm password').fill(FORGOT_PASSWORD_NEW);
+    await page.getByRole('button', { name: 'Reset password' }).click();
 
     // Step 5: success message and redirect to login
     await expect(page.getByText(/password updated/i)).toBeVisible({ timeout: 5000 });
@@ -72,7 +72,7 @@ test.describe('Forgot Password', () => {
     // Step 6: login with new password
     await page.getByLabel('Email').fill(FORGOT_EMAIL);
     await page.getByLabel('Password').fill(FORGOT_PASSWORD_NEW);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     await expect(page).toHaveURL(/\/dashboard/);
@@ -93,14 +93,14 @@ test.describe('Forgot Password', () => {
     await page.getByLabel('Email').fill(FORGOT_EMAIL);
     await expect(page.getByLabel('Captcha')).toBeVisible({ timeout: 5000 });
     await page.getByLabel('Captcha').fill('bypass');
-    await page.getByRole('button', { name: 'Send Reset Code' }).click();
+    await page.getByRole('button', { name: 'Send reset code' }).click();
 
     await page.waitForURL(/\/reset-password/, { timeout: 10000 });
 
     // Enter a wrong code
-    await expect(page.getByLabel('Reset Code')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('Reset Code').fill('000000');
-    await page.getByRole('button', { name: 'Verify Code' }).click();
+    await expect(page.getByLabel('Reset code')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('Reset code').fill('000000');
+    await page.getByRole('button', { name: 'Verify code' }).click();
 
     // Should show an error and stay on reset-password page
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 5000 });
@@ -125,19 +125,19 @@ test.describe('Forgot Password', () => {
     await page.getByLabel('Email').fill(mismatchEmail);
     await expect(page.getByLabel('Captcha')).toBeVisible({ timeout: 5000 });
     await page.getByLabel('Captcha').fill('bypass');
-    await page.getByRole('button', { name: 'Send Reset Code' }).click();
+    await page.getByRole('button', { name: 'Send reset code' }).click();
 
     await page.waitForURL(/\/reset-password/, { timeout: 10000 });
 
     const code = await extractCodeFromEmail(mismatchEmail, 30);
-    await page.getByLabel('Reset Code').fill(code);
-    await page.getByRole('button', { name: 'Verify Code' }).click();
+    await page.getByLabel('Reset code').fill(code);
+    await page.getByRole('button', { name: 'Verify code' }).click();
 
     // Now enter mismatched passwords
-    await expect(page.getByLabel('New Password')).toBeVisible({ timeout: 5000 });
-    await page.getByLabel('New Password').fill('correctpassword1234');
-    await page.getByLabel('Confirm Password').fill('differentpassword1234');
-    await page.getByRole('button', { name: 'Reset Password' }).click();
+    await expect(page.getByLabel('New password')).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('New password').fill('correctpassword1234');
+    await page.getByLabel('Confirm password').fill('differentpassword1234');
+    await page.getByRole('button', { name: 'Reset password' }).click();
 
     // Should show an error
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 5000 });
@@ -160,7 +160,7 @@ test.describe('Forgot Password', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(FORGOT_EMAIL);
     await page.getByLabel('Password').fill(FORGOT_PASSWORD_INITIAL);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Should fail — password was changed in the first test
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 5000 });

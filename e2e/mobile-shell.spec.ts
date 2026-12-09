@@ -15,7 +15,7 @@ test.describe('Mobile shell (redesign)', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 
@@ -88,7 +88,7 @@ test.describe('Mobile shell (redesign)', () => {
     await dialog.getByRole('group', { name: 'Ways to add' }).getByRole('button', { name: 'Scan barcode' }).click();
     const scanner = dialog.locator('[data-modal-layer="scanner"]');
     await expect(scanner).toBeVisible({ timeout: 10000 });
-    await expect(scanner.getByRole('heading', { name: 'Scan Barcode' })).toBeVisible({ timeout: 10000 });
+    await expect(scanner.getByRole('heading', { name: 'Scan barcode' })).toBeVisible({ timeout: 10000 });
     return { dialog, name, scanner };
   }
 
@@ -290,7 +290,7 @@ test.describe('Mobile shell (redesign)', () => {
     // reached by going through Settings.
     await page.getByRole('link', { name: 'Account' }).click();
     await page.waitForURL(/\/account/, { timeout: 10000 });
-    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
     await ctx.close();
   });

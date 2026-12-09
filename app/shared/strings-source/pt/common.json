@@ -29,7 +29,7 @@
   "errorBoundary": {
     "title": "Ocorreu um erro",
     "unexpectedError": "Ocorreu um erro inesperado.",
-    "reload": "Recarregar Página"
+    "reload": "Recarregar página"
   },
   "stepUp": {
     "title": "Confirme que é você",
