@@ -49,12 +49,23 @@ import to.schauer.schautrack.ui.theme.StColors
  */
 enum class Status { Success, Warning, Danger, None }
 
+/** The icon beside a goal delta, as the web's StatusIcon: a check when on track, a triangle
+ *  for warning or over, nothing while neutral (a running day is not a warning). */
+enum class StatusIconKind { Check, Alert }
+
+fun statusIconKind(status: Status): StatusIconKind? = when (status) {
+    Status.Success -> StatusIconKind.Check
+    Status.Warning, Status.Danger -> StatusIconKind.Alert
+    Status.None -> null
+}
+
 /** Day-dot status, the `/days` vocabulary. */
-enum class DotStatus { Under, Over, OverThreshold, Zero, None;
+enum class DotStatus { Under, Pending, Over, OverThreshold, Zero, None;
     companion object {
-        /** Parses the server's `status` (`under|over|over_threshold|zero|none`); unknown → None. */
+        /** Parses the server's `status` (`under|pending|over|over_threshold|zero|none`); unknown → None. */
         fun parse(s: String?): DotStatus = when (s) {
             "under" -> Under
+            "pending" -> Pending
             "over" -> Over
             "over_threshold" -> OverThreshold
             "zero" -> Zero
@@ -213,7 +224,9 @@ fun MacroBar(
         }
         Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.muted)) {
             val fill = Modifier.fillMaxHeight().fillMaxWidth(if (goal == null) 0f else pct).clip(CircleShape)
-            Box(if (st.hatched) fill.hatch(c.foreground) else fill.background(st.color))
+            // No verdict yet (today, still open): the macro's own colour, as the ring does.
+            val color = if (status == Status.None && swatch != null) swatch else st.color
+            Box(if (st.hatched) fill.hatch(c.foreground) else fill.background(color))
         }
     }
 }
@@ -241,6 +254,8 @@ fun DayDot(
                 DotStatus.Over -> Box(dot.background(c.warning))
                 DotStatus.OverThreshold -> Box(dot.background(c.destructive))
                 DotStatus.Zero -> Box(dot.background(c.muted))
+                // Today, still open: an outlined muted dot, neither a verdict nor "nothing logged".
+                DotStatus.Pending -> Box(dot.background(c.muted).border(2.dp, c.mutedFg.copy(alpha = 0.6f), CircleShape))
                 DotStatus.None -> Canvas(Modifier.size(size)) {
                     drawCircle(
                         c.border, radius = this.size.minDimension / 2 - 0.5.dp.toPx(),

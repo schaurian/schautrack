@@ -97,6 +97,7 @@
       "none": "no entries",
       "over": "over goal",
       "overThreshold": "well over goal",
+      "pending": "in progress",
       "under": "under goal",
       "zero": "no entries"
     }

@@ -53,9 +53,9 @@ test.describe('Share Card', () => {
     // After adding: dot should no longer be the "no entries" state
     await expect(todayDot).not.toHaveAttribute('aria-label', new RegExp(`${today}:.*no entries`), { timeout: 15000 });
 
-    // Should be "under" or "over" depending on goal
+    // 400 kcal under the limit on a day that is still running: in progress, not yet judged.
     const updatedLabel = await todayDot.getAttribute('aria-label');
-    expect(updatedLabel).toMatch(/(under|over)/);
+    expect(updatedLabel).toMatch(/in progress/);
 
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
     await ctx.close();

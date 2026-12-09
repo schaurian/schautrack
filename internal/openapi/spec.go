@@ -1480,9 +1480,11 @@ func paritySchemas() map[string]*Schema {
 				"fiber": integer("Fibre."), "sugar": integer("Sugar."),
 			}),
 			"entry_count": integer("How many entries the day has."),
-			"status": enumStr("The status dot: `none` (no goal), `zero` (nothing logged), `under`, `over`, or "+
-				"`over_threshold` (over by more than the threshold).",
-				"none", "zero", "under", "over", "over_threshold"),
+			"status": enumStr("The status dot: `none` (no goal), `zero` (nothing logged), `under`, `pending` "+
+				"(the account's today, with a limit not yet reached or a target not yet met: still open, not a "+
+				"verdict), `over` (a limit exceeded within the threshold, or a target missed), or "+
+				"`over_threshold` (a limit exceeded by more than the threshold).",
+				"none", "zero", "under", "pending", "over", "over_threshold"),
 			"reason": nullableRef("DotReason", "Set only when `status` is `over` or `over_threshold`."),
 		}, "date", "calories", "macros", "entry_count", "status", "reason"),
 		"Days": object("Per-day totals for a date range, judged against the goals of the account they belong to.", map[string]*Schema{

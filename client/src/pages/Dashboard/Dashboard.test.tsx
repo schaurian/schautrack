@@ -219,3 +219,32 @@ describe('Dashboard desktop layout', () => {
     expect(left).not.toContainElement(weight);
   });
 });
+
+// Design review r1 #7: today is not judged until it is over. 870 of a 3157
+// limit at noon is neutral, and the same total on a finished day is on goal.
+describe('Dashboard day status', () => {
+  beforeEach(async () => {
+    vi.mocked(getDayEntries).mockReset().mockResolvedValue({
+      entries: [{ id: 1, date: '2026-11-03', time: '12:00', amount: 870, name: 'Pasta', macros: null }],
+    } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    await i18n.changeLanguage('en');
+  });
+
+  it('leaves today under its limit neutral', async () => {
+    renderAt('/dashboard', { ...DASHBOARD, dailyGoal: 3157, sharedViews: [self] } as DashboardData);
+    const today = await screen.findByTestId('calorie-delta');
+    await waitFor(() => expect(today).toHaveTextContent('2287 left'));
+    expect(today).toHaveAttribute('data-status', 'none');
+  });
+
+  it('colours a finished day under its limit as on goal', async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({
+      entries: [{ id: 2, date: '2026-11-02', time: '12:00', amount: 870, name: 'Pasta', macros: null }],
+    } as never);
+    renderAt('/dashboard?date=2026-11-02', { ...DASHBOARD, dailyGoal: 3157, sharedViews: [self] } as DashboardData);
+    const delta = await screen.findByTestId('calorie-delta');
+    await waitFor(() => expect(delta).toHaveTextContent('2287 left'));
+    expect(delta).toHaveAttribute('data-status', 'success');
+  });
+});

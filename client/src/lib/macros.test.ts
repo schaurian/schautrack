@@ -55,12 +55,13 @@ describe('computeMacroStatus', () => {
       });
     });
 
-    it('flags danger when the remaining amount exceeds the threshold', () => {
-      // under=20, 20*100 > 100*10 => danger
+    // Design review r1 #7: red is for limits. A missed target is amber however far it was missed.
+    it('marks a missed target amber, never danger, however far it was missed', () => {
       expect(computeMacroStatus(80, 100, 'target', 10)).toEqual({
-        statusClass: 'macro-stat--danger',
+        statusClass: 'macro-stat--warning',
         statusText: '20 remaining',
       });
+      expect(computeMacroStatus(0, 100, 'target', 10).statusClass).toBe('macro-stat--warning');
     });
 
     it('warns when the remaining amount is within the threshold', () => {
@@ -117,5 +118,20 @@ describe('MACRO_LABELS', () => {
     } finally {
       await i18n.changeLanguage('en');
     }
+  });
+});
+
+// Design review r1 #7: today is not judged until its outcome is settled.
+describe('a day that is not over', () => {
+  it('leaves an open limit and an unmet target pending', () => {
+    expect(computeMacroStatus(80, 100, 'limit', 10, false).statusClass).toBe('macro-stat--pending');
+    expect(computeMacroStatus(100, 100, 'limit', 10, false).statusClass).toBe('macro-stat--pending');
+    expect(computeMacroStatus(30, 140, 'target', 10, false).statusClass).toBe('macro-stat--pending');
+  });
+
+  it('colours an outcome that is already settled', () => {
+    expect(computeMacroStatus(120, 100, 'limit', 10, false).statusClass).toBe('macro-stat--danger');
+    expect(computeMacroStatus(105, 100, 'limit', 10, false).statusClass).toBe('macro-stat--warning');
+    expect(computeMacroStatus(140, 140, 'target', 10, false).statusClass).toBe('macro-stat--success');
   });
 });

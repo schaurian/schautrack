@@ -55,7 +55,8 @@ func (h *V1Handler) DaysV1(w http.ResponseWriter, r *http.Request) {
 		dotMacros = macroTotals
 	}
 	stats := buildDailyStats(days, totals, goal, enabledMacros,
-		service.GetMacroGoals(mu), service.GetMacroModes(mu), dotMacros, mu.GoalThreshold)
+		service.GetMacroGoals(mu), service.GetMacroModes(mu), dotMacros, mu.GoalThreshold,
+		service.FormatDateInTz(time.Now(), tgt.tz()))
 
 	// A linked account's untracked macros are not shared (the web's dashboard
 	// shows them as "Not shared"); your own day lists all five.

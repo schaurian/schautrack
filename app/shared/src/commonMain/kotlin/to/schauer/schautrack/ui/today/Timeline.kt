@@ -192,6 +192,7 @@ private fun dotLabel(d: DayStat, status: DotStatus): String {
         if (r != null && !r.over) Res.string.dashboard__daydot_status_missedtarget
         else when (status) {
             DotStatus.Under -> Res.string.dashboard__daydot_status_under
+            DotStatus.Pending -> Res.string.dashboard__daydot_status_pending
             DotStatus.Over -> Res.string.dashboard__daydot_status_over
             DotStatus.OverThreshold -> Res.string.dashboard__daydot_status_overthreshold
             DotStatus.Zero -> Res.string.dashboard__daydot_status_zero

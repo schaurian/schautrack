@@ -63,4 +63,15 @@ describe('DayDot', () => {
     expect(screen.getByRole('button').firstElementChild).toHaveClass('bg-success');
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  // Design review r1 #7: today, still open, is neither a verdict nor "no entries".
+  it('draws a pending day neutral, labelled "in progress"', () => {
+    render(<DayDot date="2026-12-09" status="pending" isToday isSelected={false} onClick={vi.fn()} />);
+    const dot = screen.getByRole('button');
+    expect(dot).toHaveAttribute('data-status', 'none');
+    expect(dot).toHaveAttribute('title', 'Wed, Dec 9 — in progress');
+    expect(dot.firstElementChild).toHaveClass('bg-muted');
+    expect(dot.firstElementChild).not.toHaveClass('bg-success');
+    expect(dot.firstElementChild).not.toHaveClass('bg-destructive');
+  });
 });

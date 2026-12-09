@@ -186,7 +186,7 @@ func TestKgIsTheIdentityConversion(t *testing.T) {
 // dotStatus generates the status strings the macro dots use, plus an unknown
 // one — WorstDotStatus indexes a map, so an unranked string reads as 0.
 func dotStatus(t *rapid.T) string {
-	return rapid.SampledFrom([]string{"none", "zero", "under", "over", "over_threshold", "unranked"}).
+	return rapid.SampledFrom([]string{"none", "zero", "under", "pending", "over", "over_threshold", "unranked"}).
 		Draw(t, "status")
 }
 

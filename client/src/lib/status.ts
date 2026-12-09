@@ -1,5 +1,8 @@
-// The single source of the status colours: green when on goal, amber when near
-// (over within the threshold, or under a target), red beyond the threshold.
+// The single source of the status colours: green when on goal, amber when over
+// a limit within the threshold or short of a target on a finished day, red only
+// over a limit beyond the threshold. A goal on a day that is still running and
+// whose outcome is open (macro-stat--pending) maps to 'none': neutral, drawn in
+// the macro's own colour, never judged.
 // Colour is never the only cue: deltas carry a check/triangle icon and text,
 // the near ring is dashed, and status-bearing elements carry data-status so
 // tests and assistive styling can key on it.
@@ -46,10 +49,12 @@ export const STATUS_BADGE: Record<Status, string> = {
   none: 'text-muted-foreground',
 };
 
-export type DotStatus = 'under' | 'over' | 'over_threshold' | 'zero' | 'none';
+export type DotStatus = 'under' | 'pending' | 'over' | 'over_threshold' | 'zero' | 'none';
 
 export const DOT_CLASS: Record<DotStatus, string> = {
   under: 'bg-success',
+  // Today, still open: an outlined muted square, neither a verdict nor "nothing logged".
+  pending: 'border-2 border-muted-foreground/60 bg-muted',
   over: 'bg-warning',
   over_threshold: 'bg-destructive',
   zero: 'bg-muted',

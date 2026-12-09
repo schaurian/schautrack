@@ -16,6 +16,7 @@ function renderPanel(opts: {
   showDeltas?: boolean;
   macros?: string[];
   sharedMacros?: string[] | null;
+  dayOver?: boolean;
 }) {
   const proteinMode = opts.proteinMode ?? 'limit';
   const macros = opts.macros ?? ['protein'];
@@ -30,7 +31,7 @@ function renderPanel(opts: {
         macroGoals={{ protein: 110, carbs: 250 }}
         todayMacroTotals={{ protein: opts.protein }}
         macroStatuses={{
-          protein: computeMacroStatus(opts.protein, 110, proteinMode, 10),
+          protein: computeMacroStatus(opts.protein, 110, proteinMode, 10, opts.dayOver ?? true),
           carbs: computeMacroStatus(0, 250, 'limit', 10),
         }}
         macroModes={{ calories: 'limit', protein: proteinMode }}
@@ -85,6 +86,18 @@ describe('TodayPanel remaining/over feedback', () => {
     expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'success');
     expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-success');
     expect(screen.getByTestId('macro-swatch-protein')).toHaveClass('bg-macro-protein');
+  });
+
+  // Design review r1 #7: today's open target is not a verdict: no red, no
+  // warning icon, the bar in the macro's own colour.
+  it('draws a target not yet reached today neutral, in the macro colour', () => {
+    renderPanel({ total: 870, goal: 3157, protein: 30, proteinMode: 'target', dayOver: false });
+    expect(screen.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'none');
+    expect(screen.getByTestId('macro-bar-protein')).toHaveClass('bg-macro-protein');
+    const delta = screen.getByTestId('macro-delta-protein');
+    expect(delta).toHaveTextContent('80 to go');
+    expect(delta).toHaveClass('text-muted-foreground');
+    expect(delta.querySelector('svg')).toBeNull();
   });
 
   it('says "to go" for a target not yet reached', () => {

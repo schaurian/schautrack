@@ -88,11 +88,9 @@ test.describe('Entry Tracking', () => {
     await expect(page.getByText('Entry tracked')).toBeVisible({ timeout: 5000 });
 
     // Wait for the dot's status to update via SSE (may take a moment after the toast).
-    // The dot names the metric that decided its colour: here calories (25% over)
-    // and the untouched protein target (100% under) are both red, and the larger
-    // miss wins — so the label names protein as a missed target. Calories would
-    // need to be more than 100% over to take it.
-    await expect(todayDot).toHaveAttribute('aria-label', new RegExp(`^${today}: missed target, Protein 100% under target, `), { timeout: 15000 });
+    // Today is still running: the untouched protein target is only pending, so the
+    // calorie limit already exceeded decides the dot (design review r1 #7).
+    await expect(todayDot).toHaveAttribute('aria-label', new RegExp(`^${today}: (well )?over goal, Calories \\d+% over`), { timeout: 15000 });
 
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
     await ctx.close();

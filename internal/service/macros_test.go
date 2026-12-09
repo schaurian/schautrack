@@ -102,10 +102,11 @@ func TestComputeMacroStatusTarget(t *testing.T) {
 		wantClass string
 	}{
 		{140, g(150), 10, "macro-stat--warning"},
-		{80, g(150), 10, "macro-stat--danger"},
+		// A missed target is amber however far it was missed: red is for limits.
+		{80, g(150), 10, "macro-stat--warning"},
 		{150, g(150), 10, "macro-stat--success"},
 		{180, g(150), 10, "macro-stat--success"},
-		{0, g(100), 10, "macro-stat--danger"},
+		{0, g(100), 10, "macro-stat--warning"},
 	}
 	for _, tt := range tests {
 		s := ComputeMacroStatus(tt.total, tt.goal, "target", tt.threshold)
@@ -234,3 +235,35 @@ func TestGetCalorieGoal(t *testing.T) {
 }
 
 func intPtr(n int) *int { return &n }
+
+// Design review r1 #7: a day that is still running is coloured only once its
+// outcome is settled; an open limit or target is pending (neutral).
+func TestComputeDayStatus(t *testing.T) {
+	g := func(n int) *int { return &n }
+	tests := []struct {
+		name      string
+		total     int
+		goal      *int
+		mode      string
+		dayOver   bool
+		wantClass string
+	}{
+		{"open limit today", 1500, g(2000), "limit", false, StatusPending},
+		{"limit reached exactly today is still open", 2000, g(2000), "limit", false, StatusPending},
+		{"limit exceeded today", 2500, g(2000), "limit", false, "macro-stat--danger"},
+		{"limit exceeded within threshold today", 2100, g(2000), "limit", false, "macro-stat--warning"},
+		{"target not met yet today", 30, g(140), "target", false, StatusPending},
+		{"target met today", 140, g(140), "target", false, "macro-stat--success"},
+		{"no goal today", 30, nil, "target", false, ""},
+		{"past day under limit", 1500, g(2000), "limit", true, "macro-stat--success"},
+		{"past day missed target", 30, g(140), "target", true, "macro-stat--warning"},
+	}
+	for _, tt := range tests {
+		if got := ComputeDayStatus(tt.total, tt.goal, tt.mode, 10, tt.dayOver).StatusClass; got != tt.wantClass {
+			t.Errorf("%s: class = %q, want %q", tt.name, got, tt.wantClass)
+		}
+	}
+	if got := ComputeDotStatus(StatusPending); got != "pending" {
+		t.Errorf("ComputeDotStatus(pending) = %q, want pending", got)
+	}
+}

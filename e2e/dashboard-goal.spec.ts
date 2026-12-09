@@ -61,7 +61,8 @@ test.describe('Dashboard goal feedback', () => {
 
     await expect(page.getByTestId('calorie-delta')).toHaveText('480 left', { timeout: 10000 });
     await expect(page.getByTestId('macro-delta-protein')).toHaveText('24 left');
-    await expect(page.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'success');
+    // Under a limit on a day that is still running is neutral, not yet a success (design review r1 #7).
+    await expect(page.getByTestId('macro-row-protein')).toHaveAttribute('data-status', 'none');
     await expect(page.getByTestId('goal-prompt')).toHaveCount(0);
 
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, protein_g)

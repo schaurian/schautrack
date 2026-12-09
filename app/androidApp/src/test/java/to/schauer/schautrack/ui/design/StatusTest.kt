@@ -38,6 +38,7 @@ class StatusTest {
     fun `day statuses parse from the days vocabulary`() {
         assertEquals(DotStatus.OverThreshold, DotStatus.parse("over_threshold"))
         assertEquals(DotStatus.Zero, DotStatus.parse("zero"))
+        assertEquals(DotStatus.Pending, DotStatus.parse("pending"))
         assertEquals(DotStatus.None, DotStatus.parse("bogus"))
     }
 
@@ -59,5 +60,13 @@ class StatusTest {
             assertEquals(c.destructive, ringArcColor(Status.Danger, c, c.macro.kcal))
             assertEquals(c.mutedFg, ringArcColor(Status.None, c, null))
         }
+    }
+
+    @Test
+    fun `a neutral delta has no icon, warning and over a triangle, success a check`() {
+        assertEquals(null, statusIconKind(Status.None))
+        assertEquals(StatusIconKind.Alert, statusIconKind(Status.Warning))
+        assertEquals(StatusIconKind.Alert, statusIconKind(Status.Danger))
+        assertEquals(StatusIconKind.Check, statusIconKind(Status.Success))
     }
 }
