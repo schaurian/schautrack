@@ -230,7 +230,7 @@ private fun GallerySection(name: String) {
             StSwitchRow("Todos", a, { a = it }, description = "Show the todo list on Today")
             StSwitchRow("Notes", b, { b = it })
             StSwitchRow("Body fat (disabled)", false, {}, enabled = false)
-            StCheckboxRow("Save as quick-add", d, { d = it })
+            StCheckboxRow("Add to saved foods", d, { d = it })
             StCheckboxRow("I accept the terms", e, { e = it })
         }
         "indicators" -> Group("Badge, progress, skeleton, separator") {
