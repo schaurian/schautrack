@@ -88,7 +88,7 @@ test.describe('Macro Status Colors', () => {
     // Wait for the calories ring with the value
     const kcalRing = page.getByRole('img', { name: /^Calories:/ }).first();
     await expect(kcalRing).toBeVisible({ timeout: 10000 });
-    await expect(kcalRing.getByText('1200')).toBeVisible({ timeout: 8000 });
+    await expect(kcalRing.getByText('1,200')).toBeVisible({ timeout: 8000 });
 
     // In limit mode, calories=1200 > goal=1000 by 20% → danger → destructive ring
     await expect(kcalRing).toHaveAttribute('data-status', 'danger');

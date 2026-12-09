@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.design
 
+import to.schauer.schautrack.platform.formatGroupedInt
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -113,6 +114,9 @@ fun Modifier.hatch(color: Color, on: Dp = 3.dp, off: Dp = 4.dp): Modifier = draw
  * a 2dp hairline circle in the muted track colour with the value only, as on the
  * web (never the macro colour). [value]/[goal] in [unit].
  */
+/** The ring's goal line, "/ 3,157" (grouped, spaced like the web's), the unit only when it is not kcal (design review r1 P3). */
+fun ringGoalText(goal: Int, unit: String): String = "/ ${formatGroupedInt(goal)}${if (unit != "kcal") unit else ""}"
+
 @Composable
 fun StatusRing(
     value: Int,
@@ -155,13 +159,13 @@ fun StatusRing(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    value.toString(), fontWeight = FontWeight.SemiBold, color = c.foreground,
+                    formatGroupedInt(value), fontWeight = FontWeight.SemiBold, color = c.foreground,
                     style = if (large) MaterialTheme.typography.headlineSmall.copy(letterSpacing = 0.sp, fontFeatureSettings = "tnum")
                     else MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 )
                 if (hasGoal) {
                     Text(
-                        "/$goal${if (unit != "kcal") unit else ""}", color = c.mutedFg,
+                        ringGoalText(goal!!, unit), color = c.mutedFg,
                         style = if (large) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
                     )
                 }

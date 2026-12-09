@@ -86,6 +86,9 @@ expect fun qrMatrix(content: String): QrMatrix?
 /** Up to one fraction digit, the device locale, no grouping (the plan chart's axis). */
 expect fun formatMaxOneDecimal(v: Double): String
 
+/** A whole number with the device locale's grouping (3,157 / 3.157), as the web's formatNumber. */
+expect fun formatGroupedInt(v: Int): String
+
 /** A warning in the platform log (Logcat / NSLog). */
 expect fun logWarning(tag: String, message: String)
 
