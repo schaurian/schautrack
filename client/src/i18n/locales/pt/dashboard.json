@@ -398,14 +398,14 @@
   },
   "addFood": {
     "methods": "Formas de adicionar",
+    "photoEstimatesLeft_one": "Resta {{count}} estimativa por foto hoje",
+    "photoEstimatesLeft_other": "Restam {{count}} estimativas por foto hoje",
     "scan": "Ler código de barras",
     "photo": "Foto",
     "saved": "Alimentos guardados",
     "backToForm": "Voltar ao formulário",
     "trackHint": "Introduza um nome ou calorias para registar.",
-    "date": "Data",
-    "photoEstimatesLeft_one": "Resta {{count}} estimativa por foto hoje",
-    "photoEstimatesLeft_other": "Restam {{count}} estimativas por foto hoje"
+    "date": "Data"
   },
   "emptyDay": {
     "title": "Ainda nada registado",

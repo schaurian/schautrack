@@ -398,14 +398,14 @@
   },
   "addFood": {
     "methods": "Hinzufügen per",
+    "photoEstimatesLeft_one": "Heute noch {{count}} Foto-Schätzung",
+    "photoEstimatesLeft_other": "Heute noch {{count}} Foto-Schätzungen",
     "scan": "Barcode scannen",
     "photo": "Foto",
     "saved": "Gespeicherte Lebensmittel",
     "backToForm": "Zurück zum Formular",
     "trackHint": "Gib einen Namen oder Kalorien ein, um zu erfassen.",
-    "date": "Datum",
-    "photoEstimatesLeft_one": "Heute noch {{count}} Foto-Schätzung",
-    "photoEstimatesLeft_other": "Heute noch {{count}} Foto-Schätzungen"
+    "date": "Datum"
   },
   "emptyDay": {
     "title": "Noch nichts erfasst",
