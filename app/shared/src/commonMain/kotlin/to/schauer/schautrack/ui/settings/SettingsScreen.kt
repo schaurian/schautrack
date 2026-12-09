@@ -139,13 +139,13 @@ fun SettingsScreen(
     }
 }
 
-internal enum class SettingsCardId { Goals, TodosNotes, SavedFoods, Preferences, Sharing, Ai, Help }
+enum class SettingsCardId { Goals, TodosNotes, SavedFoods, Preferences, Sharing, Ai, Help }
 
 /**
  * Which cards each group shows, as on the web. Saved foods sit under Goals &
  * tracking: one term, one place (review r1 #13), not an AI setting.
  */
-internal val SETTINGS_CARDS: Map<SettingsGroup, List<SettingsCardId>> = mapOf(
+val SETTINGS_CARDS: Map<SettingsGroup, List<SettingsCardId>> = mapOf(
     SettingsGroup.Goals to listOf(SettingsCardId.Goals, SettingsCardId.TodosNotes, SettingsCardId.SavedFoods),
     SettingsGroup.Preferences to listOf(SettingsCardId.Preferences),
     SettingsGroup.Sharing to listOf(SettingsCardId.Sharing),
@@ -161,7 +161,7 @@ private fun activeGroup(scroll: ScrollState, offsets: Map<SettingsGroup, Int>): 
 
 /** The web's chip section nav: ghost sm buttons, the current one on `accent`; a count badge on Sharing. */
 @Composable
-internal fun SectionChips(active: SettingsGroup, pending: Int, onSelect: (SettingsGroup) -> Unit) {
+fun SectionChips(active: SettingsGroup, pending: Int, onSelect: (SettingsGroup) -> Unit) {
     val c = LocalStColors.current
     val pendingLabel = if (pending > 0) stringResource(Res.string.common__nav_pendinglinkrequests, pending) else null
     // Wraps on a phone: a horizontally scrolled strip hid "Help & about" past the edge (review r1 #23).
