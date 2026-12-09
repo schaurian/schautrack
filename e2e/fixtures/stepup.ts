@@ -16,7 +16,7 @@ export async function completeStepUp(page: Page, password: string, totp?: string
   // settings forms behind it.
   await dialog.getByLabel('Password', { exact: true }).fill(password);
   if (totp) {
-    await dialog.getByLabel('2FA Code').fill(totp);
+    await dialog.getByLabel('2FA code').fill(totp);
   }
   await dialog.getByRole('button', { name: 'Continue' }).click();
 

@@ -43,7 +43,7 @@ test.describe('Granular link sharing', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(viewer.email);
     await page.getByLabel('Password').fill(viewer.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
   }
 
@@ -92,7 +92,7 @@ test.describe('Granular link sharing', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(owner.email);
     await page.getByLabel('Password').fill(owner.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     await page.goto(`${baseURL}/settings`);
     // The label wraps the checkbox — clicking the label toggles it. Addressed

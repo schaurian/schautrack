@@ -83,7 +83,7 @@ test.describe('Session and Token Expiry', () => {
       // After the SPA detects 401, it redirects to /login
       // Check URL or presence of login form
       const url = page.url();
-      const loginButtonVisible = await page.getByRole('button', { name: 'Log In' }).isVisible({ timeout: 8000 }).catch(() => false);
+      const loginButtonVisible = await page.getByRole('button', { name: 'Sign in', exact: true }).isVisible({ timeout: 8000 }).catch(() => false);
       const isLoginPage = url.includes('/login') || loginButtonVisible;
       expect(isLoginPage).toBe(true);
     } finally {

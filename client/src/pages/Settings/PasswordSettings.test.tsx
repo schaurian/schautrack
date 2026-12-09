@@ -8,16 +8,16 @@ describe('PasswordSettings', () => {
   it('states the password rule under the new password', () => {
     render(<PasswordSettings />);
     expect(screen.getByText('At least 10 characters.')).toBeInTheDocument();
-    expect(screen.getByLabelText('New Password')).toHaveAccessibleDescription('At least 10 characters.');
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription('At least 10 characters.');
   });
 
   it('keeps Update Password disabled until both fields are filled in', () => {
     render(<PasswordSettings />);
-    const submit = screen.getByRole('button', { name: 'Update Password' });
+    const submit = screen.getByRole('button', { name: 'Update password' });
     expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'long-enough-pw' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long-enough-pw' } });
     expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'long-enough-pw' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'long-enough-pw' } });
     expect(submit).toBeEnabled();
   });
 
