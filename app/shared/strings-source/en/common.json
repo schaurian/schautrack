@@ -1,6 +1,5 @@
 {
   "about": {
-    "googlePlay": "Get it on Google Play",
     "source": "Source code",
     "title": "About",
     "version": "Version {{version}}"

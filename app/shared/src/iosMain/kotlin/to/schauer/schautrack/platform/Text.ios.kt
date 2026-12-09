@@ -8,6 +8,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterDecimalStyle
 import platform.Foundation.currentLocale
+import platform.Foundation.preferredLanguages
 import platform.Foundation.decimalSeparator
 import qrcode.raw.QRCodeProcessor
 
@@ -29,9 +30,19 @@ actual fun plainDecimalString(v: Double): String = plainFromRepr(v.toString())
 
 actual fun deviceUsesDecimalComma(): Boolean = NSLocale.currentLocale.decimalSeparator == ","
 
+/**
+ * The app language (NSLocale.preferredLanguages, which carries the per-app
+ * AppleLanguages choice), not NSLocale.currentLocale: that one is the device
+ * REGION's format, so an English UI on a German-region phone read "73,2".
+ */
+actual fun uiLocaleTag(): String = (NSLocale.preferredLanguages.firstOrNull() as? String) ?: "en"
+
+/** Output formatting in the app language; input keeps accepting the device's separator ([deviceUsesDecimalComma]). */
+internal fun formatNSLocale(): NSLocale = NSLocale(localeIdentifier = formatLocaleTag())
+
 private fun decimalFormatter(min: Int, max: Int) = NSNumberFormatter().apply {
     numberStyle = NSNumberFormatterDecimalStyle
-    locale = NSLocale.currentLocale
+    locale = formatNSLocale()
     minimumFractionDigits = min.toULong()
     maximumFractionDigits = max.toULong()
     usesGroupingSeparator = false

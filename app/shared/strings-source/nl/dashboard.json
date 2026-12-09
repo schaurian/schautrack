@@ -220,7 +220,7 @@
       "sexFemale": "Vrouw",
       "sexOther": "Anders",
       "activityLevelLabel": "Activiteitsniveau",
-      "consentNotice": "Optionele gezondheidsgegevens, alleen op deze server verwerkt om je plan te berekenen, op basis van je toestemming (Art. 9(2)(a) GDPR). Verwijder ze op elk moment met Wissen of door je account te verwijderen.",
+      "consentNotice": "Optionele gezondheidsgegevens, alleen op deze server verwerkt om je plan te berekenen, op basis van je toestemming. Verwijder ze op elk moment met Wissen of door je account te verwijderen.",
       "clearButton": "Wissen",
       "toastCleared": "Gegevens gewist",
       "toastClearFailed": "Wissen van gegevens mislukt",
@@ -230,7 +230,9 @@
         "moderate": "Matig (3-5 dagen/week)",
         "active": "Actief (6-7 dagen/week)",
         "veryActive": "Zeer actief (fysiek werk of 2x/dag)"
-      }
+      },
+      "consentWhyLink": "Waarom we dit vragen",
+      "consentWhy": "Gewicht, lengte, leeftijd en vetpercentage zijn gezondheidsgegevens volgens de AVG. Art. 9 lid 2 onder a AVG staat verwerking alleen toe met je uitdrukkelijke toestemming, die je geeft door ze in te vullen. Je kunt die op elk moment intrekken."
     },
     "chart": {
       "title": "Gewichtstrend",

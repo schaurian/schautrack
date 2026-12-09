@@ -76,6 +76,20 @@ class LoginViewModelTest {
         assertEquals("", s.password) // not kept in memory after sign-in
     }
 
+    @Test
+    fun `the server address is remembered on submit, even when sign-in fails`() {
+        val vm = vm(ScriptedAuth(LoginStep.Failed("Invalid email or password.")))
+        vm.onServer("mine.example.org/")
+        vm.onEmail("ana@example.org")
+        vm.onPassword("wrong")
+        vm.submit()
+
+        assertNull(store.saved)
+        assertEquals("https://mine.example.org", store.serverUrl)
+        // The next login form (a new launch) starts from it.
+        assertEquals("https://mine.example.org", vm(ScriptedAuth()).state.value.server)
+    }
+
     // Round-2 finding 23: re-auth signs in on the stored server as the same account; neither can be edited.
     @Test
     fun `re-auth keeps the stored server and the account's email`() {

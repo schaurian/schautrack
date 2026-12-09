@@ -50,11 +50,12 @@ import to.schauer.schautrack.platform.LocalPlatform
 import to.schauer.schautrack.platform.PasskeyCancelledException
 import to.schauer.schautrack.platform.IncomingLinksEffect
 import to.schauer.schautrack.AppConfig
+import to.schauer.schautrack.ssoOffered
 
 
 /**
- * Login, as the web's: the guest header, then the "Log In" card with email
- * and password (plus the app's server field), the captcha and 2FA steps,
+ * Login, as the web's card under the app's own header: "Log In" with the
+ * server address, email and password, the captcha and 2FA steps,
  * "Sign in with passkey" (Android 14+) and SSO under an "or", and the footer
  * links to Forgot password, Lost authenticator and Create account. The
  * pre-auth screens open here, on this screen's client.
@@ -142,8 +143,6 @@ private fun LoginPage(
     AuthPage(
         stringResource(Res.string.auth__login_title),
         Modifier.testTag("login-screen"),
-        onLogin = { if (totp) vm.restart() },
-        onRegister = { onOpen(AuthScreen.Register) },
         footer = {
             if (!totp) {
                 AuthLink(stringResource(Res.string.auth__login_forgotpassword), { onOpen(AuthScreen.ForgotPassword) }, Modifier.testTag("login-forgot"))
@@ -152,7 +151,12 @@ private fun LoginPage(
                 // the link is always offered and the server answers when email is off.
                 AuthLink(stringResource(Res.string.auth__login_lostauthenticator), { onOpen(AuthScreen.LostTwoFactor) }, Modifier.testTag("login-lost2fa"))
             }
-            AuthLink(stringResource(Res.string.auth__login_createaccount), { onOpen(AuthScreen.Register) }, Modifier.testTag("login-register"))
+            if (!totp) {
+                AuthLink(stringResource(Res.string.auth__login_createaccount), { onOpen(AuthScreen.Register) }, Modifier.testTag("login-register"))
+            } else {
+                // The 2FA step's way back (the web header's "Login" did this before).
+                AuthLink(stringResource(Res.string.auth__login_backtologin), vm::restart, Modifier.testTag("login-back"))
+            }
         },
         below = {
             // Only an old server (no /api/v1) gets a way out: its web UI in a Custom Tab, never a WebView.
@@ -170,7 +174,10 @@ private fun LoginPage(
 
         if (!totp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuthField(s.server, vm::onServer, stringResource(Res.string.login_server_label), "login-server", keyboardType = KeyboardType.Uri, enabled = !s.busy && !s.identityLocked)
+                AuthField(
+                    s.server, vm::onServer, stringResource(Res.string.login_server_label), "login-server",
+                    placeholder = stringResource(Res.string.login_server_placeholder), keyboardType = KeyboardType.Uri, enabled = !s.busy && !s.identityLocked,
+                )
                 StHelperText(stringResource(Res.string.login_server_help))
             }
             AuthField(s.email, vm::onEmail, stringResource(Res.string.auth__login_emaillabel), "login-email", keyboardType = KeyboardType.Email, enabled = !s.busy && !s.identityLocked)
@@ -198,7 +205,8 @@ private fun LoginPage(
 
         val info = s.authInfo
         val passkey = info != null && showPasskeyButton(info.passkeysEnabled)
-        val sso = info?.oidc
+        // No Google / OIDC on iOS until Sign in with Apple exists (App Store 4.8).
+        val sso = info?.oidc?.takeIf { ssoOffered() }
         if (!totp && (passkey || sso != null)) {
             OrSeparator(stringResource(Res.string.auth__login_or))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -45,7 +45,8 @@ targets:
           - -framework
           - shared
       configs:
-        # The plan: Debug talks to staging under its own id, Release to production.
+        # Debug talks to staging under its own id; Release has no default server
+        # (the login screen starts empty and remembers what the user typed).
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: to.schauer.schautrack.staging.debug
           SCHAUTRACK_SERVER: https://staging.schautrack.com
@@ -55,7 +56,7 @@ targets:
             - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework
         Release:
           PRODUCT_BUNDLE_IDENTIFIER: to.schauer.schautrack
-          SCHAUTRACK_SERVER: https://production.schautrack.com
+          SCHAUTRACK_SERVER: ""
           SCHAUTRACK_DEBUG: "NO"
           FRAMEWORK_SEARCH_PATHS:
             - $(inherited)

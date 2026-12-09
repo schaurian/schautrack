@@ -78,6 +78,7 @@
     <string name="auth__register_passwordplaceholder">Minimum 10 characters</string>
     <string name="auth__register_passwordsdonotmatch">Passwords do not match.</string>
     <string name="auth__register_registrationdisabled">Registration is currently disabled.</string>
+    <string name="auth__register_signin">Sign in</string>
     <string name="auth__register_signupwithprovider">Sign up with %1$s</string>
     <string name="auth__register_submit">Create Account</string>
     <string name="auth__register_title">Create Account</string>
@@ -88,6 +89,9 @@
     <string name="auth__resetpassword_passwordupdatedsuccess">Password updated. You can now log in.</string>
     <string name="auth__resetpassword_resetcodelabel">Reset Code</string>
     <string name="auth__resetpassword_resetfailed">Reset failed.</string>
+    <string name="auth__resetpassword_sendnewcode">Send a new code</string>
+    <string name="auth__resetpassword_sentto">We sent a code to %1$s. It can take a minute to arrive.</string>
+    <string name="auth__resetpassword_senttounknown">Enter the code from the email we sent you.</string>
     <string name="auth__resetpassword_submitreset">Reset Password</string>
     <string name="auth__resetpassword_title">Reset Password</string>
     <string name="auth__resetpassword_verifycode">Verify Code</string>
@@ -104,7 +108,6 @@
     <string name="auth__verifyemailchange_verificationcodelabel">Verification Code</string>
     <string name="auth__verifyemailchange_verificationfailed">Verification failed.</string>
     <string name="auth__verifyemailchange_verify">Verify</string>
-    <string name="common__about_googleplay">Get it on Google Play</string>
     <string name="common__about_source">Source code</string>
     <string name="common__about_title">About</string>
     <string name="common__about_version">Version %1$s</string>
@@ -427,7 +430,9 @@
     <string name="dashboard__plan_metricsform_birthyearplaceholder">e.g. 1990</string>
     <string name="dashboard__plan_metricsform_clearbutton">Clear</string>
     <string name="dashboard__plan_metricsform_completeprofilelabel">Complete your profile</string>
-    <string name="dashboard__plan_metricsform_consentnotice">Optional health data, processed only on this server to compute your plan, based on your consent (Art. 9(2)(a) GDPR). Remove it anytime with Clear or by deleting your account.</string>
+    <string name="dashboard__plan_metricsform_consentnotice">Optional health data, processed only on this server to compute your plan, based on your consent. Remove it anytime with Clear or by deleting your account.</string>
+    <string name="dashboard__plan_metricsform_consentwhy">Weight, height, age and body fat are health data under the GDPR. Art. 9(2)(a) GDPR allows processing them only with your explicit consent, which you give by entering them. You can withdraw it at any time.</string>
+    <string name="dashboard__plan_metricsform_consentwhylink">Why we ask</string>
     <string name="dashboard__plan_metricsform_editlabel">Edit</string>
     <string name="dashboard__plan_metricsform_heightlabel">Height (cm)</string>
     <string name="dashboard__plan_metricsform_heightplaceholder">e.g. 175</string>
@@ -605,6 +610,7 @@
         <item quantity="one">%1$s passkey</item>
         <item quantity="other">%1$s passkeys</item>
     </plurals>
+    <string name="settings__accountsections_passkeynone">None</string>
     <string name="settings__accountsections_profile">Profile</string>
     <string name="settings__accountsections_security">Security</string>
     <string name="settings__accountsections_support">Support</string>
@@ -726,6 +732,18 @@
     <string name="settings__apitokens_revoked">Revoked "%1$s"</string>
     <string name="settings__apitokens_revokefailed">Failed to revoke the token</string>
     <string name="settings__apitokens_scopeslabel">This token may</string>
+    <string name="settings__apitokens_scopesummary_allexceptai">Full access except AI photo estimates</string>
+    <string name="settings__apitokens_scopesummary_areas_ai">AI photo estimates</string>
+    <string name="settings__apitokens_scopesummary_areas_entries">Food entries</string>
+    <string name="settings__apitokens_scopesummary_areas_foods">Saved foods</string>
+    <string name="settings__apitokens_scopesummary_areas_links">Sharing</string>
+    <string name="settings__apitokens_scopesummary_areas_notes">Notes</string>
+    <string name="settings__apitokens_scopesummary_areas_plan">Plan</string>
+    <string name="settings__apitokens_scopesummary_areas_settings">Settings</string>
+    <string name="settings__apitokens_scopesummary_areas_todos">Todos</string>
+    <string name="settings__apitokens_scopesummary_areas_weight">Weight</string>
+    <string name="settings__apitokens_scopesummary_full">Full access</string>
+    <string name="settings__apitokens_scopesummary_viewonly">%1$s (view only)</string>
     <string name="settings__apitokens_speclink">View the API reference.</string>
     <string name="settings__apitokens_usedon">Last used %1$s</string>
     <string name="settings__bodyfat_description">Log a body-fat percentage with each weigh-in. Powers lean/fat mass and a more accurate calorie budget.</string>
@@ -746,7 +764,7 @@
     <string name="settings__danger_description">Permanently delete your account and all data.</string>
     <string name="settings__danger_heading">Danger Zone</string>
     <string name="settings__data_choosefile">Choose a file…</string>
-    <string name="settings__data_exportbutton">Export JSON</string>
+    <string name="settings__data_exportbutton">Download my data</string>
     <string name="settings__data_exportdescription">Download all your entries as a JSON backup.</string>
     <string name="settings__data_exportlabel">Export</string>
     <string name="settings__data_heading">Data</string>
@@ -839,6 +857,7 @@
     <string name="settings__password_heading">Change Password</string>
     <string name="settings__password_mismatch">New passwords do not match.</string>
     <string name="settings__password_newlabel">New Password</string>
+    <string name="settings__password_rules">At least %1$s characters.</string>
     <string name="settings__password_submit">Update Password</string>
     <string name="settings__password_updated">Password updated.</string>
     <string name="settings__password_updatedtoast">Password updated</string>

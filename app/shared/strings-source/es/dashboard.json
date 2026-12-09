@@ -220,7 +220,7 @@
       "sexFemale": "Femenino",
       "sexOther": "Otro",
       "activityLevelLabel": "Nivel de actividad",
-      "consentNotice": "Datos de salud opcionales, procesados únicamente en este servidor para calcular tu plan, según tu consentimiento (Art. 9(2)(a) GDPR). Elimínalos en cualquier momento con Borrar o eliminando tu cuenta.",
+      "consentNotice": "Datos de salud opcionales, procesados únicamente en este servidor para calcular tu plan, según tu consentimiento. Elimínalos en cualquier momento con Borrar o eliminando tu cuenta.",
       "clearButton": "Borrar",
       "toastCleared": "Datos borrados",
       "toastClearFailed": "Error al borrar los datos",
@@ -230,7 +230,9 @@
         "moderate": "Moderado (3-5 días/semana)",
         "active": "Activo (6-7 días/semana)",
         "veryActive": "Muy activo (trabajo físico o 2 veces/día)"
-      }
+      },
+      "consentWhyLink": "Por qué lo preguntamos",
+      "consentWhy": "El peso, la altura, la edad y la grasa corporal son datos de salud según el RGPD. El art. 9.2.a del RGPD solo permite tratarlos con tu consentimiento explícito, que das al introducirlos. Puedes retirarlo en cualquier momento."
     },
     "chart": {
       "title": "Tendencia de peso",

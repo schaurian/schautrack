@@ -114,6 +114,9 @@ private fun Muted(text: String, modifier: Modifier = Modifier) =
 
 private val passwordField = KeyboardOptions(keyboardType = KeyboardType.Password)
 
+/** The server's rule for a new password, stated under the field as sign-up does. */
+const val MIN_PASSWORD_LENGTH = 10
+
 // ---- email ----
 
 @Composable
@@ -168,6 +171,10 @@ private fun PasswordSheet(vm: AccountViewModel, s: AccountState) {
             new, { new = it }, label = stringResource(Res.string.settings__password_newlabel),
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = passwordField, fieldModifier = Modifier.testTag("password-new"),
         )
+        Text(
+            stringResource(Res.string.settings__password_rules, MIN_PASSWORD_LENGTH.toString()), Modifier.testTag("password-rules"),
+            style = MaterialTheme.typography.bodySmall, color = LocalStColors.current.mutedFg,
+        )
         StTextField(
             confirm, { confirm = it }, label = stringResource(Res.string.settings__password_confirmlabel),
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = passwordField, fieldModifier = Modifier.testTag("password-confirm"),
@@ -175,7 +182,7 @@ private fun PasswordSheet(vm: AccountViewModel, s: AccountState) {
         StButton(
             stringResource(Res.string.settings__password_submit), { vm.changePassword(new, confirm) },
             Modifier.fillMaxWidth().testTag("password-submit"), loading = s.busy == AccountBusy.Password,
-            enabled = new.length >= 10 && confirm.isNotEmpty(),
+            enabled = new.length >= MIN_PASSWORD_LENGTH && confirm.isNotEmpty(),
         )
     }
 }
@@ -607,7 +614,7 @@ private fun TokenRow(t: ApiToken, own: Boolean, onRevoke: () -> Unit) {
                 if (t.expired) StBadge(stringResource(Res.string.settings__apitokens_expiredbadge), variant = StBadgeVariant.Outline)
                 if (own) StBadge(stringResource(Res.string.tokens_this_device), variant = StBadgeVariant.Secondary, modifier = Modifier.testTag("api-token-own"))
             }
-            Text("${t.prefix}… · ${t.scopes.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = c.mutedFg)
+            Text("${t.prefix}… · ${scopeSummary(t.scopes)}", style = MaterialTheme.typography.bodySmall, color = c.mutedFg, modifier = Modifier.testTag("api-token-scopes"))
             val used = t.lastUsedAt?.let { stringResource(Res.string.settings__apitokens_usedon, formatDate(it)) }
                 ?: stringResource(Res.string.settings__apitokens_neverused)
             val exp = t.expiresAt?.let {

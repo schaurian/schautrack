@@ -573,7 +573,7 @@ private fun MetricsCard(plan: Plan, setup: Boolean, clearing: Boolean, onEdit: (
                 }
             }
         }
-        if (setup) Text(stringResource(Res.string.dashboard__plan_metricsform_consentnotice), style = MaterialTheme.typography.bodySmall, color = c.mutedFg)
+        if (setup) ConsentNotice()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StButton(
                 stringResource(Res.string.dashboard__plan_metricsform_editlabel), onEdit, Modifier.testTag("plan-details-edit"),
@@ -685,7 +685,7 @@ private fun MetricsSheet(s: PlanState, today: LocalDate, vm: PlanViewModel) {
             { v -> vm.editMetrics { it.copy(activity = v) } }, label = stringResource(Res.string.dashboard__plan_metricsform_activitylevellabel),
             testTag = "metrics-activity",
         )
-        Text(stringResource(Res.string.dashboard__plan_metricsform_consentnotice), style = MaterialTheme.typography.bodySmall, color = LocalStColors.current.mutedFg)
+        ConsentNotice()
         s.sheetError?.let { StHelperText(it, isError = true, modifier = Modifier.testTag("plan-sheet-error")) }
     }
 }

@@ -228,7 +228,7 @@
       "sexFemale": "Kobieta",
       "sexOther": "Inna",
       "activityLevelLabel": "Poziom aktywności",
-      "consentNotice": "Opcjonalne dane dotyczące zdrowia, przetwarzane wyłącznie na tym serwerze w celu obliczenia Twojego planu, na podstawie Twojej zgody (Art. 9(2)(a) GDPR). Możesz je usunąć w dowolnym momencie za pomocą przycisku Wyczyść lub usuwając swoje konto.",
+      "consentNotice": "Opcjonalne dane dotyczące zdrowia, przetwarzane wyłącznie na tym serwerze w celu obliczenia Twojego planu, na podstawie Twojej zgody. Możesz je usunąć w dowolnym momencie za pomocą przycisku Wyczyść lub usuwając swoje konto.",
       "clearButton": "Wyczyść",
       "toastCleared": "Dane wyczyszczone",
       "toastClearFailed": "Nie udało się wyczyścić danych",
@@ -238,7 +238,9 @@
         "moderate": "Umiarkowana aktywność (3-5 dni/tydzień)",
         "active": "Aktywny (6-7 dni/tydzień)",
         "veryActive": "Bardzo aktywny (praca fizyczna lub 2x/dzień)"
-      }
+      },
+      "consentWhyLink": "Dlaczego o to pytamy",
+      "consentWhy": "Waga, wzrost, wiek i tkanka tłuszczowa to dane dotyczące zdrowia w rozumieniu RODO. Art. 9 ust. 2 lit. a RODO pozwala je przetwarzać tylko za Twoją wyraźną zgodą, której udzielasz, wpisując je. Możesz ją wycofać w dowolnym momencie."
     },
     "chart": {
       "title": "Trend wagi",

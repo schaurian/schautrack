@@ -14,7 +14,8 @@
     "passkeyCount_other": "{{count}} passkeys",
     "profile": "Profile",
     "security": "Security",
-    "support": "Support"
+    "support": "Support",
+    "passkeyNone": "None"
   },
   "admin": {
     "appSettingsHeading": "Application Settings",
@@ -163,7 +164,23 @@
     "revokeFailed": "Failed to revoke the token",
     "scopesLabel": "This token may",
     "specLink": "View the API reference.",
-    "usedOn": "Last used {{date}}"
+    "usedOn": "Last used {{date}}",
+    "scopeSummary": {
+      "full": "Full access",
+      "allExceptAi": "Full access except AI photo estimates",
+      "viewOnly": "{{area}} (view only)",
+      "areas": {
+        "entries": "Food entries",
+        "weight": "Weight",
+        "todos": "Todos",
+        "foods": "Saved foods",
+        "notes": "Notes",
+        "plan": "Plan",
+        "links": "Sharing",
+        "settings": "Settings",
+        "ai": "AI photo estimates"
+      }
+    }
   },
   "bodyFat": {
     "description": "Log a body-fat percentage with each weigh-in. Powers lean/fat mass and a more accurate calorie budget.",
@@ -194,7 +211,7 @@
   },
   "data": {
     "chooseFile": "Choose a file…",
-    "exportButton": "Export JSON",
+    "exportButton": "Download my data",
     "exportDescription": "Download all your entries as a JSON backup.",
     "exportLabel": "Export",
     "heading": "Data",
@@ -314,7 +331,8 @@
     "newLabel": "New Password",
     "submit": "Update Password",
     "updated": "Password updated.",
-    "updatedToast": "Password updated"
+    "updatedToast": "Password updated",
+    "rules": "At least {{min}} characters."
   },
   "preferences": {
     "heading": "Internationalization",

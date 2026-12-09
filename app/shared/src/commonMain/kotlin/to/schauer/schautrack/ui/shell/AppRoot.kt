@@ -77,7 +77,9 @@ fun AppRoot(
     val nav = rememberNavState()
     val scopes: SessionScopes = viewModel(key = "session-scopes") { SessionScopes() }
     val invite by invites.invite.collectAsStateWithLifecycle()
-    LaunchedEffect(invite) { if (invite != null && session == null) authScreen = AuthScreen.Register }
+    // Register on its own client needs a server; a fresh release install has
+    // none until the user types one on Login (there is no default host).
+    LaunchedEffect(invite) { if (invite != null && session == null && store.serverUrl.isNotBlank()) authScreen = AuthScreen.Register }
 
     val current = session
     val re = reauth

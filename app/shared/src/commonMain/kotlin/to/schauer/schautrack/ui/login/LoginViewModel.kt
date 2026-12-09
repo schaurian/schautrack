@@ -162,6 +162,10 @@ class LoginViewModel(
             return null
         }
         _state.update { it.copy(server = url) }
+        // Remember the address as soon as it is usable, not only after a
+        // successful sign-in: a wrong password or a 2FA detour must not make
+        // the user type their server again (release builds have no default).
+        if (!_state.value.identityLocked) store.serverUrl = url
         return url
     }
 

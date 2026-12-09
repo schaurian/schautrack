@@ -78,6 +78,7 @@
     <string name="auth__register_passwordplaceholder">Minimaal 10 tekens</string>
     <string name="auth__register_passwordsdonotmatch">Wachtwoorden komen niet overeen.</string>
     <string name="auth__register_registrationdisabled">Registratie is momenteel uitgeschakeld.</string>
+    <string name="auth__register_signin">Inloggen</string>
     <string name="auth__register_signupwithprovider">Registreren met %1$s</string>
     <string name="auth__register_submit">Account aanmaken</string>
     <string name="auth__register_title">Account aanmaken</string>
@@ -88,6 +89,9 @@
     <string name="auth__resetpassword_passwordupdatedsuccess">Wachtwoord bijgewerkt. Je kunt nu inloggen.</string>
     <string name="auth__resetpassword_resetcodelabel">Resetcode</string>
     <string name="auth__resetpassword_resetfailed">Resetten mislukt.</string>
+    <string name="auth__resetpassword_sendnewcode">Nieuwe code sturen</string>
+    <string name="auth__resetpassword_sentto">We hebben een code naar %1$s gestuurd. Het kan een minuut duren voordat hij aankomt.</string>
+    <string name="auth__resetpassword_senttounknown">Voer de code in uit de e-mail die we je hebben gestuurd.</string>
     <string name="auth__resetpassword_submitreset">Wachtwoord resetten</string>
     <string name="auth__resetpassword_title">Wachtwoord resetten</string>
     <string name="auth__resetpassword_verifycode">Code verifiëren</string>
@@ -104,7 +108,6 @@
     <string name="auth__verifyemailchange_verificationcodelabel">Verificatiecode</string>
     <string name="auth__verifyemailchange_verificationfailed">Verificatie mislukt.</string>
     <string name="auth__verifyemailchange_verify">Verifiëren</string>
-    <string name="common__about_googleplay">Ontdek het op Google Play</string>
     <string name="common__about_source">Broncode</string>
     <string name="common__about_title">Over</string>
     <string name="common__about_version">Versie %1$s</string>
@@ -427,7 +430,9 @@
     <string name="dashboard__plan_metricsform_birthyearplaceholder">bijv. 1990</string>
     <string name="dashboard__plan_metricsform_clearbutton">Wissen</string>
     <string name="dashboard__plan_metricsform_completeprofilelabel">Vul je profiel aan</string>
-    <string name="dashboard__plan_metricsform_consentnotice">Optionele gezondheidsgegevens, alleen op deze server verwerkt om je plan te berekenen, op basis van je toestemming (Art. 9(2)(a) GDPR). Verwijder ze op elk moment met Wissen of door je account te verwijderen.</string>
+    <string name="dashboard__plan_metricsform_consentnotice">Optionele gezondheidsgegevens, alleen op deze server verwerkt om je plan te berekenen, op basis van je toestemming. Verwijder ze op elk moment met Wissen of door je account te verwijderen.</string>
+    <string name="dashboard__plan_metricsform_consentwhy">Gewicht, lengte, leeftijd en vetpercentage zijn gezondheidsgegevens volgens de AVG. Art. 9 lid 2 onder a AVG staat verwerking alleen toe met je uitdrukkelijke toestemming, die je geeft door ze in te vullen. Je kunt die op elk moment intrekken.</string>
+    <string name="dashboard__plan_metricsform_consentwhylink">Waarom we dit vragen</string>
     <string name="dashboard__plan_metricsform_editlabel">Bewerken</string>
     <string name="dashboard__plan_metricsform_heightlabel">Lengte (cm)</string>
     <string name="dashboard__plan_metricsform_heightplaceholder">bijv. 175</string>
@@ -605,6 +610,7 @@
         <item quantity="one">%1$s passkey</item>
         <item quantity="other">%1$s passkeys</item>
     </plurals>
+    <string name="settings__accountsections_passkeynone">Geen</string>
     <string name="settings__accountsections_profile">Profiel</string>
     <string name="settings__accountsections_security">Beveiliging</string>
     <string name="settings__accountsections_support">Ondersteuning</string>
@@ -726,6 +732,18 @@
     <string name="settings__apitokens_revoked">'%1$s' ingetrokken</string>
     <string name="settings__apitokens_revokefailed">Token intrekken mislukt</string>
     <string name="settings__apitokens_scopeslabel">Dit token mag</string>
+    <string name="settings__apitokens_scopesummary_allexceptai">Volledige toegang behalve AI-fotoschattingen</string>
+    <string name="settings__apitokens_scopesummary_areas_ai">AI-fotoschattingen</string>
+    <string name="settings__apitokens_scopesummary_areas_entries">Voedingsregistraties</string>
+    <string name="settings__apitokens_scopesummary_areas_foods">Opgeslagen voedingsmiddelen</string>
+    <string name="settings__apitokens_scopesummary_areas_links">Delen</string>
+    <string name="settings__apitokens_scopesummary_areas_notes">Notities</string>
+    <string name="settings__apitokens_scopesummary_areas_plan">Plan</string>
+    <string name="settings__apitokens_scopesummary_areas_settings">Instellingen</string>
+    <string name="settings__apitokens_scopesummary_areas_todos">Taken</string>
+    <string name="settings__apitokens_scopesummary_areas_weight">Gewicht</string>
+    <string name="settings__apitokens_scopesummary_full">Volledige toegang</string>
+    <string name="settings__apitokens_scopesummary_viewonly">%1$s (alleen lezen)</string>
     <string name="settings__apitokens_speclink">Bekijk de API-referentie.</string>
     <string name="settings__apitokens_usedon">Laatst gebruikt op %1$s</string>
     <string name="settings__bodyfat_description">Registreer bij elke weging een vetpercentage. Levert vetvrije/vetmassa en een nauwkeuriger caloriebudget.</string>
@@ -746,7 +764,7 @@
     <string name="settings__danger_description">Verwijder je account en alle gegevens permanent.</string>
     <string name="settings__danger_heading">Gevarenzone</string>
     <string name="settings__data_choosefile">Kies een bestand…</string>
-    <string name="settings__data_exportbutton">JSON exporteren</string>
+    <string name="settings__data_exportbutton">Mijn gegevens downloaden</string>
     <string name="settings__data_exportdescription">Download al je items als een JSON-back-up.</string>
     <string name="settings__data_exportlabel">Exporteren</string>
     <string name="settings__data_heading">Gegevens</string>
@@ -839,6 +857,7 @@
     <string name="settings__password_heading">Wachtwoord wijzigen</string>
     <string name="settings__password_mismatch">Nieuwe wachtwoorden komen niet overeen.</string>
     <string name="settings__password_newlabel">Nieuw wachtwoord</string>
+    <string name="settings__password_rules">Minimaal %1$s tekens.</string>
     <string name="settings__password_submit">Wachtwoord bijwerken</string>
     <string name="settings__password_updated">Wachtwoord bijgewerkt.</string>
     <string name="settings__password_updatedtoast">Wachtwoord bijgewerkt</string>

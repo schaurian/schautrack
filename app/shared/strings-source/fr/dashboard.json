@@ -206,7 +206,7 @@
       "weeksLabel_other": " semaines"
     },
     "metricsForm": {
-      "consentNotice": "Données de santé facultatives, traitées uniquement sur ce serveur pour calculer votre plan, sur la base de votre consentement (Art. 9(2)(a) GDPR). Supprimez-les à tout moment avec Effacer ou en supprimant votre compte.",
+      "consentNotice": "Données de santé facultatives, traitées uniquement sur ce serveur pour calculer votre plan, sur la base de votre consentement. Supprimez-les à tout moment avec Effacer ou en supprimant votre compte.",
       "clearButton": "Effacer",
       "toastCleared": "Informations effacées",
       "toastClearFailed": "Échec de l'effacement des informations",
@@ -230,7 +230,9 @@
         "moderate": "Modéré (3 à 5 jours/semaine)",
         "active": "Actif (6 à 7 jours/semaine)",
         "veryActive": "Très actif (travail physique ou 2x/jour)"
-      }
+      },
+      "consentWhyLink": "Pourquoi nous le demandons",
+      "consentWhy": "Le poids, la taille, l'âge et la masse grasse sont des données de santé au sens du RGPD. L'art. 9(2)(a) du RGPD n'autorise leur traitement qu'avec votre consentement explicite, que vous donnez en les saisissant. Vous pouvez le retirer à tout moment."
     },
     "chart": {
       "title": "Tendance du poids",

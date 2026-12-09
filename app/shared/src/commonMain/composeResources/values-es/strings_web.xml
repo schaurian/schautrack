@@ -78,6 +78,7 @@
     <string name="auth__register_passwordplaceholder">Mínimo 10 caracteres</string>
     <string name="auth__register_passwordsdonotmatch">Las contraseñas no coinciden.</string>
     <string name="auth__register_registrationdisabled">El registro está deshabilitado actualmente.</string>
+    <string name="auth__register_signin">Inicia sesión</string>
     <string name="auth__register_signupwithprovider">Regístrate con %1$s</string>
     <string name="auth__register_submit">Crear cuenta</string>
     <string name="auth__register_title">Crear cuenta</string>
@@ -88,6 +89,9 @@
     <string name="auth__resetpassword_passwordupdatedsuccess">Contraseña actualizada. Ya puedes iniciar sesión.</string>
     <string name="auth__resetpassword_resetcodelabel">Código de restablecimiento</string>
     <string name="auth__resetpassword_resetfailed">Error al restablecer la contraseña.</string>
+    <string name="auth__resetpassword_sendnewcode">Enviar un código nuevo</string>
+    <string name="auth__resetpassword_sentto">Hemos enviado un código a %1$s. Puede tardar un minuto en llegar.</string>
+    <string name="auth__resetpassword_senttounknown">Introduce el código del correo que te hemos enviado.</string>
     <string name="auth__resetpassword_submitreset">Restablecer contraseña</string>
     <string name="auth__resetpassword_title">Restablecer contraseña</string>
     <string name="auth__resetpassword_verifycode">Verificar código</string>
@@ -104,7 +108,6 @@
     <string name="auth__verifyemailchange_verificationcodelabel">Código de verificación</string>
     <string name="auth__verifyemailchange_verificationfailed">Error de verificación.</string>
     <string name="auth__verifyemailchange_verify">Verificar</string>
-    <string name="common__about_googleplay">Disponible en Google Play</string>
     <string name="common__about_source">Código fuente</string>
     <string name="common__about_title">Acerca de</string>
     <string name="common__about_version">Versión %1$s</string>
@@ -431,7 +434,9 @@
     <string name="dashboard__plan_metricsform_birthyearplaceholder">p. ej. 1990</string>
     <string name="dashboard__plan_metricsform_clearbutton">Borrar</string>
     <string name="dashboard__plan_metricsform_completeprofilelabel">Completa tu perfil</string>
-    <string name="dashboard__plan_metricsform_consentnotice">Datos de salud opcionales, procesados únicamente en este servidor para calcular tu plan, según tu consentimiento (Art. 9(2)(a) GDPR). Elimínalos en cualquier momento con Borrar o eliminando tu cuenta.</string>
+    <string name="dashboard__plan_metricsform_consentnotice">Datos de salud opcionales, procesados únicamente en este servidor para calcular tu plan, según tu consentimiento. Elimínalos en cualquier momento con Borrar o eliminando tu cuenta.</string>
+    <string name="dashboard__plan_metricsform_consentwhy">El peso, la altura, la edad y la grasa corporal son datos de salud según el RGPD. El art. 9.2.a del RGPD solo permite tratarlos con tu consentimiento explícito, que das al introducirlos. Puedes retirarlo en cualquier momento.</string>
+    <string name="dashboard__plan_metricsform_consentwhylink">Por qué lo preguntamos</string>
     <string name="dashboard__plan_metricsform_editlabel">Editar</string>
     <string name="dashboard__plan_metricsform_heightlabel">Altura (cm)</string>
     <string name="dashboard__plan_metricsform_heightplaceholder">p. ej. 175</string>
@@ -615,6 +620,7 @@
         <item quantity="many">%1$s llaves de acceso</item>
         <item quantity="other">%1$s llaves de acceso</item>
     </plurals>
+    <string name="settings__accountsections_passkeynone">Ninguna</string>
     <string name="settings__accountsections_profile">Perfil</string>
     <string name="settings__accountsections_security">Seguridad</string>
     <string name="settings__accountsections_support">Soporte</string>
@@ -737,6 +743,18 @@
     <string name="settings__apitokens_revoked">«%1$s» revocado</string>
     <string name="settings__apitokens_revokefailed">No se pudo revocar el token</string>
     <string name="settings__apitokens_scopeslabel">Este token puede</string>
+    <string name="settings__apitokens_scopesummary_allexceptai">Acceso total salvo estimaciones por foto con IA</string>
+    <string name="settings__apitokens_scopesummary_areas_ai">Estimaciones por foto con IA</string>
+    <string name="settings__apitokens_scopesummary_areas_entries">Registros de comida</string>
+    <string name="settings__apitokens_scopesummary_areas_foods">Alimentos guardados</string>
+    <string name="settings__apitokens_scopesummary_areas_links">Compartir</string>
+    <string name="settings__apitokens_scopesummary_areas_notes">Notas</string>
+    <string name="settings__apitokens_scopesummary_areas_plan">Plan</string>
+    <string name="settings__apitokens_scopesummary_areas_settings">Ajustes</string>
+    <string name="settings__apitokens_scopesummary_areas_todos">Tareas</string>
+    <string name="settings__apitokens_scopesummary_areas_weight">Peso</string>
+    <string name="settings__apitokens_scopesummary_full">Acceso total</string>
+    <string name="settings__apitokens_scopesummary_viewonly">%1$s (solo lectura)</string>
     <string name="settings__apitokens_speclink">Ver la referencia de la API.</string>
     <string name="settings__apitokens_usedon">Usado por última vez el %1$s</string>
     <string name="settings__bodyfat_description">Registra un porcentaje de grasa corporal en cada pesaje. Aporta masa magra/grasa y un presupuesto calórico más preciso.</string>
@@ -757,7 +775,7 @@
     <string name="settings__danger_description">Elimina permanentemente tu cuenta y todos tus datos.</string>
     <string name="settings__danger_heading">Zona de peligro</string>
     <string name="settings__data_choosefile">Elige un archivo…</string>
-    <string name="settings__data_exportbutton">Exportar JSON</string>
+    <string name="settings__data_exportbutton">Descargar mis datos</string>
     <string name="settings__data_exportdescription">Descarga todas tus entradas como una copia de seguridad JSON.</string>
     <string name="settings__data_exportlabel">Exportar</string>
     <string name="settings__data_heading">Datos</string>
@@ -851,6 +869,7 @@
     <string name="settings__password_heading">Cambiar contraseña</string>
     <string name="settings__password_mismatch">Las nuevas contraseñas no coinciden.</string>
     <string name="settings__password_newlabel">Nueva contraseña</string>
+    <string name="settings__password_rules">Al menos %1$s caracteres.</string>
     <string name="settings__password_submit">Actualizar contraseña</string>
     <string name="settings__password_updated">Contraseña actualizada.</string>
     <string name="settings__password_updatedtoast">Contraseña actualizada</string>

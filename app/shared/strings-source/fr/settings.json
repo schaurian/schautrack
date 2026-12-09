@@ -81,7 +81,8 @@
     "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
     "updated": "Mot de passe mis à jour.",
     "updatedToast": "Mot de passe mis à jour",
-    "failed": "Échec."
+    "failed": "Échec.",
+    "rules": "Au moins {{min}} caractères."
   },
   "twofa": {
     "heading": "Authentification à deux facteurs",
@@ -181,7 +182,7 @@
     "heading": "Données",
     "exportLabel": "Exporter",
     "exportDescription": "Téléchargez toutes vos entrées sous forme de sauvegarde JSON.",
-    "exportButton": "Exporter en JSON",
+    "exportButton": "Télécharger mes données",
     "importLabel": "Importer",
     "importDescription": "Restaurez à partir d'une sauvegarde JSON. Cela remplace toutes les entrées existantes.",
     "chooseFile": "Choisir un fichier…",
@@ -218,7 +219,23 @@
     "revokeFailed": "Échec de la révocation du jeton",
     "scopesLabel": "Ce jeton peut",
     "specLink": "Voir la référence de l'API.",
-    "usedOn": "Dernière utilisation le {{date}}"
+    "usedOn": "Dernière utilisation le {{date}}",
+    "scopeSummary": {
+      "full": "Accès complet",
+      "allExceptAi": "Accès complet sauf estimations photo par IA",
+      "viewOnly": "{{area}} (lecture seule)",
+      "areas": {
+        "entries": "Repas",
+        "weight": "Poids",
+        "todos": "Tâches",
+        "foods": "Aliments enregistrés",
+        "notes": "Notes",
+        "plan": "Plan",
+        "links": "Partage",
+        "settings": "Paramètres",
+        "ai": "Estimations photo par IA"
+      }
+    }
   },
   "confirmImport": {
     "title": "Remplacer toutes les entrées ?",
@@ -368,7 +385,8 @@
     "description": "Connexion, sécurité et vos données",
     "notLinked": "Non lié",
     "passkeyCount_one": "{{count}} clé d’accès",
-    "passkeyCount_other": "{{count}} clés d’accès"
+    "passkeyCount_other": "{{count}} clés d’accès",
+    "passkeyNone": "Aucune"
   },
   "confirmUnlink": {
     "title": "Dissocier {{provider}} ?",

@@ -227,10 +227,12 @@
         "active": "Aktiv (6-7 Tage/Woche)",
         "veryActive": "Sehr aktiv (körperliche Arbeit oder 2×/Tag)"
       },
-      "consentNotice": "Optionale Gesundheitsdaten, die nur auf diesem Server verarbeitet werden, um deinen Plan zu berechnen, basierend auf deiner Einwilligung (Art. 9(2)(a) GDPR). Entferne sie jederzeit mit \"Leeren\" oder durch Löschen deines Kontos.",
+      "consentNotice": "Optionale Gesundheitsdaten, die nur auf diesem Server verarbeitet werden, um deinen Plan zu berechnen, basierend auf deiner Einwilligung. Entferne sie jederzeit mit \"Leeren\" oder durch Löschen deines Kontos.",
       "clearButton": "Leeren",
       "toastCleared": "Angaben gelöscht",
-      "toastClearFailed": "Angaben konnten nicht gelöscht werden"
+      "toastClearFailed": "Angaben konnten nicht gelöscht werden",
+      "consentWhyLink": "Warum wir fragen",
+      "consentWhy": "Gewicht, Größe, Alter und Körperfett sind Gesundheitsdaten im Sinne der DSGVO. Art. 9 Abs. 2 lit. a DSGVO erlaubt ihre Verarbeitung nur mit deiner ausdrücklichen Einwilligung, die du durch die Eingabe erteilst. Du kannst sie jederzeit widerrufen."
     },
     "chart": {
       "title": "Gewichtsverlauf",
