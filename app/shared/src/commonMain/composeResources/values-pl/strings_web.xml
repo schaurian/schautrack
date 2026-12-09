@@ -532,6 +532,7 @@
     <string name="dashboard__savedfoods_undolabel">Cofnij</string>
     <string name="dashboard__store_you">Ty</string>
     <string name="dashboard__today_left">zostało %1$s</string>
+    <string name="dashboard__today_notsharedmacros">Nieudostępnione: %1$s</string>
     <string name="dashboard__today_over">+%1$s powyżej</string>
     <string name="dashboard__today_togo">brakuje %1$s</string>
     <string name="dashboard__todos_addbutton">Dodaj</string>

@@ -520,6 +520,7 @@
     <string name="dashboard__savedfoods_undolabel">Rückgängig</string>
     <string name="dashboard__store_you">Du</string>
     <string name="dashboard__today_left">noch %1$s</string>
+    <string name="dashboard__today_notsharedmacros">Nicht geteilt: %1$s</string>
     <string name="dashboard__today_over">+%1$s über</string>
     <string name="dashboard__today_togo">noch %1$s bis Ziel</string>
     <string name="dashboard__todos_addbutton">Hinzufügen</string>

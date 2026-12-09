@@ -79,7 +79,7 @@ fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
             }
             if (s.enabledMacros.isNotEmpty()) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (m in s.enabledMacros) if (!s.macroShared(m)) NotSharedRow(m) else {
+                    for (m in s.enabledMacros) if (s.macroShared(m)) {
                         val goal = s.macroGoal(m)
                         Column(Modifier.testTag("macro-row-${m.key}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             MacroBar(label = macroLabel(m), value = s.macroTotal(m), goal = goal, status = s.macroStatusOf(m), swatch = c.macro.of(m.key))
@@ -91,26 +91,26 @@ fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
                             }
                         }
                     }
+                    val unshared = s.enabledMacros.filterNot { s.macroShared(it) }
+                    if (unshared.isNotEmpty()) NotSharedLine(unshared)
                 }
             }
         }
     }
 }
 
-/** A linked account's macro it does not track: the label and "Not shared" (web TodayPanel MacroRow). */
+/**
+ * A linked account's macros it does not track, named in one line (web
+ * TodayPanel): a "Not shared" row per macro filled the card with non-data.
+ */
 @Composable
-private fun NotSharedRow(m: Metric) {
+private fun NotSharedLine(macros: List<Metric>) {
     val c = LocalStColors.current
-    Row(
-        Modifier.fillMaxWidth().testTag("macro-row-${m.key}"),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(macroLabel(m), style = MaterialTheme.typography.bodyMedium, color = c.cardFg)
-        Text(
-            stringResource(Res.string.common__ui_notshared), style = MaterialTheme.typography.bodyMedium,
-            color = c.mutedFg, modifier = Modifier.testTag("macro-not-shared-${m.key}"),
-        )
-    }
+    val names = macros.map { macroLabel(it) }.joinToString(", ")
+    Text(
+        stringResource(Res.string.dashboard__today_notsharedmacros, names), style = MaterialTheme.typography.bodyMedium,
+        color = c.mutedFg, modifier = Modifier.testTag("macros-not-shared"),
+    )
 }
 
 /** "480 left" / "+24 over" / "30 to go" / "Goal met", with the status icon and colour. */

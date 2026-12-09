@@ -544,3 +544,19 @@ func intOrZero(p *int) int {
 	}
 	return *p
 }
+
+// linkViewLabel is the name a linked account is shown under on the dashboard:
+// the label the viewer gave the link, else the email's local part. A full
+// address is long, reads as account plumbing and clips mid-character in the
+// person picker and the entries header; the saved-food owner chip
+// (savedFoodOwnerLabel) already falls back the same way. Settings → Sharing
+// still lists the full email, where it identifies the link.
+func linkViewLabel(email string, label *string) string {
+	if label != nil && strings.TrimSpace(*label) != "" {
+		return *label
+	}
+	if at := strings.IndexByte(email, '@'); at > 0 {
+		return email[:at]
+	}
+	return email
+}

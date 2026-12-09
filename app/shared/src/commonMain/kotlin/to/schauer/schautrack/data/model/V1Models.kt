@@ -573,7 +573,12 @@ data class Link(
      */
     @SerialName("macros_enabled") val macrosEnabled: Map<String, Boolean> = emptyMap(),
 ) {
-    val displayName: String get() = label?.takeIf { it.isNotBlank() } ?: email
+    /**
+     * The label you gave the link, else the email's local part (as the web's
+     * dashboard and the saved-food owner chip): a full address clipped
+     * mid-character in the person picker. Settings → Sharing still shows it.
+     */
+    val displayName: String get() = label?.takeIf { it.isNotBlank() } ?: email.substringBefore('@').ifEmpty { email }
 }
 
 @Serializable

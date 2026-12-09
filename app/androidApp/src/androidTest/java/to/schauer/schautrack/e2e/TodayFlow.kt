@@ -33,6 +33,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TodayFlow : E2eBase() {
     private val friend: String = args.getString("friend") ?: "parity-l1-friend@test.local"
+    /** The picker names an unlabelled link by the email's local part. */
+    private val friendName: String = friend.substringBefore('@')
 
     private fun tagPrefix(p: String) = SemanticsMatcher("test tag starts with $p") {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(p) == true
@@ -114,7 +116,7 @@ class TodayFlow : E2eBase() {
 
         // A linked account's day: read-only, no Add food, their entry shown.
         compose.onNodeWithTag("view-switcher").performClick()
-        compose.onNode(hasText(friend) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(hasText(friendName) and hasAnyAncestor(isPopup())).performClick()
         waitForTag("read-only-badge")
         waitFor(hasText("Friend lunch"))
         check(gone("add-entry")) { "Add food must not show on a linked account's day" }
@@ -159,7 +161,7 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("today-summary").performScrollTo()
         shot("today")
         compose.onNodeWithTag("view-switcher").performClick()
-        compose.onNode(hasText(friend) and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(hasText(friendName) and hasAnyAncestor(isPopup())).performClick()
         waitForTag("read-only-badge")
         waitFor(hasText("Friend lunch"))
         shot("today-friend")

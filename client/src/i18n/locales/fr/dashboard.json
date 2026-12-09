@@ -368,6 +368,7 @@
   },
   "today": {
     "left": "{{amount}} restants",
+    "notSharedMacros": "Non partagé : {{macros}}",
     "over": "+{{amount}} en trop",
     "toGo": "encore {{amount}}"
   },
