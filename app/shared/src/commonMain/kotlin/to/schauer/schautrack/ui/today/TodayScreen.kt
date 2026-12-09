@@ -56,7 +56,6 @@ import to.schauer.schautrack.ui.design.StBadgeVariant
 import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonSize
 import to.schauer.schautrack.ui.design.StButtonVariant
-import to.schauer.schautrack.ui.design.StCard
 import to.schauer.schautrack.ui.design.StIconButton
 import to.schauer.schautrack.ui.design.StSelect
 import to.schauer.schautrack.ui.notes.NoteCard
@@ -138,6 +137,7 @@ fun TodayScreen(
                 if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
                     GoalPromptCard(apis, s.me, nav, onSetGoals = { nav.select(Tab.Settings) })
                 }
+                // A section the viewed account does not share is left out (as on the web), never a "Not shared" card.
                 if (s.showsNutrition) {
                     TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
                     EntriesCard(
@@ -147,22 +147,14 @@ fun TodayScreen(
                         onUpdate = vm::updateEntry,
                         onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
                     )
-                } else {
-                    NotSharedCard(stringResource(Res.string.dashboard__dashboard_entriessectiontitle), "entries")
                 }
-                if (s.showsTodos) {
-                    if (s.canEdit && s.me.features.todos || !s.canEdit) {
-                        TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                    }
-                } else NotSharedCard(stringResource(Res.string.dashboard__todos_sectiontitle), "todos")
-                if (s.showsWeight) {
-                    WeightCard(s, vm)
-                } else NotSharedCard(stringResource(Res.string.dashboard__weight_sectiontitle), "weight")
-                if (s.showsNotes) {
-                    if (s.canEdit && s.me.features.notes || !s.canEdit) {
-                        NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                    }
-                } else NotSharedCard(stringResource(Res.string.dashboard__notes_sectiontitle), "notes")
+                if (s.showsTodos && (s.canEdit && s.me.features.todos || !s.canEdit)) {
+                    TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                }
+                if (s.showsWeight) WeightCard(s, vm)
+                if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
+                    NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                }
                 Timeline(s, vm)
                 if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
             }
@@ -296,17 +288,6 @@ private fun ViewSwitcher(s: TodayState, vm: TodayViewModel) {
 private const val SELF = -1L
 
 /** A category the linked account does not share with you. */
-@Composable
-fun NotSharedCard(title: String, key: String) {
-    val c = LocalStColors.current
-    StCard(Modifier.testTag("not-shared-$key")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = c.cardFg)
-            Text(stringResource(Res.string.common__ui_notshared), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
-        }
-    }
-}
-
 /** The 56dp FAB (web: size-14, rounded-2xl, primary). */
 @Composable
 private fun Fab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

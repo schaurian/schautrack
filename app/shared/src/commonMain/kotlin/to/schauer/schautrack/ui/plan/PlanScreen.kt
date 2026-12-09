@@ -421,7 +421,7 @@ private fun SetupCard(plan: Plan, onToday: () -> Unit) {
                         color = if (done) c.mutedFg else c.foreground,
                     )
                     if (key == "weight" && !done) {
-                        StButton(stringResource(Res.string.common__nav_today), onToday, variant = StButtonVariant.Outline, size = StButtonSize.Sm, icon = PlanIcons.ArrowRight)
+                        StButton(stringResource(Res.string.common__nav_today), onToday, variant = StButtonVariant.Outline, size = StButtonSize.Sm, trailingIcon = PlanIcons.ArrowRight)
                     }
                 }
             }
@@ -539,7 +539,7 @@ private fun BudgetCard(plan: Plan, applying: Boolean, onApply: () -> Unit, onGoa
             )
             StButton(
                 stringResource(Res.string.dashboard__plansetup_goalslink), onGoals, Modifier.fillMaxWidth(),
-                variant = StButtonVariant.Ghost, icon = PlanIcons.ArrowRight,
+                variant = StButtonVariant.Ghost, trailingIcon = PlanIcons.ArrowRight,
             )
         } else {
             val help = when {
@@ -549,7 +549,7 @@ private fun BudgetCard(plan: Plan, applying: Boolean, onApply: () -> Unit, onGoa
                 else -> Res.string.dashboard__plan_budgethelp_unavailable
             }
             Text(stringResource(help), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
-            StButton(stringResource(Res.string.dashboard__plansetup_goalslink), onGoals, variant = StButtonVariant.Ghost, icon = PlanIcons.ArrowRight)
+            StButton(stringResource(Res.string.dashboard__plansetup_goalslink), onGoals, variant = StButtonVariant.Ghost, trailingIcon = PlanIcons.ArrowRight)
         }
     }
 }

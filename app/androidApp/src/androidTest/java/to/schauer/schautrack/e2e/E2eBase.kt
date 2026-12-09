@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -82,7 +84,9 @@ abstract class E2eBase {
         compose.onNodeWithTag("login-server").performTextReplacement(server)
         compose.onNodeWithTag("login-email").performTextReplacement(user)
         compose.onNodeWithTag("login-password").performTextReplacement(pass)
-        compose.onNodeWithTag("login-submit").performClick()
+        // Through the semantics action, not a touch: the keyboard can still cover the button here,
+        // and a touch under it never reaches the app (SharingFlow sat on the filled form).
+        compose.onNodeWithTag("login-submit").performSemanticsAction(SemanticsActions.OnClick)
         waitForTag("app-shell", 60_000)
     }
 

@@ -107,11 +107,15 @@ class PlanGoalsFlow : E2eBase() {
         waitForTag("plan-budget", 30_000)
         compose.onNodeWithTag("plan-goal-target").assertTextContains("75", substring = true)
 
-        compose.onNodeWithTag("plan-apply-budget").performScrollTo().performClick()
-        waitForTag("plan-current-goal", 30_000)
         val budget = compose.onNodeWithTag("plan-budget-kcal").fetchSemanticsNode()
             .config[SemanticsProperties.Text].first().text.substringBefore(' ').trim()
-        compose.onNodeWithTag("plan-current-goal").assertTextContains(budget, substring = true)
+        compose.onNodeWithTag("plan-apply-budget").performScrollTo().performClick()
+        // The current-goal line is already there (the old goal) before the apply lands: wait for
+        // its text, not its tag, or the assertion races the round trip.
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("plan-current-goal") and
+                androidx.compose.ui.test.hasText(budget, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("plan-status").performScrollTo()
         shot("plan")
 

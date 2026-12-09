@@ -110,6 +110,8 @@ fun StButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     icon: ImageVector? = null,
+    /** After the label, for direction ("Today →"), as the web places lucide's ArrowRight. */
+    trailingIcon: ImageVector? = null,
 ) {
     StButton(onClick, modifier, variant, size, enabled, loading) {
         if (icon != null && !loading) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -118,6 +120,7 @@ fun StButton(
             style = MaterialTheme.typography.labelLarge,
             textDecoration = if (variant == StButtonVariant.Link) TextDecoration.Underline else null,
         )
+        if (trailingIcon != null && !loading) Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(16.dp))
     }
 }
 

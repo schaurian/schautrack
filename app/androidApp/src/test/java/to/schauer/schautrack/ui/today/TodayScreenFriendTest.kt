@@ -118,6 +118,15 @@ class TodayScreenFriendTest {
         assertFalse("no empty-day add button in a friend's view: $t", "empty-add" in t)
     }
 
+    // One rule with the web: a section the friend does not share is left out,
+    // not drawn as a "Not shared" card (the friend shares nutrition + weight only).
+    @Test
+    fun `friend view leaves out unshared sections`() {
+        val t = tags(viewFriend = true)
+        assertTrue("the shared entries are shown: $t", "entry-row-5" in t)
+        assertTrue("no Not shared placeholder cards: $t", t.none { it.startsWith("not-shared-") })
+    }
+
     // Round-2 finding 3: a linked account's untracked macros are "Not shared", in the panel and on its entries.
     @Test
     fun `friend view shows only the macros the friend tracks`() {

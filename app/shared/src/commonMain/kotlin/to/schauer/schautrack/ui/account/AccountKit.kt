@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -173,15 +174,26 @@ fun AccountRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = c.mutedFg, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize), color = c.cardFg)
-            if (description != null) Text(description, style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
-        }
-        if (value != null) {
+        val labelStyle = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize)
+        if (value != null && description == null) {
+            // Label first and whole ("Change Email" never wraps); the value takes
+            // what is left and ellipsizes, as on the web.
+            Text(label, Modifier.testTag("account-row-label"), style = labelStyle, color = c.cardFg, maxLines = 1, softWrap = false)
             Text(
-                value, Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
             )
+        } else {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, Modifier.testTag("account-row-label"), style = labelStyle, color = c.cardFg)
+                if (description != null) Text(description, style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)
+            }
+            if (value != null) {
+                Text(
+                    value, Modifier.widthIn(max = 160.dp), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (loading) {
             CircularProgressIndicator(Modifier.size(16.dp), color = c.mutedFg, strokeWidth = 2.dp)
