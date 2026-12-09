@@ -57,4 +57,11 @@ describe('control outline contrast', () => {
     expect(thumb.className).toContain('dark:data-[state=checked]:bg-foreground');
     expect(thumb.className).toContain('dark:data-[state=unchecked]:bg-muted-foreground');
   });
+
+  it('logo tile takes the palette primary in both themes (review r1 #28)', () => {
+    for (const block of [lightBlock, darkBlock]) {
+      expect(token('brand', block)).toBe('var(--primary)');
+      expect(token('brand-foreground', block)).toBe('var(--primary-foreground)');
+    }
+  });
 });
