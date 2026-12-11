@@ -45,13 +45,17 @@
   },
   "savedFoods": {
     "heading": "Aliments enregistrés",
-    "description": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
+    "description": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré(s).",
     "manage": "Gérer les aliments enregistrés",
-    "description_one": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s).",
-    "description_other": "Puces d'ajout rapide sur le tableau de bord. {{count}} enregistré(s)."
+    "description_one": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré.",
+    "description_other": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistrés."
   },
   "ai": {
+    "consentGiven": "Les photos de repas sont envoyées à {{provider}} quand tu appuies sur Estimer. Tu l’as accepté à la première utilisation.",
+    "consentWithdraw": "Retirer le consentement pour les photos",
+    "consentWithdrawn": "Consentement retiré. Schautrack redemandera avant la prochaine estimation photo.",
     "heading": "Paramètres IA",
+    "keySavedHint": "Ta clé API se terminant par {{last4}} est enregistrée.",
     "provider": "Fournisseur",
     "providerDefault": "Par défaut",
     "modelLabel": "Modèle (facultatif)",
@@ -60,9 +64,11 @@
     "apiKeyPlaceholder": "Entrez la clé API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Une clé API globale est configurée. Les fonctionnalités IA fonctionnent sans que vous définissiez votre propre clé.",
-    "clearAll": "Tout effacer",
     "keySaved": "Clé API enregistrée",
     "keySaveFailed": "Échec de l'enregistrement de la clé API",
+    "removeKey": "Supprimer ma clé API",
+    "removeKeyHint": "Supprime ta clé et rétablit le fournisseur et le modèle par défaut.",
+    "resetDefaults": "Rétablir les valeurs par défaut",
     "settingsCleared": "Paramètres IA effacés",
     "clearFailed": "Échec de l'effacement des paramètres IA"
   },
@@ -83,6 +89,9 @@
     "updatedToast": "Mot de passe mis à jour",
     "failed": "Échec.",
     "rules": "Au moins {{min}} caractères."
+  },
+  "trackingFeatures": {
+    "heading": "Fonctions de suivi"
   },
   "twofa": {
     "heading": "Authentification à deux facteurs",
@@ -175,7 +184,7 @@
       "todos": "Tâches",
       "notes": "Notes",
       "updateFailed": "Échec de la mise à jour du partage",
-      "savedfoods": "Éléments d’ajout rapide"
+      "savedfoods": "Aliments enregistrés"
     }
   },
   "data": {

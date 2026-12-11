@@ -45,13 +45,17 @@
   },
   "savedFoods": {
     "heading": "Gespeicherte Lebensmittel",
-    "description": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert.",
+    "description": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert.",
     "manage": "Gespeicherte Lebensmittel verwalten",
-    "description_one": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert.",
-    "description_other": "Schnellzugriff-Chips im Dashboard. {{count}} gespeichert."
+    "description_one": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert.",
+    "description_other": "Lebensmittel, die du mit einem Tipp erneut hinzufügst. {{count}} gespeichert."
   },
   "ai": {
+    "consentGiven": "Essensfotos gehen an {{provider}}, wenn du auf Schätzen tippst. Du hast beim ersten Mal zugestimmt.",
+    "consentWithdraw": "Einwilligung für Fotos widerrufen",
+    "consentWithdrawn": "Einwilligung widerrufen. Schautrack fragt vor der nächsten Foto-Schätzung erneut.",
     "heading": "KI-Einstellungen",
+    "keySavedHint": "Dein API-Schlüssel mit der Endung {{last4}} ist gespeichert.",
     "provider": "Anbieter",
     "providerDefault": "Standard",
     "modelLabel": "Modell (optional)",
@@ -60,9 +64,11 @@
     "apiKeyPlaceholder": "API-Schlüssel eingeben",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Ein globaler API-Schlüssel ist konfiguriert. KI-Funktionen funktionieren auch ohne eigenen Schlüssel.",
-    "clearAll": "Alle löschen",
     "keySaved": "API-Schlüssel gespeichert",
     "keySaveFailed": "API-Schlüssel konnte nicht gespeichert werden",
+    "removeKey": "Meinen API-Schlüssel entfernen",
+    "removeKeyHint": "Entfernt deinen Schlüssel und setzt Anbieter und Modell auf die Standardwerte zurück.",
+    "resetDefaults": "Auf Standard zurücksetzen",
     "settingsCleared": "KI-Einstellungen gelöscht",
     "clearFailed": "KI-Einstellungen konnten nicht gelöscht werden"
   },
@@ -83,6 +89,9 @@
     "updatedToast": "Passwort aktualisiert",
     "failed": "Fehlgeschlagen.",
     "rules": "Mindestens {{min}} Zeichen."
+  },
+  "trackingFeatures": {
+    "heading": "Tracking-Funktionen"
   },
   "twofa": {
     "heading": "Zwei-Faktor-Authentifizierung",
@@ -175,7 +184,7 @@
       "todos": "Aufgaben",
       "notes": "Notizen",
       "updateFailed": "Freigabe konnte nicht aktualisiert werden",
-      "savedfoods": "Schnellauswahl"
+      "savedfoods": "Gespeicherte Lebensmittel"
     }
   },
   "data": {

@@ -200,7 +200,7 @@ export function SavedFoodsManager(_props: { onBack?: () => void }) {
         </div>
         {!creating && (
           <Button type="button" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" className="max-sm:hidden" />
+            <Plus aria-hidden="true" />
             {t('savedFoods.newButton')}
           </Button>
         )}

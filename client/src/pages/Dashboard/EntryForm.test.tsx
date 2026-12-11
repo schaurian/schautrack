@@ -211,7 +211,7 @@ describe('EntryForm validation', () => {
     await user.type(screen.getByRole('textbox', { name: 'Name des Lebensmittels' }), 'Toast');
     await user.type(field('entry-calories'), '80,5');
     await user.type(field('entry-macro-fat'), '2,5');
-    await user.click(screen.getByRole('button', { name: 'Als Schnellzugriff speichern' }));
+    await user.click(screen.getByRole('button', { name: 'Zu gespeicherten Lebensmitteln' }));
     expect(createSavedFood).toHaveBeenCalledWith(expect.objectContaining({ name: 'Toast', amount: 81, fat_g: 3 }));
   });
 

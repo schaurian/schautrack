@@ -123,16 +123,22 @@
     "apiKeyLabel": "API Key",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "apiKeyPlaceholder": "Enter API key",
-    "clearAll": "Clear All",
     "clearFailed": "Failed to clear AI settings",
+    "consentGiven": "Food photos go to {{provider}} when you tap Estimate. You agreed to this on first use.",
+    "consentWithdraw": "Withdraw photo consent",
+    "consentWithdrawn": "Photo consent withdrawn. Schautrack asks again before the next photo estimate.",
     "globalKeyNotice": "A global API key is configured. AI features work without setting your own key.",
     "heading": "AI Settings",
     "keySaved": "API key saved",
+    "keySavedHint": "Your API key ending in {{last4}} is saved.",
     "keySaveFailed": "Failed to save API key",
     "modelLabel": "Model (optional)",
     "modelPlaceholder": "e.g. gpt-4o",
     "provider": "Provider",
     "providerDefault": "Default",
+    "removeKey": "Remove my API key",
+    "removeKeyHint": "Removes your key and resets the provider and model to the defaults.",
+    "resetDefaults": "Reset to defaults",
     "settingsCleared": "AI settings cleared"
   },
   "apiTokens": {
@@ -255,7 +261,7 @@
       "notes": "Notes",
       "nutrition": "Nutrition",
       "readOnlyNote": "You share with them (read-only):",
-      "savedfoods": "Quick-add items",
+      "savedfoods": "Saved foods",
       "todos": "Todos",
       "updateFailed": "Failed to update sharing",
       "weight": "Weight"
@@ -355,9 +361,9 @@
     "yourVersion": "Your version: "
   },
   "savedFoods": {
-    "description": "Quick-add chips on the dashboard. {{count}} saved.",
-    "description_one": "Quick-add chips on the dashboard. {{count}} saved.",
-    "description_other": "Quick-add chips on the dashboard. {{count}} saved.",
+    "description": "Foods you add again with one tap. {{count}} saved.",
+    "description_one": "Foods you add again with one tap. {{count}} saved.",
+    "description_other": "Foods you add again with one tap. {{count}} saved.",
     "heading": "Saved foods",
     "manage": "Manage saved foods"
   },
@@ -377,6 +383,9 @@
     "description": "Manage your todos on the dashboard.",
     "heading": "Todos",
     "toggleFailed": "Failed to update setting"
+  },
+  "trackingFeatures": {
+    "heading": "Tracking features"
   },
   "twofa": {
     "activate": "Activate",

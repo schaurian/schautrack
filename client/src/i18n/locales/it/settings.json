@@ -44,14 +44,18 @@
     "toggleFailed": "Aggiornamento dell'impostazione non riuscito"
   },
   "savedFoods": {
-    "heading": "Cibi salvati",
-    "description": "Pillole di aggiunta rapida nella dashboard. {{count}} salvati.",
-    "manage": "Gestisci cibi salvati",
-    "description_one": "Pillole di aggiunta rapida nella dashboard. {{count}} salvati.",
-    "description_other": "Pillole di aggiunta rapida nella dashboard. {{count}} salvati."
+    "heading": "Alimenti salvati",
+    "description": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvati.",
+    "manage": "Gestisci alimenti salvati",
+    "description_one": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvato.",
+    "description_other": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvati."
   },
   "ai": {
+    "consentGiven": "Le foto del cibo vanno a {{provider}} quando tocchi Stima. Hai acconsentito al primo utilizzo.",
+    "consentWithdraw": "Revoca il consenso per le foto",
+    "consentWithdrawn": "Consenso revocato. Schautrack lo chiederà di nuovo prima della prossima stima da foto.",
     "heading": "Impostazioni AI",
+    "keySavedHint": "La tua chiave API che termina con {{last4}} è salvata.",
     "provider": "Provider",
     "providerDefault": "Predefinito",
     "modelLabel": "Modello (facoltativo)",
@@ -60,9 +64,11 @@
     "apiKeyPlaceholder": "Inserisci chiave API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "È configurata una chiave API globale. Le funzioni AI funzionano senza impostare una tua chiave.",
-    "clearAll": "Cancella tutto",
     "keySaved": "Chiave API salvata",
     "keySaveFailed": "Salvataggio della chiave API non riuscito",
+    "removeKey": "Rimuovi la mia chiave API",
+    "removeKeyHint": "Rimuove la tua chiave e riporta fornitore e modello ai valori predefiniti.",
+    "resetDefaults": "Ripristina i valori predefiniti",
     "settingsCleared": "Impostazioni AI cancellate",
     "clearFailed": "Cancellazione delle impostazioni AI non riuscita"
   },
@@ -83,6 +89,9 @@
     "updatedToast": "Password aggiornata",
     "failed": "Non riuscito.",
     "rules": "Almeno {{min}} caratteri."
+  },
+  "trackingFeatures": {
+    "heading": "Funzioni di monitoraggio"
   },
   "twofa": {
     "heading": "Autenticazione a due fattori",
@@ -175,7 +184,7 @@
       "todos": "Cose da fare",
       "notes": "Note",
       "updateFailed": "Impossibile aggiornare la condivisione",
-      "savedfoods": "Elementi ad aggiunta rapida"
+      "savedfoods": "Alimenti salvati"
     }
   },
   "data": {

@@ -175,7 +175,7 @@ class AddFoodFlow : E2eBase() {
         }
     }
 
-    /** Settings → Saved foods in the real app: + New with an expression, then the list. */
+    /** Settings → Saved foods in the real app: New with an expression, then the list. */
     private fun settingsSection() {
         launch()
         login()

@@ -45,13 +45,17 @@
   },
   "savedFoods": {
     "heading": "Alimentos guardados",
-    "description": "Etiquetas de adição rápida no painel. {{count}} guardado(s).",
+    "description": "Alimentos que adiciona novamente com um toque. {{count}} guardado(s).",
     "manage": "Gerir alimentos guardados",
-    "description_one": "Etiquetas de adição rápida no painel. {{count}} guardado(s).",
-    "description_other": "Etiquetas de adição rápida no painel. {{count}} guardado(s)."
+    "description_one": "Alimentos que adiciona novamente com um toque. {{count}} guardado.",
+    "description_other": "Alimentos que adiciona novamente com um toque. {{count}} guardados."
   },
   "ai": {
+    "consentGiven": "As fotos de comida vão para {{provider}} quando você toca em Estimar. Você concordou no primeiro uso.",
+    "consentWithdraw": "Retirar consentimento de fotos",
+    "consentWithdrawn": "Consentimento retirado. O Schautrack perguntará de novo antes da próxima estimativa por foto.",
     "heading": "Definições de IA",
+    "keySavedHint": "Sua chave de API terminada em {{last4}} está salva.",
     "provider": "Fornecedor",
     "providerDefault": "Predefinido",
     "modelLabel": "Modelo (opcional)",
@@ -60,9 +64,11 @@
     "apiKeyPlaceholder": "Introduza a chave da API",
     "apiKeyMaskedPlaceholder": "••••{{last4}}",
     "globalKeyNotice": "Está configurada uma chave da API global. As funcionalidades de IA funcionam sem definir a sua própria chave.",
-    "clearAll": "Limpar Tudo",
     "keySaved": "Chave da API guardada",
     "keySaveFailed": "Falha ao guardar a chave da API",
+    "removeKey": "Remover minha chave de API",
+    "removeKeyHint": "Remove sua chave e redefine o provedor e o modelo para o padrão.",
+    "resetDefaults": "Redefinir para o padrão",
     "settingsCleared": "Definições de IA limpas",
     "clearFailed": "Falha ao limpar as definições de IA"
   },
@@ -83,6 +89,9 @@
     "updatedToast": "Palavra-passe atualizada",
     "failed": "Falhou.",
     "rules": "Pelo menos {{min}} caracteres."
+  },
+  "trackingFeatures": {
+    "heading": "Funcionalidades de registo"
   },
   "twofa": {
     "heading": "Autenticação de Dois Fatores",
@@ -175,7 +184,7 @@
       "todos": "Tarefas",
       "notes": "Notas",
       "updateFailed": "Falha ao atualizar a partilha",
-      "savedfoods": "Itens de adição rápida"
+      "savedfoods": "Alimentos guardados"
     }
   },
   "data": {

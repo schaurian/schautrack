@@ -4,8 +4,8 @@ import to.schauer.schautrack.resources.*
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -124,24 +124,34 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 28.sp),
                         color = LocalStColors.current.foreground,
                     )
-                    when (g) {
-                        SettingsGroup.Goals -> {
-                            GoalsSection(apis, me, nav, onMeChanged, onSessionExpired)
-                            TodosNotesSection(apis, me, nav, onMeChanged, onSessionExpired)
-                        }
-                        SettingsGroup.Preferences -> PreferencesSection(apis, me, nav, theme, onMeChanged, onSessionExpired)
-                        SettingsGroup.Sharing -> SharingSection(apis, me, nav, events, onSessionExpired)
-                        SettingsGroup.Ai -> {
-                            AiSection(apis, me, nav, onStepUp, onSessionExpired)
-                            SavedFoodsSection(apis, me, nav, events, onSessionExpired)
-                        }
-                        SettingsGroup.Help -> HelpSection(apis, me, nav, tour, serverUrl, openInBrowser)
+                    for (card in SETTINGS_CARDS.getValue(g)) when (card) {
+                        SettingsCardId.Goals -> GoalsSection(apis, me, nav, onMeChanged, onSessionExpired)
+                        SettingsCardId.TodosNotes -> TodosNotesSection(apis, me, nav, onMeChanged, onSessionExpired)
+                        SettingsCardId.SavedFoods -> SavedFoodsSection(apis, me, nav, events, onSessionExpired)
+                        SettingsCardId.Preferences -> PreferencesSection(apis, me, nav, theme, onMeChanged, onSessionExpired)
+                        SettingsCardId.Sharing -> SharingSection(apis, me, nav, events, onSessionExpired)
+                        SettingsCardId.Ai -> AiSection(apis, me, nav, onStepUp, onSessionExpired)
+                        SettingsCardId.Help -> HelpSection(apis, me, nav, tour, serverUrl, openInBrowser)
                     }
                 }
             }
         }
     }
 }
+
+enum class SettingsCardId { Goals, TodosNotes, SavedFoods, Preferences, Sharing, Ai, Help }
+
+/**
+ * Which cards each group shows, as on the web. Saved foods sit under Goals &
+ * tracking: one term, one place (review r1 #13), not an AI setting.
+ */
+val SETTINGS_CARDS: Map<SettingsGroup, List<SettingsCardId>> = mapOf(
+    SettingsGroup.Goals to listOf(SettingsCardId.Goals, SettingsCardId.TodosNotes, SettingsCardId.SavedFoods),
+    SettingsGroup.Preferences to listOf(SettingsCardId.Preferences),
+    SettingsGroup.Sharing to listOf(SettingsCardId.Sharing),
+    SettingsGroup.Ai to listOf(SettingsCardId.Ai),
+    SettingsGroup.Help to listOf(SettingsCardId.Help),
+)
 
 /** The first group whose top is at or above the scroll position (the web's in-view band, simplified). */
 private fun activeGroup(scroll: ScrollState, offsets: Map<SettingsGroup, Int>): SettingsGroup {
@@ -151,12 +161,14 @@ private fun activeGroup(scroll: ScrollState, offsets: Map<SettingsGroup, Int>): 
 
 /** The web's chip section nav: ghost sm buttons, the current one on `accent`; a count badge on Sharing. */
 @Composable
-private fun SectionChips(active: SettingsGroup, pending: Int, onSelect: (SettingsGroup) -> Unit) {
+fun SectionChips(active: SettingsGroup, pending: Int, onSelect: (SettingsGroup) -> Unit) {
     val c = LocalStColors.current
     val pendingLabel = if (pending > 0) stringResource(Res.string.common__nav_pendinglinkrequests, pending) else null
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().testTag("settings-chips"),
+    // Wraps on a phone: a horizontally scrolled strip hid "Help & about" past the edge (review r1 #23).
+    FlowRow(
+        Modifier.fillMaxWidth().selectableGroup().testTag("settings-chips"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (g in SettingsGroup.entries) {
             val on = g == active

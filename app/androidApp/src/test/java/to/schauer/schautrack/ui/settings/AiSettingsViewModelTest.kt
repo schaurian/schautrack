@@ -1,6 +1,8 @@
 package to.schauer.schautrack.ui.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -10,7 +12,10 @@ import to.schauer.schautrack.data.http.StepUpRequired
 import to.schauer.schautrack.data.model.AiSettingsInput
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.SessionUser
+import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.fakes.FakeAccountApi
+import to.schauer.schautrack.fakes.FakeMeApi
+import to.schauer.schautrack.fakes.fakeMe
 import to.schauer.schautrack.ui.MainDispatcherRule
 import to.schauer.schautrack.ui.sharing.AiSettingsViewModel
 
@@ -125,5 +130,38 @@ class AiSettingsViewModelTest {
         assertTrue(vm(a).state.value.showGlobalKeyNotice)
         val b = account().apply { settings = settings.copy(user = settings.user.copy(hasGlobalAiKey = true)) }
         assertEquals(false, vm(b).state.value.showGlobalKeyNotice)
+    }
+
+    // Review r1 #24: the card shows that a provider/model change was saved.
+    @Test
+    fun `a provider save shows the saved state`() {
+        val vm = vm(account())
+        assertFalse(vm.state.value.saved)
+        vm.setProvider("claude")
+        assertTrue(vm.state.value.saved)
+    }
+
+    @Test
+    fun `withdrawing photo consent patches it off and hides the row`() {
+        val base = fakeMe()
+        val consented = base.copy(user = base.user.copy(ai = base.user.ai.copy(provider = "OpenAI", photoConsent = true)))
+        val meApi = FakeMeApi(consented).apply {
+            patchResult = consented.copy(user = consented.user.copy(ai = consented.user.ai.copy(photoConsent = false)))
+        }
+        val vm = AiSettingsViewModel(account(), { _, _ -> }, {}, meApi = meApi, initialAi = consented.user.ai)
+        assertEquals("OpenAI", vm.state.value.photoConsentProvider)
+
+        vm.withdrawPhotoConsent()
+
+        assertEquals(Optional.Value(false), (meApi.calls("patch").single().args.single() as MePatch).aiPhotoConsent)
+        assertNull(vm.state.value.photoConsentProvider)
+    }
+
+    @Test
+    fun `no consent on file means no withdraw row`() {
+        val base = fakeMe()
+        val notYet = base.user.ai.copy(provider = "OpenAI", photoConsent = false)
+        val vm = AiSettingsViewModel(account(), { _, _ -> }, {}, meApi = FakeMeApi(base), initialAi = notYet)
+        assertNull(vm.state.value.photoConsentProvider)
     }
 }

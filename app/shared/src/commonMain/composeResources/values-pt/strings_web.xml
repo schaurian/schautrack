@@ -345,8 +345,8 @@
         <item quantity="many">%1$s× macros</item>
         <item quantity="other">%1$s× macros</item>
     </plurals>
-    <string name="dashboard__entries_saveasquickaddlabel">Guardar como adição rápida</string>
-    <string name="dashboard__entries_saveastemplatetitle">Guardar como modelo para adição rápida</string>
+    <string name="dashboard__entries_saveasquickaddlabel">Adicionar aos alimentos guardados</string>
+    <string name="dashboard__entries_saveastemplatetitle">Guarde este alimento para o adicionar novamente com um toque</string>
     <string name="dashboard__entries_savedannouncement">%1$s de %2$s salvo</string>
     <string name="dashboard__entries_savedlabel">Salvo</string>
     <string name="dashboard__entries_scanbarcodelabel">Ler código de barras</string>
@@ -354,7 +354,7 @@
     <string name="dashboard__entries_toastdeletefailed">Falha ao eliminar registo</string>
     <string name="dashboard__entries_toastinvalidcalorieamount">Quantidade de calorias inválida</string>
     <string name="dashboard__entries_toastrestorefailed">Falha ao restaurar</string>
-    <string name="dashboard__entries_toastsavedasquickadd">"%1$s" guardado como adição rápida</string>
+    <string name="dashboard__entries_toastsavedasquickadd">"%1$s" adicionado aos alimentos guardados</string>
     <string name="dashboard__entries_toastsavedfood">"%1$s" guardado</string>
     <string name="dashboard__entries_toastsavefailed">Falha ao guardar</string>
     <string name="dashboard__entries_toastsavefoodfailed">Falha ao guardar comida</string>
@@ -503,7 +503,7 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Escolher quantidade para %1$s</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Eliminar alimento guardado</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Nome (ex.: Papas de aveia)</string>
-    <string name="dashboard__savedfoods_emptystate">Ainda não há alimentos guardados. Use o botão "Guardar" no formulário de registo, ou clique em "+ Novo".</string>
+    <string name="dashboard__savedfoods_emptystate">Ainda não há alimentos guardados. Use o botão "Guardar" no formulário de registo, ou clique em "Novo".</string>
     <string name="dashboard__savedfoods_lessbutton">− menos</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">
         <item quantity="one">Registar %1$s×</item>
@@ -513,10 +513,10 @@
     <string name="dashboard__savedfoods_managebutton">Gerir</string>
     <string name="dashboard__savedfoods_modaltitle">Alimentos guardados</string>
     <string name="dashboard__savedfoods_morebutton">+ mais</string>
-    <string name="dashboard__savedfoods_newbutton">+ Novo</string>
+    <string name="dashboard__savedfoods_newbutton">Novo</string>
     <string name="dashboard__savedfoods_nomatches">Sem resultados.</string>
     <string name="dashboard__savedfoods_searchplaceholder">Pesquisar…</string>
-    <string name="dashboard__savedfoods_sectiontitle">Adição rápida</string>
+    <string name="dashboard__savedfoods_sectiontitle">Alimentos guardados</string>
     <string name="dashboard__savedfoods_sharedheading">Partilhado consigo</string>
     <string name="dashboard__savedfoods_toastdeleted">%1$s eliminado</string>
     <string name="dashboard__savedfoods_toastdeletefailed">Falha ao eliminar</string>
@@ -719,16 +719,22 @@
     <string name="settings__ai_apikeylabel">Chave da API</string>
     <string name="settings__ai_apikeymaskedplaceholder">••••%1$s</string>
     <string name="settings__ai_apikeyplaceholder">Introduza a chave da API</string>
-    <string name="settings__ai_clearall">Limpar Tudo</string>
     <string name="settings__ai_clearfailed">Falha ao limpar as definições de IA</string>
+    <string name="settings__ai_consentgiven">As fotos de comida vão para %1$s quando você toca em Estimar. Você concordou no primeiro uso.</string>
+    <string name="settings__ai_consentwithdraw">Retirar consentimento de fotos</string>
+    <string name="settings__ai_consentwithdrawn">Consentimento retirado. O Schautrack perguntará de novo antes da próxima estimativa por foto.</string>
     <string name="settings__ai_globalkeynotice">Está configurada uma chave da API global. As funcionalidades de IA funcionam sem definir a sua própria chave.</string>
     <string name="settings__ai_heading">Definições de IA</string>
     <string name="settings__ai_keysaved">Chave da API guardada</string>
+    <string name="settings__ai_keysavedhint">Sua chave de API terminada em %1$s está salva.</string>
     <string name="settings__ai_keysavefailed">Falha ao guardar a chave da API</string>
     <string name="settings__ai_modellabel">Modelo (opcional)</string>
     <string name="settings__ai_modelplaceholder">ex.: gpt-4o</string>
     <string name="settings__ai_provider">Fornecedor</string>
     <string name="settings__ai_providerdefault">Predefinido</string>
+    <string name="settings__ai_removekey">Remover minha chave de API</string>
+    <string name="settings__ai_removekeyhint">Remove sua chave e redefine o provedor e o modelo para o padrão.</string>
+    <string name="settings__ai_resetdefaults">Redefinir para o padrão</string>
     <string name="settings__ai_settingscleared">Definições de IA limpas</string>
     <string name="settings__apitokens_atlimit">Atingiu o máximo de %1$s tokens. Revogue um para criar outro.</string>
     <string name="settings__apitokens_cancel">Cancelar</string>
@@ -824,7 +830,7 @@
     <string name="settings__link_share_notes">Notas</string>
     <string name="settings__link_share_nutrition">Nutrição</string>
     <string name="settings__link_share_readonlynote">Partilhas com eles (apenas leitura):</string>
-    <string name="settings__link_share_savedfoods">Itens de adição rápida</string>
+    <string name="settings__link_share_savedfoods">Alimentos guardados</string>
     <string name="settings__link_share_todos">Tarefas</string>
     <string name="settings__link_share_updatefailed">Falha ao atualizar a partilha</string>
     <string name="settings__link_share_weight">Peso</string>
@@ -900,9 +906,9 @@
     <string name="settings__reportissue_title">Reportar um Problema</string>
     <string name="settings__reportissue_yourversion">A sua versão:\u0020</string>
     <plurals name="settings__savedfoods_description">
-        <item quantity="one">Etiquetas de adição rápida no painel. %1$s guardado(s).</item>
-        <item quantity="many">Etiquetas de adição rápida no painel. %1$s guardado(s).</item>
-        <item quantity="other">Etiquetas de adição rápida no painel. %1$s guardado(s).</item>
+        <item quantity="one">Alimentos que adiciona novamente com um toque. %1$s guardado.</item>
+        <item quantity="many">Alimentos que adiciona novamente com um toque. %1$s guardados.</item>
+        <item quantity="other">Alimentos que adiciona novamente com um toque. %1$s guardados.</item>
     </plurals>
     <string name="settings__savedfoods_heading">Alimentos guardados</string>
     <string name="settings__savedfoods_manage">Gerir alimentos guardados</string>
@@ -917,6 +923,7 @@
     <string name="settings__todo_description">Faça a gestão das suas tarefas no painel.</string>
     <string name="settings__todo_heading">Tarefas</string>
     <string name="settings__todo_togglefailed">Falha ao atualizar definição</string>
+    <string name="settings__trackingfeatures_heading">Funcionalidades de registo</string>
     <string name="settings__twofa_activate">Ativar</string>
     <string name="settings__twofa_backupcodesdescription">Guarde estes códigos num local seguro. Cada código só pode ser usado uma vez para iniciar sessão caso perca o seu autenticador.</string>
     <string name="settings__twofa_backupcodestitle">Códigos de Recuperação</string>
