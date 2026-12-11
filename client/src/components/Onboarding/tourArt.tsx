@@ -2,7 +2,7 @@
  * Illustrations for the welcome tour.
  *
  * Each scene is a miniature of the real interface it describes — the same day
- * dots, the same activity ring — rather than a generic icon. In the app's
+ * day rings, the same activity ring — rather than a generic icon. In the app's
  * colours: macro, status and chart tokens from the theme. Someone who reads the tour should recognise the shapes when they land
  * on the dashboard.
  *
@@ -20,8 +20,7 @@ const WARNING = 'var(--warning)';
 
 const HAIRLINE = 'var(--border)';
 const FILL_FAINT = 'var(--muted)';
-const EMPTY_STROKE = 'var(--chart-3)';
-const OPEN = 'var(--background)';
+const MUTED = 'var(--muted-foreground)';
 
 /** Shared frame: fixed aspect box so every step's art occupies identical space. */
 function Scene({ children }: { children: React.ReactNode }) {
@@ -32,47 +31,47 @@ function Scene({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A single day dot, matching DayDot's 22px rounded square. */
-function Dot({ x, y, fill, size = 30, ring }: { x: number; y: number; fill: string; size?: number; ring?: string }) {
+type RingDay = 'zero' | 'success' | 'warning' | 'today';
+
+/**
+ * A day of the Timeline's week strip (DayRing): a track with an arc of the
+ * day's share of its goal, in the status colours, amber dashed; today
+ * neutral and outlined; an empty day is the bare track.
+ */
+function DayRingArt({ cx, cy, status, fraction = 1, r = 14 }: { cx: number; cy: number; status: RingDay; fraction?: number; r?: number }) {
+  const c = 2 * Math.PI * r;
+  const stroke = status === 'success' ? SUCCESS : status === 'warning' ? WARNING : MUTED;
   return (
     <>
-      <rect x={x} y={y} width={size} height={size} rx={9} fill={fill} />
-      {ring && (
-        <rect x={x - 3} y={y - 3} width={size + 6} height={size + 6} rx={12} fill="none" stroke={ring} strokeWidth={2} />
+      {status === 'today' && (
+        <rect x={cx - r - 7} y={cy - r - 7} width={2 * r + 14} height={2 * r + 14} rx={10} fill="none" stroke={MUTED} strokeWidth={1.5} />
+      )}
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={HAIRLINE} strokeWidth={4} />
+      {status !== 'zero' && (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={4}
+          strokeLinecap={status === 'warning' ? 'butt' : 'round'}
+          strokeDasharray={status === 'warning' ? '6 4' : fraction < 1 ? `${fraction * c} ${c}` : undefined}
+          transform={`rotate(-90 ${cx} ${cy})`}
+        />
       )}
     </>
   );
 }
 
-type StreakDay = 'zero' | 'success' | 'warning';
-
-/**
- * A streak dot in the dashboard's status encoding (lib/status DOT_CLASS):
- * on goal = success green, over = warning amber, nothing logged = dashed
- * hairline outline, so the row reads the same way the real timeline does.
- */
-function StreakDot({ x, y, size, status }: { x: number; y: number; size: number; status: StreakDay }) {
-  if (status === 'success') return <rect x={x} y={y} width={size} height={size} rx={9} fill={SUCCESS} />;
-  if (status === 'warning') {
-    return (
-      <rect x={x} y={y} width={size} height={size} rx={9} fill={WARNING} />
-    );
-  }
-  return (
-    <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={9} fill="none" stroke={EMPTY_STROKE} strokeWidth={1.5} strokeDasharray="4 3" />
-  );
-}
-
 /** Step 1 — the streak: a week of logged days, today still open. */
 export function StreakArt() {
-  const days: StreakDay[] = ['zero', 'success', 'success', 'warning', 'success', 'success'];
+  const days: [RingDay, number][] = [['zero', 0], ['success', 0.9], ['success', 0.8], ['warning', 1], ['success', 0.95], ['success', 0.85], ['today', 0.4]];
   return (
     <Scene>
-      {days.map((status, i) => (
-        <StreakDot key={i} x={16 + i * 43} y={53} size={26} status={status} />
+      {days.map(([status, fraction], i) => (
+        <DayRingArt key={i} cx={34 + i * 42} cy={66} status={status} fraction={fraction} />
       ))}
-      {/* Today: empty, ringed — the one waiting to be filled. */}
-      <Dot x={16 + 6 * 43} y={53} fill={OPEN} size={26} ring={KCAL} />
     </Scene>
   );
 }
@@ -202,8 +201,8 @@ export function PlanArt() {
 
 /** Step 5 — linked accounts: someone else's week beside your own. */
 export function ShareArt() {
-  const mine = [SUCCESS, SUCCESS, WARNING, SUCCESS, SUCCESS];
-  const theirs = [SUCCESS, WARNING, SUCCESS, SUCCESS, FILL_FAINT];
+  const mine: [RingDay, number][] = [['success', 0.9], ['success', 0.75], ['warning', 1], ['success', 0.85], ['success', 0.95]];
+  const theirs: [RingDay, number][] = [['success', 0.8], ['warning', 1], ['success', 0.9], ['success', 0.7], ['zero', 0]];
   return (
     <Scene>
       {/* The link: one bracket tying the two weeks together. */}
@@ -216,13 +215,13 @@ export function ShareArt() {
       />
       <circle cx={22} cy={66} r={5} fill={CARBS} />
 
-      {mine.map((fill, i) => (
-        <Dot key={`m${i}`} x={62 + i * 52} y={18} fill={fill} size={28} />
+      {mine.map(([status, fraction], i) => (
+        <DayRingArt key={`m${i}`} cx={76 + i * 52} cy={32} status={status} fraction={fraction} />
       ))}
       {/* Dimmed: a linked account's log is visible but read-only. */}
       <g opacity={0.6}>
-        {theirs.map((fill, i) => (
-          <Dot key={`t${i}`} x={62 + i * 52} y={86} fill={fill} size={28} />
+        {theirs.map(([status, fraction], i) => (
+          <DayRingArt key={`t${i}`} cx={76 + i * 52} cy={100} status={status} fraction={fraction} />
         ))}
       </g>
     </Scene>

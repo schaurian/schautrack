@@ -1,167 +1,152 @@
-import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SharedView } from '@/types';
-import { useDashboardStore } from '@/stores/dashboardStore';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Button } from '@/components/ui/button';
-import { DateInput } from '@/components/app/DateInput';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import ShareCard from './ShareCard';
 import { activeLocale } from '@/lib/format';
-import { DOT_CLASS, type DotStatus } from '@/lib/status';
+import { STATUS_STROKE, type Status } from '@/lib/status';
 import { cn } from '@/lib/utils';
-import { WEEK_GRID_CLASS, firstWeekday, weekdayLabels } from '@/lib/weekGrid';
-
-/** The week's first day comes from the browser's region (en-GB starts on Monday, en-US on Sunday). */
-function browserFirstWeekday(): number {
-  const tag = typeof navigator !== 'undefined' && navigator.language ? navigator.language : activeLocale();
-  return firstWeekday(tag);
-}
-
-const RANGE_PRESETS = [7, 14, 30, 60, 120];
+import { MAX_WEEKS_BACK, WEEK_GRID_CLASS, browserFirstWeekday, weekDates, weekTitle, weekdayLabels } from '@/lib/weekGrid';
 
 interface Props {
   sharedViews: SharedView[];
-  /** Column 0 of the week grid, 0 = Sunday; defaults to the browser's region. */
+  /** Column 0 of the week, 0 = Sunday; defaults to the browser's region. */
   firstDay?: number;
-  range: { start: string; end: string; days: number; preset: number | null };
+  /** The week shown: 0 = this week, -1 = last week, … */
+  weekOffset: number;
+  onWeekChange: (offset: number) => void;
+  /** The shown week's stats have not arrived yet (the previous week's are still in hand). */
+  loading?: boolean;
   todayStr: string;
   /** The dashboard's selected day and viewed user (from the URL). */
   selectedDate: string;
   viewedUserId: number | undefined;
-  /** A day dot: show that person's day. */
+  /** A day ring: show that person's day. */
   onPick: (userId: number, date: string) => void;
   /** The card itself: switch to that person, keeping the day. */
   onSelectUser: (userId: number) => void;
 }
 
+/** A legend swatch: the day ring in miniature, drawn the way DayRing draws it. */
+function RingSwatch({ status, fraction, inner = false }: { status: Status; fraction: number; inner?: boolean }) {
+  const r = 5;
+  const c = 2 * Math.PI * r;
+  const stroke = STATUS_STROKE[status];
+  return (
+    <svg viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="7" r={r} fill="none" stroke="var(--border)" strokeWidth={2} />
+      {fraction > 0 && (
+        <circle
+          cx="7"
+          cy="7"
+          r={r}
+          fill="none"
+          stroke={stroke.stroke}
+          strokeWidth={2}
+          strokeDasharray={status === 'warning' ? '2.5 1.5' : fraction < 1 ? `${fraction * c} ${c}` : undefined}
+          transform="rotate(-90 7 7)"
+        />
+      )}
+      {inner && <circle cx="7" cy="7" r={2.5} fill="none" stroke={stroke.stroke} strokeWidth={1} />}
+    </svg>
+  );
+}
+
 /**
- * History: one strip of day squares per person (you and everyone sharing with
- * you), with the range presets. Collapsed by default on a phone, where it sits
- * below the day; open at lg in the right column.
+ * History as a week strip: one row of day rings per person (you, then
+ * everyone sharing with you), a week at a time, with ‹ › to step through the
+ * weeks. Always open, on a phone and at lg.
  */
-export default function Timeline({ sharedViews, firstDay: firstDayProp, range, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
+export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffset, onWeekChange, loading = false, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
   const { t } = useTranslation('dashboard');
-  const firstDay = firstDayProp ?? browserFirstWeekday();
-  const weekdays = weekdayLabels(activeLocale(), firstDay);
+  const locale = activeLocale();
+  const firstDay = firstDayProp ?? browserFirstWeekday(locale);
+  const weekdays = weekdayLabels(locale, firstDay);
+  const dates = weekDates(todayStr, firstDay, weekOffset);
+  const canPrev = weekOffset > -MAX_WEEKS_BACK;
+  const canNext = weekOffset < 0;
+  const ago = weekOffset === 0
+    ? t('timeline.thisWeek')
+    : weekOffset === -1
+      ? t('timeline.lastWeek')
+      : t('timeline.weeksAgo', { count: -weekOffset });
+
   // The legend's swatches, in the order a day can go: open, on goal, off a
   // little, well over a limit; and empty.
-  const legend: { status: DotStatus; label: string }[] = [
-    { status: 'pending', label: t('timeline.legend.pending') },
-    { status: 'under', label: t('timeline.legend.under') },
-    { status: 'over', label: t('timeline.legend.over') },
-    { status: 'over_threshold', label: t('timeline.legend.overThreshold') },
-    { status: 'zero', label: t('timeline.legend.zero') },
+  const legend: { key: string; swatch: ReactNode; label: string }[] = [
+    { key: 'pending', swatch: <RingSwatch status="none" fraction={0.6} />, label: t('timeline.legend.pending') },
+    { key: 'under', swatch: <RingSwatch status="success" fraction={0.8} />, label: t('timeline.legend.under') },
+    { key: 'over', swatch: <RingSwatch status="warning" fraction={1} />, label: t('timeline.legend.over') },
+    { key: 'over_threshold', swatch: <RingSwatch status="danger" fraction={1} inner />, label: t('timeline.legend.overThreshold') },
+    { key: 'zero', swatch: <RingSwatch status="none" fraction={0} />, label: t('timeline.legend.zero') },
   ];
-  const { rangePreset, setRange } = useDashboardStore();
-  const lg = useMediaQuery('(min-width: 1024px)');
-  const [openChoice, setOpenChoice] = useState<boolean | null>(null);
-  const open = openChoice ?? lg;
-  const [showCustom, setShowCustom] = useState(false);
-  const [customStart, setCustomStart] = useState(range.start);
-  const [customEnd, setCustomEnd] = useState(range.end);
-  const isCustomActive = rangePreset === null;
-
-  useEffect(() => {
-    setCustomStart(range.start);
-    setCustomEnd(range.end);
-  }, [range.start, range.end]);
-
-  const active = rangePreset || range.preset;
-  const toggleValue = showCustom || isCustomActive ? 'custom' : active ? String(active) : '';
-
-  const handleRange = (v: string) => {
-    if (!v) return;
-    if (v === 'custom') {
-      setShowCustom(true);
-      return;
-    }
-    setShowCustom(false);
-    setRange(Number(v), '', '');
-  };
-
-  const handleCustomApply = () => {
-    if (customStart && customEnd) setRange(null, customStart, customEnd);
-  };
 
   return (
-    <section aria-labelledby="history-heading" className="rounded-xl border bg-card p-4 text-card-foreground lg:p-6">
-      <Collapsible open={open} onOpenChange={setOpenChoice}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="history-heading" className="text-base font-semibold">
-            {t('dashboard.timelineTitle')}
-          </h2>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground tabular-nums">{t('dashboard.rangeDays', { count: range.days })}</span>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={open ? t('dayCards.hideHistory') : t('dayCards.showHistory')}>
-                <ChevronDown className="transition-transform data-[open=true]:rotate-180" data-open={open} aria-hidden="true" />
-              </Button>
-            </CollapsibleTrigger>
+    <section
+      aria-labelledby="history-heading"
+      data-testid="timeline"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground lg:p-6"
+    >
+      <h2 id="history-heading" className="sr-only">{t('dashboard.timelineTitle')}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11"
+          aria-label={t('timeline.previousWeek')}
+          disabled={!canPrev}
+          onClick={() => onWeekChange(weekOffset - 1)}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <p data-testid="week-title" aria-live="polite" className="flex min-w-0 flex-col items-center text-center">
+          <span className="text-base font-semibold tabular-nums">{weekTitle(dates[0], dates[6], locale)}</span>
+          <span className="text-xs text-muted-foreground">{ago}</span>
+        </p>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-11"
+          aria-label={t('timeline.nextWeek')}
+          disabled={!canNext}
+          onClick={() => onWeekChange(weekOffset + 1)}
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {/* The same 4px inset and grid as a ShareCard's rings, so each
+            letter sits over its column. */}
+        <div className="px-1">
+          <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'text-xs font-medium text-muted-foreground')}>
+            {weekdays.map((d, i) => <span key={i}>{d}</span>)}
           </div>
         </div>
-        <CollapsibleContent className="flex flex-col gap-3 pt-3">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={toggleValue}
-            onValueChange={handleRange}
-            className="w-full flex-wrap"
-          >
-            {RANGE_PRESETS.map((days) => (
-              <ToggleGroupItem key={days} value={String(days)} className="min-h-11 flex-1 tabular-nums lg:min-h-8">
-                {t('dashboard.rangeDays', { count: days })}
-              </ToggleGroupItem>
-            ))}
-            <ToggleGroupItem value="custom" className="min-h-11 min-w-fit flex-1 px-3 lg:min-h-8">
-              {t('dashboard.customRangeButton')}
-            </ToggleGroupItem>
-          </ToggleGroup>
+        {sharedViews.map((view) => (
+          <ShareCard
+            key={view.userId}
+            view={view}
+            todayStr={todayStr}
+            dates={dates}
+            loading={loading}
+            selectedDate={selectedDate}
+            isActive={viewedUserId === view.userId}
+            onDotClick={(date) => onPick(view.userId, date)}
+            onSelect={() => onSelectUser(view.userId)}
+          />
+        ))}
+      </div>
 
-          {showCustom && (
-            <div className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-              <DateInput data-testid="range-start" wrapperClassName="flex-1" className="w-full" value={customStart} max={todayStr} onChange={(e) => setCustomStart(e.target.value)} />
-              <span className="text-sm text-muted-foreground">{t('dashboard.customRangeTo')}</span>
-              <DateInput data-testid="range-end" wrapperClassName="flex-1" className="w-full" value={customEnd} max={todayStr} onChange={(e) => setCustomEnd(e.target.value)} />
-              <Button size="sm" onClick={handleCustomApply}>{t('dashboard.customRangeApply')}</Button>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2">
-            {/* The same 4px inset and grid as a ShareCard's dots, so each
-                letter sits over its column. */}
-            <div className="px-1">
-              <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'text-xs text-muted-foreground')}>
-                {weekdays.map((d, i) => <span key={i}>{d}</span>)}
-              </div>
-            </div>
-            {sharedViews.map((view) => (
-              <ShareCard
-                key={view.userId}
-                view={view}
-                todayStr={todayStr}
-                selectedDate={selectedDate}
-                isActive={viewedUserId === view.userId}
-                firstDay={firstDay}
-                onDotClick={(date) => onPick(view.userId, date)}
-                onSelect={() => onSelectUser(view.userId)}
-              />
-            ))}
-          </div>
-
-          <ul data-testid="timeline-legend" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            {legend.map(({ status, label }) => (
-              <li key={status} className="flex items-center gap-1.5">
-                <span aria-hidden="true" data-legend={status} className={cn('size-3 shrink-0 rounded-[3px]', DOT_CLASS[status])} />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
+      <ul data-testid="timeline-legend" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        {legend.map(({ key, swatch, label }) => (
+          <li key={key} data-legend={key} className="flex items-center gap-1.5">
+            {swatch}
+            {label}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

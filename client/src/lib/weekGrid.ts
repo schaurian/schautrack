@@ -1,4 +1,4 @@
-import { parseLocalDate } from '@/lib/date';
+import { localDateStr, parseLocalDate } from '@/lib/date';
 
 // Regions whose week starts on Sunday (CLDR weekData firstDay "sun"), for
 // browsers without Intl.Locale weekInfo. Everything else used here starts on
@@ -12,7 +12,7 @@ const SUNDAY_REGIONS = new Set([
 /**
  * The week grid's columns, shared by the Timeline's weekday header and every
  * ShareCard so a weekday letter sits over its dots. Seven equal columns, each
- * holding a 44px hit area (DayDot) centred in it. The grid bleeds 11px past
+ * holding a 44px-plus hit area (DayRing) centred in it. The grid bleeds 11px past
  * the card's 4px inset on each side: at 360px the card leaves 286px, and the
  * bleed makes that 308 = 7 x 44, so neighbouring hit areas touch without
  * overlapping and the outer squares still line up with the card's content
@@ -57,4 +57,53 @@ export function weekdayLabels(locale: string, firstDay: number): string[] {
   const fmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
   // 2026-11-01 is a Sunday.
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2026, 10, 1 + ((firstDay + i) % 7))));
+}
+
+/** The browser region's first weekday (en-GB starts on Monday, en-US on Sunday). */
+export function browserFirstWeekday(fallbackLocale = 'en'): number {
+  const tag = typeof navigator !== 'undefined' && navigator.language ? navigator.language : fallbackLocale;
+  return firstWeekday(tag);
+}
+
+/** "YYYY-MM-DD" plus `n` calendar days (no zones involved). */
+function plusDays(day: string, n: number): string {
+  const d = parseLocalDate(day);
+  return localDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+}
+
+/** The first day of the calendar week holding `day`, with weeks starting on [firstDay]. */
+export function weekStartOf(day: string, firstDay: number): string {
+  const back = (parseLocalDate(day).getDay() - firstDay + 7) % 7;
+  return plusDays(day, -back);
+}
+
+/**
+ * The week `offset` weeks from the one holding `today` (0 = this week,
+ * -1 = last week): its seven dates, first to last.
+ */
+export function weekDates(today: string, firstDay: number, offset: number): string[] {
+  const start = plusDays(weekStartOf(today, firstDay), offset * 7);
+  return Array.from({ length: 7 }, (_, i) => plusDays(start, i));
+}
+
+/** How many weeks `day`'s week lies from `today`'s: 0 the same week, -1 the one before. */
+export function weekOffsetOf(day: string, today: string, firstDay: number): number {
+  const a = parseLocalDate(weekStartOf(day, firstDay));
+  const b = parseLocalDate(weekStartOf(today, firstDay));
+  // Calendar dates at local midnight: a DST change shifts the difference by an
+  // hour at most, which the rounding absorbs.
+  return Math.round((a.getTime() - b.getTime()) / (7 * 86_400_000));
+}
+
+/**
+ * How far back the timeline's ‹ goes: one year of weeks. The API serves any
+ * past week (start/end), but a year is as far as a week-by-week strip is a
+ * sensible way to browse; the day picker reaches anything older.
+ */
+export const MAX_WEEKS_BACK = 52;
+
+/** "Dec 7 – 13", "Nov 30 – Dec 6": the locale's own range format. */
+export function weekTitle(first: string, last: string, locale: string): string {
+  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+  return fmt.formatRange(parseLocalDate(first), parseLocalDate(last));
 }

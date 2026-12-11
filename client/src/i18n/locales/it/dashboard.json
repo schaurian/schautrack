@@ -432,12 +432,23 @@
     "goalsLink": "Obiettivi di calorie e macro"
   },
   "timeline": {
+    "future": "in arrivo",
+    "kcal": "{{value}} kcal",
+    "lastWeek": "Settimana scorsa",
     "legend": {
       "over": "Poco sopra o sotto",
       "overThreshold": "Molto oltre un limite",
       "pending": "Oggi, ancora aperto",
       "under": "Nell’obiettivo",
       "zero": "Niente registrato"
-    }
+    },
+    "nextWeek": "Settimana successiva",
+    "previousWeek": "Settimana precedente",
+    "summary": "media {{avg}} · {{onGoal}} su {{days}} nell’obiettivo",
+    "summaryNoGoal_one": "media {{avg}} · {{count}} giorno registrato",
+    "summaryNoGoal_other": "media {{avg}} · {{count}} giorni registrati",
+    "thisWeek": "Questa settimana",
+    "weeksAgo_one": "{{count}} settimana fa",
+    "weeksAgo_other": "{{count}} settimane fa"
   }
 }
