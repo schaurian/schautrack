@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { whenHistorySettled } from '@/hooks/useOverlayHistory';
@@ -42,6 +42,35 @@ function Harness({ tick = 0, onEscapeKeyDown }: { tick?: number; onEscapeKeyDown
           </PopoverContent>
         </Popover>
         <button type="button">Track</button>
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+// Presses Escape as soon as it mounts: before Radix has moved its Escape
+// listener to the dialog this sits in, which takes another render.
+function EscapeOnMount() {
+  useEffect(() => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  }, []);
+  return null;
+}
+
+function Stacked({ onTopEscape }: { onTopEscape?: (e: KeyboardEvent) => void }) {
+  const [lower, setLower] = useState(false);
+  const [top, setTop] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setLower(true)}>Open</button>
+      <ResponsiveDialog open={lower} onOpenChange={setLower} title="Change password">
+        <input aria-label="New password" data-autofocus />
+        <button type="button" onClick={() => setTop(true)}>Save</button>
+      </ResponsiveDialog>
+      <ResponsiveDialog open={top} onOpenChange={setTop} title="Confirm it's you" onEscapeKeyDown={onTopEscape}>
+        <input aria-label="Password" data-autofocus />
+        <EscapeOnMount />
       </ResponsiveDialog>
     </>
   );
@@ -129,5 +158,34 @@ describe.each([
     await screen.findByRole('dialog', { name: 'Add food' });
     await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Add food' })).toBeInTheDocument();
+  });
+
+  it('(8) Escape the moment a dialog opens over another closes only the top one', async () => {
+    stubMedia({ desktop, coarse: false });
+    const user = userEvent.setup();
+    render(<Stacked />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog', { name: 'Change password' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Confirm it's you" })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Change password' })).toBeInTheDocument();
+  });
+
+  it('(9) the top dialog\'s onEscapeKeyDown still decides when Escape is handed to it', async () => {
+    stubMedia({ desktop, coarse: false });
+    const user = userEvent.setup();
+    const onTopEscape = vi.fn((e: KeyboardEvent) => e.preventDefault());
+    render(<Stacked onTopEscape={onTopEscape} />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog', { name: 'Change password' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('dialog', { name: "Confirm it's you" });
+    await waitFor(() => expect(onTopEscape).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('dialog', { name: "Confirm it's you" })).toBeInTheDocument();
+    // Neither closed: the lower one is aria-hidden behind the top one, so match by text.
+    expect(screen.getAllByRole('dialog', { hidden: true }).map((d) => d.textContent)).toEqual([
+      expect.stringContaining('Change password'),
+      expect.stringContaining("Confirm it's you"),
+    ]);
   });
 });

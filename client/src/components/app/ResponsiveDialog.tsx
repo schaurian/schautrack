@@ -41,6 +41,16 @@ export interface ResponsiveDialogProps {
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Open ResponsiveDialogs, oldest first; the last one is on top. Radix moves its
+// Escape listener to a new dialog only a render after the dialog is on screen,
+// so for that moment Escape reaches the dialog underneath and would close it,
+// leaving the new one up (a step-up prompt over the Change Password form).
+// Registering here in a layout effect, in the commit that opens the dialog,
+// lets the dialog Radix asked hand Escape to the real top one. Radix stays the
+// only Escape listener, so a Select or Popover above a dialog keeps its own.
+type EscapeEntry = { escape: (e: KeyboardEvent) => void; close: () => void };
+const escapeStack: EscapeEntry[] = [];
+
 function isCoarsePointer(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
@@ -90,6 +100,36 @@ export function ResponsiveDialog({
   // Radix returns focus to a DialogTrigger, and callers open this from their
   // own buttons, so remember what had focus at open (layout effects run before
   // Radix moves focus in its passive effect) and hand it back on close.
+  const escapeEntry = useRef<EscapeEntry | null>(null);
+  const latest = useRef({ onEscapeKeyDown, onOpenChange });
+  useLayoutEffect(() => { latest.current = { onEscapeKeyDown, onOpenChange }; });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const entry: EscapeEntry = {
+      escape: (e) => latest.current.onEscapeKeyDown?.(e),
+      close: () => latest.current.onOpenChange(false),
+    };
+    escapeEntry.current = entry;
+    escapeStack.push(entry);
+    return () => {
+      const i = escapeStack.indexOf(entry);
+      if (i !== -1) escapeStack.splice(i, 1);
+      escapeEntry.current = null;
+    };
+  }, [open]);
+  const handleEscapeKeyDown = (e: KeyboardEvent) => {
+    const top = escapeStack[escapeStack.length - 1];
+    if (!top || top === escapeEntry.current) {
+      onEscapeKeyDown?.(e);
+      return;
+    }
+    // Not ours: the dialog on top decides, through its own onEscapeKeyDown.
+    top.escape(e);
+    const keepOpen = e.defaultPrevented;
+    e.preventDefault();
+    if (!keepOpen) top.close();
+  };
+
   const returnFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (open) returnFocus.current = document.activeElement as HTMLElement | null;
@@ -154,7 +194,7 @@ export function ResponsiveDialog({
           showCloseButton={false}
           onOpenAutoFocus={focusInitial}
           onCloseAutoFocus={restoreFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          onEscapeKeyDown={handleEscapeKeyDown}
           className={cn('flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-lg', className)}
           {...contentProps}
         >
@@ -172,7 +212,7 @@ export function ResponsiveDialog({
       <DrawerContent
         onOpenAutoFocus={focusInitial}
         onCloseAutoFocus={restoreFocus}
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={handleEscapeKeyDown}
         className={cn('max-h-[90dvh]', className)}
         {...contentProps}
       >
