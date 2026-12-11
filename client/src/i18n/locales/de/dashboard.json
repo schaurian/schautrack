@@ -430,5 +430,14 @@
     "title": "Vervollständige deine Angaben",
     "body": "Gib Größe, Gewicht und Ziel an, um ein Tagesbudget zu erhalten.",
     "goalsLink": "Kalorien- und Makroziele"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Leicht drüber oder drunter",
+      "overThreshold": "Deutlich über einem Limit",
+      "pending": "Heute, noch offen",
+      "under": "Im Ziel",
+      "zero": "Nichts erfasst"
+    }
   }
 }

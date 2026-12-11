@@ -534,6 +534,11 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Aggiornamento non riuscito</string>
     <string name="dashboard__savedfoods_undolabel">Annulla</string>
     <string name="dashboard__store_you">Tu</string>
+    <string name="dashboard__timeline_legend_over">Poco sopra o sotto</string>
+    <string name="dashboard__timeline_legend_overthreshold">Molto oltre un limite</string>
+    <string name="dashboard__timeline_legend_pending">Oggi, ancora aperto</string>
+    <string name="dashboard__timeline_legend_under">Nell’obiettivo</string>
+    <string name="dashboard__timeline_legend_zero">Niente registrato</string>
     <string name="dashboard__today_left">%1$s rimanenti</string>
     <string name="dashboard__today_notsharedmacros">Non condiviso: %1$s</string>
     <string name="dashboard__today_over">+%1$s in eccesso</string>

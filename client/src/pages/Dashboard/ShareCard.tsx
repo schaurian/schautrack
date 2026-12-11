@@ -8,6 +8,7 @@ import DayDot from './DayDot';
 import { cn } from '@/lib/utils';
 import { viewLabel } from './viewLabel';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
+import { WEEK_GRID_CLASS, weekRows } from '@/lib/weekGrid';
 
 interface Props {
   view: SharedView;
@@ -15,12 +16,15 @@ interface Props {
   /** The dashboard's selected day and whether this card's person is the one shown. */
   selectedDate: string;
   isActive: boolean;
+  /** Column 0 of the week grid, 0 = Sunday (lib/weekGrid firstWeekday). */
+  firstDay: number;
   onDotClick: (date: string) => void;
   onSelect: () => void;
 }
 
-export default function ShareCard({ view, todayStr, selectedDate, isActive, onDotClick, onSelect }: Props) {
+export default function ShareCard({ view, todayStr, selectedDate, isActive, firstDay, onDotClick, onSelect }: Props) {
   const { t } = useTranslation('dashboard');
+  const byDate = new Map(view.dailyStats.map((s) => [s.date, s]));
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(view.label);
@@ -97,28 +101,34 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, onDo
           </span>
         )}
       </div>
-      {/* Each dot is a 44px hit area (DayDot) in a 44px track with no gap, so
-          hit areas tile without overlapping. auto-fit collapses the unused
-          tracks and justify-between spreads the rest across the full width,
-          as the dots always were; auto-fill would keep the empty tracks and
-          bunch the dots to the left on wide screens. The negative margins put
-          the outer squares where they sat before the 44px hit areas: 4px in
-          from the sides and 8px from the top and bottom. */}
-      {/* A dot picks person and day in one update; it must not also bubble up
-          to the card's own "switch person" click, whose separate URL update
-          would land on the stale query string and drop the day. */}
-      <div className="-mx-[7px] -my-[3px] grid grid-cols-[repeat(auto-fit,44px)] justify-between" onClick={(e) => e.stopPropagation()}>
-        {view.dailyStats.map((stat) => (
-          <DayDot
-            key={stat.date}
-            date={stat.date}
-            status={stat.status}
-            reason={stat.reason}
-            isToday={stat.date === todayStr}
-            isSelected={isActive && stat.date === selectedDate}
-            onClick={() => onDotClick(stat.date)}
-          />
-        ))}
+      {/* Calendar weeks: seven columns (WEEK_GRID_CLASS) from the locale's first weekday,
+          oldest week on top, so a column is always the same weekday and the
+          Timeline's weekday header names it. Blank cells pad the first and
+          last week, sized like a DayDot so a 44px blank never reaches over
+          a narrower dot (the lg right column). A dot picks person and day in one update; it must not
+          also bubble up to the card's own "switch person" click, whose
+          separate URL update would land on the stale query string and drop
+          the day. */}
+      <div
+        data-testid="week-grid"
+        className={cn(WEEK_GRID_CLASS, '-my-[3px]')}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {weekRows(view.dailyStats.map((s) => s.date), firstDay).flat().map((date, i) => {
+          const stat = date ? byDate.get(date) : undefined;
+          if (!date || !stat) return <span key={`pad-${i}`} aria-hidden="true" className="h-11 w-full max-w-11" />;
+          return (
+            <DayDot
+              key={date}
+              date={date}
+              status={stat.status}
+              reason={stat.reason}
+              isToday={date === todayStr}
+              isSelected={isActive && date === selectedDate}
+              onClick={() => onDotClick(date)}
+            />
+          );
+        })}
       </div>
     </div>
   );

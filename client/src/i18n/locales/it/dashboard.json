@@ -430,5 +430,14 @@
     "title": "Completa i tuoi dati",
     "body": "Aggiungi altezza, peso e obiettivo per ottenere un budget giornaliero.",
     "goalsLink": "Obiettivi di calorie e macro"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Poco sopra o sotto",
+      "overThreshold": "Molto oltre un limite",
+      "pending": "Oggi, ancora aperto",
+      "under": "Nell’obiettivo",
+      "zero": "Niente registrato"
+    }
   }
 }

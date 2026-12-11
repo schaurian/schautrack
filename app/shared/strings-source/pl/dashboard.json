@@ -448,5 +448,14 @@
     "title": "Uzupełnij swoje dane",
     "body": "Dodaj wzrost, wagę i cel, aby uzyskać dzienny limit.",
     "goalsLink": "Cele kalorii i makroskładników"
+  },
+  "timeline": {
+    "legend": {
+      "over": "Trochę ponad lub poniżej",
+      "overThreshold": "Wyraźnie ponad limit",
+      "pending": "Dziś, jeszcze otwarte",
+      "under": "W celu",
+      "zero": "Nic nie zapisano"
+    }
   }
 }
