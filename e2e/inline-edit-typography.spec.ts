@@ -161,10 +161,6 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
     test('share-card label', async ({ page }) => {
       await login(page);
-      // Below lg the history strip starts collapsed.
-      const show = page.getByRole('button', { name: 'Show history' });
-      await expect(show.or(page.getByRole('button', { name: 'Hide history' }))).toBeVisible({ timeout: 15000 });
-      if (await show.isVisible()) await show.click();
       const card = page.getByTestId('share-card').filter({ hasText: LINK_LABEL });
       const labelButton = card.getByRole('button', { name: `Edit label for ${LINK_LABEL}` });
       await expectSeamlessEdit(page, labelButton, LINK_LABEL);

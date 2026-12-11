@@ -10,7 +10,7 @@ test.describe('Share Card', () => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
   });
 
-  test('share card renders "You" label and at least one dot button', async ({ browser }) => {
+  test('share card renders "You" label and a week of day rings', async ({ browser }) => {
     const { context: ctx, page } = await loginUser(browser, user.email, user.password);
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');
@@ -18,12 +18,9 @@ test.describe('Share Card', () => {
     // The share card for the logged-in user always shows "You"
     await expect(page.getByText('You', { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // At least one day dot button should be present
-    const dots = page.locator('button[aria-label*=":"]').filter({
-      hasNot: page.locator('svg'),
-    });
-    const count = await dots.count();
-    expect(count).toBeGreaterThan(0);
+    // A week of day rings: seven buttons, labelled with their ISO date.
+    const rings = page.getByTestId('share-card').first().getByTestId('week-grid').locator('button[aria-label*=":"]');
+    await expect(rings).toHaveCount(7);
 
     await ctx.close();
   });
@@ -69,10 +66,10 @@ test.describe('Share Card', () => {
     // "You" text should be in the same area as the dot buttons
     await expect(page.getByText('You', { exact: true })).toBeVisible({ timeout: 15000 });
 
-    // The range presets sit in the history strip with the cards (open at lg).
+    // The week arrows sit in the history strip with the cards (always open).
     const history = page.getByRole('region', { name: 'Timeline' });
-    await expect(history.getByRole('radio', { name: '7d', exact: true })).toBeVisible({ timeout: 5000 });
-    await expect(history.getByRole('radio', { name: '30d', exact: true })).toBeVisible();
+    await expect(history.getByRole('button', { name: 'Previous week' })).toBeVisible({ timeout: 5000 });
+    await expect(history.getByRole('button', { name: 'Next week' })).toBeDisabled();
     const card = history.getByTestId('share-card').filter({ hasText: 'You' });
     await expect(card.locator('button[aria-label*=": "]').first()).toBeVisible();
 

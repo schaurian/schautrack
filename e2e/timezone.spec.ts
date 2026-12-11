@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser } from './fixtures/helpers';
 import { chooseOption, selectedValue, expectSelectValue } from './fixtures/select';
 
@@ -56,7 +57,7 @@ test.describe('Timezone Handling', () => {
     // Set timezone to UTC+12 (Pacific/Auckland)
     psql(`UPDATE users SET timezone = 'Pacific/Auckland' WHERE id = ${user.id}`);
 
-    // Use a recent date so the dashboard's 30d range still includes it.
+    // A recent date: revealDay steps the week strip back to it.
     // (Hardcoding caused the test to start failing once the calendar moved
     // past the date.) UTC 11:00 = 23:00 NZST on the same day, so the
     // entry's NZ date matches entry_date.
@@ -71,12 +72,8 @@ test.describe('Timezone Handling', () => {
       const page = await ctx.newPage();
       await loginAndGo(page);
 
-      // Navigate to the entry date via 30d range + dot click.
-      // The history strip is open at lg (and collapsed below it); choose 30d.
-      const showHistory = page.getByRole('button', { name: 'Show history' });
-      if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
-      await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
-      const dot = page.locator(`button[aria-label^="${entryDate}"]`).first();
+      // Navigate to the entry date: step the week strip back to its week, tap the ring.
+      const dot = await revealDay(page, entryDate);
       await expect(dot).toBeVisible({ timeout: 5000 });
       await dot.click();
       await page.waitForTimeout(500);
@@ -87,8 +84,8 @@ test.describe('Timezone Handling', () => {
       const next = new Date(entryDate);
       next.setUTCDate(next.getUTCDate() + 1);
       const nextDay = next.toISOString().slice(0, 10);
-      const nextDot = page.locator(`button[aria-label^="${nextDay}"]`).first();
-      if (await nextDot.isVisible({ timeout: 2000 }).catch(() => false)) {
+      const nextDot = await revealDay(page, nextDay).catch(() => null);
+      if (nextDot && await nextDot.isVisible({ timeout: 2000 }).catch(() => false)) {
         await nextDot.click();
         await page.waitForTimeout(500);
         await expect(page.getByText('NZ Timezone Test')).not.toBeVisible({ timeout: 3000 });
@@ -105,7 +102,7 @@ test.describe('Timezone Handling', () => {
     // Set timezone to America/Los_Angeles (PDT = UTC-7)
     psql(`UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = ${user.id}`);
 
-    // Pick a recent date so the dashboard's 30d range still includes it.
+    // A recent date: revealDay steps the week strip back to it.
     // UTC 20:00 = 13:00 PDT on the same day.
     const today = new Date();
     today.setUTCDate(today.getUTCDate() - 5);
@@ -118,13 +115,8 @@ test.describe('Timezone Handling', () => {
       const page = await ctx.newPage();
       await loginAndGo(page);
 
-      // Navigate to the entry date via 30d range + dot click.
-      // The history strip is open at lg (and collapsed below it); choose 30d.
-      const showHistory = page.getByRole('button', { name: 'Show history' });
-      if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
-      await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
-
-      const dot = page.locator(`button[aria-label^="${entryDate}"]`).first();
+      // Navigate to the entry date: step the week strip back to its week, tap the ring.
+      const dot = await revealDay(page, entryDate);
       await expect(dot).toBeVisible({ timeout: 5000 });
       await dot.click();
       await page.waitForTimeout(500);

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { DashboardData, SharedView } from '@/types';
 import Dashboard from './Dashboard';
+import { useDashboardStore } from '@/stores/dashboardStore';
 
 vi.mock('@/hooks/useAuth', () => ({
   useRequireAuth: () => ({ user: { id: 1, email: 'me@example.com', weightUnit: 'kg' }, isLoading: false }),
@@ -257,5 +258,68 @@ describe('Dashboard day status', () => {
     const delta = await screen.findByTestId('calorie-delta');
     await waitFor(() => expect(delta).toHaveTextContent('2287 left'));
     expect(delta).toHaveAttribute('data-status', 'success');
+  });
+});
+
+// The Timeline shows one week at a time. A past week must come from the
+// server (start/end of that week), never from the days this week's response
+// happened to carry.
+describe('Dashboard timeline weeks', () => {
+  type Params = Parameters<typeof getDashboard>[0];
+  const weekOf = (params: Params): DashboardData => {
+    if (!params.start) return { ...DASHBOARD, sharedViews: [self] } as DashboardData;
+    return {
+      ...DASHBOARD,
+      range: { start: params.start, end: params.end, days: 7, preset: null },
+      sharedViews: [{ ...self, dailyStats: [{ date: params.start, total: 1500, status: 'under', overThreshold: false }] }],
+    } as DashboardData;
+  };
+
+  beforeEach(async () => {
+    useDashboardStore.getState().reset();
+    vi.mocked(getDayEntries).mockReset().mockResolvedValue({ entries: [] } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    vi.mocked(getDashboard).mockReset().mockImplementation(async (p) => weekOf(p));
+    await i18n.changeLanguage('en');
+  });
+
+  function mount(url = '/dashboard') {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <Dashboard />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("asks the server for last week's days and draws them, leaving the selected day alone", async () => {
+    mount();
+    // jsdom is en-US: weeks start on Sunday. 2026-11-03 is a Tuesday.
+    expect(await screen.findByTestId('week-title')).toHaveTextContent(/Nov 1\s–\s7/);
+    expect(getDashboard).toHaveBeenLastCalledWith({ start: undefined, end: undefined });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith({ start: '2026-10-25', end: '2026-10-31' }));
+    expect(screen.getByTestId('week-title')).toHaveTextContent(/Oct 25\s–\s31\s*Last week/);
+    await waitFor(() => expect(screen.getByTestId('week-summary')).toHaveTextContent('avg 1,500 · 1 of 1 on goal'));
+    expect(screen.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', '2026-11-03');
+  });
+
+  it("keeps the last week's numbers off the new week while it loads", async () => {
+    mount();
+    await screen.findByTestId('week-title');
+    let release: (d: DashboardData) => void = () => {};
+    vi.mocked(getDashboard).mockImplementation((p) => (p.start ? new Promise((r) => { release = r; }) : Promise.resolve(weekOf(p))));
+    await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    await waitFor(() => expect(screen.getByTestId('week-grid')).toHaveAttribute('aria-busy', 'true'));
+    await act(async () => release(weekOf({ start: '2026-10-25', end: '2026-10-31' })));
+    await waitFor(() => expect(screen.getByTestId('week-grid')).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('opens on the week of the day in the URL', async () => {
+    mount('/dashboard?date=2026-10-20');
+    await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith({ start: '2026-10-18', end: '2026-10-24' }));
+    expect(await screen.findByText('2 weeks ago')).toBeInTheDocument();
   });
 });

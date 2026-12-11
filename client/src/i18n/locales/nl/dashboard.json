@@ -432,12 +432,23 @@
     "goalsLink": "Calorie- en macrodoelen"
   },
   "timeline": {
+    "future": "nog niet",
+    "kcal": "{{value}} kcal",
+    "lastWeek": "Vorige week",
     "legend": {
       "over": "Iets erboven of eronder",
       "overThreshold": "Ruim boven een limiet",
       "pending": "Vandaag, nog open",
       "under": "Op doel",
       "zero": "Niets gelogd"
-    }
+    },
+    "nextWeek": "Volgende week",
+    "previousWeek": "Vorige week",
+    "summary": "gem. {{avg}} · {{onGoal}} van {{days}} binnen doel",
+    "summaryNoGoal_one": "gem. {{avg}} · {{count}} dag gelogd",
+    "summaryNoGoal_other": "gem. {{avg}} · {{count}} dagen gelogd",
+    "thisWeek": "Deze week",
+    "weeksAgo_one": "{{count}} week geleden",
+    "weeksAgo_other": "{{count}} weken geleden"
   }
 }

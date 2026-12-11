@@ -362,13 +362,24 @@
     "you": "You"
   },
   "timeline": {
+    "future": "upcoming",
+    "kcal": "{{value}} kcal",
+    "lastWeek": "Last week",
     "legend": {
       "over": "Slightly over or short",
       "overThreshold": "Well over a limit",
       "pending": "Today, still open",
       "under": "On goal",
       "zero": "Nothing logged"
-    }
+    },
+    "nextWeek": "Next week",
+    "previousWeek": "Previous week",
+    "summary": "avg {{avg}} · {{onGoal}} of {{days}} on goal",
+    "summaryNoGoal_one": "avg {{avg}} · {{count}} day logged",
+    "summaryNoGoal_other": "avg {{avg}} · {{count}} days logged",
+    "thisWeek": "This week",
+    "weeksAgo_one": "{{count}} week ago",
+    "weeksAgo_other": "{{count}} weeks ago"
   },
   "today": {
     "left": "{{amount}} left",
