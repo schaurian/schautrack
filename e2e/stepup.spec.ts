@@ -187,6 +187,50 @@ test.describe('Step-up auth', () => {
     await ctx.close();
   });
 
+  // Radix hands the Escape listener to a new dialog only a render after it is
+  // on screen: until then the dialog underneath still owns Escape. This
+  // presses Escape the moment the step-up modal is inserted — inside that
+  // window, every time — so it fails deterministically if Escape closes the
+  // Change Password form instead of the modal on top of it.
+  test('Escape pressed the instant the modal appears closes only the modal', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await ctx.newPage();
+    await login(page);
+    await page.goto('/account');
+    expireStepUpGrace(user.id);
+
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    const form = page.getByRole('dialog', { name: 'Change Password' });
+    await expect(form).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('New Password').fill('escape-race-pw-1');
+    await page.getByLabel('Confirm Password').fill('escape-race-pw-1');
+
+    await page.evaluate(() => {
+      const w = window as unknown as { __escapeSent?: boolean };
+      const obs = new MutationObserver(() => {
+        const modal = Array.from(document.querySelectorAll('[role="dialog"]'))
+          .find((el) => /confirm it's you/i.test(el.textContent ?? ''));
+        if (!modal) return;
+        obs.disconnect();
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+        w.__escapeSent = true;
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole('button', { name: 'Update Password' }).click();
+
+    // The modal did open (and got the Escape), so the checks below are not vacuous.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __escapeSent?: boolean }).__escapeSent)).toBe(true);
+    await expect(page.getByRole('dialog', { name: /confirm it's you/i })).not.toBeVisible({ timeout: 5000 });
+    await expect(form).toBeVisible();
+    await expect(page.getByLabel('New Password')).toHaveValue('escape-race-pw-1');
+    await expect(page.getByText(/password updated/i)).not.toBeVisible({ timeout: 1000 });
+
+    await ctx.close();
+  });
+
   test('clicking outside the modal cancels (Radix dialog behavior)', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await ctx.newPage();
@@ -203,11 +247,70 @@ test.describe('Step-up auth', () => {
     const dialog = page.getByRole('dialog', { name: /confirm it's you/i });
     await expect(dialog).toBeVisible({ timeout: 5000 });
 
+    // Radix ignores outside presses until the modal is the top layer, which
+    // happens a render after it appears; it marks that render by giving the
+    // modal pointer-events:auto (none until then). A person can't click in that
+    // gap: nothing closes, the click is just dropped. The test can, so wait for
+    // that state and move the pointer onto the modal first, as a person would. A click in the gap that closes the WRONG dialog is a real bug,
+    // and the instant-click test below covers it.
+    await expect(dialog).toHaveCSS('pointer-events', 'auto');
+    await dialog.hover();
+
     // Click on the overlay (top-left corner of the screen — outside any
     // dialog content). Radix Dialog dismisses on overlay click.
     await page.mouse.click(5, 5);
     await expect(dialog).not.toBeVisible({ timeout: 5000 });
 
+    await expect(page.getByText(/password updated/i)).not.toBeVisible({ timeout: 1000 });
+
+    await ctx.close();
+  });
+
+  // The outside-click twin of the instant-Escape test above: until Radix makes
+  // the step-up modal the top layer, the Change Password dialog still treats a
+  // press outside itself as "close me". This clicks the modal's overlay the
+  // moment the modal is inserted, so it fails deterministically if that click
+  // closes the form instead of the modal.
+  test('a click outside the instant the modal appears closes only the modal', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await ctx.newPage();
+    await login(page);
+    await page.goto('/account');
+    expireStepUpGrace(user.id);
+
+    await page.getByRole('button', { name: 'Change Password' }).click();
+    const form = page.getByRole('dialog', { name: 'Change Password' });
+    await expect(form).toBeVisible({ timeout: 5000 });
+    await page.getByLabel('New Password').fill('click-race-pw-1');
+    await page.getByLabel('Confirm Password').fill('click-race-pw-1');
+
+    await page.evaluate(() => {
+      const w = window as unknown as { __clickSent?: boolean };
+      const obs = new MutationObserver(() => {
+        const modal = Array.from(document.querySelectorAll('[role="dialog"]'))
+          .find((el) => /confirm it's you/i.test(el.textContent ?? ''));
+        if (!modal) return;
+        obs.disconnect();
+        // The modal's own overlay: the last one in the DOM, inserted with it.
+        const overlay = Array.from(document.querySelectorAll('[data-slot="dialog-overlay"]')).pop();
+        if (!overlay) return;
+        const at = { bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: 5 };
+        overlay.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse', isPrimary: true }));
+        overlay.dispatchEvent(new MouseEvent('mousedown', at));
+        overlay.dispatchEvent(new PointerEvent('pointerup', { ...at, pointerType: 'mouse', isPrimary: true }));
+        overlay.dispatchEvent(new MouseEvent('mouseup', at));
+        overlay.dispatchEvent(new MouseEvent('click', at));
+        w.__clickSent = true;
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole('button', { name: 'Update Password' }).click();
+
+    // The modal did open (and got the click), so the checks below are not vacuous.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __clickSent?: boolean }).__clickSent)).toBe(true);
+    await expect(page.getByRole('dialog', { name: /confirm it's you/i })).not.toBeVisible({ timeout: 5000 });
+    await expect(form).toBeVisible();
+    await expect(page.getByLabel('New Password')).toHaveValue('click-race-pw-1');
     await expect(page.getByText(/password updated/i)).not.toBeVisible({ timeout: 1000 });
 
     await ctx.close();
