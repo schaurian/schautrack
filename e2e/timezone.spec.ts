@@ -57,7 +57,7 @@ test.describe('Timezone Handling', () => {
     // Set timezone to UTC+12 (Pacific/Auckland)
     psql(`UPDATE users SET timezone = 'Pacific/Auckland' WHERE id = ${user.id}`);
 
-    // Use a recent date so the dashboard's 30d range still includes it.
+    // A recent date: revealDay steps the week strip back to it.
     // (Hardcoding caused the test to start failing once the calendar moved
     // past the date.) UTC 11:00 = 23:00 NZST on the same day, so the
     // entry's NZ date matches entry_date.
@@ -102,7 +102,7 @@ test.describe('Timezone Handling', () => {
     // Set timezone to America/Los_Angeles (PDT = UTC-7)
     psql(`UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = ${user.id}`);
 
-    // Pick a recent date so the dashboard's 30d range still includes it.
+    // A recent date: revealDay steps the week strip back to it.
     // UTC 20:00 = 13:00 PDT on the same day.
     const today = new Date();
     today.setUTCDate(today.getUTCDate() - 5);
