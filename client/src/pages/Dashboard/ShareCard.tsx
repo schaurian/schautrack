@@ -143,7 +143,9 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
               stat={byDate.get(date)}
               goal={view.dailyGoal}
               isToday={date === personToday}
-              isFuture={date > todayStr}
+              // Past the viewer's today no data exists; past a linked user's own
+              // today (they are behind in their timezone) their day has not begun.
+              isFuture={date > todayStr || date > personToday}
               isSelected={isActive && date === selectedDate}
               onClick={() => onDotClick(date)}
             />

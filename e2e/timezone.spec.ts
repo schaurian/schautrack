@@ -84,8 +84,8 @@ test.describe('Timezone Handling', () => {
       const next = new Date(entryDate);
       next.setUTCDate(next.getUTCDate() + 1);
       const nextDay = next.toISOString().slice(0, 10);
-      const nextDot = page.locator(`button[aria-label^="${nextDay}"]`).first();
-      if (await nextDot.isVisible({ timeout: 2000 }).catch(() => false)) {
+      const nextDot = await revealDay(page, nextDay).catch(() => null);
+      if (nextDot && await nextDot.isVisible({ timeout: 2000 }).catch(() => false)) {
         await nextDot.click();
         await page.waitForTimeout(500);
         await expect(page.getByText('NZ Timezone Test')).not.toBeVisible({ timeout: 3000 });
