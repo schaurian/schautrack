@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus, UtensilsCrossed } from 'lucide-react';
@@ -10,6 +10,9 @@ import { useDashboardStore } from '@/stores/dashboardStore';
 import { computeMacroStatus } from '@/lib/macros';
 import { formatDay } from '@/lib/format';
 import { followToday } from '@/lib/date';
+import { activeLocale } from '@/lib/format';
+import { browserFirstWeekday, weekDates, weekOffsetOf } from '@/lib/weekGrid';
+import { timelineMatches } from '@/lib/weekStrip';
 import { useDayRollover } from '@/hooks/useDayRollover';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { shouldShowGoalPrompt } from '@/lib/goalFeedback';
@@ -40,21 +43,31 @@ export default function Dashboard() {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useRequireAuth();
-  const { rangePreset, rangeStart, rangeEnd } = useDashboardStore();
+  const { weekOffset, setWeekOffset } = useDashboardStore();
   const [addOpen, setAddOpen] = useState(false);
   // Tailwind's lg: the two-column Today.
   const wide = useMediaQuery('(min-width: 1024px)');
+  // The Timeline's weeks start on the browser region's first weekday.
+  const [firstDay] = useState(() => browserFirstWeekday(activeLocale()));
+  // The server's today, kept from the last response: a past week is counted
+  // from it, never from the browser's clock (the account's timezone decides).
+  const [serverToday, setServerToday] = useState<string | undefined>();
 
+  // This week needs no range: the server's default (the last 14 days) holds
+  // all of it, and keeps a linked user a day behind in their timezone on the
+  // card on the first day of the week. A past week asks for exactly its days.
+  const week = weekOffset < 0 && serverToday ? weekDates(serverToday, firstDay, weekOffset) : null;
+  const weekStart = week?.[0];
+  const weekEnd = week?.[6];
   const { data: dashboard, isLoading, isError, error, isFetching, refetch } = useQuery({
-    queryKey: ['dashboard', rangePreset, rangeStart, rangeEnd],
-    queryFn: () => getDashboard({
-      range: rangePreset || undefined,
-      start: rangeStart || undefined,
-      end: rangeEnd || undefined,
-    }),
+    queryKey: ['dashboard', weekStart ?? 'current'],
+    queryFn: () => getDashboard({ start: weekStart, end: weekEnd }),
     enabled: !!user,
     placeholderData: keepPreviousData,
   });
+  useEffect(() => {
+    if (dashboard?.todayStr) setServerToday(dashboard.todayStr);
+  }, [dashboard?.todayStr]);
 
   // The day and the person shown come from the URL. ?user is honoured only for
   // self or someone in sharedViews (the server's accepted links).
@@ -81,6 +94,16 @@ export default function Dashboard() {
     lastSeenToday = todayStr;
     if (next !== selectedDate) setDate(next);
   }, [todayStr, selectedDate, setDate]);
+
+  // The Timeline follows the selected day: picking a day in another week (the
+  // day header's arrows, the calendar, a shared link) shows that week. Only a
+  // change of day moves it, so browsing weeks with ‹ › leaves the day alone.
+  const followedDay = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!todayStr || !selectedDate || selectedDate === followedDay.current) return;
+    followedDay.current = selectedDate;
+    if (selectedDate <= todayStr) setWeekOffset(weekOffsetOf(selectedDate, todayStr, firstDay));
+  }, [selectedDate, todayStr, firstDay, setWeekOffset]);
 
   const activeView = sharedViews?.find((v) => v.userId === userId);
   // Self-view always shows everything; a friend view shows only shared categories.
@@ -281,7 +304,12 @@ export default function Dashboard() {
 
           <Timeline
             sharedViews={dashboard.sharedViews}
-            range={dashboard.range}
+            firstDay={firstDay}
+            weekOffset={weekOffset}
+            onWeekChange={setWeekOffset}
+            // keepPreviousData leaves the last week's stats in place while the
+            // next one loads; they must not be drawn under the new week's dates.
+            loading={!timelineMatches(dashboard.range, weekOffset < 0 ? weekDates(dashboard.todayStr, firstDay, weekOffset)[0] : undefined, dashboard.todayStr)}
             todayStr={dashboard.todayStr}
             selectedDate={selectedDate}
             viewedUserId={userId}

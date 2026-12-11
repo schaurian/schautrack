@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser } from './fixtures/helpers';
 import { chooseOption, selectedValue, expectSelectValue } from './fixtures/select';
 
@@ -71,12 +72,8 @@ test.describe('Timezone Handling', () => {
       const page = await ctx.newPage();
       await loginAndGo(page);
 
-      // Navigate to the entry date via 30d range + dot click.
-      // The history strip is open at lg (and collapsed below it); choose 30d.
-      const showHistory = page.getByRole('button', { name: 'Show history' });
-      if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
-      await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
-      const dot = page.locator(`button[aria-label^="${entryDate}"]`).first();
+      // Navigate to the entry date: step the week strip back to its week, tap the ring.
+      const dot = await revealDay(page, entryDate);
       await expect(dot).toBeVisible({ timeout: 5000 });
       await dot.click();
       await page.waitForTimeout(500);
@@ -118,13 +115,8 @@ test.describe('Timezone Handling', () => {
       const page = await ctx.newPage();
       await loginAndGo(page);
 
-      // Navigate to the entry date via 30d range + dot click.
-      // The history strip is open at lg (and collapsed below it); choose 30d.
-      const showHistory = page.getByRole('button', { name: 'Show history' });
-      if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
-      await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
-
-      const dot = page.locator(`button[aria-label^="${entryDate}"]`).first();
+      // Navigate to the entry date: step the week strip back to its week, tap the ring.
+      const dot = await revealDay(page, entryDate);
       await expect(dot).toBeVisible({ timeout: 5000 });
       await dot.click();
       await page.waitForTimeout(500);

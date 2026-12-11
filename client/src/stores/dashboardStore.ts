@@ -1,39 +1,27 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 
 // The selected day and viewed user live in the URL (useDashboardParams); this
-// store only keeps the history range, which persists across visits.
+// store only keeps which week the Timeline shows. It is not persisted: the
+// dashboard opens on this week, and the week moves with the selected day.
 interface DashboardState {
-  rangePreset: number | null;
-  rangeStart: string;
-  rangeEnd: string;
-  setRange: (preset: number | null, start: string, end: string) => void;
+  /** 0 = this week, -1 = last week, … (never positive). */
+  weekOffset: number;
+  setWeekOffset: (offset: number) => void;
   reset: () => void;
 }
 
-const initialState = (): Pick<DashboardState, 'rangePreset' | 'rangeStart' | 'rangeEnd'> => ({
-  rangePreset: 14,
-  rangeStart: '',
-  rangeEnd: '',
-});
+// The range presets this store used to persist (rangePreset 14, …) would
+// otherwise sit in localStorage forever.
+try {
+  localStorage.removeItem('schautrack.dashboard');
+} catch {
+  // Storage blocked (private mode, sandboxed frame): nothing to clean up.
+}
 
-export const useDashboardStore = create<DashboardState>()(
-  persist(
-    (set) => ({
-      ...initialState(),
-      setRange: (preset, start, end) => set({ rangePreset: preset, rangeStart: start, rangeEnd: end }),
-      // Called on logout / session expiry so one account's range does not
-      // carry into the next login in the same tab. Clears the persisted copy too.
-      reset: () => set(initialState()),
-    }),
-    {
-      name: 'schautrack.dashboard',
-      storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({
-        rangePreset: state.rangePreset,
-        rangeStart: state.rangeStart,
-        rangeEnd: state.rangeEnd,
-      }),
-    },
-  ),
-);
+export const useDashboardStore = create<DashboardState>()((set) => ({
+  weekOffset: 0,
+  setWeekOffset: (offset) => set({ weekOffset: Math.min(0, Math.trunc(offset)) }),
+  // Called on logout / session expiry so one account's week does not carry
+  // into the next login in the same tab.
+  reset: () => set({ weekOffset: 0 }),
+}));

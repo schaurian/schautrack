@@ -34,12 +34,14 @@ test.describe('Dashboard State', () => {
   test('today dot is marked as today and, by default, as the selected day', async ({ page }) => {
     await login(page);
 
-    // Today carries data-today (drawn as a bar under the square); the selected
-    // day is aria-pressed (drawn as a ring). On a fresh load they coincide.
+    // Today carries data-today (an outlined ring button); the selected day is
+    // aria-pressed (accent background, primary border). On a fresh load they
+    // coincide, and selected wins the border.
     const todayDot = page.getByTestId('share-card').first().locator('button[data-today="true"]');
     await expect(todayDot).toBeVisible({ timeout: 5000 });
     await expect(todayDot).toHaveAttribute('aria-pressed', 'true');
-    await expect(todayDot.locator('span.ring-2')).toBeVisible();
+    await expect(todayDot).toHaveClass(/\bbg-accent\b/);
+    await expect(todayDot).toHaveClass(/\bborder-primary\b/);
   });
 
   test('the day and the viewed user live in the URL and survive a reload', async ({ page }) => {

@@ -1,164 +1,97 @@
 import { test, expect } from '@playwright/test';
-import { createIsolatedUser } from './fixtures/helpers';
+import { createIsolatedUser, loginUser, psql } from './fixtures/helpers';
+import { revealDay } from './fixtures/timeline';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
+// The Timeline is a week strip: one week of day rings per person, stepped
+// with ‹ ›. A past week is fetched from the server (start/end of that week),
+// so these tests seed real entries and look for them, not just for buttons.
+
 let user: { email: string; password: string; id: string };
+const ENTRY = 'Week strip last week';
 
 test.describe('Timeline', () => {
   test.beforeAll(() => {
     user = createIsolatedUser('timeline');
+    psql(`UPDATE users SET timezone = 'UTC', onboarding_completed_at = NOW() WHERE id = ${user.id}`);
+    psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
+    // Exactly a week back: always in last week, whatever today's weekday.
+    psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name)
+          VALUES (${user.id}, (NOW() AT TIME ZONE 'UTC')::date - 7, 1234, '${ENTRY}')`);
+  });
+  test.afterAll(() => {
+    psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
   });
 
-  async function loginAndGo(page: import('@playwright/test').Page, path = '/dashboard') {
-    await page.goto(`${baseURL}/login`);
-    await page.waitForLoadState('domcontentloaded');
-    await page.getByLabel('Email').fill(user.email);
-    await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
-    await page.waitForURL(/\/dashboard/, { timeout: 15000 });
-    if (path !== '/dashboard') {
-      await page.goto(`${baseURL}${path}`);
-      await page.waitForURL(new RegExp(path), { timeout: 10000 });
-    }
+  const dates = () => {
+    const [today, weekAgo] = psql(`SELECT (NOW() AT TIME ZONE 'UTC')::date::text, ((NOW() AT TIME ZONE 'UTC')::date - 7)::text`).split('|');
+    return { today, weekAgo };
+  };
+
+  async function open(browser: import('@playwright/test').Browser) {
+    const { context, page } = await loginUser(browser, user.email, user.password, { timezoneId: 'UTC' });
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('week-title')).toBeVisible({ timeout: 15000 });
+    return { context, page };
   }
 
-  // The history strip (range presets + day squares) is a collapsible section:
-  // open at lg, collapsed below it. Open it if it is closed.
-  async function openRangePicker(page: import('@playwright/test').Page) {
-    const show = page.getByRole('button', { name: 'Show history' });
-    const hide = page.getByRole('button', { name: 'Hide history' });
-    await expect(show.or(hide)).toBeVisible({ timeout: 15000 });
-    if (await show.isVisible()) await show.click();
-    await expect(hide).toHaveAttribute('aria-expanded', 'true');
-  }
-  const preset = (page: import('@playwright/test').Page, name: string) =>
-    page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name, exact: true });
-
-  test('range preset buttons switch the timeline', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await loginAndGo(page);
-
-    // Click 7d
-    await openRangePicker(page);
-    await preset(page, '7d').click();
-    await expect(preset(page, '7d')).toHaveAttribute('aria-checked', 'true');
-    const card = page.getByTestId('share-card').first();
-    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(7);
-
-    // Click 30d
-    await preset(page, '30d').click();
-    await expect(preset(page, '30d')).toHaveAttribute('aria-checked', 'true');
-    await expect(preset(page, '7d')).toHaveAttribute('aria-checked', 'false');
-    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(30);
-
-    await ctx.close();
+  test('opens on this week, always open, without presets', async ({ browser }) => {
+    const { context, page } = await open(browser);
+    const timeline = page.getByTestId('timeline');
+    await expect(timeline.getByTestId('week-title')).toContainText('This week');
+    await expect(timeline.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    await expect(timeline.getByRole('button', { name: 'Previous week' })).toBeEnabled();
+    await expect(timeline.getByRole('radio')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Show|Hide) history$/ })).toHaveCount(0);
+    const rings = page.getByTestId('share-card').first().getByTestId('week-grid').locator('button');
+    await expect(rings).toHaveCount(7);
+    await expect(page.getByTestId('share-card').first().locator('[data-testid="week-grid"] button[data-today="true"]')).toHaveCount(1);
+    await context.close();
   });
 
-  test('clicking a day dot updates the entry list', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await loginAndGo(page);
+  test("previous week loads that week's entries from the server", async ({ browser }) => {
+    const { today, weekAgo } = dates();
+    const { context, page } = await open(browser);
+    const timeline = page.getByTestId('timeline');
 
-    await openRangePicker(page);
-    // Day dots have aria-label "YYYY-MM-DD: status"; pick one that is not
-    // today (today is the default and carries no ?date).
-    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]:not([data-today])');
-    await expect(dots.nth(1)).toBeVisible({ timeout: 10000 });
-    const dotDate = (await dots.nth(0).getAttribute('aria-label'))!.split(':')[0].trim();
-    await dots.nth(0).click();
+    await timeline.getByRole('button', { name: 'Previous week' }).click();
+    await expect(timeline.getByTestId('week-title')).toContainText('Last week');
+    await expect(timeline.getByRole('button', { name: 'Next week' })).toBeEnabled();
+    const ring = page.getByTestId('share-card').first().locator(`button[aria-label^="${weekAgo}:"]`);
+    // The seeded total arrives with that week's own response.
+    await expect(ring).toHaveAttribute('aria-label', /1,234 kcal/, { timeout: 10000 });
+    await expect(page.getByTestId('share-card').first().getByTestId('week-summary')).toContainText('avg 1,234');
+    // Browsing weeks leaves the selected day alone.
+    await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', today);
+    await expect(page).not.toHaveURL(/[?&]date=/);
 
-    // The day lives in the URL, and the day control shows it.
-    await expect(page).toHaveURL(new RegExp(`[?&]date=${dotDate}`));
-    await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', dotDate);
-    await expect(dots.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await ring.click();
+    await expect(page).toHaveURL(new RegExp(`[?&]date=${weekAgo}`));
+    await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', weekAgo);
+    await expect(page.locator('[data-entry-row]').filter({ hasText: ENTRY })).toBeVisible({ timeout: 8000 });
+    await expect(ring).toHaveAttribute('aria-pressed', 'true');
 
-    await ctx.close();
+    // Back to this week: the seeded day is gone from the strip again.
+    await timeline.getByRole('button', { name: 'Next week' }).click();
+    await expect(timeline.getByTestId('week-title')).toContainText('This week');
+    await expect(page.getByTestId('share-card').first().locator(`button[aria-label^="${weekAgo}:"]`)).toHaveCount(0);
+    await context.close();
   });
 
-  test('custom date range works', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await loginAndGo(page);
-
-    await openRangePicker(page);
-    await preset(page, 'Custom').click();
-
-    // The start/end inputs and Apply appear
-    await expect(page.getByTestId('range-start')).toBeVisible({ timeout: 3000 });
-    await expect(page.getByTestId('range-end')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Apply' })).toBeVisible();
-
-    await ctx.close();
+  test('a day picked elsewhere brings its week into the strip', async ({ browser }) => {
+    const { weekAgo } = dates();
+    const { context, page } = await open(browser);
+    await page.goto(`/dashboard?date=${weekAgo}`);
+    await expect(page.getByTestId('week-title')).toContainText('Last week', { timeout: 15000 });
+    await expect(page.getByTestId('share-card').first().locator(`button[aria-label^="${weekAgo}:"]`)).toHaveAttribute('aria-pressed', 'true');
+    await context.close();
   });
 
-  test('clicking a timeline dot updates the selected date', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await loginAndGo(page);
-
-    // Use a 30-day range so there are more dots to click
-    await openRangePicker(page);
-    await preset(page, '30d').click();
-    await expect(preset(page, '30d')).toHaveAttribute('aria-checked', 'true');
-
-    // Day dots use aria-label="YYYY-MM-DD: status"; skip today, the default.
-    const dots = page.getByTestId('share-card').first().locator('button[aria-label*=": "]:not([data-today])');
-    const count = await dots.count();
-
-    if (count < 2) {
-      await ctx.close();
-      test.skip();
-      return;
-    }
-
-    // Click the first dot and capture which date it represents
-    const firstDot = dots.first();
-    const ariaLabel = await firstDot.getAttribute('aria-label');
-    // aria-label format: "YYYY-MM-DD: status"
-    const dotDate = ariaLabel?.split(':')[0]?.trim() ?? '';
-
-    await firstDot.click();
-    await page.waitForTimeout(300);
-
-    // The Entries section header shows the selected date, formatted like the
-    // date pill (src/lib/format.ts DAY_STYLES.short) in the app's English.
-    if (dotDate) {
-      const [y, m, d] = dotDate.split('-').map(Number);
-      const shown = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(y, m - 1, d));
-      await expect(page.getByText(`${shown} — You`, { exact: true })).toBeVisible({ timeout: 5000 });
-      await expect(page.getByTestId('day-picker-trigger')).toContainText(shown);
-    }
-
-    await ctx.close();
-  });
-
-  test('custom date range picker applies and updates the timeline', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await loginAndGo(page);
-
-    // Build a 14-day range ending today
-    const today = new Date();
-    const start = new Date(today);
-    start.setDate(today.getDate() - 13);
-    const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const startStr = fmt(start);
-    const endStr = fmt(today);
-
-    await openRangePicker(page);
-    await preset(page, 'Custom').click();
-
-    await page.getByTestId('range-start').fill(startStr);
-    await page.getByTestId('range-end').fill(endStr);
-    await page.getByRole('button', { name: 'Apply' }).click();
-
-    // Custom stays the active choice, and the strip now spans exactly that range
-    await expect(preset(page, 'Custom')).toHaveAttribute('aria-checked', 'true');
-    const card = page.getByTestId('share-card').first();
-    await expect(card.locator(`button[aria-label^="${startStr}:"]`)).toBeVisible({ timeout: 5000 });
-    await expect(card.locator('button[aria-label*=": "]')).toHaveCount(14);
-
-    await ctx.close();
+  test('revealDay walks back to a seeded day and the ring selects it', async ({ browser }) => {
+    const { weekAgo } = dates();
+    const { context, page } = await open(browser);
+    const ring = await revealDay(page, weekAgo, page.getByTestId('share-card').first());
+    await ring.click();
+    await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', weekAgo);
+    await context.close();
   });
 });
