@@ -104,7 +104,8 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, firs
       {/* Calendar weeks: seven columns (WEEK_GRID_CLASS) from the locale's first weekday,
           oldest week on top, so a column is always the same weekday and the
           Timeline's weekday header names it. Blank cells pad the first and
-          last week. A dot picks person and day in one update; it must not
+          last week, sized like a DayDot so a 44px blank never reaches over
+          a narrower dot (the lg right column). A dot picks person and day in one update; it must not
           also bubble up to the card's own "switch person" click, whose
           separate URL update would land on the stale query string and drop
           the day. */}
@@ -115,7 +116,7 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, firs
       >
         {weekRows(view.dailyStats.map((s) => s.date), firstDay).flat().map((date, i) => {
           const stat = date ? byDate.get(date) : undefined;
-          if (!date || !stat) return <span key={`pad-${i}`} aria-hidden="true" className="size-11" />;
+          if (!date || !stat) return <span key={`pad-${i}`} aria-hidden="true" className="h-11 w-full max-w-11" />;
           return (
             <DayDot
               key={date}
