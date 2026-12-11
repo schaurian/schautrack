@@ -125,7 +125,8 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
     <ResponsiveDialog
       open={open}
       onOpenChange={handleOpenChange}
-      title={t('entries.addFood')}
+      // The Saved foods view is titled as in the apps (review r1 #12).
+      title={view === 'manage' ? t('addFood.saved') : t('entries.addFood')}
       onEscapeKeyDown={handleEscape}
       headerStart={
         view !== 'log' ? (

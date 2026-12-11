@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -35,6 +35,18 @@ function renderModal() {
 }
 
 describe('SavedFoodsModal value editing', () => {
+  it('shows a saved food as one compact row: emoji slot, name and a summary, no pills until expanded', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const row = await screen.findByTestId('saved-food-row');
+    // No emoji, but the slot is there, so names line up with the rows that have one.
+    expect(within(row).getByTestId('saved-food-emoji-slot')).toBeInTheDocument();
+    expect(within(row).getByTestId('saved-food-summary')).toHaveTextContent('150 kcal · Protein 5 g · Carbs 27 g · Fat 3 g');
+    expect(within(row).queryByRole('button', { name: /^Calories/ })).toBeNull();
+    await user.click(within(row).getByRole('button', { name: 'Edit values of Oats' }));
+    expect(within(row).getByRole('button', { name: /^Calories/ })).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     vi.mocked(listSavedFoods).mockResolvedValue({ ok: true, savedFoods: [food] });
     vi.mocked(updateSavedFood).mockReset();
@@ -47,7 +59,14 @@ describe('SavedFoodsModal value editing', () => {
     await i18n.changeLanguage('en');
   });
 
+  /** A saved row is compact until expanded (review r1 #12); its value pills show then. */
+  const expand = async (user: ReturnType<typeof userEvent.setup>) => {
+    const summary = screen.queryByTestId('saved-food-summary') ?? await screen.findByTestId('saved-food-summary').catch(() => null);
+    if (summary) await user.click(summary);
+  };
+
   const editPill = async (user: ReturnType<typeof userEvent.setup>, label: RegExp, value: string) => {
+    await expand(user);
     await user.click(await screen.findByRole('button', { name: label }));
     const input = document.activeElement as HTMLInputElement;
     await user.clear(input);
@@ -75,6 +94,7 @@ describe('SavedFoodsModal value editing', () => {
   it('still clears a value on blank', async () => {
     const user = userEvent.setup();
     renderModal();
+    await expand(user);
     await user.click(await screen.findByRole('button', { name: /Protein/ }));
     const input = document.activeElement as HTMLInputElement;
     await user.clear(input);

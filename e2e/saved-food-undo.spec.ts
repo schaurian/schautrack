@@ -36,7 +36,7 @@ test.describe('Saved food delete Undo', () => {
     await page.getByRole('button', { name: 'Add food' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add food' });
     await sheet.getByRole('button', { name: 'Manage', exact: true }).click();
-    const manage = sheet.locator('[data-modal-layer="saved-foods"]');
+    const manage = page.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
 
     // By role: the hidden form view (its chips) shares the layer's container.

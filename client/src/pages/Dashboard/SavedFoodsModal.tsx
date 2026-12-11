@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bookmark, MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Bookmark, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, SmilePlus, Trash2 } from 'lucide-react';
 import { listSavedFoods, deleteSavedFood, createSavedFood, updateSavedFood } from '@/api/savedFoods';
 import type { SavedFoodPayload } from '@/api/savedFoods';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
@@ -303,6 +303,9 @@ function SavedFoodRow({
   }, [focusInvalidTick]);
   const editErrorId = `saved-food-${food.id}-edit-error`;
   const [busy, setBusy] = useState(false);
+  // Display mode is one compact row with a summary line (review r1 #12, as in
+  // the apps); the tap-to-edit value pills show once the row is expanded.
+  const [expanded, setExpanded] = useState(false);
 
   const beginEdit = (field: EditField, current: string | number | null) => {
     if (field === null) return;
@@ -414,12 +417,25 @@ function SavedFoodRow({
 
 
   const hasPills = caloriesEnabled || enabledMacros.length > 0;
+  const showPills = hasPills && (draft || expanded);
+  const summary = [
+    ...(caloriesEnabled && food.amount != null ? [`${food.amount} kcal`] : []),
+    ...enabledMacros.flatMap((k) => {
+      const v = food.macros[k as keyof typeof food.macros];
+      return v != null ? [`${MACRO_LABELS[k as keyof typeof MACRO_LABELS]?.label || k} ${v} g`] : [];
+    }),
+  ].join(' · ');
 
   return (
     <div
       ref={rowRef}
       data-testid={draft ? undefined : 'saved-food-row'}
+      data-expanded={showPills || undefined}
       className={cn('rounded-lg border bg-card transition-colors', editing ? 'border-foreground' : 'hover:bg-accent/50')}
+      onBlur={(e) => {
+        // Collapses again once focus leaves the row and nothing is being edited.
+        if (!draft && !editing && !e.currentTarget.contains(e.relatedTarget as Node | null)) setExpanded(false);
+      }}
     >
       {/* Line 1: emoji + name + use count + actions */}
       <div className="flex items-center gap-1.5 py-1.5 pr-1.5 pl-2">
@@ -435,20 +451,23 @@ function SavedFoodRow({
             aria-label={t('savedFoods.changeEmojiTitle')}
             autoFocus
           />
-        ) : food.emoji ? (
+        ) : (
+          // The emoji slot is always there, so names line up with or without one.
           <button
             type="button"
+            data-testid="saved-food-emoji-slot"
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-lg leading-none hover:border-border hover:bg-accent lg:size-9"
             onClick={() => beginEdit('emoji', food.emoji)}
             title={t('savedFoods.changeEmojiTitle')}
             aria-label={t('savedFoods.changeEmojiTitle')}
           >
-            {food.emoji}
+            {food.emoji || <SmilePlus className="size-4 text-muted-foreground/60" aria-hidden="true" />}
           </button>
-        ) : null}
+        )}
 
+        <span className="flex min-w-0 flex-1 flex-col">
         {/* Name: one wrapper carries the type for both modes (InlineEditInput). */}
-        <span className="min-w-0 flex-1 truncate text-base font-semibold">
+        <span className="min-w-0 truncate text-base font-semibold">
           {editing === 'name' ? (
             <InlineEditInput
               {...{ [ESCAPE_LOCAL_ATTR]: '' }}
@@ -475,6 +494,19 @@ function SavedFoodRow({
             </button>
           )}
         </span>
+        {hasPills && !showPills && (
+          <button
+            type="button"
+            data-testid="saved-food-summary"
+            aria-expanded={false}
+            aria-label={t('savedFoods.editValuesAriaLabel', { name: food.name })}
+            className="-mt-1 w-full cursor-pointer truncate rounded-md px-2 pb-0.5 text-left text-xs tabular-nums text-muted-foreground hover:text-foreground"
+            onClick={() => setExpanded(true)}
+          >
+            {summary || '—'}
+          </button>
+        )}
+        </span>
 
         {!draft && food.use_count > 0 && (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{food.use_count}×</span>
@@ -497,6 +529,12 @@ function SavedFoodRow({
                 <Pencil aria-hidden="true" />
                 {t('ui.edit', { ns: 'common' })}
               </DropdownMenuItem>
+              {hasPills && (
+                <DropdownMenuItem onSelect={() => setExpanded(true)}>
+                  <SlidersHorizontal aria-hidden="true" />
+                  {t('savedFoods.editValues')}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               {/* Deletes at once; the toast's Undo restores it. */}
               <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
@@ -508,8 +546,8 @@ function SavedFoodRow({
         )}
       </div>
 
-      {/* Line 2: values, each tap-to-edit */}
-      {hasPills && (
+      {/* Line 2 (expanded): values, each tap-to-edit */}
+      {showPills && (
         <div className="flex flex-wrap gap-1 px-2 pb-2">
           {caloriesEnabled && (
             editing === 'amount' ? (
