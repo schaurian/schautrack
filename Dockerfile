@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${BUILD_VERSION}" -o 
 
 FROM alpine:3.25
 
-# `apk upgrade` runs first because the alpine:3.24 tag is rebuilt on Alpine's
+# `apk upgrade` runs first because the alpine:3.25 tag is rebuilt on Alpine's
 # schedule, not on the security advisories' — it lagged the openssl 3.5.8-r0
 # patch for CVE-2026-14456 by days, which failed the Trivy image scan on every
 # open PR at once. Upgrading against the live branch repo picks up such patches
