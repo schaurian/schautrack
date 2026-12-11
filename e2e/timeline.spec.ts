@@ -8,6 +8,7 @@ import { revealDay } from './fixtures/timeline';
 
 let user: { email: string; password: string; id: string };
 const ENTRY = 'Week strip last week';
+const OLD_ENTRY = 'Week strip three weeks back';
 
 test.describe('Timeline', () => {
   test.beforeAll(() => {
@@ -16,15 +17,16 @@ test.describe('Timeline', () => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
     // Exactly a week back: always in last week, whatever today's weekday.
     psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name)
-          VALUES (${user.id}, (NOW() AT TIME ZONE 'UTC')::date - 7, 1234, '${ENTRY}')`);
+          VALUES (${user.id}, (NOW() AT TIME ZONE 'UTC')::date - 7, 1234, '${ENTRY}'),
+                 (${user.id}, (NOW() AT TIME ZONE 'UTC')::date - 21, 987, '${OLD_ENTRY}')`);
   });
   test.afterAll(() => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
   });
 
   const dates = () => {
-    const [today, weekAgo] = psql(`SELECT (NOW() AT TIME ZONE 'UTC')::date::text, ((NOW() AT TIME ZONE 'UTC')::date - 7)::text`).split('|');
-    return { today, weekAgo };
+    const [today, weekAgo, threeWeeksAgo] = psql(`SELECT (NOW() AT TIME ZONE 'UTC')::date::text, ((NOW() AT TIME ZONE 'UTC')::date - 7)::text, ((NOW() AT TIME ZONE 'UTC')::date - 21)::text`).split('|');
+    return { today, weekAgo, threeWeeksAgo };
   };
 
   async function open(browser: import('@playwright/test').Browser) {
@@ -69,6 +71,17 @@ test.describe('Timeline', () => {
     await expect(page.getByTestId('day-picker-trigger')).toHaveAttribute('data-date', weekAgo);
     await expect(page.locator('[data-entry-row]').filter({ hasText: ENTRY })).toBeVisible({ timeout: 8000 });
     await expect(ring).toHaveAttribute('aria-pressed', 'true');
+
+    // Three weeks back lies outside the default 14-day response: its total
+    // can only come from that week's own request.
+    const { threeWeeksAgo } = dates();
+    await timeline.getByRole('button', { name: 'Previous week' }).click();
+    await timeline.getByRole('button', { name: 'Previous week' }).click();
+    await expect(timeline.getByTestId('week-title')).toContainText('3 weeks ago');
+    await expect(page.getByTestId('share-card').first().locator(`button[aria-label^="${threeWeeksAgo}:"]`))
+      .toHaveAttribute('aria-label', /987 kcal/, { timeout: 10000 });
+    await timeline.getByRole('button', { name: 'Next week' }).click();
+    await timeline.getByRole('button', { name: 'Next week' }).click();
 
     // Back to this week: the seeded day is gone from the strip again.
     await timeline.getByRole('button', { name: 'Next week' }).click();
