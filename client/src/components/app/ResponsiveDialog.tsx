@@ -41,15 +41,27 @@ export interface ResponsiveDialogProps {
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Open ResponsiveDialogs, oldest first; the last one is on top. Radix moves its
-// Escape listener to a new dialog only a render after the dialog is on screen,
-// so for that moment Escape reaches the dialog underneath and would close it,
-// leaving the new one up (a step-up prompt over the Change Password form).
-// Registering here in a layout effect, in the commit that opens the dialog,
-// lets the dialog Radix asked hand Escape to the real top one. Radix stays the
-// only Escape listener, so a Select or Popover above a dialog keeps its own.
-type EscapeEntry = { escape: (e: KeyboardEvent) => void; close: () => void };
-const escapeStack: EscapeEntry[] = [];
+// Open ResponsiveDialogs, oldest first; the last one is on top. Radix makes a
+// new dialog the top layer only a render after it is on screen, so for that
+// moment the dialog underneath still answers Escape and outside clicks, and
+// would close itself while leaving the new one up (a step-up prompt over the
+// Change Password form). Registering here in a layout effect, in the commit
+// that opens the dialog, lets the dialog Radix asked hand both to the real top
+// one. Radix stays the only listener, so a Select or Popover above a dialog
+// keeps its own.
+type StackEntry = {
+  escape: (e: KeyboardEvent) => void;
+  close: () => void;
+  content: () => HTMLElement | null;
+};
+const dialogStack: StackEntry[] = [];
+
+// Radix's name for the pointer-down half of onInteractOutside (the other half,
+// focus moving outside, is never a reason to close a dialog on top).
+const POINTER_DOWN_OUTSIDE = 'dismissableLayer.pointerDownOutside';
+type InteractOutsideEvent = Parameters<
+  NonNullable<React.ComponentProps<typeof DialogContent>['onInteractOutside']>
+>[0];
 
 function isCoarsePointer(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -97,29 +109,33 @@ export function ResponsiveDialog({
   const desktop = useMediaQuery('(min-width: 768px)');
   useOverlayHistory(open, () => onOpenChange(false));
 
-  // Radix returns focus to a DialogTrigger, and callers open this from their
-  // own buttons, so remember what had focus at open (layout effects run before
-  // Radix moves focus in its passive effect) and hand it back on close.
-  const escapeEntry = useRef<EscapeEntry | null>(null);
+  const entryRef = useRef<StackEntry | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const latest = useRef({ onEscapeKeyDown, onOpenChange });
   useLayoutEffect(() => { latest.current = { onEscapeKeyDown, onOpenChange }; });
   useLayoutEffect(() => {
     if (!open) return;
-    const entry: EscapeEntry = {
+    const entry: StackEntry = {
       escape: (e) => latest.current.onEscapeKeyDown?.(e),
       close: () => latest.current.onOpenChange(false),
+      content: () => contentRef.current,
     };
-    escapeEntry.current = entry;
-    escapeStack.push(entry);
+    entryRef.current = entry;
+    dialogStack.push(entry);
     return () => {
-      const i = escapeStack.indexOf(entry);
-      if (i !== -1) escapeStack.splice(i, 1);
-      escapeEntry.current = null;
+      const i = dialogStack.indexOf(entry);
+      if (i !== -1) dialogStack.splice(i, 1);
+      entryRef.current = null;
     };
   }, [open]);
+  /** The dialog on top when it is not this one, else null. */
+  const otherTop = () => {
+    const top = dialogStack[dialogStack.length - 1];
+    return top && top !== entryRef.current ? top : null;
+  };
   const handleEscapeKeyDown = (e: KeyboardEvent) => {
-    const top = escapeStack[escapeStack.length - 1];
-    if (!top || top === escapeEntry.current) {
+    const top = otherTop();
+    if (!top) {
       onEscapeKeyDown?.(e);
       return;
     }
@@ -129,7 +145,21 @@ export function ResponsiveDialog({
     e.preventDefault();
     if (!keepOpen) top.close();
   };
+  const handleInteractOutside = (e: InteractOutsideEvent) => {
+    const top = otherTop();
+    if (!top) return;
+    // Not ours to close on. A press outside the top dialog closes it, as its
+    // own overlay would; a press inside it is just a press.
+    e.preventDefault();
+    if (e.type !== POINTER_DOWN_OUTSIDE) return;
+    const target = e.detail.originalEvent.target;
+    if (target instanceof Node && top.content()?.contains(target)) return;
+    top.close();
+  };
 
+  // Radix returns focus to a DialogTrigger, and callers open this from their
+  // own buttons, so remember what had focus at open (layout effects run before
+  // Radix moves focus in its passive effect) and hand it back on close.
   const returnFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (open) returnFocus.current = document.activeElement as HTMLElement | null;
@@ -195,6 +225,8 @@ export function ResponsiveDialog({
           onOpenAutoFocus={focusInitial}
           onCloseAutoFocus={restoreFocus}
           onEscapeKeyDown={handleEscapeKeyDown}
+          onInteractOutside={handleInteractOutside}
+          ref={contentRef}
           className={cn('flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-lg', className)}
           {...contentProps}
         >
@@ -213,6 +245,8 @@ export function ResponsiveDialog({
         onOpenAutoFocus={focusInitial}
         onCloseAutoFocus={restoreFocus}
         onEscapeKeyDown={handleEscapeKeyDown}
+        onInteractOutside={handleInteractOutside}
+        ref={contentRef}
         className={cn('max-h-[90dvh]', className)}
         {...contentProps}
       >

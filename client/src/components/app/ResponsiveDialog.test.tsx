@@ -47,18 +47,37 @@ function Harness({ tick = 0, onEscapeKeyDown }: { tick?: number; onEscapeKeyDown
   );
 }
 
-// Presses Escape as soon as it mounts: before Radix has moved its Escape
-// listener to the dialog this sits in, which takes another render.
-function EscapeOnMount() {
+// Acts as soon as it mounts: before Radix has made the dialog this sits in the
+// top layer, which takes another render. 'escape' presses Escape; 'click-outside'
+// clicks the page behind both dialogs; 'click-inside' clicks the field next to it.
+type MountAction = 'escape' | 'click-outside' | 'click-inside';
+
+// A middle-button press: Radix acts on it at pointerdown. A synthetic left click
+// is deferred to a microtask after the click, and act() has run Radix's next
+// render (which moves the top layer) before that microtask, hiding the window.
+// The e2e spec covers the left click in a real browser.
+function press(target: EventTarget) {
+  const Pointer = window.PointerEvent ?? MouseEvent;
+  target.dispatchEvent(new Pointer('pointerdown', { bubbles: true, cancelable: true, button: 1 }));
+}
+
+function ActOnMount({ action }: { action: MountAction }) {
   useEffect(() => {
-    (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    );
-  }, []);
+    if (action === 'escape') {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    } else if (action === 'click-outside') {
+      press(document.body);
+
+    } else {
+      press(screen.getByRole('textbox', { name: 'Password' }));
+    }
+  }, [action]);
   return null;
 }
 
-function Stacked({ onTopEscape }: { onTopEscape?: (e: KeyboardEvent) => void }) {
+function Stacked({ onTopEscape, action = 'escape' }: { onTopEscape?: (e: KeyboardEvent) => void; action?: MountAction }) {
   const [lower, setLower] = useState(false);
   const [top, setTop] = useState(false);
   return (
@@ -70,7 +89,7 @@ function Stacked({ onTopEscape }: { onTopEscape?: (e: KeyboardEvent) => void }) 
       </ResponsiveDialog>
       <ResponsiveDialog open={top} onOpenChange={setTop} title="Confirm it's you" onEscapeKeyDown={onTopEscape}>
         <input aria-label="Password" data-autofocus />
-        <EscapeOnMount />
+        <ActOnMount action={action} />
       </ResponsiveDialog>
     </>
   );
@@ -183,6 +202,31 @@ describe.each([
     await waitFor(() => expect(onTopEscape).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('dialog', { name: "Confirm it's you" })).toBeInTheDocument();
     // Neither closed: the lower one is aria-hidden behind the top one, so match by text.
+    expect(screen.getAllByRole('dialog', { hidden: true }).map((d) => d.textContent)).toEqual([
+      expect.stringContaining('Change password'),
+      expect.stringContaining("Confirm it's you"),
+    ]);
+  });
+
+  it('(10) a click outside the moment a dialog opens over another closes only the top one', async () => {
+    stubMedia({ desktop, coarse: false });
+    const user = userEvent.setup();
+    render(<Stacked action="click-outside" />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog', { name: 'Change password' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Confirm it's you" })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Change password' })).toBeInTheDocument();
+  });
+
+  it('(11) a click inside the top dialog the moment it opens closes neither', async () => {
+    stubMedia({ desktop, coarse: false });
+    const user = userEvent.setup();
+    render(<Stacked action="click-inside" />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog', { name: 'Change password' });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('dialog', { name: "Confirm it's you" });
     expect(screen.getAllByRole('dialog', { hidden: true }).map((d) => d.textContent)).toEqual([
       expect.stringContaining('Change password'),
       expect.stringContaining("Confirm it's you"),
