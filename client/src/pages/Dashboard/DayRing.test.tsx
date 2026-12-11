@@ -22,13 +22,13 @@ function ring(props: Partial<React.ComponentProps<typeof DayRing>> = {}) {
 describe('DayRing', () => {
   it('names the date, the verdict, the total and the deciding macro', () => {
     const { button } = ring({ stat: stat('over_threshold', 2410, { metric: 'fat', mode: 'limit', pct: 31, direction: 'over' }) });
-    expect(button).toHaveAttribute('title', 'Tue, Oct 27 — well over goal: 2,410 kcal, Fat 31% over');
-    expect(button).toHaveAttribute('aria-label', '2026-10-27: well over goal, 2,410 kcal, Fat 31% over, Tue, Oct 27');
+    expect(button).toHaveAttribute('title', 'Tue, Oct 27 — well over goal: Fat 31% over, 2,410 kcal');
+    expect(button).toHaveAttribute('aria-label', '2026-10-27: well over goal, Fat 31% over, 2,410 kcal, Tue, Oct 27');
   });
 
   it('calls a missed target a missed target, not "over goal"', () => {
     const { button } = ring({ stat: stat('over', 1900, { metric: 'protein', mode: 'target', pct: 10, direction: 'under' }) });
-    expect(button.getAttribute('title')).toMatch(/^Tue, Oct 27 — missed target: 1,900 kcal, Protein 10% under target$/);
+    expect(button.getAttribute('title')).toMatch(/^Tue, Oct 27 — missed target: Protein 10% under target, 1,900 kcal$/);
   });
 
   it('shows the day of the month inside the ring', () => {
@@ -65,7 +65,8 @@ describe('DayRing', () => {
   it('outlines today and keeps its arc neutral, even when it is already over', () => {
     const { button, arc } = ring({ isToday: true, stat: stat('over', 2400) });
     expect(button).toHaveAttribute('data-today', 'true');
-    expect(button).toHaveAttribute('data-status', 'none');
+    // data-status keeps the server's verdict; only the drawing stays neutral.
+    expect(button).toHaveAttribute('data-status', 'warning');
     expect(button).toHaveClass('border-muted-foreground');
     expect(arc).toHaveAttribute('stroke', 'var(--muted-foreground)');
     // The label still says what the server judged so far.

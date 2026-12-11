@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * The Timeline shows one week at a time. Step back with "Previous week" until
- * the week holding `date` ("YYYY-MM-DD") is on screen, and return that day's
- * ring button, inside `scope` (a share card) when given.
+ * The Timeline shows one week at a time. Step through the weeks ("Previous
+ * week" / "Next week") until the one holding `date` ("YYYY-MM-DD") is on
+ * screen, and return that day's ring button, inside `scope` (a share card)
+ * when given.
  *
  * Whether a date a few days back is still in this week depends on today's
  * weekday and the browser's first weekday, so callers must not assume either.
@@ -17,9 +18,13 @@ export async function revealDay(page: Page, date: string, scope?: Locator, maxWe
     // Wait for the shown week's own data (aria-busy clears) before judging it.
     await expect(timeline.locator('[data-testid="week-grid"][aria-busy="true"]')).toHaveCount(0, { timeout: 10000 });
     if (await ring.count()) return ring;
-    const first = (await timeline.locator('[data-testid="week-grid"] button').first().getAttribute('aria-label'))?.slice(0, 10) ?? '';
-    if (first && first < date) break; // the date is later than this week: it is in the future
-    await timeline.getByRole('button', { name: 'Previous week' }).click();
+    const days = timeline.locator('[data-testid="week-grid"]').first().locator('button');
+    const first = (await days.first().getAttribute('aria-label'))?.slice(0, 10) ?? '';
+    const last = (await days.last().getAttribute('aria-label'))?.slice(0, 10) ?? '';
+    const step = date < first ? 'Previous week' : date > last ? 'Next week' : null;
+    const button = step && timeline.getByRole('button', { name: step });
+    if (!button || !(await button.isEnabled())) break; // in this week but not in scope, or in the future
+    await button.click();
   }
   throw new Error(`no day ring for ${date} in the timeline`);
 }

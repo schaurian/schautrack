@@ -29,8 +29,9 @@ const C = 2 * Math.PI * R;
  * the date number inside.
  *
  * Colour is never the only cue (lib/status): amber is a dashed arc, red adds a
- * thin inner ring, green is a plain arc; the button carries data-status, and
- * its title and label name the date, the verdict and the metric behind it.
+ * thin inner ring, green is a plain arc; the button carries data-status (the
+ * server's verdict), and its title and label name the date, the verdict, the
+ * metric behind it and the day's total.
  * Today is outlined and its arc stays neutral; the selected day takes the
  * accent background and a primary border. A future day is a dotted track and
  * cannot be picked.
@@ -79,7 +80,7 @@ export default function DayRing({ date, stat, goal, isToday, isFuture, isSelecte
   // A full amber ring is dashed (butt caps, or the round caps close the gaps);
   // a partial arc is a single dash from 12 o'clock, round-capped.
   const arcDash = ring.status === 'warning' ? stroke.dasharray : full ? undefined : `${(ring.fraction * C).toFixed(2)} ${C.toFixed(2)}`;
-  const details = [totalText, reasonText].filter(Boolean).join(', ');
+  const details = [reasonText, totalText].filter(Boolean).join(', ');
 
   return (
     <button
@@ -94,7 +95,9 @@ export default function DayRing({ date, stat, goal, isToday, isFuture, isSelecte
             : 'border-transparent enabled:hover:bg-muted',
       )}
       onClick={onClick}
-      data-status={isToday || isFuture ? 'none' : RING_STATUS[status] ?? 'none'}
+      // The server's verdict, as the label says it; today's arc is drawn
+      // neutral all the same (data-today marks that).
+      data-status={isFuture ? 'none' : RING_STATUS[status] ?? 'none'}
       data-fraction={ring.fraction.toFixed(2)}
       data-today={isToday || undefined}
       data-future={isFuture || undefined}

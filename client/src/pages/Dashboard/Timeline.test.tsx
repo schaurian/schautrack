@@ -172,6 +172,15 @@ describe('Timeline week strip', () => {
     expect(within(cards()[0]).getByTestId('week-grid')).toBeInTheDocument();
   });
 
+  it("treats a linked user's not-yet-started day as future when they are behind in their timezone", () => {
+    renderTimeline({ sharedViews: [VIEWS[0], { ...VIEWS[1], todayStr: '2026-12-10' }] });
+    const anna = rings(cards()[1]);
+    expect(anna[3]).toHaveAttribute('data-today', 'true');
+    expect(anna[4]).toBeDisabled();
+    expect(anna[4]).not.toHaveAttribute('data-today');
+    expect(rings(cards()[0])[4]).toBeEnabled();
+  });
+
   it('draws no stale numbers while the week loads', () => {
     renderTimeline({ loading: true });
     expect(screen.queryByTestId('week-summary')).toBeNull();
