@@ -23,8 +23,10 @@ const intersects = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 // Every pair of day dots, not just the first two (in the week grid those can
-// sit in different rows): no two hit areas overlap, and nothing clips one,
-// since a point just inside each corner hits that dot's own button.
+// sit in different rows): no two hit areas overlap, and nothing clips or
+// covers one, since a point just inside the middle of each edge hits that
+// dot's own button. (Edge midpoints, not corners: hit testing follows the
+// button's rounded corners.)
 async function expectDotsApart(dots: Locator) {
   const dotBoxes = await dots.evaluateAll((els) => els.map((el) => {
     const r = el.getBoundingClientRect();
@@ -34,12 +36,18 @@ async function expectDotsApart(dots: Locator) {
   const overlapping = dotBoxes.flatMap((a, i) => dotBoxes.slice(i + 1).filter((b) => intersects(a, b)).map(() => i));
   expect(overlapping, 'day-dot hit areas overlap').toEqual([]);
   const missed = await dots.evaluateAll((els) => els.flatMap((el, i) => {
-    el.scrollIntoView({ block: 'center' });
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
     const r = el.getBoundingClientRect();
-    const corners = [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1]];
-    return corners.some(([x, y]) => !el.contains(document.elementFromPoint(x, y))) ? [i] : [];
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const edges = [[r.left + 1, cy], [r.right - 1, cy], [cx, r.top + 1], [cx, r.bottom - 1]];
+    return edges.flatMap(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      if (el.contains(hit)) return [];
+      return [`dot ${i} at ${Math.round(x)},${Math.round(y)} hits ${hit ? `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 40)}` : 'nothing'}`];
+    });
   }));
-  expect(missed, 'day dots whose hit-area corners land elsewhere').toEqual([]);
+  expect(missed, 'day dots whose hit-area edges land elsewhere').toEqual([]);
 }
 
 async function openDashboard(browser: import('@playwright/test').Browser, width: number): Promise<{ page: Page; close: () => Promise<void> }> {
