@@ -434,7 +434,7 @@ flowchart LR
     dist --> final
     bin --> final
 
-    subgraph final ["alpine:3.24 — final image ~21 MB"]
+    subgraph final ["alpine:3.25 — final image ~21 MB"]
         direction TB
         run["./server<br/>USER appuser · EXPOSE 3000"]
         hc["HEALTHCHECK<br/>GET /api/health"]
