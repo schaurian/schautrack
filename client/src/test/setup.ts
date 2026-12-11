@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
-import { afterEach, beforeAll } from 'vitest';
+import { cleanup, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, vi } from 'vitest';
 import i18n, { i18nReady } from '@/i18n';
 
 // Import the real i18n instance rather than stubbing useTranslation. Without
@@ -21,7 +21,26 @@ beforeAll(async () => {
 // only for the default export path. Registering it explicitly means a
 // component left mounted by one test cannot leak into the DOM the next one
 // queries — the usual cause of a test that passes alone and fails in a suite.
-afterEach(cleanup);
+//
+// Before unmounting, let any sonner toast that is mid-exit finish leaving.
+// Dismissing a toast (its action button, a replacing toast) marks it
+// data-removed and starts a bare 200 ms setTimeout that then calls the
+// Toaster's setState. Unmounting does not cancel that timer, so a test that
+// ends right after an Undo click leaves it pending; on a slow runner it fires
+// after jsdom is torn down, React reads `window.event`, and vitest reports
+// "ReferenceError: window is not defined" as an unhandled error that fails
+// the run although every test passed. Under fake timers the exit would never
+// finish, so such a test is left to manage its own timers.
+afterEach(async () => {
+  if (!vi.isFakeTimers()) {
+    await waitFor(() => {
+      if (document.querySelector('[data-sonner-toast][data-removed="true"]')) {
+        throw new Error('a sonner toast is still leaving');
+      }
+    });
+  }
+  cleanup();
+});
 
 // jsdom has no matchMedia, and sonner (the toaster) and the theme code call it
 // unguarded. Default to "no match" (light, fine pointer, below every
