@@ -9,6 +9,17 @@ const SUNDAY_REGIONS = new Set([
   'PK', 'PR', 'PT', 'PY', 'SA', 'SG', 'SV', 'TH', 'TT', 'TW', 'UM', 'US', 'VE', 'VI', 'WS', 'YE', 'ZA', 'ZW',
 ]);
 
+/**
+ * The week grid's columns, shared by the Timeline's weekday header and every
+ * ShareCard so a weekday letter sits over its dots. Seven equal columns, each
+ * holding a 44px hit area (DayDot) centred in it. The grid bleeds 11px past
+ * the card's 4px inset on each side: at 360px the card leaves 286px, and the
+ * bleed makes that 308 = 7 x 44, so neighbouring hit areas touch without
+ * overlapping and the outer squares still line up with the card's content
+ * edges. Wider cards just widen the columns.
+ */
+export const WEEK_GRID_CLASS = '-mx-[11px] grid grid-cols-7 justify-items-center';
+
 type WeekInfoLocale = Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
 
 /** The locale's first day of the week, 0 = Sunday … 6 = Saturday. */

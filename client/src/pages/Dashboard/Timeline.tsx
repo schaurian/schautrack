@@ -12,7 +12,7 @@ import ShareCard from './ShareCard';
 import { activeLocale } from '@/lib/format';
 import { DOT_CLASS, type DotStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
-import { firstWeekday, weekdayLabels } from '@/lib/weekGrid';
+import { WEEK_GRID_CLASS, firstWeekday, weekdayLabels } from '@/lib/weekGrid';
 
 /** The week's first day comes from the browser's region (en-GB starts on Monday, en-US on Sunday). */
 function browserFirstWeekday(): number {
@@ -131,8 +131,12 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, range, t
           )}
 
           <div className="flex flex-col gap-2">
-            <div data-testid="week-header" aria-hidden="true" className="grid grid-cols-7 justify-items-center px-1 text-xs text-muted-foreground">
-              {weekdays.map((d, i) => <span key={i}>{d}</span>)}
+            {/* The same 4px inset and grid as a ShareCard's dots, so each
+                letter sits over its column. */}
+            <div className="px-1">
+              <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'text-xs text-muted-foreground')}>
+                {weekdays.map((d, i) => <span key={i}>{d}</span>)}
+              </div>
             </div>
             {sharedViews.map((view) => (
               <ShareCard

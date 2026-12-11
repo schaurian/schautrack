@@ -8,7 +8,7 @@ import DayDot from './DayDot';
 import { cn } from '@/lib/utils';
 import { viewLabel } from './viewLabel';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
-import { weekRows } from '@/lib/weekGrid';
+import { WEEK_GRID_CLASS, weekRows } from '@/lib/weekGrid';
 
 interface Props {
   view: SharedView;
@@ -101,7 +101,7 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, firs
           </span>
         )}
       </div>
-      {/* Calendar weeks: seven 44px columns from the locale's first weekday,
+      {/* Calendar weeks: seven columns (WEEK_GRID_CLASS) from the locale's first weekday,
           oldest week on top, so a column is always the same weekday and the
           Timeline's weekday header names it. Blank cells pad the first and
           last week. A dot picks person and day in one update; it must not
@@ -110,7 +110,7 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, firs
           the day. */}
       <div
         data-testid="week-grid"
-        className="-mx-[3px] -my-[3px] grid grid-cols-7 justify-items-center"
+        className={cn(WEEK_GRID_CLASS, '-my-[3px]')}
         onClick={(e) => e.stopPropagation()}
       >
         {weekRows(view.dailyStats.map((s) => s.date), firstDay).flat().map((date, i) => {

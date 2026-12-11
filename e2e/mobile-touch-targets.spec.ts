@@ -22,6 +22,26 @@ async function box(locator: Locator): Promise<Box> {
 const intersects = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
+// Every pair of day dots, not just the first two (in the week grid those can
+// sit in different rows): no two hit areas overlap, and nothing clips one,
+// since a point just inside each corner hits that dot's own button.
+async function expectDotsApart(dots: Locator) {
+  const dotBoxes = await dots.evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  }));
+  expect(dotBoxes.length, 'day dots rendered').toBeGreaterThan(1);
+  const overlapping = dotBoxes.flatMap((a, i) => dotBoxes.slice(i + 1).filter((b) => intersects(a, b)).map(() => i));
+  expect(overlapping, 'day-dot hit areas overlap').toEqual([]);
+  const missed = await dots.evaluateAll((els) => els.flatMap((el, i) => {
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    const corners = [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1]];
+    return corners.some(([x, y]) => !el.contains(document.elementFromPoint(x, y))) ? [i] : [];
+  }));
+  expect(missed, 'day dots whose hit-area corners land elsewhere').toEqual([]);
+}
+
 async function openDashboard(browser: import('@playwright/test').Browser, width: number): Promise<{ page: Page; close: () => Promise<void> }> {
   const { context, page } = await loginUser(browser, user.email, user.password);
   await page.setViewportSize({ width, height: 844 });
@@ -69,7 +89,7 @@ test.describe('Mobile touch targets and Add food placement', () => {
       const checks = page.getByRole('checkbox', { name: /^Check / });
       expect(intersects(await box(checks.nth(0)), await box(checks.nth(1))), 'todo hit areas overlap').toBe(false);
       const dots = page.getByTestId('share-card').first().locator('button[title]');
-      expect(intersects(await box(dots.nth(0)), await box(dots.nth(1))), 'day-dot hit areas overlap').toBe(false);
+      await expectDotsApart(dots);
 
       // No day-of-month number: each dot button holds only its 22px square
       // and carries no text (the date is in its title and label).
@@ -130,16 +150,34 @@ test.describe('Mobile touch targets and Add food placement', () => {
     });
   }
 
-  for (const width of [768, 1280]) {
-    test(`timeline dots spread across the full card width at ${width}px`, async ({ browser }) => {
+  // The timeline is a calendar-week grid: seven columns that fill the card,
+  // under a weekday header. (Before the week grid it was one row of dots and
+  // this asserted that the last dot reached the card's right edge; in a week
+  // grid the last dot sits under its weekday, so that no longer holds.)
+  for (const width of [360, 768, 1024, 1280]) {
+    test(`timeline week grid fills the card under its weekday header at ${width}px`, async ({ browser }) => {
       const { page, close } = await openDashboard(browser, width);
       const card = page.getByTestId('share-card').first();
       const cardBox = await box(card);
-      const rights = await card.locator('button[title]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right));
-      const lastRight = Math.max(...rights);
-      // The rightmost hit area reaches the card's right edge; with empty grid
-      // tracks kept (auto-fill) it stopped hundreds of px short on wide screens.
-      expect(cardBox.x + cardBox.width - lastRight, 'gap right of the last day dot').toBeLessThanOrEqual(12);
+      await expectDotsApart(card.locator('button[title]'));
+      const gridBox = await box(card.getByTestId('week-grid'));
+      // The grid's hit areas bleed a few px past the card on both sides,
+      // never more than 12 (it once stopped hundreds of px short).
+      expect(Math.abs(cardBox.x - gridBox.x), 'grid left edge vs card').toBeLessThanOrEqual(12);
+      expect(Math.abs(cardBox.x + cardBox.width - (gridBox.x + gridBox.width)), 'grid right edge vs card').toBeLessThanOrEqual(12);
+
+      // Each dot is centred under its column's weekday letter.
+      const headerCentres = await page.getByTestId('week-header').evaluate((h) =>
+        [...h.children].map((c) => { const r = c.getBoundingClientRect(); return r.x + r.width / 2; }));
+      expect(headerCentres.length, 'weekday header columns').toBe(7);
+      const offsets = await card.getByTestId('week-grid').evaluate((g, centres) =>
+        [...g.children].flatMap((c, i) => {
+          if (c.tagName !== 'BUTTON') return [];
+          const r = c.getBoundingClientRect();
+          return [Math.abs(r.x + r.width / 2 - centres[i % 7])];
+        }), headerCentres);
+      expect(offsets.length, 'day dots rendered').toBeGreaterThan(0);
+      expect(Math.max(...offsets), 'dot centre vs its weekday letter').toBeLessThanOrEqual(1);
       await close();
     });
   }
