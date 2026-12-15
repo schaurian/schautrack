@@ -1,8 +1,8 @@
 package to.schauer.schautrack
 
 import android.net.Uri
-import android.os.Build
 import android.security.NetworkSecurityPolicy
+import to.schauer.schautrack.data.now
 
 /** Whether the platform's network security config lets the app talk plain HTTP to [url]'s host. */
 actual fun cleartextAllowed(url: String): Boolean {
@@ -11,4 +11,4 @@ actual fun cleartextAllowed(url: String): Boolean {
 }
 
 /** The name the app's token gets on the server (Account → API tokens). */
-actual fun tokenName(): String = "Android app (${Build.MANUFACTURER} ${Build.MODEL})".take(60)
+actual fun tokenName(): String = appTokenName("Android app", kotlinx.datetime.LocalDate.now())

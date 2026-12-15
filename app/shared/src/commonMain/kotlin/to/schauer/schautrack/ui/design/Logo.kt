@@ -42,8 +42,8 @@ object LogoMark {
 }
 
 /**
- * The web's Logo: the mark on the purple brand tile (rx 7 of 32), the mark
- * scaled to 22/32 of the tile in `brandFg`, as on the app icon.
+ * The web's Logo: the mark on the brand tile (rx 7 of 32, the palette's
+ * primary in the app), the mark scaled to 22/32 of the tile in `brandFg`.
  */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null) {

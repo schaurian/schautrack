@@ -2,6 +2,7 @@ package to.schauer.schautrack
 
 import io.ktor.http.Url
 import platform.UIKit.UIDevice
+import to.schauer.schautrack.data.now
 
 /**
  * App Transport Security allows plain HTTP only to the local network
@@ -12,4 +13,5 @@ actual fun cleartextAllowed(url: String): Boolean {
     return host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local")
 }
 
-actual fun tokenName(): String = "iOS app (Apple ${UIDevice.currentDevice.model})".take(60)
+actual fun tokenName(): String =
+    appTokenName(if (UIDevice.currentDevice.model.startsWith("iPad")) "iPad app" else "iPhone app", kotlinx.datetime.LocalDate.now())
