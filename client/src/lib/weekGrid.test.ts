@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstWeekday, weekdayLabels, weekRows } from './weekGrid';
+import { firstWeekday, weekDates, weekOffsetOf, weekStartOf, weekTitle, weekdayLabels, weekRows } from './weekGrid';
 
 // Design review r1 #8: the timeline was 14 unlabelled squares wrapping 7+7 or
 // 9+5, today first. It is now calendar weeks from the locale's first weekday.
@@ -55,5 +55,43 @@ describe('weekdayLabels', () => {
   it('names the columns from the first weekday', () => {
     expect(weekdayLabels('en-US', 1)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
     expect(weekdayLabels('en-US', 0)).toEqual(['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+  });
+});
+
+// The Timeline is a week strip: one calendar week at a time, stepped with ‹ ›.
+describe('week math', () => {
+  // 2026-12-11 is a Friday.
+  it('starts a week on the locale first weekday', () => {
+    expect(weekStartOf('2026-12-11', 1)).toBe('2026-12-07');
+    expect(weekStartOf('2026-12-11', 0)).toBe('2026-12-06');
+    // The first day itself starts its own week.
+    expect(weekStartOf('2026-12-07', 1)).toBe('2026-12-07');
+    expect(weekStartOf('2026-12-06', 1)).toBe('2026-11-30');
+  });
+
+  it('lists the seven days of this week and of earlier ones, across month and year ends', () => {
+    expect(weekDates('2026-12-11', 1, 0)).toEqual([
+      '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13',
+    ]);
+    expect(weekDates('2026-12-11', 1, -1)[0]).toBe('2026-11-30');
+    expect(weekDates('2026-12-11', 1, -1)[6]).toBe('2026-12-06');
+    expect(weekDates('2026-01-02', 1, 0)).toEqual([
+      '2025-12-29', '2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04',
+    ]);
+  });
+
+  it('counts how many weeks back a day lies, across a DST change', () => {
+    expect(weekOffsetOf('2026-12-11', '2026-12-11', 1)).toBe(0);
+    expect(weekOffsetOf('2026-12-07', '2026-12-11', 1)).toBe(0);
+    expect(weekOffsetOf('2026-12-06', '2026-12-11', 1)).toBe(-1);
+    expect(weekOffsetOf('2026-12-06', '2026-12-11', 0)).toBe(0);
+    // Europe's clocks went back on 2026-10-25.
+    expect(weekOffsetOf('2026-10-20', '2026-11-03', 1)).toBe(-2);
+  });
+
+  it('titles a week in the locale, naming the month twice only when it changes', () => {
+    expect(weekTitle('2026-12-07', '2026-12-13', 'en-US')).toMatch(/^Dec 7\s–\s13$/);
+    expect(weekTitle('2026-11-30', '2026-12-06', 'en-US')).toMatch(/^Nov 30\s–\sDec 6$/);
+    expect(weekTitle('2026-12-07', '2026-12-13', 'de-DE')).toMatch(/^7\.\s?–\s?13\. Dez\.$/);
   });
 });

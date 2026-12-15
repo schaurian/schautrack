@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/helpers';
 
 let user: { email: string; password: string; id: string };
@@ -111,8 +112,9 @@ test.describe('Entry Tracking', () => {
     await page.getByRole('button', { name: 'Track' }).click();
     await expect(page.getByText('Entry tracked')).toBeVisible({ timeout: 5000 });
 
-    const yesterdayDot = page.locator(`button[aria-label^="${yesterday}"]`).first();
-    if (await yesterdayDot.isVisible({ timeout: 3000 }).catch(() => false)) {
+    // Last week's strip when today is the first day of the week.
+    const yesterdayDot = await revealDay(page, yesterday).catch(() => null);
+    if (yesterdayDot && await yesterdayDot.isVisible({ timeout: 3000 }).catch(() => false)) {
       await yesterdayDot.click();
       await expect(page.getByRole('button', { name: 'Yesterday entry' })).toBeVisible({ timeout: 5000 });
     }

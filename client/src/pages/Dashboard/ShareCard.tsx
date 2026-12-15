@@ -4,27 +4,44 @@ import { useTranslation } from 'react-i18next';
 import type { SharedView } from '@/types';
 import { updateLinkLabel } from '@/api/links';
 import { useToastStore } from '@/stores/toastStore';
-import DayDot from './DayDot';
+import DayRing from './DayRing';
 import { cn } from '@/lib/utils';
+import { formatNumber } from '@/lib/format';
 import { viewLabel } from './viewLabel';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
-import { WEEK_GRID_CLASS, weekRows } from '@/lib/weekGrid';
+import { WEEK_GRID_CLASS } from '@/lib/weekGrid';
+import { weekSummary } from '@/lib/weekStrip';
 
 interface Props {
   view: SharedView;
+  /** The viewer's today: later days are in the future (no data reaches past it). */
   todayStr: string;
+  /** The seven dates of the week shown, in column order. */
+  dates: string[];
+  /** The week's stats are still loading: draw empty rings, no summary. */
+  loading?: boolean;
   /** The dashboard's selected day and whether this card's person is the one shown. */
   selectedDate: string;
   isActive: boolean;
-  /** Column 0 of the week grid, 0 = Sunday (lib/weekGrid firstWeekday). */
-  firstDay: number;
   onDotClick: (date: string) => void;
   onSelect: () => void;
 }
 
-export default function ShareCard({ view, todayStr, selectedDate, isActive, firstDay, onDotClick, onSelect }: Props) {
+export default function ShareCard({ view, todayStr, dates, loading = false, selectedDate, isActive, onDotClick, onSelect }: Props) {
   const { t } = useTranslation('dashboard');
-  const byDate = new Map(view.dailyStats.map((s) => [s.date, s]));
+  const byDate = new Map(loading ? [] : view.dailyStats.map((s) => [s.date, s]));
+  // The person's own today (their timezone): that day is still running.
+  const personToday = view.todayStr || todayStr;
+  const summary = weekSummary(dates, byDate, personToday);
+  const hasGoal = typeof view.dailyGoal === 'number' && view.dailyGoal > 0;
+  // Someone who does not share nutrition sends no days at all: no rings
+  // (empty ones would claim "nothing logged"), just the card to select them.
+  const showDays = view.isSelf || !!view.shares?.nutrition;
+  const summaryText = !showDays || loading || summary.avg === null
+    ? ''
+    : hasGoal
+      ? t('timeline.summary', { avg: formatNumber(summary.avg), onGoal: summary.onGoal, days: summary.days })
+      : t('timeline.summaryNoGoal', { avg: formatNumber(summary.avg), count: summary.days });
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(view.label);
@@ -70,66 +87,71 @@ export default function ShareCard({ view, todayStr, selectedDate, isActive, firs
       }}
       className="group cursor-pointer rounded-md px-1 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      <div className={cn(
-        'mb-1 inline-flex items-center gap-1.5 border-b-2 pb-0.5 text-sm font-medium transition-colors',
-        isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'
-      )}>
-        {editing && canEditLabel ? (
-          <InlineEditInput
-            className="-ml-1.5 -my-0.5 rounded px-1.5 py-0.5 w-full"
-            value={label}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => setLabel(e.target.value)}
-            onBlur={handleSave}
-            onKeyDown={handleKeyDown}
-            maxLength={30}
-            autoFocus
-          />
-        ) : canEditLabel ? (
-          <button
-            type="button"
-            className="-ml-1.5 -my-0.5 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 hover:underline"
-            onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-            aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
-            title={t('dashboard.clickToEditLabelTitle')}
-          >
-            {view.label}
-          </button>
-        ) : (
-          <span className="text-foreground">
-            {viewLabel(view, t)}
-          </span>
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <div className={cn(
+          'inline-flex min-w-0 items-center gap-1.5 border-b-2 pb-0.5 text-sm font-semibold transition-colors',
+          isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'
+        )}>
+          {editing && canEditLabel ? (
+            <InlineEditInput
+              className="-ml-1.5 -my-0.5 rounded px-1.5 py-0.5 w-full"
+              value={label}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setLabel(e.target.value)}
+              onBlur={handleSave}
+              onKeyDown={handleKeyDown}
+              maxLength={30}
+              autoFocus
+            />
+          ) : canEditLabel ? (
+            <button
+              type="button"
+              className="-ml-1.5 -my-0.5 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 hover:underline"
+              onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+              aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
+              title={t('dashboard.clickToEditLabelTitle')}
+            >
+              {view.label}
+            </button>
+          ) : (
+            <span className="text-foreground">
+              {viewLabel(view, t)}
+            </span>
+          )}
+        </div>
+        {summaryText && (
+          <span data-testid="week-summary" className="text-right text-xs text-muted-foreground tabular-nums">{summaryText}</span>
         )}
       </div>
-      {/* Calendar weeks: seven columns (WEEK_GRID_CLASS) from the locale's first weekday,
-          oldest week on top, so a column is always the same weekday and the
-          Timeline's weekday header names it. Blank cells pad the first and
-          last week, sized like a DayDot so a 44px blank never reaches over
-          a narrower dot (the lg right column). A dot picks person and day in one update; it must not
-          also bubble up to the card's own "switch person" click, whose
-          separate URL update would land on the stale query string and drop
-          the day. */}
-      <div
-        data-testid="week-grid"
-        className={cn(WEEK_GRID_CLASS, '-my-[3px]')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {weekRows(view.dailyStats.map((s) => s.date), firstDay).flat().map((date, i) => {
-          const stat = date ? byDate.get(date) : undefined;
-          if (!date || !stat) return <span key={`pad-${i}`} aria-hidden="true" className="h-11 w-full max-w-11" />;
-          return (
-            <DayDot
+      {/* One week, seven columns (WEEK_GRID_CLASS) from the locale's first
+          weekday, so a column is always the same weekday and the Timeline's
+          weekday header names it. A ring picks person and day in one update;
+          it must not also bubble up to the card's own "switch person" click,
+          whose separate URL update would land on the stale query string and
+          drop the day. */}
+      {showDays && (
+        <div
+          data-testid="week-grid"
+          aria-busy={loading || undefined}
+          className={WEEK_GRID_CLASS}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {dates.map((date) => (
+            <DayRing
               key={date}
               date={date}
-              status={stat.status}
-              reason={stat.reason}
-              isToday={date === todayStr}
+              stat={byDate.get(date)}
+              goal={view.dailyGoal}
+              isToday={date === personToday}
+              // Past the viewer's today no data exists; past a linked user's own
+              // today (they are behind in their timezone) their day has not begun.
+              isFuture={date > todayStr || date > personToday}
               isSelected={isActive && date === selectedDate}
               onClick={() => onDotClick(date)}
             />
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

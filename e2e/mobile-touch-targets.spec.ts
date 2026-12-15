@@ -56,10 +56,7 @@ async function openDashboard(browser: import('@playwright/test').Browser, width:
   await page.goto('/dashboard');
   await expect(page.getByRole('button', { name: 'Entry actions' }).first()).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('checkbox', { name: /^Check / }).first()).toBeVisible({ timeout: 15000 });
-  // Below lg the history strip starts collapsed; open it to measure the dots.
-  const show = page.getByRole('button', { name: 'Show history' });
-  await expect(show.or(page.getByRole('button', { name: 'Hide history' }))).toBeVisible();
-  if (await show.isVisible()) await show.click();
+  // The week strip is always open (no collapse below lg any more).
   await expect(page.getByTestId('share-card').first()).toBeVisible();
   return { page, close: () => context.close() };
 }
@@ -85,7 +82,9 @@ test.describe('Mobile touch targets and Add food placement', () => {
         ['entry row menu', page.getByRole('button', { name: 'Entry actions' }).first()],
         ['todo checkbox', page.getByRole('checkbox', { name: /^Check / }).first()],
         ['add or edit weight', page.getByRole('button', { name: /^(Add|Edit) weight$/ })],
-        ['timeline day dot', page.getByTestId('share-card').first().locator('button[title]').first()],
+        ['timeline day ring', page.getByTestId('share-card').first().locator('button[title]').first()],
+        ['previous week', page.getByRole('button', { name: 'Previous week' })],
+        ['next week', page.getByRole('button', { name: 'Next week' })],
       ];
       for (const [name, locator] of targets) {
         const b = await box(locator);
@@ -99,22 +98,25 @@ test.describe('Mobile touch targets and Add food placement', () => {
       const dots = page.getByTestId('share-card').first().locator('button[title]');
       await expectDotsApart(dots);
 
-      // No day-of-month number: each dot button holds only its 22px square
-      // and carries no text (the date is in its title and label).
-      const contents = await dots.evaluateAll((els) => els.map((el) => ({ children: el.children.length, text: el.textContent ?? '' })));
-      expect(contents.length, 'day dots rendered').toBeGreaterThan(0);
+      // Each ring button holds its ring and the day of the month inside it
+      // (the full date is in its title and label).
+      const contents = await dots.evaluateAll((els) => els.map((el) => ({
+        svgs: el.querySelectorAll('svg').length,
+        text: el.textContent ?? '',
+        day: String(Number((el.getAttribute('aria-label') ?? '').slice(8, 10))),
+      })));
+      expect(contents.length, 'day rings rendered').toBe(7);
       for (const c of contents) {
-        expect(c.children, 'day dot children (square only, no day number)').toBe(1);
-        expect(c.text, 'day dot text (no day number)').toBe('');
+        expect(c.svgs, 'one ring per day').toBe(1);
+        expect(c.text, 'day-of-month number inside the ring').toBe(c.day);
       }
-      // Compact as before the 44px hit areas: 8px under the last row of
-      // squares plus the card's 6px padding (it was 21px with the grid's own
-      // padding on top of the hit-area margin).
+      // Compact: under the last ring only the button's own margin around the
+      // 40px ring plus the card's 6px padding.
       const tail = await page.getByTestId('share-card').first().evaluate((card) => {
-        const squares = [...card.querySelectorAll('button[title] > span')].map((s) => s.getBoundingClientRect().bottom);
-        return card.getBoundingClientRect().bottom - Math.max(...squares);
+        const rings = [...card.querySelectorAll('button[title] > svg')].map((s) => s.getBoundingClientRect().bottom);
+        return card.getBoundingClientRect().bottom - Math.max(...rings);
       });
-      expect(tail, 'space under the last row of day squares').toBeLessThanOrEqual(15);
+      expect(tail, 'space under the row of day rings').toBeLessThanOrEqual(15);
 
       // Save as quick-add and Delete now share the row menu, so the old
       // "8px dead zone between them" check has nothing left to measure; the
@@ -158,16 +160,33 @@ test.describe('Mobile touch targets and Add food placement', () => {
     });
   }
 
-  // The timeline is a calendar-week grid: seven columns that fill the card,
-  // under a weekday header. (Before the week grid it was one row of dots and
+  // The timeline is a week strip: seven columns that fill the card, under a
+  // weekday header. (Before the week grid it was one row of dots and
   // this asserted that the last dot reached the card's right edge; in a week
   // grid the last dot sits under its weekday, so that no longer holds.)
   for (const width of [360, 768, 1024, 1280]) {
-    test(`timeline week grid fills the card under its weekday header at ${width}px`, async ({ browser }) => {
+    test(`timeline week strip fills the card under its weekday header at ${width}px`, async ({ browser }) => {
       const { page, close } = await openDashboard(browser, width);
       const card = page.getByTestId('share-card').first();
       const cardBox = await box(card);
-      await expectDotsApart(card.locator('button[title]'));
+      const rings = card.locator('button[title]');
+      await expectDotsApart(rings);
+      // Below lg every day is a full touch target; at lg (pointer, narrow
+      // right column) the buttons narrow with their columns instead of
+      // overlapping, and the ring scales down inside its button.
+      const sizes = await rings.evaluateAll((els) => els.map((el) => {
+        const b = el.getBoundingClientRect();
+        const r = el.querySelector('svg')!.getBoundingClientRect();
+        return { w: b.width, h: b.height, inside: r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 };
+      }));
+      expect(sizes.length, 'day rings rendered').toBe(7);
+      for (const sz of sizes) {
+        if (width < 1024) {
+          expect(sz.w, 'day ring hit-area width').toBeGreaterThanOrEqual(MIN_TARGET);
+          expect(sz.h, 'day ring hit-area height').toBeGreaterThanOrEqual(MIN_TARGET);
+        }
+        expect(sz.inside, 'ring drawn inside its button').toBe(true);
+      }
       const gridBox = await box(card.getByTestId('week-grid'));
       // The grid's hit areas bleed a few px past the card on both sides,
       // never more than 12 (it once stopped hundreds of px short).

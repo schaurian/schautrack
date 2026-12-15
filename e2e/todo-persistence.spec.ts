@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
 
 let user: { email: string; password: string; id: string };
@@ -32,12 +33,12 @@ test.describe('Todo Persistence', () => {
         const todayTodo = page.getByText('Persistent Daily Todo');
         await expect(todayTodo).toBeVisible({ timeout: 15000 });
 
-        // Navigate to yesterday's dot in the timeline
-        // Default range is 14d so yesterday is always in view
-        const yesterdayDot = page.locator(`button[aria-label^="${YESTERDAY}"]`).first();
-        const dotVisible = await yesterdayDot.isVisible({ timeout: 3000 }).catch(() => false);
+        // Navigate to yesterday's ring in the timeline (last week's strip
+        // when today is the first day of the week).
+        const yesterdayDot = await revealDay(page, YESTERDAY).catch(() => null);
+        const dotVisible = !!yesterdayDot && await yesterdayDot.isVisible({ timeout: 3000 }).catch(() => false);
 
-        if (dotVisible) {
+        if (yesterdayDot && dotVisible) {
           await yesterdayDot.click();
           await page.waitForTimeout(600);
 

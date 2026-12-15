@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
 
 // Creator is in America/Los_Angeles (PDT = UTC-7 in summer, PST = UTC-8 in winter).
@@ -68,15 +69,10 @@ test.describe('Linked User Timezone Display', () => {
 
     await expect(creatorLabel).toBeVisible({ timeout: 20000 });
 
-    // The history strip is open at lg (and collapsed below it); choose 30d.
-    const showHistory = page.getByRole('button', { name: 'Show history' });
-    if (await showHistory.isVisible().catch(() => false)) await showHistory.click();
-    await page.getByRole('region', { name: 'Timeline' }).getByRole('radio', { name: '30d', exact: true }).click();
-
-    // Click the creator's dot for the entry date. DayDot renders
-    // <button aria-label="{date}: {status}, …">.
+    // Click the creator's ring for the entry date, stepping the week strip
+    // back to its week. DayRing renders <button aria-label="{date}: {status}, …">.
     const creatorCard = page.getByTestId('share-card').filter({ hasText: new RegExp(creatorEmail.split('@')[0], 'i') });
-    const entryDot = creatorCard.locator(`button[aria-label^="${ENTRY_DATE}:"]`).first();
+    const entryDot = await revealDay(page, ENTRY_DATE, creatorCard);
     await entryDot.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(entryDot).toBeVisible({ timeout: 5000 });
     await entryDot.click();

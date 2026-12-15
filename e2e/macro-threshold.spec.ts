@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { revealDay } from './fixtures/timeline';
 import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/helpers';
 
 /** The computed colour of a background token class, read from a probe element. */
@@ -112,12 +113,18 @@ test.describe.serial('Macro Threshold', () => {
     );
     const finalLabel = await finalDot.getAttribute('aria-label');
     expect(finalLabel).not.toMatch(/well over goal/);
-    // Over within the threshold is a warning: amber, never destructive.
+    // Over within the threshold is a warning, never destructive. Today's ring
+    // is drawn neutral (the day is still running), so the colour is checked
+    // on a finished day with the same total.
     await expect(finalDot).toHaveAttribute('data-status', 'warning');
-    await expect(finalDot.locator('span').first()).toHaveClass(/\bbg-warning\b/);
-    const square = await finalDot.locator('span').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(square).toBe(await tokenColor(page, 'bg-warning'));
-    expect(square).not.toBe(await destructiveColor(page));
+    const yesterday = psql(`SELECT ((NOW() AT TIME ZONE 'UTC')::date - 1)::text`);
+    psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name) VALUES (${user.id}, '${yesterday}', 1050, 'Moderate meal')`);
+    await page.reload();
+    const settled = await revealDay(page, yesterday);
+    await expect(settled).toHaveAttribute('data-status', 'warning');
+    const arc = await settled.locator('[data-arc]').evaluate((el) => getComputedStyle(el).stroke);
+    expect(arc).toBe(await tokenColor(page, 'bg-warning'));
+    expect(arc).not.toBe(await destructiveColor(page));
 
     await ctx.close();
   });
