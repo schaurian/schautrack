@@ -58,6 +58,18 @@ export interface DailyStat {
   overThreshold: boolean;
   /** The metric that decided an amber/red dot (absent for every other status). */
   reason?: { metric: string; mode: string; pct: number; direction: 'over' | 'under' };
+  /** Every goal the person sets (calories first, then macros), with the day's total and its own verdict. */
+  goals?: DayGoal[];
+}
+
+/** One goal on one day (server dayGoal). */
+export interface DayGoal {
+  metric: string;
+  total: number;
+  goal: number;
+  /** 'limit': stay at or under; 'target': reach at least. */
+  mode: string;
+  status: 'zero' | 'pending' | 'under' | 'over' | 'over_threshold';
 }
 
 export interface LinkShares {

@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/format';
 import { viewLabel } from './viewLabel';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { WEEK_GRID_CLASS } from '@/lib/weekGrid';
-import { weekSummary } from '@/lib/weekStrip';
+import { goalSpecs, weekSummary } from '@/lib/weekStrip';
 
 interface Props {
   view: SharedView;
@@ -34,6 +34,9 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
   const personToday = view.todayStr || todayStr;
   const summary = weekSummary(dates, byDate, personToday);
   const hasGoal = typeof view.dailyGoal === 'number' && view.dailyGoal > 0;
+  // One ring per goal; every day carries the same list, so the loaded days
+  // give it even to a future day or a week still loading.
+  const specs = goalSpecs(view.dailyStats, view.dailyGoal);
   // Someone who does not share nutrition sends no days at all: no rings
   // (empty ones would claim "nothing logged"), just the card to select them.
   const showDays = view.isSelf || !!view.shares?.nutrition;
@@ -41,7 +44,10 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
     ? ''
     : hasGoal
       ? t('timeline.summary', { avg: formatNumber(summary.avg), onGoal: summary.onGoal, days: summary.days })
-      : t('timeline.summaryNoGoal', { avg: formatNumber(summary.avg), count: summary.days });
+      : specs.length > 0
+        // Macro goals without a calorie goal: an average of kcal says nothing about them.
+        ? t('timeline.summaryGoals', { onGoal: summary.onGoal, days: summary.days })
+        : t('timeline.summaryNoGoal', { avg: formatNumber(summary.avg), count: summary.days });
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(view.label);
@@ -141,7 +147,7 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
               key={date}
               date={date}
               stat={byDate.get(date)}
-              goal={view.dailyGoal}
+              specs={specs}
               isToday={date === personToday}
               // Past the viewer's today no data exists; past a linked user's own
               // today (they are behind in their timezone) their day has not begun.

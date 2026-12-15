@@ -1,42 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyStat } from '@/types';
-import { isLogged, ringFor, timelineMatches, weekSummary } from './weekStrip';
+import { goalRing, goalSpecs, isLogged, ringGeometry, timelineMatches, weekSummary } from './weekStrip';
 
 const stat = (status: DailyStat['status'], total: number, date = '2026-12-08'): DailyStat => ({
   date, total, status, overThreshold: status === 'over_threshold',
 });
 
-describe('ringFor', () => {
-  it('fills an under-goal day by its share of the goal, in the success colour', () => {
-    expect(ringFor(stat('under', 1500), 2000, false)).toEqual({ fraction: 0.75, status: 'success', logged: true });
+describe('goalSpecs', () => {
+  it('takes the goal list any day carries, else the calorie goal alone, else none', () => {
+    const goals = [{ metric: 'calories', total: 0, goal: 2200, mode: 'limit', status: 'zero' as const }, { metric: 'protein', total: 0, goal: 150, mode: 'target', status: 'zero' as const }];
+    expect(goalSpecs([stat('zero', 0), { ...stat('zero', 0), goals }], 2200)).toEqual([
+      { metric: 'calories', goal: 2200, mode: 'limit' },
+      { metric: 'protein', goal: 150, mode: 'target' },
+    ]);
+    expect(goalSpecs([stat('under', 1500)], 2000)).toEqual([{ metric: 'calories', goal: 2000, mode: 'limit' }]);
+    expect(goalSpecs([], 0)).toEqual([]);
+    expect(goalSpecs([], null)).toEqual([]);
   });
+});
 
-  it('closes the ring on an over and a well-over day, amber and red', () => {
-    expect(ringFor(stat('over', 2150), 2000, false)).toEqual({ fraction: 1, status: 'warning', logged: true });
-    expect(ringFor(stat('over_threshold', 2600), 2000, false)).toEqual({ fraction: 1, status: 'danger', logged: true });
-    // A macro can make a day amber while its calories are under the goal: still a full ring.
-    expect(ringFor(stat('over', 1200), 2000, false).fraction).toBe(1);
+describe('goalRing', () => {
+  const fat = { metric: 'fat', goal: 70, mode: 'limit' };
+  const protein = { metric: 'protein', goal: 150, mode: 'target' };
+  it('fills toward the goal in the metric colour, capped at full', () => {
+    expect(goalRing(fat, { metric: 'fat', total: 35, goal: 70, mode: 'limit', status: 'under' })).toEqual({ metric: 'fat', fraction: 0.5, stroke: 'var(--macro-fat)', state: 'ok' });
+    expect(goalRing(protein, { metric: 'protein', total: 300, goal: 150, mode: 'target', status: 'under' }).fraction).toBe(1);
   });
-
-  it('keeps today neutral, filled by its share so far, even once it is already over', () => {
-    expect(ringFor(stat('pending', 500), 2000, true)).toEqual({ fraction: 0.25, status: 'none', logged: true });
-    expect(ringFor(stat('over', 2400), 2000, true)).toEqual({ fraction: 1, status: 'none', logged: true });
+  it('turns a passed limit the over colour, never a target', () => {
+    expect(goalRing(fat, { metric: 'fat', total: 75, goal: 70, mode: 'limit', status: 'over' })).toMatchObject({ fraction: 1, stroke: 'var(--warning)', dasharray: '6 4', state: 'over' });
+    expect(goalRing(fat, { metric: 'fat', total: 99, goal: 70, mode: 'limit', status: 'over_threshold' })).toMatchObject({ fraction: 1, stroke: 'var(--destructive)', state: 'danger' });
+    // A missed target is "over" in the dot vocabulary, but its ring stays its colour and short.
+    expect(goalRing(protein, { metric: 'protein', total: 120, goal: 150, mode: 'target', status: 'over' })).toEqual({ metric: 'protein', fraction: 0.8, stroke: 'var(--macro-protein)', state: 'ok' });
   });
-
-  it('caps the arc at a full ring', () => {
-    expect(ringFor(stat('under', 2600), 2000, false).fraction).toBe(1);
+  it('uses the kcal colour for calories', () => {
+    expect(goalRing({ metric: 'calories', goal: 2000, mode: 'limit' }, undefined).stroke).toBe('var(--macro-kcal)');
   });
+});
 
-  it('draws no arc on a day with nothing logged, or none loaded', () => {
-    expect(ringFor(stat('zero', 0), 2000, false)).toEqual({ fraction: 0, status: 'none', logged: false });
-    expect(ringFor(undefined, 2000, false)).toEqual({ fraction: 0, status: 'none', logged: false });
-  });
-
-  it('without a calorie goal: a full ring when anything was logged, neutral unless a macro judged it', () => {
-    expect(ringFor(stat('none', 1800), null, false)).toEqual({ fraction: 1, status: 'none', logged: true });
-    expect(ringFor(stat('none', 1800), 0, false)).toEqual({ fraction: 1, status: 'none', logged: true });
-    expect(ringFor(stat('over', 1800), null, false)).toEqual({ fraction: 1, status: 'warning', logged: true });
-    expect(ringFor(stat('none', 0), null, false)).toEqual({ fraction: 0, status: 'none', logged: false });
+describe('ringGeometry', () => {
+  it('keeps one ring as the old single ring and fits six inside the band around the number', () => {
+    expect(ringGeometry(0, 1)).toEqual({ r: 16, width: 4 });
+    const six = [0, 1, 2, 3, 4, 5].map((i) => ringGeometry(i, 6));
+    expect(six[0].r + six[0].width / 2).toBeCloseTo(18);
+    expect(six[5].r - six[5].width / 2).toBeGreaterThanOrEqual(8.5);
+    for (let i = 1; i < 6; i++) expect(six[i - 1].r - six[i - 1].width / 2).toBeGreaterThan(six[i].r + six[i].width / 2);
   });
 });
 
