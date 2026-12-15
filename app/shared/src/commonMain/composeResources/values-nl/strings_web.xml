@@ -528,6 +528,11 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Bijwerken mislukt</string>
     <string name="dashboard__savedfoods_undolabel">Ongedaan maken</string>
     <string name="dashboard__store_you">Jij</string>
+    <string name="dashboard__timeline_legend_over">Iets erboven of eronder</string>
+    <string name="dashboard__timeline_legend_overthreshold">Ruim boven een limiet</string>
+    <string name="dashboard__timeline_legend_pending">Vandaag, nog open</string>
+    <string name="dashboard__timeline_legend_under">Op doel</string>
+    <string name="dashboard__timeline_legend_zero">Niets gelogd</string>
     <string name="dashboard__today_left">nog %1$s</string>
     <string name="dashboard__today_notsharedmacros">Niet gedeeld: %1$s</string>
     <string name="dashboard__today_over">+%1$s te veel</string>

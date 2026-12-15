@@ -9,11 +9,23 @@ import { DateInput } from '@/components/app/DateInput';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import ShareCard from './ShareCard';
+import { activeLocale } from '@/lib/format';
+import { DOT_CLASS, type DotStatus } from '@/lib/status';
+import { cn } from '@/lib/utils';
+import { WEEK_GRID_CLASS, firstWeekday, weekdayLabels } from '@/lib/weekGrid';
+
+/** The week's first day comes from the browser's region (en-GB starts on Monday, en-US on Sunday). */
+function browserFirstWeekday(): number {
+  const tag = typeof navigator !== 'undefined' && navigator.language ? navigator.language : activeLocale();
+  return firstWeekday(tag);
+}
 
 const RANGE_PRESETS = [7, 14, 30, 60, 120];
 
 interface Props {
   sharedViews: SharedView[];
+  /** Column 0 of the week grid, 0 = Sunday; defaults to the browser's region. */
+  firstDay?: number;
   range: { start: string; end: string; days: number; preset: number | null };
   todayStr: string;
   /** The dashboard's selected day and viewed user (from the URL). */
@@ -30,8 +42,19 @@ interface Props {
  * you), with the range presets. Collapsed by default on a phone, where it sits
  * below the day; open at lg in the right column.
  */
-export default function Timeline({ sharedViews, range, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
+export default function Timeline({ sharedViews, firstDay: firstDayProp, range, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
   const { t } = useTranslation('dashboard');
+  const firstDay = firstDayProp ?? browserFirstWeekday();
+  const weekdays = weekdayLabels(activeLocale(), firstDay);
+  // The legend's swatches, in the order a day can go: open, on goal, off a
+  // little, well over a limit; and empty.
+  const legend: { status: DotStatus; label: string }[] = [
+    { status: 'pending', label: t('timeline.legend.pending') },
+    { status: 'under', label: t('timeline.legend.under') },
+    { status: 'over', label: t('timeline.legend.over') },
+    { status: 'over_threshold', label: t('timeline.legend.overThreshold') },
+    { status: 'zero', label: t('timeline.legend.zero') },
+  ];
   const { rangePreset, setRange } = useDashboardStore();
   const lg = useMediaQuery('(min-width: 1024px)');
   const [openChoice, setOpenChoice] = useState<boolean | null>(null);
@@ -108,6 +131,13 @@ export default function Timeline({ sharedViews, range, todayStr, selectedDate, v
           )}
 
           <div className="flex flex-col gap-2">
+            {/* The same 4px inset and grid as a ShareCard's dots, so each
+                letter sits over its column. */}
+            <div className="px-1">
+              <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'text-xs text-muted-foreground')}>
+                {weekdays.map((d, i) => <span key={i}>{d}</span>)}
+              </div>
+            </div>
             {sharedViews.map((view) => (
               <ShareCard
                 key={view.userId}
@@ -115,11 +145,21 @@ export default function Timeline({ sharedViews, range, todayStr, selectedDate, v
                 todayStr={todayStr}
                 selectedDate={selectedDate}
                 isActive={viewedUserId === view.userId}
+                firstDay={firstDay}
                 onDotClick={(date) => onPick(view.userId, date)}
                 onSelect={() => onSelectUser(view.userId)}
               />
             ))}
           </div>
+
+          <ul data-testid="timeline-legend" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            {legend.map(({ status, label }) => (
+              <li key={status} className="flex items-center gap-1.5">
+                <span aria-hidden="true" data-legend={status} className={cn('size-3 shrink-0 rounded-[3px]', DOT_CLASS[status])} />
+                {label}
+              </li>
+            ))}
+          </ul>
         </CollapsibleContent>
       </Collapsible>
     </section>

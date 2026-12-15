@@ -58,14 +58,16 @@ export default function DayDot({ date, status, reason, isToday, isSelected, onCl
   const known = status in DOT_CLASS ? (status as DotStatus) : 'none';
 
   // The button is the 44x44 hit area with the 22px square centred in it.
-  // ShareCard lays the buttons out edge to edge, so neighbouring hit areas
-  // touch without overlapping. Today is a 2px bar under the square (drawn as a
+  // It fills its week-grid column up to 44px (ShareCard, WEEK_GRID_CLASS), so
+  // neighbouring hit areas touch without overlapping: below lg the column is
+  // at least 44px from 360px up; in the narrower lg right column the button
+  // narrows with it instead of reaching into the next day. Today is a 2px bar under the square (drawn as a
   // pseudo-element, so the square stays the only child); the selected day gets
   // an offset ring.
   return (
     <button
       type="button"
-      className="group/dot flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group/dot flex h-11 w-full max-w-11 min-w-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onClick={onClick}
       data-status={DOT_STATUS[known]}
       data-today={isToday || undefined}

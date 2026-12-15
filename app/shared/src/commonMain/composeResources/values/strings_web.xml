@@ -528,6 +528,11 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Failed to update</string>
     <string name="dashboard__savedfoods_undolabel">Undo</string>
     <string name="dashboard__store_you">You</string>
+    <string name="dashboard__timeline_legend_over">Slightly over or short</string>
+    <string name="dashboard__timeline_legend_overthreshold">Well over a limit</string>
+    <string name="dashboard__timeline_legend_pending">Today, still open</string>
+    <string name="dashboard__timeline_legend_under">On goal</string>
+    <string name="dashboard__timeline_legend_zero">Nothing logged</string>
     <string name="dashboard__today_left">%1$s left</string>
     <string name="dashboard__today_notsharedmacros">Not shared: %1$s</string>
     <string name="dashboard__today_over">+%1$s over</string>
