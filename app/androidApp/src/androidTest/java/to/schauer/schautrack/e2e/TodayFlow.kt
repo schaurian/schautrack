@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 
 /**
  * L1's flow (plan, Task L1 "E"): the tour on first run, then edit, delete and
- * Undo an entry, the timeline at 30 days and a tapped dot, a linked
+ * Undo an entry, the timeline's previous week and a tapped day, a linked
  * account's read-only day, and a weight with body fat.
  *
  * Seeded on the server before the run (w0 scratch `seed-l1.sh`): the account
@@ -91,20 +91,19 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("toast-action").performClick()
         waitFor(hasText("Edited oats"))
 
-        // Timeline: open it, switch to 30 days, tap your oldest dot (week rows run oldest first).
-        tap(compose.onNodeWithTag("timeline-toggle"))
-        waitForTag("range-30")
-        tap(compose.onNodeWithTag("range-30"))
+        // Timeline: step back a week, tap its first day (nothing logged there).
+        compose.onNodeWithTag("timeline").performScrollTo()
+        tap(compose.onNodeWithTag("week-prev"))
         try {
-            compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("dot-self-")).fetchSemanticsNodes().size == 30 }
+            compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("day-self-")).fetchSemanticsNodes().size == 7 }
         } catch (e: Throwable) {
             shot("debug-timeline")
-            val seen = (compose.onAllNodes(tagPrefix("dot-")).fetchSemanticsNodes() + compose.onAllNodes(tagPrefix("share-card-")).fetchSemanticsNodes())
+            val seen = (compose.onAllNodes(tagPrefix("day-")).fetchSemanticsNodes() + compose.onAllNodes(tagPrefix("share-card-")).fetchSemanticsNodes())
                 .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-            throw AssertionError("timeline after range 30: ${seen.size} tags ${seen.take(40)}", e)
+            throw AssertionError("timeline after previous week: ${seen.size} tags ${seen.take(40)}", e)
         }
         shot("timeline")
-        tap(compose.onAllNodes(tagPrefix("dot-self-")).onFirst())
+        tap(compose.onAllNodes(tagPrefix("day-self-")).onFirst())
         waitForTag("back-to-today")
         // That day has nothing logged: the web's empty day.
         waitForTag("empty-add")
@@ -167,11 +166,10 @@ class TodayFlow : E2eBase() {
         compose.onNodeWithTag("back-to-me").performClick()
         compose.waitUntil(10_000) { gone("read-only-badge") }
         compose.onNodeWithTag("timeline").performScrollTo()
-        if (gone("range-30")) tap(compose.onNodeWithTag("timeline-toggle"))
-        waitForTag("range-30")
-        compose.onNodeWithTag("range-30").performScrollTo()
+        tap(compose.onNodeWithTag("week-prev"))
+        compose.waitUntil(30_000) { compose.onAllNodes(tagPrefix("day-self-")).fetchSemanticsNodes().size == 7 }
         shot("timeline")
-        tap(compose.onAllNodes(tagPrefix("dot-self-")).onFirst())
+        tap(compose.onAllNodes(tagPrefix("day-self-")).onFirst())
         waitForTag("empty-add")
         compose.onNodeWithTag("entries-card").performScrollTo()
         shot("today-empty")

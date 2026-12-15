@@ -367,13 +367,31 @@
     "you": "You"
   },
   "timeline": {
+    "future": "upcoming",
+    "goalKcal": "{{total}} / {{goal}} kcal",
+    "goalMacro": "{{metric}} {{total}} / {{goal}} g",
+    "kcal": "{{value}} kcal",
+    "kcalOfGoal": "{{value}} kcal of {{goal}}",
+    "lastWeek": "Last week",
     "legend": {
       "over": "Slightly over or short",
+      "overLimit": "Over a limit",
       "overThreshold": "Well over a limit",
       "pending": "Today, still open",
       "under": "On goal",
       "zero": "Nothing logged"
-    }
+    },
+    "macroOfGoal": "{{metric}} {{total}} of {{goal}} g",
+    "nextWeek": "Next week",
+    "openDay": "Open day",
+    "previousWeek": "Previous week",
+    "summary": "avg {{avg}} · {{onGoal}} of {{days}} on goal",
+    "summaryGoals": "{{onGoal}} of {{days}} on goal",
+    "summaryNoGoal_one": "avg {{avg}} · {{count}} day logged",
+    "summaryNoGoal_other": "avg {{avg}} · {{count}} days logged",
+    "thisWeek": "This week",
+    "weeksAgo_one": "{{count}} week ago",
+    "weeksAgo_other": "{{count}} weeks ago"
   },
   "today": {
     "left": "{{amount}} left",

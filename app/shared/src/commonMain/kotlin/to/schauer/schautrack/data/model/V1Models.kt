@@ -206,9 +206,21 @@ data class DayStat(
     @SerialName("entry_count") val entryCount: Int = 0,
     val status: String = "none",
     val reason: DotReason? = null,
+    /** Every goal the account sets, calories first; empty from a server older than the field. */
+    val goals: List<DayGoal> = emptyList(),
 ) {
     val dayStatus: DayStatus get() = DayStatus.of(status)
 }
+
+/** One goal on one day: the metric's total, its goal, `limit`/`target`, and its own `zero|pending|under|over|over_threshold`. */
+@Serializable
+data class DayGoal(
+    val metric: String,
+    val total: Int = 0,
+    val goal: Int = 0,
+    val mode: String = "limit",
+    val status: String = "zero",
+)
 
 @Serializable
 data class Days(

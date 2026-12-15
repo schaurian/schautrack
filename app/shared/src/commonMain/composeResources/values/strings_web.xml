@@ -535,11 +535,33 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Failed to update</string>
     <string name="dashboard__savedfoods_undolabel">Undo</string>
     <string name="dashboard__store_you">You</string>
+    <string name="dashboard__timeline_future">upcoming</string>
+    <string name="dashboard__timeline_goalkcal">%1$s / %2$s kcal</string>
+    <string name="dashboard__timeline_goalmacro">%1$s %2$s / %3$s g</string>
+    <string name="dashboard__timeline_kcal">%1$s kcal</string>
+    <string name="dashboard__timeline_kcalofgoal">%1$s kcal of %2$s</string>
+    <string name="dashboard__timeline_lastweek">Last week</string>
     <string name="dashboard__timeline_legend_over">Slightly over or short</string>
+    <string name="dashboard__timeline_legend_overlimit">Over a limit</string>
     <string name="dashboard__timeline_legend_overthreshold">Well over a limit</string>
     <string name="dashboard__timeline_legend_pending">Today, still open</string>
     <string name="dashboard__timeline_legend_under">On goal</string>
     <string name="dashboard__timeline_legend_zero">Nothing logged</string>
+    <string name="dashboard__timeline_macroofgoal">%1$s %2$s of %3$s g</string>
+    <string name="dashboard__timeline_nextweek">Next week</string>
+    <string name="dashboard__timeline_openday">Open day</string>
+    <string name="dashboard__timeline_previousweek">Previous week</string>
+    <string name="dashboard__timeline_summary">avg %1$s · %2$s of %3$s on goal</string>
+    <string name="dashboard__timeline_summarygoals">%1$s of %2$s on goal</string>
+    <plurals name="dashboard__timeline_summarynogoal">
+        <item quantity="one">avg %1$s · %2$s day logged</item>
+        <item quantity="other">avg %1$s · %2$s days logged</item>
+    </plurals>
+    <string name="dashboard__timeline_thisweek">This week</string>
+    <plurals name="dashboard__timeline_weeksago">
+        <item quantity="one">%1$s week ago</item>
+        <item quantity="other">%1$s weeks ago</item>
+    </plurals>
     <string name="dashboard__today_left">%1$s left</string>
     <string name="dashboard__today_notsharedmacros">Not shared: %1$s</string>
     <string name="dashboard__today_over">+%1$s over</string>

@@ -457,12 +457,34 @@
     "goalsLink": "Cele kalorii i makroskładników"
   },
   "timeline": {
+    "future": "nadchodzący",
+    "goalKcal": "{{total}} / {{goal}} kcal",
+    "goalMacro": "{{metric}} {{total}} / {{goal}} g",
+    "kcal": "{{value}} kcal",
+    "kcalOfGoal": "{{value}} kcal z {{goal}}",
+    "lastWeek": "Zeszły tydzień",
     "legend": {
       "over": "Trochę ponad lub poniżej",
+      "overLimit": "Ponad limit",
       "overThreshold": "Wyraźnie ponad limit",
       "pending": "Dziś, jeszcze otwarte",
       "under": "W celu",
       "zero": "Nic nie zapisano"
-    }
+    },
+    "macroOfGoal": "{{metric}} {{total}} z {{goal}} g",
+    "nextWeek": "Następny tydzień",
+    "openDay": "Otwórz dzień",
+    "previousWeek": "Poprzedni tydzień",
+    "summary": "śr. {{avg}} · {{onGoal}} z {{days}} w celu",
+    "summaryGoals": "{{onGoal}} z {{days}} w celu",
+    "summaryNoGoal_few": "śr. {{avg}} · {{count}} dni zapisane",
+    "summaryNoGoal_many": "śr. {{avg}} · {{count}} dni zapisanych",
+    "summaryNoGoal_one": "śr. {{avg}} · {{count}} dzień zapisany",
+    "summaryNoGoal_other": "śr. {{avg}} · {{count}} dnia zapisanego",
+    "thisWeek": "Ten tydzień",
+    "weeksAgo_few": "{{count}} tygodnie temu",
+    "weeksAgo_many": "{{count}} tygodni temu",
+    "weeksAgo_one": "{{count}} tydzień temu",
+    "weeksAgo_other": "{{count}} tygodnia temu"
   }
 }

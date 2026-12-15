@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.today
 
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import to.schauer.schautrack.data.isAfter
 import to.schauer.schautrack.data.minusDays
@@ -57,10 +58,13 @@ data class TodayState(
     val entriesLoaded: Boolean = false,
     val weight: Weight? = null,
     val lastWeight: Weight? = null,
-    val rangePreset: Int? = DEFAULT_RANGE,
-    val customFrom: LocalDate? = null,
-    val customTo: LocalDate? = null,
+    /** The Timeline's week: 0 = this week, -1 = last week, … (web weekOffset). */
+    val weekOffset: Int = 0,
+    /** Column 0 of the week (the device region's first weekday, set by the Timeline). */
+    val firstDay: DayOfWeek = DayOfWeek.MONDAY,
     val timeline: List<TimelineRow> = emptyList(),
+    /** The first day of the week [timeline] holds; null before it loaded. */
+    val timelineWeek: LocalDate? = null,
     val loaded: Boolean = false,
     val error: String? = null,
     val pendingUndo: PendingUndo? = null,
@@ -180,7 +184,12 @@ class TodayViewModel(
         if (s.me == me) return
         val newToday = LocalDate.parse(me.server.today)
         val follow = s.selected == s.today && newToday != s.today
-        _state.update { it.copy(me = me, today = newToday, selected = if (follow) newToday else it.selected) }
+        _state.update {
+            it.copy(
+                me = me, today = newToday, selected = if (follow) newToday else it.selected,
+                weekOffset = if (follow) 0 else weekOffsetOf(it.selected, newToday, it.firstDay),
+            )
+        }
         if (follow) {
             refreshDay()
             refreshTimeline()
@@ -252,6 +261,12 @@ class TodayViewModel(
         // The old day's rows must never show under the new date, even when its load fails.
         _state.update { it.copy(selected = day, entries = emptyList(), entriesLoaded = false, weight = null, lastWeight = null, error = null) }
         refreshDay()
+        // The Timeline follows the selected day to its week (web Dashboard).
+        val offset = weekOffsetOf(day, s.today, s.firstDay)
+        if (offset != s.weekOffset) {
+            _state.update { it.copy(weekOffset = offset) }
+            refreshTimeline()
+        }
     }
 
     /** The error state's Retry: shows the spinner until the day has loaded again. */
@@ -319,23 +334,30 @@ class TodayViewModel(
 
     // --- timeline -----------------------------------------------------------
 
-    fun setRange(preset: Int) {
-        _state.update { it.copy(rangePreset = preset, customFrom = null, customTo = null) }
+    /** ‹ / ›: the week [offset] weeks from this one, within a year back and never past this week. */
+    fun showWeek(offset: Int) {
+        val o = offset.coerceIn(-MAX_WEEKS_BACK, 0)
+        if (o == _state.value.weekOffset) return
+        _state.update { it.copy(weekOffset = o) }
         refreshTimeline()
     }
 
-    fun setCustomRange(from: LocalDate, to: LocalDate) {
-        _state.update { it.copy(rangePreset = null, customFrom = from, customTo = to) }
+    /** The device region's first weekday; the shown week keeps the selected day. */
+    fun setFirstDay(first: DayOfWeek) {
+        val s = _state.value
+        if (first == s.firstDay) return
+        _state.update { it.copy(firstDay = first, weekOffset = weekOffsetOf(it.selected, it.today, first)) }
         refreshTimeline()
     }
-
-    fun rangeSpan(): Pair<LocalDate, LocalDate> = _state.value.let { rangeDates(it.today, it.rangePreset, it.customFrom, it.customTo) }
 
     fun refreshTimeline() {
         timelineJob?.cancel()
         timelineJob = viewModelScope.launch {
             val s = _state.value
-            val (from, to) = rangeDates(s.today, s.rangePreset, s.customFrom, s.customTo)
+            val week = weekDates(s.today, s.firstDay, s.weekOffset)
+            val from = week.first()
+            // Nothing exists past today: a running week is asked for up to today.
+            val to = if (week.last() > s.today) s.today else week.last()
             // Only people who share nutrition have dots to show; asking for the others would be a 403.
             val users = listOf<Long?>(null) + s.links.filter { it.sharesWithMe.nutrition }.map { it.userId }
             val rows = users.map { u ->
@@ -348,7 +370,7 @@ class TodayViewModel(
                     }
                 }
             }.awaitAll().filterNotNull()
-            _state.update { it.copy(timeline = rows) }
+            _state.update { it.copy(timeline = rows, timelineWeek = from) }
         }
     }
 
