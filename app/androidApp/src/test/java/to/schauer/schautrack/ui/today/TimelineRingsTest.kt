@@ -93,7 +93,7 @@ class TimelineRingsTest {
             n.config.getOrNull(SemanticsProperties.TestTag)?.let { tag ->
                 out[tag] = Node(
                     tag, n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(""),
-                    texts(n).joinToString(""), n.boundsInRoot.width / density,
+                    texts(n).joinToString(""), n.size.width / density,
                 )
             }
             n.children.forEach(::walk)
