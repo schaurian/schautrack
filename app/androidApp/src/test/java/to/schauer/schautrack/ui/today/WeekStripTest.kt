@@ -53,7 +53,7 @@ class WeekStripTest {
     }
 
     @Test
-    fun `each ring fills toward its own goal; a passed limit turns over, a missed target does not`() {
+    fun `each ring fills toward its own goal, a passed limit turns over, a missed target does not`() {
         val rings = goalRings(goalSpecs(listOf(day), 2200), day)
         assertEquals(listOf("calories", "protein", "fat"), rings.map { it.metric })
         assertEquals(1930f / 2200f, rings[0].fraction, 0.001f)
