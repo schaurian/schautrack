@@ -68,6 +68,17 @@ type v1DayStat struct {
 	EntryCount int            `json:"entry_count"`
 	Status     string         `json:"status"` // none|zero|under|pending|over|over_threshold (buildDailyStats vocabulary)
 	Reason     *v1DotReason   `json:"reason"` // set only for over / over_threshold
+	Goals      []v1DayGoal    `json:"goals"`  // one per goal the account sets, calories first
+}
+
+// v1DayGoal is one goal on one day: the metric's total, its goal and mode,
+// and its own status.
+type v1DayGoal struct {
+	Metric string `json:"metric"` // calories|protein|carbs|fat|fiber|sugar
+	Total  int    `json:"total"`
+	Goal   int    `json:"goal"`
+	Mode   string `json:"mode"`   // limit|target
+	Status string `json:"status"` // zero|pending|under|over|over_threshold
 }
 
 // v1DotReason names the metric that decided an over / over_threshold dot.

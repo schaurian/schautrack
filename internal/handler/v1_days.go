@@ -73,6 +73,10 @@ func (h *V1Handler) DaysV1(w http.ResponseWriter, r *http.Request) {
 			Macros:     map[string]int{},
 			EntryCount: counts[st.Date],
 			Status:     st.Status,
+			Goals:      make([]v1DayGoal, 0, len(st.Goals)),
+		}
+		for _, g := range st.Goals {
+			day.Goals = append(day.Goals, v1DayGoal{Metric: g.Metric, Total: g.Total, Goal: g.Goal, Mode: g.Mode, Status: g.Status})
 		}
 		for _, k := range shown {
 			day.Macros[k] = macroTotals[st.Date][k]
