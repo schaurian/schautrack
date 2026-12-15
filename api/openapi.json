@@ -5221,6 +5221,58 @@
           "weight"
         ]
       },
+      "DayGoal": {
+        "type": "object",
+        "description": "One goal on one day: the day's total for that metric against the goal, with its own status.",
+        "properties": {
+          "goal": {
+            "type": "integer",
+            "description": "The goal."
+          },
+          "metric": {
+            "type": "string",
+            "description": "Which metric.",
+            "enum": [
+              "calories",
+              "protein",
+              "carbs",
+              "fat",
+              "fiber",
+              "sugar"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "The goal's mode: `limit` (stay at or under) or `target` (reach at least).",
+            "enum": [
+              "limit",
+              "target"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "This goal's own status, in the vocabulary of the day's `status`: `zero` (nothing logged), `pending`, `under`, `over` or `over_threshold`.",
+            "enum": [
+              "zero",
+              "pending",
+              "under",
+              "over",
+              "over_threshold"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "description": "The day's total for that metric (kcal, or grams for a macro)."
+          }
+        },
+        "required": [
+          "metric",
+          "total",
+          "goal",
+          "mode",
+          "status"
+        ]
+      },
       "DayStat": {
         "type": "object",
         "description": "One day's totals and status.",
@@ -5239,6 +5291,13 @@
           "entry_count": {
             "type": "integer",
             "description": "How many entries the day has."
+          },
+          "goals": {
+            "type": "array",
+            "description": "One entry per goal the account sets (calories first, then protein, carbs, fat, fiber, sugar), on every day, logged or not. Empty when the account sets no goal.",
+            "items": {
+              "$ref": "#/components/schemas/DayGoal"
+            }
           },
           "macros": {
             "type": "object",
@@ -5296,7 +5355,8 @@
           "macros",
           "entry_count",
           "status",
-          "reason"
+          "reason",
+          "goals"
         ]
       },
       "Days": {

@@ -1471,6 +1471,15 @@ func paritySchemas() map[string]*Schema {
 			"goal":   integer("The goal it was compared against."),
 			"mode":   enumStr("The goal's mode.", "limit", "target"),
 		}, "metric", "total", "goal", "mode"),
+		"DayGoal": object("One goal on one day: the day's total for that metric against the goal, with its own status.", map[string]*Schema{
+			"metric": enumStr("Which metric.", goalMetrics...),
+			"total":  integer("The day's total for that metric (kcal, or grams for a macro)."),
+			"goal":   integer("The goal."),
+			"mode":   enumStr("The goal's mode: `limit` (stay at or under) or `target` (reach at least).", "limit", "target"),
+			"status": enumStr("This goal's own status, in the vocabulary of the day's `status`: `zero` (nothing logged), "+
+				"`pending`, `under`, `over` or `over_threshold`.",
+				"zero", "pending", "under", "over", "over_threshold"),
+		}, "metric", "total", "goal", "mode", "status"),
 		"DayStat": object("One day's totals and status.", map[string]*Schema{
 			"date":     dateStr("The day, in the account's time zone."),
 			"calories": integer("Total kilocalories logged."),
@@ -1486,7 +1495,9 @@ func paritySchemas() map[string]*Schema {
 				"`over_threshold` (a limit exceeded by more than the threshold).",
 				"none", "zero", "under", "pending", "over", "over_threshold"),
 			"reason": nullableRef("DotReason", "Set only when `status` is `over` or `over_threshold`."),
-		}, "date", "calories", "macros", "entry_count", "status", "reason"),
+			"goals": array(ref("DayGoal"), "One entry per goal the account sets (calories first, then protein, carbs, "+
+				"fat, fiber, sugar), on every day, logged or not. Empty when the account sets no goal."),
+		}, "date", "calories", "macros", "entry_count", "status", "reason", "goals"),
 		"Days": object("Per-day totals for a date range, judged against the goals of the account they belong to.", map[string]*Schema{
 			"data":      array(ref("DayStat"), "One row per day in [`from`, `to`], ascending."),
 			"goal":      nullInt("That account's calorie goal. `null` when none is set."),

@@ -315,6 +315,13 @@ export default function Dashboard() {
             viewedUserId={userId}
             onPick={setView}
             onSelectUser={setUser}
+            // A ring already picks the day; on a phone its entries are far
+            // above the Timeline, so "Open day" takes you (and focus) there.
+            onOpenDay={() => {
+              const heading = document.getElementById('entries-heading');
+              heading?.scrollIntoView?.({ block: 'start' });
+              heading?.focus({ preventScroll: true });
+            }}
           />
 
           {canEdit && <PlanCard weightUnit={dashboard.weightUnit} />}

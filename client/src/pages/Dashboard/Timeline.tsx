@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { SharedView } from '@/types';
+import type { DailyStat, SharedView } from '@/types';
 import { Button } from '@/components/ui/button';
 import ShareCard from './ShareCard';
-import { activeLocale } from '@/lib/format';
-import { STATUS_STROKE, type Status } from '@/lib/status';
+import { viewLabel } from './viewLabel';
+import { activeLocale, formatDay, formatNumber } from '@/lib/format';
+import { MACRO_STROKE, STATUS_STROKE, STATUS_TEXT } from '@/lib/status';
+import { colourKey, goalName, goalSpecs, isLogged, type GoalSpec } from '@/lib/weekStrip';
 import { cn } from '@/lib/utils';
 import { MAX_WEEKS_BACK, WEEK_GRID_CLASS, browserFirstWeekday, weekDates, weekTitle, weekdayLabels } from '@/lib/weekGrid';
 
@@ -26,29 +27,31 @@ interface Props {
   onPick: (userId: number, date: string) => void;
   /** The card itself: switch to that person, keeping the day. */
   onSelectUser: (userId: number) => void;
+  /** "Open day" under the detail line: bring the picked day's view into sight. */
+  onOpenDay?: () => void;
 }
 
-/** A legend swatch: the day ring in miniature, drawn the way DayRing draws it. */
-function RingSwatch({ status, fraction, inner = false }: { status: Status; fraction: number; inner?: boolean }) {
+/** The goals in ring order, so the legend lists every metric any row draws, once. */
+const METRIC_ORDER = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar'];
+
+/** A legend swatch: one ring in miniature, drawn the way DayRing draws it. */
+function RingSwatch({ stroke, dasharray }: { stroke: string; dasharray?: string }) {
   const r = 5;
   const c = 2 * Math.PI * r;
-  const stroke = STATUS_STROKE[status];
   return (
     <svg viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden="true" focusable="false">
       <circle cx="7" cy="7" r={r} fill="none" stroke="var(--border)" strokeWidth={2} />
-      {fraction > 0 && (
-        <circle
-          cx="7"
-          cy="7"
-          r={r}
-          fill="none"
-          stroke={stroke.stroke}
-          strokeWidth={2}
-          strokeDasharray={status === 'warning' ? '2.5 1.5' : fraction < 1 ? `${fraction * c} ${c}` : undefined}
-          transform="rotate(-90 7 7)"
-        />
-      )}
-      {inner && <circle cx="7" cy="7" r={2.5} fill="none" stroke={stroke.stroke} strokeWidth={1} />}
+      <circle
+        cx="7"
+        cy="7"
+        r={r}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2}
+        strokeDasharray={dasharray ? '2.5 1.5' : `${0.7 * c} ${c}`}
+        strokeLinecap={dasharray ? 'butt' : 'round'}
+        transform="rotate(-90 7 7)"
+      />
     </svg>
   );
 }
@@ -56,9 +59,10 @@ function RingSwatch({ status, fraction, inner = false }: { status: Status; fract
 /**
  * History as a week strip: one row of day rings per person (you, then
  * everyone sharing with you), a week at a time, with ‹ › to step through the
- * weeks. Always open, on a phone and at lg.
+ * weeks. Each day has one ring per goal (DayRing). The picked day's goals are
+ * spelled out under the rows, with "Open day". Always open, on a phone and at lg.
  */
-export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffset, onWeekChange, loading = false, todayStr, selectedDate, viewedUserId, onPick, onSelectUser }: Props) {
+export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffset, onWeekChange, loading = false, todayStr, selectedDate, viewedUserId, onPick, onSelectUser, onOpenDay }: Props) {
   const { t } = useTranslation('dashboard');
   const locale = activeLocale();
   const firstDay = firstDayProp ?? browserFirstWeekday(locale);
@@ -72,15 +76,35 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffs
       ? t('timeline.lastWeek')
       : t('timeline.weeksAgo', { count: -weekOffset });
 
-  // The legend's swatches, in the order a day can go: open, on goal, off a
-  // little, well over a limit; and empty.
-  const legend: { key: string; swatch: ReactNode; label: string }[] = [
-    { key: 'pending', swatch: <RingSwatch status="none" fraction={0.6} />, label: t('timeline.legend.pending') },
-    { key: 'under', swatch: <RingSwatch status="success" fraction={0.8} />, label: t('timeline.legend.under') },
-    { key: 'over', swatch: <RingSwatch status="warning" fraction={1} />, label: t('timeline.legend.over') },
-    { key: 'over_threshold', swatch: <RingSwatch status="danger" fraction={1} inner />, label: t('timeline.legend.overThreshold') },
-    { key: 'zero', swatch: <RingSwatch status="none" fraction={0} />, label: t('timeline.legend.zero') },
-  ];
+  // The legend: each goal any row draws, in its colour, and the over colour
+  // when any of them is a limit.
+  const specsByView = new Map(sharedViews.map((v) => [v.userId, goalSpecs(v.dailyStats, v.dailyGoal)]));
+  const allSpecs = [...specsByView.values()].flat();
+  const metrics = METRIC_ORDER.filter((m) => allSpecs.some((sp) => sp.metric === m));
+  const anyLimit = allSpecs.some((sp) => sp.mode !== 'target');
+
+  // The detail line's goals: "Protein 142 / 150 g · Fat 61 / 70 g ·
+  // 1,930 / 2,200 kcal", macros first; a passed limit is flagged.
+  function goalParts(specs: GoalSpec[], stat: DailyStat): { key: string; text: string; over: 'warning' | 'danger' | null }[] {
+    if (specs.length === 0) return [{ key: 'kcal', text: t('timeline.kcal', { value: formatNumber(stat.total) }), over: null }];
+    const ordered = [...specs.filter((sp) => sp.metric !== 'calories'), ...specs.filter((sp) => sp.metric === 'calories')];
+    return ordered.map((sp) => {
+      const g = stat.goals?.find((x) => x.metric === sp.metric);
+      const total = sp.metric === 'calories' ? stat.total : g?.total ?? 0;
+      const over = sp.mode !== 'target' && g?.status === 'over_threshold' ? 'danger' : sp.mode !== 'target' && g?.status === 'over' ? 'warning' : null;
+      const text = sp.metric === 'calories'
+        ? t('timeline.goalKcal', { total: formatNumber(total), goal: formatNumber(sp.goal) })
+        : t('timeline.goalMacro', { metric: goalName(sp.metric, t), total: formatNumber(total), goal: formatNumber(sp.goal) });
+      return { key: sp.metric, text, over };
+    });
+  }
+
+  // The detail line: the viewed person's selected day, when it is in this week.
+  const viewed = sharedViews.find((v) => v.userId === viewedUserId);
+  const showDetail = !loading && viewed !== undefined && dates.includes(selectedDate) && selectedDate <= todayStr
+    && (viewed.isSelf || !!viewed.shares?.nutrition);
+  const detailStat = showDetail && viewed ? viewed.dailyStats.find((d) => d.date === selectedDate) : undefined;
+  const detailParts = viewed && detailStat && isLogged(detailStat) ? goalParts(specsByView.get(viewed.userId) ?? [], detailStat) : [];
 
   return (
     <section
@@ -139,14 +163,47 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffs
         ))}
       </div>
 
-      <ul data-testid="timeline-legend" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        {legend.map(({ key, swatch, label }) => (
-          <li key={key} data-legend={key} className="flex items-center gap-1.5">
-            {swatch}
-            {label}
-          </li>
-        ))}
-      </ul>
+      {showDetail && viewed && (
+        <div data-testid="timeline-detail" className="flex items-center justify-between gap-3 border-t pt-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm text-muted-foreground">
+              {viewLabel(viewed, t)} · {formatDay(selectedDate, 'short')}
+            </span>
+            <p data-testid="timeline-detail-goals" className="text-sm font-semibold tabular-nums">
+              {detailParts.length === 0
+                ? t('timeline.legend.zero')
+                : detailParts.map((part, i) => (
+                  <span key={part.key} data-metric={part.key} data-over={part.over ?? undefined}>
+                    {i > 0 && <span aria-hidden="true" className="font-normal text-muted-foreground"> · </span>}
+                    <span className={part.over ? STATUS_TEXT[part.over] : undefined}>{part.text}</span>
+                  </span>
+                ))}
+            </p>
+          </div>
+          {onOpenDay && (
+            <Button variant="outline" className="min-h-11 shrink-0" onClick={onOpenDay}>
+              {t('timeline.openDay')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {metrics.length > 0 && (
+        <ul data-testid="timeline-legend" className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+          {metrics.map((m) => (
+            <li key={m} data-legend={m} className="flex items-center gap-1.5">
+              <RingSwatch stroke={MACRO_STROKE[colourKey(m)]} />
+              {goalName(m, t)}
+            </li>
+          ))}
+          {anyLimit && (
+            <li data-legend="over" className="flex items-center gap-1.5">
+              <RingSwatch stroke={STATUS_STROKE.warning.stroke} dasharray={STATUS_STROKE.warning.dasharray} />
+              {t('timeline.legend.overLimit')}
+            </li>
+          )}
+        </ul>
+      )}
     </section>
   );
 }

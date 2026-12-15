@@ -3,47 +3,43 @@ import type { DailyStat } from '@/types';
 import { cn } from '@/lib/utils';
 import { formatDay, formatNumber } from '@/lib/format';
 import { parseLocalDate } from '@/lib/date';
-import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
 import { STATUS_STROKE } from '@/lib/status';
-import { RING_STATUS, ringFor } from '@/lib/weekStrip';
+import { RING_STATUS, goalName, goalRings, isLogged, ringGeometry, type GoalSpec } from '@/lib/weekStrip';
 
 interface Props {
   date: string;
   /** The day's stat; undefined for a future day or one still loading. */
   stat?: DailyStat;
-  /** The person's calorie goal (null: none). */
-  goal: number | null;
+  /** The person's goals, outermost ring first (lib/weekStrip goalSpecs). */
+  specs: GoalSpec[];
   isToday: boolean;
   isFuture: boolean;
   isSelected: boolean;
   onClick: () => void;
 }
 
-// r=16 in a 40-unit box, stroke 4: the ring's circumference.
-const R = 16;
-const C = 2 * Math.PI * R;
-
 /**
- * One day in the Timeline's week strip: a ring whose arc is the day's total
- * against the goal, coloured by the day's status (lib/weekStrip ringFor), with
- * the date number inside.
+ * One day in the Timeline's week strip: concentric rings, one per goal the
+ * person sets (outermost first: calories, then the macros), each filling
+ * toward its own goal in that metric's colour (lib/weekStrip goalRing). Past
+ * a limit a ring turns the over colour, amber and dashed, or red well past
+ * it (a single ring adds an inner hairline); a target that is met is a
+ * full ring. The date number sits in the middle.
  *
- * Colour is never the only cue (lib/status): amber is a dashed arc, red adds a
- * thin inner ring, green is a plain arc; the button carries data-status (the
- * server's verdict), and its title and label name the date, the verdict, the
- * metric behind it and the day's total.
- * Today is outlined and its arc stays neutral; the selected day takes the
- * accent background and a primary border. A future day is a dotted track and
- * cannot be picked.
+ * Colour is never the only cue: each ring's fill is its progress; the button
+ * carries data-status (the server's verdict for the day), and its title and
+ * label name the date, the verdict, the deciding metric and every goal's
+ * numbers. Today is outlined; the selected day takes the accent background
+ * and a primary border. A future day is a dotted track and cannot be picked.
+ * Without any goal a logged day is one full neutral ring.
  *
  * The button fills its week-grid column up to 52px (WEEK_GRID_CLASS), so
  * neighbouring hit areas touch without overlapping and are at least 44px wide
- * from 360px up; in the narrower lg right column it narrows with the column
- * and the ring scales down inside it.
+ * from 360px up.
  */
-export default function DayRing({ date, stat, goal, isToday, isFuture, isSelected, onClick }: Props) {
+export default function DayRing({ date, stat, specs, isToday, isFuture, isSelected, onClick }: Props) {
   const { t } = useTranslation('dashboard');
-  const ring = ringFor(stat, goal, isToday);
+  const logged = isLogged(stat);
   const status = stat?.status ?? 'none';
   const reason = stat?.reason;
 
@@ -63,24 +59,34 @@ export default function DayRing({ date, stat, goal, isToday, isFuture, isSelecte
       ? t('dayDot.status.missedTarget')
       : statusLabels[status] || t('dayDot.status.none');
   const dateLabel = formatDay(date, 'short');
-  const totalText = ring.logged && stat ? t('timeline.kcal', { value: formatNumber(stat.total) }) : '';
 
   let reasonText = '';
   if (reason) {
-    const metric = reason.metric === 'calories'
-      ? t('entries.caloriesLabel')
-      : MACRO_LABELS[reason.metric as MacroKey]?.label || reason.metric;
+    const metric = goalName(reason.metric, t);
     reasonText = reason.direction === 'over'
       ? t('dayDot.reason.over', { metric, pct: reason.pct })
       : t('dayDot.reason.under', { metric, pct: reason.pct });
   }
 
-  const stroke = STATUS_STROKE[ring.status];
-  const full = ring.fraction >= 1;
-  // A full amber ring is dashed (butt caps, or the round caps close the gaps);
-  // a partial arc is a single dash from 12 o'clock, round-capped.
-  const arcDash = ring.status === 'warning' ? stroke.dasharray : full ? undefined : `${(ring.fraction * C).toFixed(2)} ${C.toFixed(2)}`;
-  const details = [reasonText, totalText].filter(Boolean).join(', ');
+  // Every goal's numbers: "1,930 kcal of 2,200", "Protein 142 of 150 g".
+  const goalTexts: string[] = [];
+  if (logged && stat) {
+    const kcal = specs.find((sp) => sp.metric === 'calories');
+    goalTexts.push(kcal
+      ? t('timeline.kcalOfGoal', { value: formatNumber(stat.total), goal: formatNumber(kcal.goal) })
+      : t('timeline.kcal', { value: formatNumber(stat.total) }));
+    for (const sp of specs) {
+      if (sp.metric === 'calories') continue;
+      const total = stat.goals?.find((g) => g.metric === sp.metric)?.total ?? 0;
+      goalTexts.push(t('timeline.macroOfGoal', { metric: goalName(sp.metric, t), total: formatNumber(total), goal: formatNumber(sp.goal) }));
+    }
+  }
+  const details = [reasonText, ...goalTexts].filter(Boolean).join(', ');
+
+  const rings = specs.length > 0
+    ? goalRings(specs, stat)
+    : [{ metric: 'none', fraction: logged ? 1 : 0, stroke: STATUS_STROKE.none.stroke, dasharray: undefined, state: 'ok' as const }];
+  const n = rings.length;
 
   return (
     <button
@@ -95,10 +101,9 @@ export default function DayRing({ date, stat, goal, isToday, isFuture, isSelecte
             : 'border-transparent enabled:hover:bg-muted',
       )}
       onClick={onClick}
-      // The server's verdict, as the label says it; today's arc is drawn
-      // neutral all the same (data-today marks that).
+      // The server's verdict for the whole day, as the label says it.
       data-status={isFuture ? 'none' : RING_STATUS[status] ?? 'none'}
-      data-fraction={ring.fraction.toFixed(2)}
+      data-rings={n}
       data-today={isToday || undefined}
       data-future={isFuture || undefined}
       aria-pressed={isSelected}
@@ -107,39 +112,56 @@ export default function DayRing({ date, stat, goal, isToday, isFuture, isSelecte
       aria-label={`${date}: ${statusLabel}${details ? `, ${details}` : ''}, ${dateLabel}`}
     >
       <svg viewBox="0 0 40 40" className="aspect-square h-auto w-10 max-w-full" aria-hidden="true" focusable="false">
-        <circle
-          cx="20"
-          cy="20"
-          r={R}
-          fill="none"
-          stroke="var(--border)"
-          strokeWidth={isFuture ? 2 : 4}
-          strokeDasharray={isFuture ? '2 4' : undefined}
-        />
-        {ring.fraction > 0 && (
-          <circle
-            data-arc
-            cx="20"
-            cy="20"
-            r={R}
-            fill="none"
-            stroke={stroke.stroke}
-            strokeWidth={4}
-            strokeLinecap={arcDash && ring.status !== 'warning' ? 'round' : 'butt'}
-            strokeDasharray={arcDash}
-            transform="rotate(-90 20 20)"
-          />
-        )}
-        {ring.status === 'danger' && (
-          <circle data-inner cx="20" cy="20" r={11} fill="none" stroke={stroke.stroke} strokeWidth={1.5} />
-        )}
+        {rings.map((ring, i) => {
+          const { r, width } = ringGeometry(i, n);
+          const c = 2 * Math.PI * r;
+          const full = ring.fraction >= 1;
+          // A dashed (over) ring is always full, butt-capped so the gaps
+          // stay open; a partial arc is one round-capped dash from 12 o'clock.
+          const arcDash = ring.dasharray ?? (full ? undefined : `${(ring.fraction * c).toFixed(2)} ${c.toFixed(2)}`);
+          return (
+            <g key={ring.metric} data-ring={ring.metric}>
+              <circle
+                cx="20"
+                cy="20"
+                r={r}
+                fill="none"
+                stroke="var(--border)"
+                strokeWidth={isFuture ? Math.min(width, 2) : width}
+                strokeDasharray={isFuture ? '2 4' : undefined}
+              />
+              {!isFuture && ring.fraction > 0 && (
+                <circle
+                  data-arc
+                  data-metric={ring.metric}
+                  data-state={ring.state}
+                  data-fraction={ring.fraction.toFixed(2)}
+                  cx="20"
+                  cy="20"
+                  r={r}
+                  fill="none"
+                  stroke={ring.stroke}
+                  strokeWidth={width}
+                  strokeLinecap={arcDash && !ring.dasharray ? 'round' : 'butt'}
+                  strokeDasharray={arcDash}
+                  transform="rotate(-90 20 20)"
+                />
+              )}
+              {/* One ring has room for the red ring's inner hairline; stacked rings would touch it. */}
+              {!isFuture && ring.state === 'danger' && n === 1 && (
+                <circle data-inner cx="20" cy="20" r={r - width / 2 - 0.6} fill="none" stroke={ring.stroke} strokeWidth={0.75} />
+              )}
+            </g>
+          );
+        })}
       </svg>
       <span
         aria-hidden="true"
         className={cn(
-          'absolute inset-0 flex items-center justify-center text-[13px] tabular-nums',
+          'absolute inset-0 flex items-center justify-center tabular-nums',
+          n >= 3 ? 'text-[11px]' : 'text-[13px]',
           isToday ? 'font-bold' : 'font-medium',
-          isFuture ? 'text-muted-foreground/60' : ring.logged || isToday ? 'text-foreground' : 'text-muted-foreground',
+          isFuture ? 'text-muted-foreground/60' : logged || isToday ? 'text-foreground' : 'text-muted-foreground',
         )}
       >
         {parseLocalDate(date).getDate()}
