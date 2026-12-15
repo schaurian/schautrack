@@ -274,6 +274,9 @@
     }
   },
   "savedFoods": {
+    "chipKcal": "{{value}} kcal",
+    "editValues": "Editar valores",
+    "editValuesAriaLabel": "Editar valores de {{name}}",
     "sectionTitle": "Alimentos guardados",
     "manageButton": "Gerir",
     "moreButton": "+ mais",

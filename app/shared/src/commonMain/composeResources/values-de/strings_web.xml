@@ -491,6 +491,7 @@
     <string name="dashboard__savedfoods_addbutton">Hinzufügen</string>
     <string name="dashboard__savedfoods_cancelbutton">Abbrechen</string>
     <string name="dashboard__savedfoods_changeemojititle">Emoji ändern</string>
+    <string name="dashboard__savedfoods_chipkcal">%1$s kcal</string>
     <string name="dashboard__savedfoods_chipsharedarialabel">%1$s, geteilt von %2$s</string>
     <string name="dashboard__savedfoods_chiptooltipbase">Tippen, um %1$s zu tracken</string>
     <string name="dashboard__savedfoods_chiptooltipdetails">\u0020— %1$s</string>
@@ -499,6 +500,8 @@
     <string name="dashboard__savedfoods_choosequantityarialabel">Menge für %1$s auswählen</string>
     <string name="dashboard__savedfoods_deletesavedfoodarialabel">Gespeichertes Lebensmittel löschen</string>
     <string name="dashboard__savedfoods_draftnameplaceholder">Name (z. B. Haferbrei)</string>
+    <string name="dashboard__savedfoods_editvalues">Werte bearbeiten</string>
+    <string name="dashboard__savedfoods_editvaluesarialabel">Werte von %1$s bearbeiten</string>
     <string name="dashboard__savedfoods_emptystate">Noch keine gespeicherten Lebensmittel. Nutze den Button "Speichern" im Eintragsformular oder klicke auf "Neu".</string>
     <string name="dashboard__savedfoods_lessbutton">− weniger</string>
     <plurals name="dashboard__savedfoods_logquantitybutton">

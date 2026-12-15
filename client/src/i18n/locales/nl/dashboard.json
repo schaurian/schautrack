@@ -274,6 +274,9 @@
     }
   },
   "savedFoods": {
+    "chipKcal": "{{value}} kcal",
+    "editValues": "Waarden bewerken",
+    "editValuesAriaLabel": "Waarden van {{name}} bewerken",
     "sectionTitle": "Opgeslagen voeding",
     "manageButton": "Beheren",
     "moreButton": "+ meer",

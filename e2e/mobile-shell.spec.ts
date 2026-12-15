@@ -143,7 +143,7 @@ test.describe('Mobile shell (redesign)', () => {
     await name.fill('Typed before managing');
 
     await dialog.getByTestId('saved-foods-row').getByRole('button', { name: 'Manage', exact: true }).click();
-    const manage = dialog.locator('[data-modal-layer="saved-foods"]');
+    const manage = page.locator('[data-modal-layer="saved-foods"]');
     await expect(manage).toBeVisible({ timeout: 10000 });
     await expect(manage.getByRole('button', { name: 'Quick Oats', exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('dialog')).toHaveCount(1);
