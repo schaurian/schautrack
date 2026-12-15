@@ -111,9 +111,10 @@ class TimelineRingsTest {
     @Test
     fun `a week of days, each labelled with every goal's numbers`() {
         val t = compose()
-        // en-US starts the week on Sunday: Dec 6 – 12.
-        val week = (6..12).map { "day-self-2026-12-%02d".format(it) }
-        assertTrue(t.keys.toString(), week.all { it in t })
+        // Seven days of the week holding the 11th (Dec 10, 11, 12 whichever weekday leads).
+        val week = t.keys.filter { it.startsWith("day-self-") }
+        assertEquals(t.keys.toString(), 7, week.size)
+        assertTrue(week.toString(), listOf("day-self-2026-12-10", "day-self-2026-12-11", "day-self-2026-12-12").all { it in week })
         assertEquals(
             "2026-12-10: over goal, 1,930 kcal of 2,200, Protein 142 of 150 g, Fat 75 of 70 g, Thu, Dec 10",
             t.getValue("day-self-2026-12-10").description,
