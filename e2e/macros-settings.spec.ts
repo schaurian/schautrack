@@ -60,7 +60,7 @@ test.describe.serial('Macro Settings', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -73,7 +73,7 @@ test.describe.serial('Macro Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 5000 });
 
     const proteinCheckbox = macroCheckbox(page, 'Protein');
     const wasChecked = await proteinCheckbox.isChecked();
@@ -84,7 +84,7 @@ test.describe.serial('Macro Settings', () => {
     // Reload and verify
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
     const afterReload = await macroCheckbox(page, 'Protein').isChecked();
     expect(afterReload).toBe(!wasChecked);
 
@@ -99,7 +99,7 @@ test.describe.serial('Macro Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     const caloriesCheckbox = macroCheckbox(page, 'Calories');
     const wasChecked = await caloriesCheckbox.isChecked();
@@ -109,7 +109,7 @@ test.describe.serial('Macro Settings', () => {
       await triggerAndWaitForMacroSave(page, () => caloriesCheckbox.click());
       await page.reload();
       await page.waitForURL(/\/settings/);
-      await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
     }
 
     // Now disable calories
@@ -127,7 +127,7 @@ test.describe.serial('Macro Settings', () => {
     // Restore: re-enable calories
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
     await triggerAndWaitForMacroSave(page, () => macroCheckbox(page, 'Calories').click());
 
     await ctx.close();
@@ -138,7 +138,7 @@ test.describe.serial('Macro Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     // Make sure protein is enabled
     const proteinCb = macroCheckbox(page, 'Protein');
@@ -173,7 +173,7 @@ test.describe.serial('Macro Settings', () => {
     await page.reload();
     await page.waitForURL(/\/settings/);
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     const reloadedProteinRow = page.getByTestId('macro-row-protein');
     const reloadedGoal = reloadedProteinRow.locator('input[type="number"][placeholder="Goal"]');
@@ -197,7 +197,7 @@ test.describe.serial('Macro Settings', () => {
     const page = await ctx.newPage();
     await loginAndGo(page, '/settings');
 
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     // Enable calories, protein, carbs, fat (required for auto-calc)
     const toEnable = ['Calories', 'Protein', 'Carbs', 'Fat'];
@@ -234,7 +234,7 @@ test.describe.serial('Macro Settings', () => {
     await page.reload();
     await page.waitForURL(/\/settings/);
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
     await expect(autoCalcSwitch(page)).toBeChecked({ timeout: 5000 });
 
     // Go to dashboard and fill in protein=10, carbs=20, fat=5
@@ -270,7 +270,7 @@ test.describe.serial('Macro Settings', () => {
     // Restore: go back to settings and disable auto-calc + revert macros
     await page.goto(`${baseURL}/settings`);
     await page.waitForURL(/\/settings/);
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
 
     // Restore auto-calc and macros
     await triggerAndWaitForMacroSave(page, async () => {

@@ -31,7 +31,7 @@ test.describe('Account Linking', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);
@@ -46,7 +46,7 @@ test.describe('Account Linking', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(linkUser.email);
     await page.getByLabel('Password').fill(linkUser.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     return { ctx, page };
   }
@@ -59,7 +59,7 @@ test.describe('Account Linking', () => {
     const emailInput = page.getByLabel('Link by email');
     await emailInput.scrollIntoViewIfNeeded();
     await emailInput.fill(linkUser.email);
-    await page.getByRole('button', { name: 'Send Request' }).click();
+    await page.getByRole('button', { name: 'Send request' }).click();
 
     await expect(page.getByText('Pending', { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(page.getByText(linkUser.email)).toBeVisible();
@@ -171,7 +171,7 @@ test.describe('Account Linking', () => {
     const emailInput = page.getByLabel('Link by email');
     await emailInput.scrollIntoViewIfNeeded();
     await emailInput.fill(linkUser.email);
-    await page.getByRole('button', { name: 'Send Request' }).click();
+    await page.getByRole('button', { name: 'Send request' }).click();
     await expect(page.getByText('Pending', { exact: true })).toBeVisible({ timeout: 5000 });
 
     // Log in as link user and decline

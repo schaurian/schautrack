@@ -9,7 +9,7 @@ async function getNotesToggle(page: import('@playwright/test').Page) {
   // Settings -> Goals & tracking: a switch row (data-testid="note-settings-card")
   // with no heading of its own; scroll to the row, toggle the switch.
   const heading = page.getByTestId('note-settings-card');
-  const toggle = page.getByRole('switch', { name: 'Daily Notes' });
+  const toggle = page.getByRole('switch', { name: 'Daily notes' });
   return { heading, toggle };
 }
 
@@ -45,7 +45,7 @@ async function writeNote(page: Page, text: string) {
   await saveNote(page);
 }
 
-test.describe.serial('Daily Notes', () => {
+test.describe.serial('Daily notes', () => {
   test.beforeAll(() => {
     user = createIsolatedUser('notes');
   });
@@ -55,7 +55,7 @@ test.describe.serial('Daily Notes', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     if (path !== '/dashboard') {
       await page.goto(`${baseURL}${path}`);

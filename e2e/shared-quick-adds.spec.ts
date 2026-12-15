@@ -68,7 +68,7 @@ test.describe('Shared quick-adds', () => {
     await page.waitForLoadState('domcontentloaded');
     await page.getByLabel('Email').fill(friend.email);
     await page.getByLabel('Password').fill(friend.password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });
     // Wait for the list call the row fires on mount, not just for the sheet to
     // appear. The two "nothing is shared" tests assert an absence, and an

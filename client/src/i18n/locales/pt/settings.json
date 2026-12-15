@@ -10,7 +10,7 @@
     "saved": "Guardado"
   },
   "macro": {
-    "heading": "Objetivos Nutricionais",
+    "heading": "Objetivos nutricionais",
     "calories": "Calorias",
     "goalPlaceholder": "Objetivo",
     "modeLimit": "Limite",
@@ -25,12 +25,12 @@
   "preferences": {
     "heading": "Internacionalização",
     "weightUnit": {
-      "label": "Unidade de Peso",
+      "label": "Unidade de peso",
       "kg": "Quilogramas (kg)",
       "lb": "Libras (lb)"
     },
     "timezone": {
-      "label": "Fuso Horário"
+      "label": "Fuso horário"
     }
   },
   "todo": {
@@ -39,7 +39,7 @@
     "toggleFailed": "Falha ao atualizar definição"
   },
   "note": {
-    "heading": "Notas Diárias",
+    "heading": "Notas diárias",
     "description": "Escreva uma nota diária no painel para qualquer data.",
     "toggleFailed": "Falha ao atualizar definição"
   },
@@ -73,17 +73,17 @@
     "clearFailed": "Falha ao limpar as definições de IA"
   },
   "email": {
-    "heading": "Alterar Email",
+    "heading": "Alterar email",
     "current": "Atual: {{email}}",
-    "newEmailLabel": "Novo Email",
-    "submit": "Enviar Código de Verificação",
+    "newEmailLabel": "Novo email",
+    "submit": "Enviar código de verificação",
     "requestFailed": "Falha ao solicitar alteração de email."
   },
   "password": {
-    "heading": "Alterar Palavra-passe",
-    "newLabel": "Nova Palavra-passe",
-    "confirmLabel": "Confirmar Palavra-passe",
-    "submit": "Atualizar Palavra-passe",
+    "heading": "Alterar palavra-passe",
+    "newLabel": "Nova palavra-passe",
+    "confirmLabel": "Confirmar palavra-passe",
+    "submit": "Atualizar palavra-passe",
     "mismatch": "As novas palavras-passe não coincidem.",
     "updated": "Palavra-passe atualizada.",
     "updatedToast": "Palavra-passe atualizada",
@@ -94,7 +94,7 @@
     "heading": "Funcionalidades de registo"
   },
   "twofa": {
-    "heading": "Autenticação de Dois Fatores",
+    "heading": "Autenticação de dois fatores",
     "setupFailed": "Configuração falhou.",
     "enabledWithCodes": "2FA ativada. Guarde os seus códigos de recuperação abaixo.",
     "enabledSuccess": "2FA ativada com sucesso.",
@@ -104,9 +104,9 @@
     "disableFailed": "Falha ao desativar 2FA.",
     "regenerated": "Novos códigos de recuperação gerados. Guarde-os agora.",
     "regenerateFailed": "Falha ao gerar novos códigos.",
-    "backupCodesTitle": "Códigos de Recuperação",
+    "backupCodesTitle": "Códigos de recuperação",
     "backupCodesDescription": "Guarde estes códigos num local seguro. Cada código só pode ser usado uma vez para iniciar sessão caso perca o seu autenticador.",
-    "copyAll": "Copiar Tudo",
+    "copyAll": "Copiar tudo",
     "copied": "Copiado!",
     "download": "Transferir",
     "done": "Concluído",
@@ -117,22 +117,22 @@
     "scanQr": "Digitalize este código QR com a sua aplicação de autenticação:",
     "qrAlt": "Código QR de 2FA",
     "copy": "Copiar",
-    "verificationCodeLabel": "Código de Verificação",
+    "verificationCodeLabel": "Código de verificação",
     "verificationCodePlaceholder": "Introduza o código de 6 dígitos",
     "cancel": "Cancelar",
     "activate": "Ativar",
     "setupButton": "Configurar 2FA"
   },
   "passkey": {
-    "heading": "Chaves de Acesso",
-    "defaultName": "Chave de Acesso",
+    "heading": "Chaves de acesso",
+    "defaultName": "Chave de acesso",
     "empty": "Nenhuma chave de acesso registada. Adicione uma para iniciar sessão sem palavra-passe.",
     "usedOn": "Usada em {{date}}",
     "neverUsed": "Nunca usada",
     "remove": "Remover",
     "renameTitle": "Clique para renomear",
-    "namePlaceholder": "Nome da chave de acesso (ex.: Telemóvel, Portátil)",
-    "add": "Adicionar Chave de Acesso",
+    "namePlaceholder": "Nome da chave de acesso (ex.: telemóvel, portátil)",
+    "add": "Adicionar chave de acesso",
     "countUsed": "{{count}} de 10 chaves de acesso usadas.",
     "registered": "Chave de acesso registada",
     "registerFailed": "Falha ao registar chave de acesso",
@@ -143,7 +143,7 @@
     "countUsed_other": "{{count}} de 10 chaves de acesso usadas."
   },
   "oidc": {
-    "heading": "Início de Sessão Único",
+    "heading": "Início de sessão único",
     "unlink": "Desassociar",
     "link": "Associar",
     "unlinkConfirm": "Desassociar {{label}}?",
@@ -163,7 +163,7 @@
     }
   },
   "link": {
-    "heading": "Associações de Conta",
+    "heading": "Associações de conta",
     "incoming": "Recebidos",
     "pending": "Pendentes",
     "linked": "Associados",
@@ -172,7 +172,7 @@
     "cancel": "Cancelar",
     "remove": "Remover",
     "requestLabel": "Associar por email",
-    "sendRequest": "Enviar Pedido",
+    "sendRequest": "Enviar pedido",
     "requestFailed": "Falha ao enviar pedido de associação",
     "respondFailed": "Falha ao responder à associação",
     "removeFailed": "Falha ao remover associação",
@@ -254,33 +254,33 @@
     "cancel": "Cancelar"
   },
   "danger": {
-    "heading": "Zona de Perigo",
+    "heading": "Zona de perigo",
     "description": "Eliminar permanentemente a sua conta e todos os dados.",
-    "deleteAccount": "Eliminar Conta"
+    "deleteAccount": "Eliminar conta"
   },
   "footer": {
     "bugReport": "Encontrou um erro ou uma funcionalidade em falta?",
     "openIssue": "Abra um problema no GitHub"
   },
   "reportIssue": {
-    "title": "Reportar um Problema",
+    "title": "Reportar um problema",
     "description": "Encontrou um erro ou está a faltar uma funcionalidade? Isto abre um problema pré-preenchido no rastreador do projeto.",
     "yourVersion": "A sua versão: ",
     "latestAvailable": " — está disponível a v{{latest}}",
     "olderVersion": "Está a utilizar uma versão mais antiga. Por favor, <issues>consulte primeiro os problemas em aberto</issues> — o seu problema pode já ter sido reportado ou corrigido.",
     "acknowledgement": "Compreendo que estou a utilizar uma versão mais antiga ({{version}}) e que o meu problema pode já ter sido reportado ou corrigido — verifiquei os problemas em aberto e ainda assim quero reportá-lo.",
-    "submit": "Reportar um Problema"
+    "submit": "Reportar um problema"
   },
   "admin": {
-    "appSettingsHeading": "Definições da Aplicação",
+    "appSettingsHeading": "Definições da aplicação",
     "boolFalse": "false",
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
     "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Copiado!",
-    "copyLink": "Copiar Link",
-    "createInvite": "Criar Convite",
+    "copyLink": "Copiar link",
+    "createInvite": "Criar convite",
     "createInviteFailed": "Falha ao criar convite",
     "dangerousBadge": "⚠ Perigoso",
     "dangerousPrompt": "Alterar {{envVar}} tem consequências irreversíveis:\n\n{{help}}\n\nEscreva {{phrase}} para confirmar.",
@@ -291,7 +291,7 @@
     "emailOptionalPlaceholder": "Email (opcional)",
     "envBadge": "ENV",
     "expiresOn": "expira em {{date}}",
-    "inviteCodesHeading": "Códigos de Convite",
+    "inviteCodesHeading": "Códigos de convite",
     "inviteUnredeemable": "não pode ser resgatado — exclua e crie outro",
     "lastLoginLabel": "Último início de sessão",
     "lastLoginUnknownTitle": "Nenhum início de sessão registado desde que isto foi introduzido",
@@ -325,7 +325,7 @@
         "description": "Início de sessão único através de um fornecedor OpenID Connect. Defina issuer + client id + client secret para ativar."
       },
       "passkeys": {
-        "title": "Chaves de Acesso",
+        "title": "Chaves de acesso",
         "description": "Início de sessão sem palavra-passe via WebAuthn. Definir o RP ID ativa a funcionalidade."
       },
       "features": {
@@ -341,7 +341,7 @@
         "description": ""
       },
       "seo": {
-        "title": "SEO / Implementação",
+        "title": "SEO / implementação",
         "description": ""
       }
     },

@@ -47,7 +47,7 @@ class AccountRowLayoutTest {
         activity.setContent {
             SchautrackTheme {
                 Box(Modifier.width(width.dp)) {
-                    AccountRow("Change Email", value = "a-rather-long-address@example.com", onClick = {})
+                    AccountRow("Change email", value = "a-rather-long-address@example.com", onClick = {})
                 }
             }
         }

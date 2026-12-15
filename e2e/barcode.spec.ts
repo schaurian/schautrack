@@ -23,7 +23,7 @@ test.describe('Barcode Lookup', () => {
     await expect(modal.getByTestId('barcode-kcal')).toBeVisible({ timeout: 15000 });
 
     // Add entry
-    await modal.getByRole('button', { name: 'Add Entry' }).click();
+    await modal.getByRole('button', { name: 'Add entry' }).click();
 
     // Back on the form, populated
     await expect(modal).not.toBeVisible();

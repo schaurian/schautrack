@@ -58,7 +58,7 @@ async function loginAs2faUser(page: import('@playwright/test').Page) {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   const posted = loginPosted(page);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await posted;
 }
 
@@ -71,7 +71,7 @@ async function loginAs2faUser(page: import('@playwright/test').Page) {
  * never coming, which is how it used to present.
  */
 async function submit2faCode(page: import('@playwright/test').Page, code: string) {
-  const codeInput = page.getByLabel('2FA Code');
+  const codeInput = page.getByLabel('2FA code');
   await expect(codeInput).toBeVisible({ timeout: 10000 });
   await codeInput.fill(code);
   const posted = loginPosted(page);
@@ -85,7 +85,7 @@ async function logout(page: import('@playwright/test').Page) {
   // sidebar button on desktop plus an lg:hidden row in Settings on mobile,
   // which is why this needed visibility-aware matching to stay unambiguous.
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Logout' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   // useLogout() navigates to /login. The old /\/login|\// matched any URL with
   // a slash in it, so this returned before the logout had happened at all.
   await page.waitForURL(/\/login/, { timeout: 10000 });
@@ -95,13 +95,13 @@ async function logout(page: import('@playwright/test').Page) {
 async function openTwoFactor(page: import('@playwright/test').Page) {
   await page.goto('/account');
   await page.waitForURL('/account');
-  await page.getByRole('button', { name: 'Two-Factor Authentication' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Two-Factor Authentication' });
+  await page.getByRole('button', { name: 'Two-factor authentication' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Two-factor authentication' });
   await expect(dialog).toBeVisible({ timeout: 10000 });
   return dialog;
 }
 
-test.describe('Two-Factor Authentication', () => {
+test.describe('Two-factor authentication', () => {
   test.beforeAll(() => {
     // Reset 2FA state for the test user before the suite runs
     const hash = bcryptHash(PASSWORD);
@@ -121,7 +121,7 @@ test.describe('Two-Factor Authentication', () => {
 
     // The Security row states 2FA is off before setup.
     await page.goto('/account');
-    await expect(page.getByRole('button', { name: 'Two-Factor Authentication' })).toHaveAccessibleDescription('Off', { timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'Two-factor authentication' })).toHaveAccessibleDescription('Off', { timeout: 10000 });
 
     // Intercept the setup API to capture the secret
     let setupData: any = null;
@@ -138,7 +138,7 @@ test.describe('Two-Factor Authentication', () => {
     await setup2faBtn.click();
 
     // Step 1: the QR code appears (means API responded)
-    await expect(dialog.locator('img[alt="2FA QR Code"]')).toBeVisible({ timeout: 10000 });
+    await expect(dialog.locator('img[alt="2FA QR code"]')).toBeVisible({ timeout: 10000 });
     await expect(dialog.locator('[aria-current="step"]')).toHaveText(/Scan the QR code/);
     expect(setupData).toBeTruthy();
     expect(setupData.secret).toBeTruthy();
@@ -168,7 +168,7 @@ test.describe('Two-Factor Authentication', () => {
     await activateBtn.click();
 
     // Step 3: backup codes appear
-    await expect(dialog.getByText('Backup Codes', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(dialog.getByText('Backup codes', { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(dialog.locator('[aria-current="step"]')).toHaveText(/Save your backup codes/);
     expect(enableData).toBeTruthy();
     expect(enableData.backupCodes).toHaveLength(8);
@@ -183,7 +183,7 @@ test.describe('Two-Factor Authentication', () => {
     await dialog.getByRole('button', { name: 'Done' }).click();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Two-Factor Authentication' })).toHaveAccessibleDescription('On', { timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'Two-factor authentication' })).toHaveAccessibleDescription('On', { timeout: 10000 });
 
     await context.close();
   });
@@ -248,7 +248,7 @@ test.describe('Two-Factor Authentication', () => {
     await completeStepUp(page, PASSWORD, generateTOTP(capturedSecret));
 
     // Wait for new codes to appear (the 2FA dialog stayed open under step-up)
-    await expect(dialog.getByText('Backup Codes', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(dialog.getByText('Backup codes', { exact: true })).toBeVisible({ timeout: 10000 });
     expect(regenData).toBeTruthy();
     expect(regenData.backupCodes).toHaveLength(8);
 
@@ -300,7 +300,7 @@ test.describe('Two-Factor Authentication', () => {
     await expect(page).toHaveURL(/\/dashboard/);
 
     // Make sure the TOTP prompt is NOT visible
-    const totpInput = page.getByLabel('2FA Code');
+    const totpInput = page.getByLabel('2FA code');
     await expect(totpInput).not.toBeVisible();
 
     await context.close();

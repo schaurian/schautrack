@@ -23,7 +23,7 @@ async function registerAndReachVerify(browser: Browser, email: string) {
   // Step 2 — captcha (CAPTCHA_BYPASS=true, any non-empty value passes)
   await expect(page.getByLabel('Captcha')).toBeVisible({ timeout: 5000 });
   await page.getByLabel('Captcha').fill('bypass');
-  await page.getByRole('button', { name: 'Create Account' }).click();
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
 
   await page.waitForURL(/\/verify-email/, { timeout: 10000 });
 
@@ -42,7 +42,7 @@ test.describe('Email Verification', () => {
     const { page, context } = await registerAndReachVerify(browser, email);
 
     await expect(page).toHaveURL(/\/verify-email/);
-    await expect(page.getByLabel('Verification Code')).toBeVisible();
+    await expect(page.getByLabel('Verification code')).toBeVisible();
 
     await context.close();
   });
@@ -52,7 +52,7 @@ test.describe('Email Verification', () => {
     const { page, context } = await registerAndReachVerify(browser, email);
 
     const code = await extractCodeFromEmail(email, 30);
-    await page.getByLabel('Verification Code').fill(code);
+    await page.getByLabel('Verification code').fill(code);
     await page.getByRole('button', { name: 'Verify' }).click();
 
     await page.waitForURL(/\/dashboard/, { timeout: 10000 });
@@ -65,7 +65,7 @@ test.describe('Email Verification', () => {
     const email = `verify-wrong-${Date.now()}@test.com`;
     const { page, context } = await registerAndReachVerify(browser, email);
 
-    await page.getByLabel('Verification Code').fill('000000');
+    await page.getByLabel('Verification code').fill('000000');
     await page.getByRole('button', { name: 'Verify' }).click();
 
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 5000 });
@@ -81,14 +81,14 @@ test.describe('Email Verification', () => {
     // Clear mailpit so only the resent email is present
     await clearMailpit();
 
-    await page.getByRole('button', { name: 'Resend Code' }).click();
+    await page.getByRole('button', { name: 'Resend code' }).click();
 
     await expect(page.getByText(/new code sent/i)).toBeVisible({ timeout: 5000 });
 
     const newCode = await extractCodeFromEmail(email, 30);
     expect(newCode).toMatch(/^\d{6}$/);
 
-    await page.getByLabel('Verification Code').fill(newCode);
+    await page.getByLabel('Verification code').fill(newCode);
     await page.getByRole('button', { name: 'Verify' }).click();
 
     await page.waitForURL(/\/dashboard/, { timeout: 10000 });
