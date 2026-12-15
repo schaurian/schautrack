@@ -88,9 +88,11 @@ export function goalSpecs(stats: DailyStat[], dailyGoal: number | null | undefin
   return g === null ? [] : [{ metric: 'calories', goal: g, mode: 'limit' }];
 }
 
-/** A goal's name as the Timeline says it: "Calories", "Protein", … (t: the dashboard namespace). */
-export function goalName(metric: string, t: (k: string) => string): string {
-  return metric === 'calories' ? t('entries.caloriesLabel') : MACRO_LABELS[metric as MacroKey]?.label || metric;
+/** A goal's name as the Timeline says it: "Calories", "Protein", … */
+export function goalName(metric: string, translate: (k: string) => string): string {
+  // Named `translate`, not `t`: the extractor would file this key under the
+  // default `common` namespace. Callers pass the `dashboard` t.
+  return metric === 'calories' ? translate('entries.caloriesLabel') : MACRO_LABELS[metric as MacroKey]?.label || metric;
 }
 
 /** The macro colour key of a metric ('calories' is the kcal colour). */
