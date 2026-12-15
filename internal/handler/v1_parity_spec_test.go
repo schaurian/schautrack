@@ -204,11 +204,18 @@ func TestParityReadScopes(t *testing.T) {
 func TestParityResponsesMatchSchema(t *testing.T) {
 	checkSchema(t, "Days", v1Days{
 		Data: []v1DayStat{
-			{Date: "2026-11-01", Macros: map[string]int{"protein": 0, "carbs": 0, "fat": 0, "fiber": 0, "sugar": 0}, Status: "zero"},
+			{
+				Date: "2026-11-01", Macros: map[string]int{"protein": 0, "carbs": 0, "fat": 0, "fiber": 0, "sugar": 0}, Status: "zero",
+				Goals: []v1DayGoal{{Metric: "calories", Goal: 2000, Mode: "limit", Status: "zero"}},
+			},
 			{
 				Date: "2026-11-02", Calories: 2300, EntryCount: 3, Status: "over_threshold",
 				Macros: map[string]int{"protein": 120, "carbs": 250, "fat": 80, "fiber": 30, "sugar": 40},
 				Reason: &v1DotReason{Metric: "calories", Total: 2300, Goal: 2000, Mode: "limit"},
+				Goals: []v1DayGoal{
+					{Metric: "calories", Total: 2300, Goal: 2000, Mode: "limit", Status: "over_threshold"},
+					{Metric: "protein", Total: 120, Goal: 150, Mode: "target", Status: "over"},
+				},
 			},
 		},
 		Goal: ptr(2000), Threshold: 10,
