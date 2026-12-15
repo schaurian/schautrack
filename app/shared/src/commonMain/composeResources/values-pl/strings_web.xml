@@ -549,11 +549,37 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Nie udało się zaktualizować</string>
     <string name="dashboard__savedfoods_undolabel">Cofnij</string>
     <string name="dashboard__store_you">Ty</string>
+    <string name="dashboard__timeline_future">nadchodzący</string>
+    <string name="dashboard__timeline_goalkcal">%1$s / %2$s kcal</string>
+    <string name="dashboard__timeline_goalmacro">%1$s %2$s / %3$s g</string>
+    <string name="dashboard__timeline_kcal">%1$s kcal</string>
+    <string name="dashboard__timeline_kcalofgoal">%1$s kcal z %2$s</string>
+    <string name="dashboard__timeline_lastweek">Zeszły tydzień</string>
     <string name="dashboard__timeline_legend_over">Trochę ponad lub poniżej</string>
+    <string name="dashboard__timeline_legend_overlimit">Ponad limit</string>
     <string name="dashboard__timeline_legend_overthreshold">Wyraźnie ponad limit</string>
     <string name="dashboard__timeline_legend_pending">Dziś, jeszcze otwarte</string>
     <string name="dashboard__timeline_legend_under">W celu</string>
     <string name="dashboard__timeline_legend_zero">Nic nie zapisano</string>
+    <string name="dashboard__timeline_macroofgoal">%1$s %2$s z %3$s g</string>
+    <string name="dashboard__timeline_nextweek">Następny tydzień</string>
+    <string name="dashboard__timeline_openday">Otwórz dzień</string>
+    <string name="dashboard__timeline_previousweek">Poprzedni tydzień</string>
+    <string name="dashboard__timeline_summary">śr. %1$s · %2$s z %3$s w celu</string>
+    <string name="dashboard__timeline_summarygoals">%1$s z %2$s w celu</string>
+    <plurals name="dashboard__timeline_summarynogoal">
+        <item quantity="one">śr. %1$s · %2$s dzień zapisany</item>
+        <item quantity="few">śr. %1$s · %2$s dni zapisane</item>
+        <item quantity="many">śr. %1$s · %2$s dni zapisanych</item>
+        <item quantity="other">śr. %1$s · %2$s dnia zapisanego</item>
+    </plurals>
+    <string name="dashboard__timeline_thisweek">Ten tydzień</string>
+    <plurals name="dashboard__timeline_weeksago">
+        <item quantity="one">%1$s tydzień temu</item>
+        <item quantity="few">%1$s tygodnie temu</item>
+        <item quantity="many">%1$s tygodni temu</item>
+        <item quantity="other">%1$s tygodnia temu</item>
+    </plurals>
     <string name="dashboard__today_left">zostało %1$s</string>
     <string name="dashboard__today_notsharedmacros">Nieudostępnione: %1$s</string>
     <string name="dashboard__today_over">+%1$s powyżej</string>

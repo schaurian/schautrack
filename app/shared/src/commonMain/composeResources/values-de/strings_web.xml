@@ -535,11 +535,33 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Aktualisierung fehlgeschlagen</string>
     <string name="dashboard__savedfoods_undolabel">Rückgängig</string>
     <string name="dashboard__store_you">Du</string>
+    <string name="dashboard__timeline_future">noch nicht</string>
+    <string name="dashboard__timeline_goalkcal">%1$s / %2$s kcal</string>
+    <string name="dashboard__timeline_goalmacro">%1$s %2$s / %3$s g</string>
+    <string name="dashboard__timeline_kcal">%1$s kcal</string>
+    <string name="dashboard__timeline_kcalofgoal">%1$s kcal von %2$s</string>
+    <string name="dashboard__timeline_lastweek">Letzte Woche</string>
     <string name="dashboard__timeline_legend_over">Leicht drüber oder drunter</string>
+    <string name="dashboard__timeline_legend_overlimit">Über einem Limit</string>
     <string name="dashboard__timeline_legend_overthreshold">Deutlich über einem Limit</string>
     <string name="dashboard__timeline_legend_pending">Heute, noch offen</string>
     <string name="dashboard__timeline_legend_under">Im Ziel</string>
     <string name="dashboard__timeline_legend_zero">Nichts erfasst</string>
+    <string name="dashboard__timeline_macroofgoal">%1$s %2$s von %3$s g</string>
+    <string name="dashboard__timeline_nextweek">Nächste Woche</string>
+    <string name="dashboard__timeline_openday">Tag öffnen</string>
+    <string name="dashboard__timeline_previousweek">Vorherige Woche</string>
+    <string name="dashboard__timeline_summary">Ø %1$s · %2$s von %3$s im Ziel</string>
+    <string name="dashboard__timeline_summarygoals">%1$s von %2$s im Ziel</string>
+    <plurals name="dashboard__timeline_summarynogoal">
+        <item quantity="one">Ø %1$s · %2$s Tag erfasst</item>
+        <item quantity="other">Ø %1$s · %2$s Tage erfasst</item>
+    </plurals>
+    <string name="dashboard__timeline_thisweek">Diese Woche</string>
+    <plurals name="dashboard__timeline_weeksago">
+        <item quantity="one">Vor %1$s Woche</item>
+        <item quantity="other">Vor %1$s Wochen</item>
+    </plurals>
     <string name="dashboard__today_left">noch %1$s</string>
     <string name="dashboard__today_notsharedmacros">Nicht geteilt: %1$s</string>
     <string name="dashboard__today_over">+%1$s über</string>

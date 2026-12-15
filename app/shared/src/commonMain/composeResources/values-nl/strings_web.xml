@@ -535,11 +535,33 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Bijwerken mislukt</string>
     <string name="dashboard__savedfoods_undolabel">Ongedaan maken</string>
     <string name="dashboard__store_you">Jij</string>
+    <string name="dashboard__timeline_future">nog niet</string>
+    <string name="dashboard__timeline_goalkcal">%1$s / %2$s kcal</string>
+    <string name="dashboard__timeline_goalmacro">%1$s %2$s / %3$s g</string>
+    <string name="dashboard__timeline_kcal">%1$s kcal</string>
+    <string name="dashboard__timeline_kcalofgoal">%1$s kcal van %2$s</string>
+    <string name="dashboard__timeline_lastweek">Vorige week</string>
     <string name="dashboard__timeline_legend_over">Iets erboven of eronder</string>
+    <string name="dashboard__timeline_legend_overlimit">Boven een limiet</string>
     <string name="dashboard__timeline_legend_overthreshold">Ruim boven een limiet</string>
     <string name="dashboard__timeline_legend_pending">Vandaag, nog open</string>
     <string name="dashboard__timeline_legend_under">Op doel</string>
     <string name="dashboard__timeline_legend_zero">Niets gelogd</string>
+    <string name="dashboard__timeline_macroofgoal">%1$s %2$s van %3$s g</string>
+    <string name="dashboard__timeline_nextweek">Volgende week</string>
+    <string name="dashboard__timeline_openday">Dag openen</string>
+    <string name="dashboard__timeline_previousweek">Vorige week</string>
+    <string name="dashboard__timeline_summary">gem. %1$s · %2$s van %3$s binnen doel</string>
+    <string name="dashboard__timeline_summarygoals">%1$s van %2$s binnen doel</string>
+    <plurals name="dashboard__timeline_summarynogoal">
+        <item quantity="one">gem. %1$s · %2$s dag gelogd</item>
+        <item quantity="other">gem. %1$s · %2$s dagen gelogd</item>
+    </plurals>
+    <string name="dashboard__timeline_thisweek">Deze week</string>
+    <plurals name="dashboard__timeline_weeksago">
+        <item quantity="one">%1$s week geleden</item>
+        <item quantity="other">%1$s weken geleden</item>
+    </plurals>
     <string name="dashboard__today_left">nog %1$s</string>
     <string name="dashboard__today_notsharedmacros">Niet gedeeld: %1$s</string>
     <string name="dashboard__today_over">+%1$s te veel</string>
