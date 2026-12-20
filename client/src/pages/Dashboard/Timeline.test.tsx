@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
-import type { DailyStat, SharedView } from '@/types';
+import type { DailyStat, DayGoal, SharedView } from '@/types';
 import Timeline from './Timeline';
 
 const view = (over: Partial<SharedView>): SharedView => ({
@@ -153,8 +153,10 @@ describe('Timeline week strip', () => {
     });
     expect(screen.getByTestId('week-summary')).toHaveTextContent('avg 1,800 · 1 day logged');
     const mine = rings(cards()[0]);
-    expect(mine[0]).toHaveAttribute('data-fraction', '1.00');
-    expect(mine[1]).toHaveAttribute('data-fraction', '0.00');
+    // No goal at all: one neutral ring, full on a logged day, bare on an empty one.
+    expect(mine[0].querySelectorAll('[data-arc]')).toHaveLength(1);
+    expect(mine[0].querySelector('[data-arc]')).toHaveAttribute('data-fraction', '1.00');
+    expect(mine[1].querySelector('[data-arc]')).toBeNull();
   });
 
   it("picks a linked user's day without also switching person on the card", async () => {
@@ -186,14 +188,97 @@ describe('Timeline week strip', () => {
     expect(screen.queryByTestId('week-summary')).toBeNull();
     const grid = within(cards()[0]).getByTestId('week-grid');
     expect(grid).toHaveAttribute('aria-busy', 'true');
-    expect(rings(cards()[0]).every((b) => b.getAttribute('data-fraction') === '0.00')).toBe(true);
+    expect(rings(cards()[0]).every((b) => b.querySelector('[data-arc]') === null)).toBe(true);
+    expect(screen.queryByTestId('timeline-detail')).toBeNull();
   });
 
-  it('keeps a legend of what the rings mean', () => {
-    renderTimeline();
+  it('keeps a legend of the goals the rings stand for and the over colour', () => {
+    renderTimeline({ sharedViews: GOAL_VIEWS });
     const legend = screen.getByTestId('timeline-legend');
-    for (const text of ['Today, still open', 'On goal', 'Slightly over or short', 'Well over a limit', 'Nothing logged']) {
-      expect(legend).toHaveTextContent(text);
-    }
+    expect(Array.from(legend.querySelectorAll('li')).map((li) => li.getAttribute('data-legend'))).toEqual(['calories', 'protein', 'fat', 'over']);
+    expect(legend).toHaveTextContent('CaloriesProteinFatOver a limit');
+  });
+});
+
+// The owner's case: protein to reach, fat and kcal to stay under. 2026-12-11
+// is today; the 10th is settled with fat over its limit.
+const g = (metric: string, total: number, goal: number, mode: string, status: DayGoal['status']): DayGoal => ({ metric, total, goal, mode, status });
+const day = (date: string, total: number, status: DailyStat['status'], goals: DayGoal[]): DailyStat => ({
+  ...s(date, total, status), goals,
+});
+const GOALS_EMPTY = [g('calories', 0, 2200, 'limit', 'zero'), g('protein', 0, 150, 'target', 'zero'), g('fat', 0, 70, 'limit', 'zero')];
+const GOAL_STATS = [
+  day('2026-12-09', 0, 'zero', GOALS_EMPTY),
+  day('2026-12-10', 1930, 'over', [g('calories', 1930, 2200, 'limit', 'under'), g('protein', 142, 150, 'target', 'over'), g('fat', 75, 70, 'limit', 'over')]),
+  day('2026-12-11', 1100, 'pending', [g('calories', 1100, 2200, 'limit', 'pending'), g('protein', 150, 150, 'target', 'under'), g('fat', 30, 70, 'limit', 'pending')]),
+];
+const GOAL_VIEWS = [view({ dailyGoal: 2200, dailyStats: GOAL_STATS })];
+const arcs = (b: HTMLElement) => Array.from(b.querySelectorAll('[data-arc]'));
+
+describe('Timeline goal rings', () => {
+  it('draws one concentric ring per goal, calories outermost, each filling toward its own goal in its colour', () => {
+    renderTimeline({ sharedViews: GOAL_VIEWS });
+    const [, , empty, settled, today, future] = rings(cards()[0]);
+    expect(Array.from(today.querySelectorAll('[data-ring]')).map((r) => r.getAttribute('data-ring'))).toEqual(['calories', 'protein', 'fat']);
+    expect(arcs(today).map((a) => [a.getAttribute('data-metric'), a.getAttribute('data-fraction'), a.getAttribute('stroke')])).toEqual([
+      ['calories', '0.50', 'var(--macro-kcal)'],
+      ['protein', '1.00', 'var(--macro-protein)'],
+      ['fat', '0.43', 'var(--macro-fat)'],
+    ]);
+    // Outer rings are larger than inner ones.
+    const radii = Array.from(today.querySelectorAll('[data-arc]')).map((a) => Number(a.getAttribute('r')));
+    expect(radii[0]).toBeGreaterThan(radii[1]);
+    expect(radii[1]).toBeGreaterThan(radii[2]);
+    // A missed target stays its own colour, short of full; a limit passed turns amber, full and dashed.
+    expect(arcs(settled).map((a) => [a.getAttribute('data-metric'), a.getAttribute('data-fraction'), a.getAttribute('stroke'), a.getAttribute('data-state')])).toEqual([
+      ['calories', '0.88', 'var(--macro-kcal)', 'ok'],
+      ['protein', '0.95', 'var(--macro-protein)', 'ok'],
+      ['fat', '1.00', 'var(--warning)', 'over'],
+    ]);
+    expect(arcs(settled)[2]).toHaveAttribute('stroke-dasharray', '6 4');
+    // Nothing logged: three bare tracks. A future day: three dotted tracks.
+    expect(empty.querySelectorAll('[data-ring]')).toHaveLength(3);
+    expect(arcs(empty)).toHaveLength(0);
+    expect(future.querySelectorAll('[data-ring]')).toHaveLength(3);
+    expect(Array.from(future.querySelectorAll('[data-ring] circle')).every((c) => c.getAttribute('stroke-dasharray') === '2 4')).toBe(true);
+  });
+
+  it('says every goal in the day label, with the numbers', () => {
+    renderTimeline({ sharedViews: GOAL_VIEWS });
+    expect(rings(cards()[0])[3]).toHaveAttribute(
+      'aria-label',
+      '2026-12-10: over goal, 1,930 kcal of 2,200, Protein 142 of 150 g, Fat 75 of 70 g, Thu, Dec 10',
+    );
+  });
+
+  it("spells out the picked day's goals under the rows, macros first, the passed limit flagged", () => {
+    renderTimeline({ sharedViews: GOAL_VIEWS, selectedDate: '2026-12-10' });
+    const detail = screen.getByTestId('timeline-detail');
+    expect(detail).toHaveTextContent('You · Thu, Dec 10');
+    expect(screen.getByTestId('timeline-detail-goals')).toHaveTextContent('Protein 142 / 150 g · Fat 75 / 70 g · 1,930 / 2,200 kcal');
+    expect(detail.querySelector('[data-metric="fat"]')).toHaveAttribute('data-over', 'warning');
+    expect(detail.querySelector('[data-metric="protein"]')).not.toHaveAttribute('data-over');
+  });
+
+  it('says "Nothing logged" for an empty day and offers "Open day"', async () => {
+    const onOpenDay = vi.fn();
+    renderTimeline({ sharedViews: GOAL_VIEWS, selectedDate: '2026-12-09', onOpenDay });
+    expect(screen.getByTestId('timeline-detail-goals')).toHaveTextContent(/^Nothing logged$/);
+    await userEvent.click(within(screen.getByTestId('timeline-detail')).getByRole('button', { name: 'Open day' }));
+    expect(onOpenDay).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no detail when the picked day is in another week', () => {
+    renderTimeline({ sharedViews: GOAL_VIEWS, selectedDate: '2026-11-20' });
+    expect(screen.queryByTestId('timeline-detail')).toBeNull();
+  });
+
+  it('sums up macro goals without a calorie goal by days on goal, not an average of kcal', () => {
+    const stats = [
+      day('2026-12-07', 1800, 'under', [g('protein', 150, 150, 'target', 'under')]),
+      day('2026-12-08', 1900, 'over', [g('protein', 120, 150, 'target', 'over')]),
+    ];
+    renderTimeline({ sharedViews: [view({ dailyGoal: null, dailyStats: stats })] });
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^1 of 2 on goal$/);
   });
 });

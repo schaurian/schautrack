@@ -104,12 +104,30 @@ type dailyStat struct {
 	// calories only, so without it a red dot under an amber ring is a mystery.
 	Reason *dotReason `json:"reason,omitempty"`
 
+	// Goals is every goal the account sets, calories first and then the
+	// macros in service.MacroKeys order, each with the day's total and its
+	// own verdict: the Timeline draws one ring per goal. A day with nothing
+	// logged lists them all with total 0 and status "zero". Goals are
+	// nutrition data: a linked account's days are only built when it shares
+	// nutrition, and only its enabled macros take part.
+	Goals []dayGoal `json:"goals"`
+
 	// decider is the metric behind Reason, with its exact total and goal.
 	// Never serialised: the dashboard sends only the percentage (see
 	// dotReason). GET /api/v1/days reports the numbers, because there the
 	// caller already receives the day's totals and the goal they were judged
 	// against.
 	decider *dotCandidate
+}
+
+// dayGoal is one goal on one day. Status is the metric's own dot status
+// (zero|pending|under|over|over_threshold), judged as the day's dot is.
+type dayGoal struct {
+	Metric string `json:"metric"` // "calories" or a macro key
+	Total  int    `json:"total"`
+	Goal   int    `json:"goal"`
+	Mode   string `json:"mode"` // "limit" or "target"
+	Status string `json:"status"`
 }
 
 // dotReason is what the client shows: which metric, and how far off in
@@ -295,42 +313,53 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 			}
 		}
 
+		goals := []dayGoal{}
+
 		if dailyGoal != nil {
+			calMode := "limit"
+			if m, ok := macroModes["calories"]; ok {
+				calMode = m
+			}
 			if !hasEntries {
 				statuses = append(statuses, "zero")
-			} else {
-				calMode := "limit"
-				if m, ok := macroModes["calories"]; ok {
-					calMode = m
+				if *dailyGoal > 0 {
+					goals = append(goals, dayGoal{Metric: "calories", Goal: *dailyGoal, Mode: calMode, Status: "zero"})
 				}
+			} else {
 				cs := service.ComputeDayStatus(total, dailyGoal, calMode, threshold, dayOver)
 				dot := service.ComputeDotStatus(cs.StatusClass)
 				statuses = append(statuses, dot)
 				if *dailyGoal > 0 {
 					consider(dot, dotCandidate{Metric: "calories", Total: total, Goal: *dailyGoal, Mode: calMode})
+					goals = append(goals, dayGoal{Metric: "calories", Total: total, Goal: *dailyGoal, Mode: calMode, Status: dot})
 				}
 			}
 		}
 
-		if hasEntries && macroTotalsByDate != nil && len(enabledMacros) > 0 {
+		if macroTotalsByDate != nil && len(enabledMacros) > 0 {
 			dayMacros := macroTotalsByDate[dateStr]
 			for _, key := range enabledMacros {
 				goal, ok := macroGoals[key]
 				if !ok || goal == 0 {
 					continue
 				}
-				macroTotal := 0
-				if dayMacros != nil {
-					macroTotal = dayMacros[key]
-				}
 				mode := macroModes[key]
 				if mode == "" {
 					mode = "limit"
+				}
+				if !hasEntries {
+					goals = append(goals, dayGoal{Metric: key, Goal: goal, Mode: mode, Status: "zero"})
+					continue
+				}
+				macroTotal := 0
+				if dayMacros != nil {
+					macroTotal = dayMacros[key]
 				}
 				ms := service.ComputeDayStatus(macroTotal, &goal, mode, threshold, dayOver)
 				dot := service.ComputeDotStatus(ms.StatusClass)
 				statuses = append(statuses, dot)
 				consider(dot, dotCandidate{Metric: key, Total: macroTotal, Goal: goal, Mode: mode})
+				goals = append(goals, dayGoal{Metric: key, Total: macroTotal, Goal: goal, Mode: mode, Status: dot})
 			}
 		}
 
@@ -352,6 +381,7 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 			Date: dateStr, Total: total, Status: status,
 			OverThreshold: status == "over_threshold",
 			Reason:        reason,
+			Goals:         goals,
 			decider:       decider,
 		})
 	}

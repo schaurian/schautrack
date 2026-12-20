@@ -1358,6 +1358,18 @@ One week of the projected curve.
 | `week` | `integer` | yes | Weeks from now. Week 0 is the starting weight. |
 | `weight` | `number` | yes | Projected weight that week. In the unit given by the plan's `unit` field. |
 
+### DayGoal
+
+One goal on one day: the day's total for that metric against the goal, with its own status.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `goal` | `integer` | yes | The goal. |
+| `metric` | `calories` \| `protein` \| `carbs` \| `fat` \| `fiber` \| `sugar` | yes | Which metric. |
+| `mode` | `limit` \| `target` | yes | The goal's mode: `limit` (stay at or under) or `target` (reach at least). |
+| `status` | `zero` \| `pending` \| `under` \| `over` \| `over_threshold` | yes | This goal's own status, in the vocabulary of the day's `status`: `zero` (nothing logged), `pending`, `under`, `over` or `over_threshold`. |
+| `total` | `integer` | yes | The day's total for that metric (kcal, or grams for a macro). |
+
 ### DayStat
 
 One day's totals and status.
@@ -1367,6 +1379,7 @@ One day's totals and status.
 | `calories` | `integer` | yes | Total kilocalories logged. |
 | `date` | `string` (date) | yes | The day, in the account's time zone. |
 | `entry_count` | `integer` | yes | How many entries the day has. |
+| `goals` | array of [`DayGoal`](#daygoal) | yes | One entry per goal the account sets (calories first, then protein, carbs, fat, fiber, sugar), on every day, logged or not. Empty when the account sets no goal. |
 | `macros` | `object` | yes | Total macros logged, grams. Your own day lists all five; a linked account's (`?user=`) only the macros that account tracks, the others are not shared. |
 | `reason` | [`DotReason`](#dotreason) or `null` | yes | Set only when `status` is `over` or `over_threshold`. |
 | `status` | `none` \| `zero` \| `under` \| `pending` \| `over` \| `over_threshold` | yes | The status dot: `none` (no goal), `zero` (nothing logged), `under`, `pending` (the account's today, with a limit not yet reached or a target not yet met: still open, not a verdict), `over` (a limit exceeded within the threshold, or a target missed), or `over_threshold` (a limit exceeded by more than the threshold). |

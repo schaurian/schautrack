@@ -328,6 +328,46 @@ func TestBuildDailyStats(t *testing.T) {
 	})
 }
 
+// TestBuildDailyStatsGoals: every goal the account sets, calories first, each
+// with the day's total and its own verdict; a day with nothing logged lists
+// them all at zero; a macro the account does not track never appears, even
+// with a goal stored for it (a linked account's untracked macros are not
+// shared).
+func TestBuildDailyStatsGoals(t *testing.T) {
+	g := func(n int) *int { return &n }
+	days := []string{"2025-03-15", "2025-03-14"}
+	totals := map[string]int{"2025-03-15": 2300}
+	macros := map[string]map[string]int{"2025-03-15": {"protein": 120, "carbs": 900, "fat": 61, "fiber": 0, "sugar": 0}}
+	stats := buildDailyStats(days, totals, g(2000),
+		[]string{"protein", "fat"},
+		map[string]int{"protein": 150, "fat": 70, "carbs": 200},
+		map[string]string{"calories": "limit", "protein": "target", "fat": "limit", "carbs": "limit"},
+		macros, 10, "2025-03-16")
+
+	got := func(gs []dayGoal) string {
+		parts := make([]string, 0, len(gs))
+		for _, x := range gs {
+			parts = append(parts, fmt.Sprintf("%s %d/%d %s %s", x.Metric, x.Total, x.Goal, x.Mode, x.Status))
+		}
+		return strings.Join(parts, "; ")
+	}
+	if want := "calories 2300/2000 limit over_threshold; protein 120/150 target over; fat 61/70 limit under"; got(stats[0].Goals) != want {
+		t.Errorf("logged day goals = %q, want %q", got(stats[0].Goals), want)
+	}
+	if want := "calories 0/2000 limit zero; protein 0/150 target zero; fat 0/70 limit zero"; got(stats[1].Goals) != want {
+		t.Errorf("empty day goals = %q, want %q", got(stats[1].Goals), want)
+	}
+
+	none := buildDailyStats(days, totals, nil, nil, nil, nil, nil, 10, "2025-03-16")
+	if none[0].Goals == nil || len(none[0].Goals) != 0 {
+		t.Errorf("no goals: %#v, want an empty (non-nil) list", none[0].Goals)
+	}
+	b, _ := json.Marshal(none[0])
+	if !strings.Contains(string(b), `"goals":[]`) {
+		t.Errorf("serialised %s, want \"goals\":[]", b)
+	}
+}
+
 // The dot shows the worst status across calories and every macro, while the
 // ring shows calories only. The reason names which metric decided the dot so
 // the client can explain a red dot under an amber ring.
