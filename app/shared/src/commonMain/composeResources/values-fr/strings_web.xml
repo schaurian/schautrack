@@ -542,11 +542,35 @@
     <string name="dashboard__savedfoods_toastupdatefailed">Échec de la mise à jour</string>
     <string name="dashboard__savedfoods_undolabel">Annuler</string>
     <string name="dashboard__store_you">Vous</string>
+    <string name="dashboard__timeline_future">à venir</string>
+    <string name="dashboard__timeline_goalkcal">%1$s / %2$s kcal</string>
+    <string name="dashboard__timeline_goalmacro">%1$s %2$s / %3$s g</string>
+    <string name="dashboard__timeline_kcal">%1$s kcal</string>
+    <string name="dashboard__timeline_kcalofgoal">%1$s kcal sur %2$s</string>
+    <string name="dashboard__timeline_lastweek">Semaine dernière</string>
     <string name="dashboard__timeline_legend_over">Un peu au-dessus ou en dessous</string>
+    <string name="dashboard__timeline_legend_overlimit">Au-delà d’une limite</string>
     <string name="dashboard__timeline_legend_overthreshold">Bien au-delà d’une limite</string>
     <string name="dashboard__timeline_legend_pending">Aujourd’hui, en cours</string>
     <string name="dashboard__timeline_legend_under">Objectif tenu</string>
     <string name="dashboard__timeline_legend_zero">Rien de saisi</string>
+    <string name="dashboard__timeline_macroofgoal">%1$s %2$s sur %3$s g</string>
+    <string name="dashboard__timeline_nextweek">Semaine suivante</string>
+    <string name="dashboard__timeline_openday">Ouvrir le jour</string>
+    <string name="dashboard__timeline_previousweek">Semaine précédente</string>
+    <string name="dashboard__timeline_summary">moy. %1$s · %2$s sur %3$s dans l’objectif</string>
+    <string name="dashboard__timeline_summarygoals">%1$s sur %2$s dans l’objectif</string>
+    <plurals name="dashboard__timeline_summarynogoal">
+        <item quantity="one">moy. %1$s · %2$s jour saisi</item>
+        <item quantity="many">moy. %1$s · %2$s jours saisis</item>
+        <item quantity="other">moy. %1$s · %2$s jours saisis</item>
+    </plurals>
+    <string name="dashboard__timeline_thisweek">Cette semaine</string>
+    <plurals name="dashboard__timeline_weeksago">
+        <item quantity="one">Il y a %1$s semaine</item>
+        <item quantity="many">Il y a %1$s semaines</item>
+        <item quantity="other">Il y a %1$s semaines</item>
+    </plurals>
     <string name="dashboard__today_left">%1$s restants</string>
     <string name="dashboard__today_notsharedmacros">Non partagé : %1$s</string>
     <string name="dashboard__today_over">+%1$s en trop</string>

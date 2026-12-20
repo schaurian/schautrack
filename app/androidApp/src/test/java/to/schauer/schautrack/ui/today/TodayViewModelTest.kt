@@ -1,6 +1,5 @@
 package to.schauer.schautrack.ui.today
 
-import to.schauer.schautrack.data.minusDays
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -304,12 +303,37 @@ class TodayViewModelTest {
         assertEquals(to.schauer.schautrack.data.model.MePatch(onboardingCompleted = Optional.Value(true)), p)
     }
 
+    // The Timeline is a week strip: this week up to today, ‹ a week back (a year at most), never a future week.
     @Test
-    fun `custom range is clamped to today and to 400 days`() {
-        val today = LocalDate.parse("2026-12-06")
-        assertEquals(today.minusDays(13) to today, rangeDates(today, 14, null, null))
-        assertEquals(today.minusDays(399) to today, rangeDates(today, null, LocalDate.parse("2020-01-01"), LocalDate.parse("2027-01-01")))
-        assertEquals(LocalDate.parse("2026-11-01") to LocalDate.parse("2026-11-03"), rangeDates(today, null, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-03")))
+    fun `the timeline asks for one week, steps back, never forward past this week, and follows the picked day`() {
+        // 2026-12-06 is a Sunday: with Monday first, this week is Nov 30 – Dec 6.
+        val vm = vm(me(today = "2026-12-06"))
+        settle()
+        val first = fake.days.calls("days").last()
+        assertEquals(LocalDate.parse("2026-11-30"), first.args[0])
+        assertEquals(LocalDate.parse("2026-12-06"), first.args[1])
+        assertEquals(LocalDate.parse("2026-11-30"), vm.state.value.timelineWeek)
+
+        vm.showWeek(-1)
+        settle()
+        assertEquals(LocalDate.parse("2026-11-23") to LocalDate.parse("2026-11-29"), fake.days.calls("days").last().let { it.args[0] to it.args[1] })
+        assertEquals(LocalDate.parse("2026-11-23"), vm.state.value.timelineWeek)
+
+        val calls = fake.days.calls("days").size
+        vm.showWeek(0)
+        vm.showWeek(1)
+        settle()
+        assertEquals("no future week", 0, vm.state.value.weekOffset)
+        vm.showWeek(-60)
+        settle()
+        assertEquals("a year back at most", -MAX_WEEKS_BACK, vm.state.value.weekOffset)
+        assertTrue(fake.days.calls("days").size > calls)
+
+        // Picking a day moves the strip to its week.
+        vm.selectDay(LocalDate.parse("2026-11-18"))
+        settle()
+        assertEquals(-2, vm.state.value.weekOffset)
+        assertEquals(LocalDate.parse("2026-11-16"), fake.days.calls("days").last().args[0])
     }
 
     // Review round 1 (M5): the edit sheet's save sends each changed field under its own key.

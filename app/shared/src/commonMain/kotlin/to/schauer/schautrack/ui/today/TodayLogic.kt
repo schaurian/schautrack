@@ -3,9 +3,6 @@ package to.schauer.schautrack.ui.today
 import kotlin.time.Instant
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
-import to.schauer.schautrack.data.daysBetween
-import to.schauer.schautrack.data.isAfter
-import to.schauer.schautrack.data.minusDays
 import to.schauer.schautrack.data.parseInstantOrNull
 import to.schauer.schautrack.data.plusDays
 import to.schauer.schautrack.data.model.Entry
@@ -21,13 +18,6 @@ import kotlinx.datetime.LocalDate
 
 /** The web's MAX_BODY_FAT_PCT (lib/bodyFat.ts). */
 const val MAX_BODY_FAT_PCT = 75.0
-
-/** The timeline presets (web RANGE_PRESETS) and the default one. */
-val RANGE_PRESETS = listOf(7, 14, 30, 60, 120)
-const val DEFAULT_RANGE = 14
-
-/** `/days` accepts at most this many days per request. */
-const val MAX_RANGE_DAYS = 400
 
 /**
  * The web's computeMacroStatus (lib/macros.ts) as a [Status]. Red (danger)
@@ -74,23 +64,6 @@ fun dayStatusToStatus(s: DotStatus): Status = when (s) {
 /** The goal prompt on Today (web shouldShowGoalPrompt): own view, calories tracked, no goal yet. */
 fun shouldShowGoalPrompt(canEdit: Boolean, caloriesEnabled: Boolean, calorieGoal: Int?): Boolean =
     canEdit && caloriesEnabled && !(calorieGoal != null && calorieGoal > 0)
-
-/**
- * The timeline's span: the last [preset] days up to [today], or a custom
- * [from]..[to] clamped to today and to [MAX_RANGE_DAYS] (keeping the end).
- */
-fun rangeDates(today: LocalDate, preset: Int?, from: LocalDate?, to: LocalDate?): Pair<LocalDate, LocalDate> {
-    if (preset != null || from == null || to == null) {
-        val n = (preset ?: DEFAULT_RANGE).coerceIn(1, MAX_RANGE_DAYS)
-        return today.minusDays((n - 1).toLong()) to today
-    }
-    var end = if (to.isAfter(today)) today else to
-    var start = if (from.isAfter(end)) end else from
-    if (daysBetween(start, end) >= MAX_RANGE_DAYS) {
-        start = end.minusDays((MAX_RANGE_DAYS - 1).toLong())
-    }
-    return start to end
-}
 
 /** Parses a typed decimal ("72,5" or "72.5"); null when blank or not a number. */
 fun parseDecimal(raw: String): Double? {

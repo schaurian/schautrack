@@ -68,7 +68,7 @@ import to.schauer.schautrack.ui.todos.TodosCard
 /**
  * The Today tab (L1), laid out as the redesigned web Today on a phone: header
  * with the `‹ date ›` control and the view switcher, goal prompt, summary,
- * entries, todos, weight, note, timeline (collapsed), weight goal. The
+ * entries, todos, weight, note, timeline (a week strip), weight goal. The
  * header's Add food button opens Add food with `nav.open(AddFoodOverlay(day))`,
  * only on your own day. There is no floating button: over the scrolling page
  * it always covered some card's control (a todo checkbox, Add weight).
@@ -111,6 +111,7 @@ fun TodayScreen(
     NoticeToasts(s, vm)
 
     val openAdd = { nav.open(AddFoodOverlay(s.selected.toString())) }
+    val scroll = rememberScrollState()
     val viewName = s.viewedLink?.displayName ?: stringResource(Res.string.dashboard__viewswitcher_you)
 
     Box(modifier.fillMaxSize().testTag("today-screen")) {
@@ -128,7 +129,7 @@ fun TodayScreen(
                 return@Column
             }
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
@@ -152,7 +153,8 @@ fun TodayScreen(
                 if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
                     NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
                 }
-                Timeline(s, vm)
+                // A day ring already picks the day; Open day brings its summary and entries back into view.
+                Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
                 if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
             }
         }
