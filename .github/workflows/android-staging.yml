@@ -1,0 +1,160 @@
+name: Android Staging
+
+# Publishes the staging flavor (to.schauer.schautrack.staging, default server
+# https://staging.schautrack.com) to the Google Play `alpha` track of the
+# staging package.
+#
+# Restored from schaurian/schautrack-android's staging.yml (lost when that repo
+# was archived; its last upload was run 61 on 2026-11-03, versionCode
+# 1804239857). Deliberately separate from android-release.yml:
+#   - contents: read only. This workflow can never create a tag (android-v*
+#     or v*) or a GitHub Release, and the only Gradle task it runs publishes
+#     the *staging* variant, so it cannot touch the prod package.
+#   - Manual dispatch on main only. The old workflow ran on every push to the
+#     retired `staging` branch.
+#   - On pull requests that change this file, the `build` job assembles the
+#     staging release bundle without any secret (unsigned, nothing uploaded),
+#     so a broken staging build shows up before the workflow reaches main.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/android-staging.yml'
+
+permissions: {}
+
+concurrency:
+  group: android-staging-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Secret-free build check for PRs: proves bundleStagingRelease (R8,
+    # resource shrinking) still builds with this job's toolchain.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          # Same JDK as app-ci.yml, the toolchain the app is built with every day.
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      - name: Build staging release bundle (unsigned)
+        working-directory: app
+        env:
+          VERSION_NAME: 0.0.0
+          VERSION_CODE: '1'
+        run: ./gradlew --no-daemon :androidApp:bundleStagingRelease
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check signing and Play secrets
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASS }}
+          PLAY_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON_B64 }}
+        run: |
+          missing=0
+          for name in ANDROID_UPLOAD_KEYSTORE_B64 ANDROID_UPLOAD_KEYSTORE_PASS \
+                      ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASS \
+                      PLAY_SERVICE_ACCOUNT_JSON_B64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::secret $name is not set on this repository"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # A signed upload is built from a clean cache: a poisoned Gradle
+          # cache entry would otherwise end up inside the published bundle.
+          cache-disabled: true
+
+      - name: Compute version
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # versionCode: the same time-based scheme as android-release.yml and
+          # the old repo's staging.yml (1.8e9 + 10-second ticks since
+          # 2025-07-01 UTC), so it keeps rising above every code already on
+          # the staging package. Play rejects a code that is not higher.
+          code=$(( 1800000000 + ( $(date +%s) - 1751328000 ) / 10 ))
+          # Last code the old repo uploaded (run 61, 2026-11-03).
+          if [ "$code" -le 1804239857 ]; then
+            echo "::error::versionCode $code is not above the last staging upload 1804239857"
+            exit 1
+          fi
+          # versionName: 0.0.<n>, continuing the old repo's run numbers
+          # (it stopped at 0.0.61); this workflow's run_number starts at 1.
+          # The flavor appends -staging.
+          {
+            echo "code=$code"
+            echo "name=0.0.$(( RUN_NUMBER + 100 ))"
+          } >> "$GITHUB_OUTPUT"
+          echo "versionCode=$code versionName=0.0.$(( RUN_NUMBER + 100 ))-staging"
+
+      - name: Decode keystore and service account
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          PLAY_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON_B64 }}
+        run: |
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON_B64" | base64 -d > "$RUNNER_TEMP/service-account.json"
+
+      - name: Build and publish to Google Play (staging, alpha)
+        working-directory: app
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASS }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASS }}
+          PLAY_TRACK: alpha
+          PLAY_RELEASE_STATUS: completed
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          export ANDROID_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload-keystore.jks"
+          export PLAY_SERVICE_ACCOUNT_JSON="$RUNNER_TEMP/service-account.json"
+          ./gradlew --no-daemon :androidApp:publishStagingReleaseBundle :androidApp:assembleStagingRelease
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-apk
+          path: app/androidApp/build/outputs/apk/staging/release/*.apk

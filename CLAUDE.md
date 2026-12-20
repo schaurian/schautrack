@@ -189,6 +189,10 @@ host). Until the move it was `android/`, imported from the separate
   and `chart-lint.yml` use path allowlists without `app/**`, so an app-only
   change runs none of them.
 - Release: `.github/workflows/android-release.yml`, manual dispatch only.
+- Staging app: `.github/workflows/android-staging.yml`, manual dispatch on `main`
+  (`gh workflow run android-staging.yml --ref main`). Publishes the `staging`
+  flavor (`to.schauer.schautrack.staging`, server staging.schautrack.com) to
+  that package's Play `alpha` track; `contents: read`, never tags.
 - **Tags:** Android releases are tagged `android-vX.Y.Z`. Plain `v*` tags are the
   backend's: `scripts/next-version.sh`, `cliff.toml` and `build.yml`'s changelog
   step only read `v[0-9]*`, and a `v*` tag push starts the container/Helm
