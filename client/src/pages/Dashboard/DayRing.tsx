@@ -29,8 +29,11 @@ interface Props {
  * Colour is never the only cue: each ring's fill is its progress; the button
  * carries data-status (the server's verdict for the day), and its title and
  * label name the date, the verdict, the deciding metric and every goal's
- * numbers. Today is outlined; the selected day takes the accent background
- * and a primary border. A future day is a dotted track and cannot be picked.
+ * numbers. Today is outlined (and named in the label); the selected day takes
+ * the accent background and a primary border. A day with nothing logged keeps
+ * its bare tracks in a 3:1 outline colour (--control-border, --muted-foreground
+ * when selected; legend "Nothing logged"). A future day draws no ring at all, only its muted number, and
+ * cannot be picked: a dotted track read as the amber dashed "over" ring.
  * Without any goal a logged day is one full neutral ring.
  *
  * The button fills its week-grid column up to 52px (WEEK_GRID_CLASS), so
@@ -59,6 +62,7 @@ export default function DayRing({ date, stat, specs, isToday, isFuture, isSelect
       ? t('dayDot.status.missedTarget')
       : statusLabels[status] || t('dayDot.status.none');
   const dateLabel = formatDay(date, 'short');
+  const todayText = isToday ? `${t('dashboard.todayLabel')}, ` : '';
 
   let reasonText = '';
   if (reason) {
@@ -109,10 +113,10 @@ export default function DayRing({ date, stat, specs, isToday, isFuture, isSelect
       aria-pressed={isSelected}
       title={`${dateLabel} — ${statusLabel}${details ? `: ${details}` : ''}`}
       // The ISO date leads so the label stays unique and machine-findable.
-      aria-label={`${date}: ${statusLabel}${details ? `, ${details}` : ''}, ${dateLabel}`}
+      aria-label={`${date}: ${statusLabel}${details ? `, ${details}` : ''}, ${todayText}${dateLabel}`}
     >
       <svg viewBox="0 0 40 40" className="aspect-square h-auto w-10 max-w-full" aria-hidden="true" focusable="false">
-        {rings.map((ring, i) => {
+        {!isFuture && rings.map((ring, i) => {
           const { r, width } = ringGeometry(i, n);
           const c = 2 * Math.PI * r;
           const full = ring.fraction >= 1;
@@ -121,16 +125,20 @@ export default function DayRing({ date, stat, specs, isToday, isFuture, isSelect
           const arcDash = ring.dasharray ?? (full ? undefined : `${(ring.fraction * c).toFixed(2)} ${c.toFixed(2)}`);
           return (
             <g key={ring.metric} data-ring={ring.metric}>
+              {/* The track: a quiet guide under an arc; on a day with nothing
+                  logged it is all there is, so it takes the 3:1 outline colour
+                  (on the selected day's accent background --control-border
+                  drops to 2.6:1 in dark, so there it is --muted-foreground). */}
               <circle
+                data-track
                 cx="20"
                 cy="20"
                 r={r}
                 fill="none"
-                stroke="var(--border)"
-                strokeWidth={isFuture ? Math.min(width, 2) : width}
-                strokeDasharray={isFuture ? '2 4' : undefined}
+                stroke={logged ? 'var(--border)' : isSelected ? 'var(--muted-foreground)' : 'var(--control-border)'}
+                strokeWidth={logged ? width : Math.min(width, 2)}
               />
-              {!isFuture && ring.fraction > 0 && (
+              {ring.fraction > 0 && (
                 <circle
                   data-arc
                   data-metric={ring.metric}
@@ -148,7 +156,7 @@ export default function DayRing({ date, stat, specs, isToday, isFuture, isSelect
                 />
               )}
               {/* One ring has room for the red ring's inner hairline; stacked rings would touch it. */}
-              {!isFuture && ring.state === 'danger' && n === 1 && (
+              {ring.state === 'danger' && n === 1 && (
                 <circle data-inner cx="20" cy="20" r={r - width / 2 - 0.6} fill="none" stroke={ring.stroke} strokeWidth={0.75} />
               )}
             </g>

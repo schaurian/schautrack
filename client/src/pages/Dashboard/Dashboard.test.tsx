@@ -8,8 +8,9 @@ import type { DashboardData, SharedView } from '@/types';
 import Dashboard from './Dashboard';
 import { useDashboardStore } from '@/stores/dashboardStore';
 
+const auth = vi.hoisted(() => ({ user: { id: 1, email: 'me@example.com', weightUnit: 'kg' } as Record<string, unknown> }));
 vi.mock('@/hooks/useAuth', () => ({
-  useRequireAuth: () => ({ user: { id: 1, email: 'me@example.com', weightUnit: 'kg' }, isLoading: false }),
+  useRequireAuth: () => ({ user: auth.user, isLoading: false }),
 }));
 vi.mock('@/api/entries', () => ({
   getDashboard: vi.fn(),
@@ -328,5 +329,26 @@ describe('Dashboard timeline weeks', () => {
     mount('/dashboard?date=2026-10-20');
     await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith({ start: '2026-10-18', end: '2026-10-24' }));
     expect(await screen.findByText('2 weeks ago')).toBeInTheDocument();
+  });
+});
+
+describe('Dashboard week start', () => {
+  afterEach(() => {
+    auth.user = { id: 1, email: 'me@example.com', weightUnit: 'kg' };
+  });
+
+  // 2026-11-03 is a Tuesday.
+  it.each([
+    ['monday', 'MTWTFSS', '2', '8'],
+    ['saturday', 'SSMTWTF', '31', '6'],
+  ])("lays the Timeline's week out from the person's pick (%s)", async (weekStart, header, first, last) => {
+    vi.mocked(getDayEntries).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    auth.user = { id: 1, email: 'me@example.com', weightUnit: 'kg', weekStart };
+    renderAt('/dashboard');
+    await screen.findByText('Tue, Nov 3 — You');
+    expect(screen.getByTestId('week-header')).toHaveTextContent(new RegExp(`^${header}$`));
+    const days = Array.from(screen.getAllByTestId('week-grid')[0].querySelectorAll('button')).map((b) => b.textContent);
+    expect([days[0], days[6]]).toEqual([first, last]);
   });
 });

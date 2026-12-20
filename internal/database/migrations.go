@@ -991,6 +991,27 @@ func ensureAIPhotoConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureWeekStartSchema adds users.week_start: the first day of the week the
+// person picked ("monday", "sunday" or "saturday"), or NULL for Automatic —
+// the client then derives it from the browser's locale. Nullable and
+// additive, so a rolling deploy is safe; the CHECK keeps a stray value out of
+// a column every client switches on.
+func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS week_start TEXT`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			DO $$ BEGIN
+				IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_week_start_check') THEN
+					ALTER TABLE users ADD CONSTRAINT users_week_start_check
+						CHECK (week_start IN ('monday', 'sunday', 'saturday'));
+				END IF;
+			END $$`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1044,6 +1065,7 @@ func migrationSteps() []migrationStep {
 		{"last_login", ensureLastLoginSchema},
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
+		{"week_start", ensureWeekStartSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},

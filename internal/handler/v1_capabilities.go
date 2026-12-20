@@ -31,6 +31,7 @@ type v1SettingsPatch struct {
 	Timezone   *string          `json:"timezone"`
 	WeightUnit *string          `json:"weight_unit"`
 	Language   Optional[string] `json:"language"`
+	WeekStart  Optional[string] `json:"week_start"` // "monday" | "sunday" | "saturday"; null = Automatic
 
 	// The parity contract (B1). Applied by patchMeGoals (v1_me_goals.go).
 	Goals               *v1MacroPatch[int]    `json:"goals"`                // null leaf clears that goal; 1..MaxEntryCalories
@@ -142,6 +143,20 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			set("language", lang)
+		}
+	}
+
+	if in.WeekStart.Set {
+		if in.WeekStart.Value == nil {
+			set("week_start", nil)
+		} else {
+			ws := strings.ToLower(strings.TrimSpace(*in.WeekStart.Value))
+			if !weekStarts[ws] {
+				apierr.Write(w, r, apierr.Unprocessable("That is not a first day of the week.",
+					apierr.InvalidParam{Name: "week_start", Reason: `must be "monday", "sunday", "saturday" or null (automatic)`}))
+				return
+			}
+			set("week_start", ws)
 		}
 	}
 
@@ -471,6 +486,7 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) (v1Me, error) {
 	out.User.Timezone = tz
 	out.User.WeightUnit = unit
 	out.User.Language = user.Language
+	out.User.WeekStart = user.WeekStart
 
 	// The three stored booleans map straight across. Macros do not: the column
 	// is a JSONB map of per-macro toggles, so both macro fields are derived

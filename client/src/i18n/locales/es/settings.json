@@ -31,6 +31,10 @@
     },
     "timezone": {
       "label": "Zona horaria"
+    },
+    "weekStart": {
+      "automatic": "Automático ({{day}})",
+      "label": "Primer día de la semana"
     }
   },
   "todo": {

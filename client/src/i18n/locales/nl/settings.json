@@ -31,6 +31,10 @@
     },
     "timezone": {
       "label": "Tijdzone"
+    },
+    "weekStart": {
+      "automatic": "Automatisch ({{day}})",
+      "label": "Eerste dag van de week"
     }
   },
   "todo": {

@@ -571,14 +571,16 @@ func schemas() map[string]*Schema {
 				"weight_unit": {Type: "string", Enum: []any{"kg", "lb"}, Description: "The unit weight readings are stored in."},
 				"daily_goal":  nullInt("Daily calorie goal, if set — the same goal the web app shows. Equals `goals.calories`; kept for older clients."),
 				"language":    nullStr("UI language, if set."),
-				"goals":       describedRef("MacroGoals", "The goal per metric."),
-				"goal_modes":  describedRef("MacroModes", "How each goal is judged."),
-				"enabled":     describedRef("MacroToggles", "Which metrics are tracked."),
+				"week_start": nullEnumStr("The first day of the week the account picked. `null` is automatic: "+
+					"the client derives it from its locale.", "monday", "sunday", "saturday"),
+				"goals":      describedRef("MacroGoals", "The goal per metric."),
+				"goal_modes": describedRef("MacroModes", "How each goal is judged."),
+				"enabled":    describedRef("MacroToggles", "Which metrics are tracked."),
 				"goal_threshold": withRange(integer("How far over a goal, in percent, a day may go before "+
 					"its status turns `over_threshold`."), 0, 99),
 				"onboarding_completed": boolean("The welcome tour has been completed or skipped."),
 				"ai":                   describedRef("AIUsage", "Today's AI-estimate allowance."),
-			}, "id", "email", "timezone", "weight_unit", "daily_goal", "language",
+			}, "id", "email", "timezone", "weight_unit", "daily_goal", "language", "week_start",
 				"goals", "goal_modes", "enabled", "goal_threshold", "onboarding_completed", "ai"),
 			"token": object("The token that authenticated this request.", map[string]*Schema{
 				"id":         integer("Token identifier."),
@@ -667,9 +669,11 @@ func schemas() map[string]*Schema {
 			"timezone":    str("IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means."),
 			"weight_unit": {Type: "string", Enum: []any{"kg", "lb"}, Description: "Display unit. Changing it does NOT convert stored readings — they are kept as entered."},
 			"language":    nullStr("UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic."),
-			"goals":       describedRef("MacroGoalsPatch", "Goals to change; merged into the stored ones."),
-			"goal_modes":  describedRef("MacroModesPatch", "Modes to change; merged into the stored ones."),
-			"enabled":     describedRef("MacroTogglesPatch", "Metrics to switch on or off; merged into the stored ones."),
+			"week_start": nullEnumStr("First day of the week: `monday`, `sunday` or `saturday`. `null` restores "+
+				"automatic (the client's locale decides).", "monday", "sunday", "saturday"),
+			"goals":      describedRef("MacroGoalsPatch", "Goals to change; merged into the stored ones."),
+			"goal_modes": describedRef("MacroModesPatch", "Modes to change; merged into the stored ones."),
+			"enabled":    describedRef("MacroTogglesPatch", "Metrics to switch on or off; merged into the stored ones."),
 			"goal_threshold": withRange(integer("Percent over a goal before a day turns `over_threshold`. "+
 				"Out of range is rejected with `422`, not clamped."), 0, 99),
 			"auto_calc_calories": boolean("Compute calories from protein, carbs and fat. `true` needs all three " +

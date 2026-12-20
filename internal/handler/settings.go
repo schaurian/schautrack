@@ -51,15 +51,48 @@ func normalizeLanguage(raw string) string {
 	return s
 }
 
+// weekStarts are the first days of the week a person can pick; NULL in
+// users.week_start is Automatic (the client's locale decides).
+var weekStarts = map[string]bool{"monday": true, "sunday": true, "saturday": true}
+
+// normalizeWeekStart maps a submitted week start to the value to store: a
+// known day, or nil for Automatic ("" or "auto"). ok is false for anything
+// else, which the caller must not store.
+func normalizeWeekStart(raw string) (value any, ok bool) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || s == "auto" {
+		return nil, true
+	}
+	if weekStarts[s] {
+		return s, true
+	}
+	return nil, false
+}
+
 func (h *SettingsHandler) Preferences(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		WeightUnit string `json:"weight_unit"`
 		Timezone   string `json:"timezone"`
 		Language   string `json:"language"`
+		// A pointer so an absent key leaves the stored choice alone: this
+		// endpoint rewrites every other preference, and a client that predates
+		// the field must not reset the week start to Automatic.
+		WeekStart *string `json:"week_start"`
 	}
 	if err := ReadJSON(r, &body); err != nil {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
+	}
+
+	// Checked before anything is written, so a bad value saves nothing.
+	var ws any
+	if body.WeekStart != nil {
+		v, ok := normalizeWeekStart(*body.WeekStart)
+		if !ok {
+			ErrorJSON(w, http.StatusBadRequest, "Unknown first day of the week.")
+			return
+		}
+		ws = v
 	}
 
 	user := middleware.GetCurrentUser(r)
@@ -92,6 +125,13 @@ func (h *SettingsHandler) Preferences(w http.ResponseWriter, r *http.Request) {
 	} else {
 		if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET weight_unit = $1, language = $2 WHERE id = $3", unit, langArg, user.ID); err != nil {
 			slog.Error("failed to update user preferences", "error", err)
+			ErrorJSON(w, http.StatusInternalServerError, "Could not save preferences.")
+			return
+		}
+	}
+	if body.WeekStart != nil {
+		if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET week_start = $1 WHERE id = $2", ws, user.ID); err != nil {
+			slog.Error("failed to update week start", "error", err)
 			ErrorJSON(w, http.StatusInternalServerError, "Could not save preferences.")
 			return
 		}

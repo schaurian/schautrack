@@ -10,8 +10,7 @@ import { useDashboardStore } from '@/stores/dashboardStore';
 import { computeMacroStatus } from '@/lib/macros';
 import { formatDay } from '@/lib/format';
 import { followToday } from '@/lib/date';
-import { activeLocale } from '@/lib/format';
-import { browserFirstWeekday, weekDates, weekOffsetOf } from '@/lib/weekGrid';
+import { resolveFirstDay, weekDates, weekOffsetOf } from '@/lib/weekGrid';
 import { timelineMatches } from '@/lib/weekStrip';
 import { useDayRollover } from '@/hooks/useDayRollover';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -47,8 +46,10 @@ export default function Dashboard() {
   const [addOpen, setAddOpen] = useState(false);
   // Tailwind's lg: the two-column Today.
   const wide = useMediaQuery('(min-width: 1024px)');
-  // The Timeline's weeks start on the browser region's first weekday.
-  const [firstDay] = useState(() => browserFirstWeekday(activeLocale()));
+  // Every week drawn here (the Timeline, the day picker) starts on the
+  // person's chosen weekday, else the one their locale uses (Settings →
+  // First day of the week).
+  const firstDay = resolveFirstDay(user?.weekStart, user?.language);
   // The server's today, kept from the last response: a past week is counted
   // from it, never from the browser's clock (the account's timezone decides).
   const [serverToday, setServerToday] = useState<string | undefined>();
@@ -222,7 +223,7 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
-      <DayHeader date={selectedDate} todayStr={dashboard.todayStr} setDate={setDate} onAddFood={openAdd}>
+      <DayHeader date={selectedDate} todayStr={dashboard.todayStr} firstDay={firstDay} setDate={setDate} onAddFood={openAdd}>
         {selfId !== undefined && userId !== undefined && (
           <ViewSwitcher sharedViews={dashboard.sharedViews} selfId={selfId} userId={userId} isSelf={isSelf} setUser={setUser} />
         )}

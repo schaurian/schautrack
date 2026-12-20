@@ -7,12 +7,11 @@ import { viewLabel } from './viewLabel';
 import { activeLocale, formatDay, formatNumber } from '@/lib/format';
 import { MACRO_STROKE, STATUS_STROKE, STATUS_TEXT } from '@/lib/status';
 import { colourKey, goalName, goalSpecs, isLogged, type GoalSpec } from '@/lib/weekStrip';
-import { cn } from '@/lib/utils';
-import { MAX_WEEKS_BACK, WEEK_GRID_CLASS, browserFirstWeekday, weekDates, weekTitle, weekdayLabels } from '@/lib/weekGrid';
+import { MAX_WEEKS_BACK, resolveFirstDay, weekDates, weekTitle, weekdayLabels } from '@/lib/weekGrid';
 
 interface Props {
   sharedViews: SharedView[];
-  /** Column 0 of the week, 0 = Sunday; defaults to the browser's region. */
+  /** Column 0 of the week, 0 = Sunday; defaults to Automatic (the browser's locale). */
   firstDay?: number;
   /** The week shown: 0 = this week, -1 = last week, … */
   weekOffset: number;
@@ -34,14 +33,14 @@ interface Props {
 /** The goals in ring order, so the legend lists every metric any row draws, once. */
 const METRIC_ORDER = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar'];
 
-/** A legend swatch: one ring in miniature, drawn the way DayRing draws it. */
-function RingSwatch({ stroke, dasharray }: { stroke: string; dasharray?: string }) {
+/** A legend swatch: one ring in miniature, drawn the way DayRing draws it; no stroke is the bare track of an empty day. */
+function RingSwatch({ stroke, dasharray }: { stroke?: string; dasharray?: string }) {
   const r = 5;
   const c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden="true" focusable="false">
-      <circle cx="7" cy="7" r={r} fill="none" stroke="var(--border)" strokeWidth={2} />
-      <circle
+      <circle cx="7" cy="7" r={r} fill="none" stroke={stroke ? 'var(--border)' : 'var(--control-border)'} strokeWidth={stroke ? 2 : 1.5} />
+      {stroke && <circle
         cx="7"
         cy="7"
         r={r}
@@ -51,7 +50,7 @@ function RingSwatch({ stroke, dasharray }: { stroke: string; dasharray?: string 
         strokeDasharray={dasharray ? '2.5 1.5' : `${0.7 * c} ${c}`}
         strokeLinecap={dasharray ? 'butt' : 'round'}
         transform="rotate(-90 7 7)"
-      />
+      />}
     </svg>
   );
 }
@@ -65,7 +64,7 @@ function RingSwatch({ stroke, dasharray }: { stroke: string; dasharray?: string 
 export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffset, onWeekChange, loading = false, todayStr, selectedDate, viewedUserId, onPick, onSelectUser, onOpenDay }: Props) {
   const { t } = useTranslation('dashboard');
   const locale = activeLocale();
-  const firstDay = firstDayProp ?? browserFirstWeekday(locale);
+  const firstDay = firstDayProp ?? resolveFirstDay(null, null);
   const weekdays = weekdayLabels(locale, firstDay);
   const dates = weekDates(todayStr, firstDay, weekOffset);
   const canPrev = weekOffset > -MAX_WEEKS_BACK;
@@ -141,14 +140,9 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffs
       </div>
 
       <div className="flex flex-col gap-2">
-        {/* The same 4px inset and grid as a ShareCard's rings, so each
-            letter sits over its column. */}
-        <div className="px-1">
-          <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'text-xs font-medium text-muted-foreground')}>
-            {weekdays.map((d, i) => <span key={i}>{d}</span>)}
-          </div>
-        </div>
-        {sharedViews.map((view) => (
+        {/* The weekday letters sit right over the first row's rings (in its
+            grid, so each letter is over its column), not over its name. */}
+        {sharedViews.map((view, i) => (
           <ShareCard
             key={view.userId}
             view={view}
@@ -157,6 +151,8 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffs
             loading={loading}
             selectedDate={selectedDate}
             isActive={viewedUserId === view.userId}
+            selectable={sharedViews.length > 1}
+            weekdays={i === 0 ? weekdays : undefined}
             onDotClick={(date) => onPick(view.userId, date)}
             onSelect={() => onSelectUser(view.userId)}
           />
@@ -196,6 +192,10 @@ export default function Timeline({ sharedViews, firstDay: firstDayProp, weekOffs
               {goalName(m, t)}
             </li>
           ))}
+          <li data-legend="zero" className="flex items-center gap-1.5">
+            <RingSwatch />
+            {t('timeline.legend.zero')}
+          </li>
           {anyLimit && (
             <li data-legend="over" className="flex items-center gap-1.5">
               <RingSwatch stroke={STATUS_STROKE.warning.stroke} dasharray={STATUS_STROKE.warning.dasharray} />

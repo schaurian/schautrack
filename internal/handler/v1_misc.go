@@ -29,6 +29,9 @@ type v1Me struct {
 		WeightUnit string  `json:"weight_unit"`
 		DailyGoal  *int    `json:"daily_goal"`
 		Language   *string `json:"language"`
+		// WeekStart is the first day of the week the person picked, or null
+		// for Automatic (the client derives it from its locale).
+		WeekStart *string `json:"week_start"`
 
 		// The parity contract (B1): everything the web's Goals and
 		// Preferences settings show. daily_goal above stays for older

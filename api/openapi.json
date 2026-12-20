@@ -6465,6 +6465,19 @@
                 "type": "string",
                 "description": "IANA time zone. Determines what `today` and every bare date mean."
               },
+              "week_start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The first day of the week the account picked. `null` is automatic: the client derives it from its locale.",
+                "enum": [
+                  "monday",
+                  "sunday",
+                  "saturday",
+                  null
+                ]
+              },
               "weight_unit": {
                 "type": "string",
                 "description": "The unit weight readings are stored in.",
@@ -6481,6 +6494,7 @@
               "weight_unit",
               "daily_goal",
               "language",
+              "week_start",
               "goals",
               "goal_modes",
               "enabled",
@@ -7377,6 +7391,19 @@
           "timezone": {
             "type": "string",
             "description": "IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means."
+          },
+          "week_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First day of the week: `monday`, `sunday` or `saturday`. `null` restores automatic (the client's locale decides).",
+            "enum": [
+              "monday",
+              "sunday",
+              "saturday",
+              null
+            ]
           },
           "weight_unit": {
             "type": "string",

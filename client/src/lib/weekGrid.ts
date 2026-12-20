@@ -59,10 +59,37 @@ export function weekdayLabels(locale: string, firstDay: number): string[] {
   return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2026, 10, 1 + ((firstDay + i) % 7))));
 }
 
-/** The browser region's first weekday (en-GB starts on Monday, en-US on Sunday). */
-export function browserFirstWeekday(fallbackLocale = 'en'): number {
-  const tag = typeof navigator !== 'undefined' && navigator.language ? navigator.language : fallbackLocale;
-  return firstWeekday(tag);
+/** A first day of the week a person can pick (users.week_start); null is Automatic. */
+export type WeekStart = 'monday' | 'sunday' | 'saturday';
+
+/** Each pickable week start as a column-0 weekday, 0 = Sunday. */
+export const WEEK_START_DAY: Record<WeekStart, 0 | 1 | 6> = { sunday: 0, monday: 1, saturday: 6 };
+
+/**
+ * Automatic's first weekday, from the internationalisation settings: the
+ * browser's locale (it carries the region: en-GB Monday, en-US Sunday) unless
+ * the person picked an app language the browser's is not, in which case that
+ * language's own region decides (de → Monday). Bare tags fall back to CLDR's
+ * likely region (en → US → Sunday).
+ */
+export function autoFirstWeekday(appLanguage: string | null | undefined, browserLanguage: string | undefined): number {
+  const browser = browserLanguage?.trim();
+  const app = appLanguage?.trim().toLowerCase();
+  if (browser && (!app || browser.toLowerCase().split(/[-_]/)[0] === app)) return firstWeekday(browser);
+  return firstWeekday(app || 'en');
+}
+
+/**
+ * The column-0 weekday of every week the app draws (the Timeline strip, the
+ * day picker): the person's own pick, else Automatic.
+ */
+export function resolveFirstDay(
+  weekStart: string | null | undefined,
+  appLanguage: string | null | undefined,
+  browserLanguage: string | undefined = typeof navigator !== 'undefined' ? navigator.language : undefined,
+): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  if (weekStart && weekStart in WEEK_START_DAY) return WEEK_START_DAY[weekStart as WeekStart];
+  return autoFirstWeekday(appLanguage, browserLanguage) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }
 
 /** "YYYY-MM-DD" plus `n` calendar days (no zones involved). */

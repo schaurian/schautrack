@@ -341,6 +341,10 @@
     "timezone": {
       "label": "Timezone"
     },
+    "weekStart": {
+      "automatic": "Automatic ({{day}})",
+      "label": "First day of the week"
+    },
     "weightUnit": {
       "kg": "Kilograms (kg)",
       "label": "Weight Unit",
