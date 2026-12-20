@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bookmark, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, SmilePlus, Trash2 } from 'lucide-react';
+import { Bookmark, MoreHorizontal, Plus, Search, SlidersHorizontal, SmilePlus, Trash2 } from 'lucide-react';
 import { listSavedFoods, deleteSavedFood, createSavedFood, updateSavedFood } from '@/api/savedFoods';
 import type { SavedFoodPayload } from '@/api/savedFoods';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
@@ -525,17 +525,16 @@ function SavedFoodRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => beginEdit('name', food.name)}>
-                <Pencil aria-hidden="true" />
-                {t('ui.edit', { ns: 'common' })}
-              </DropdownMenuItem>
+              {/* No "Edit": tapping the name renames, the emoji slot changes the emoji. */}
               {hasPills && (
-                <DropdownMenuItem onSelect={() => setExpanded(true)}>
-                  <SlidersHorizontal aria-hidden="true" />
-                  {t('savedFoods.editValues')}
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onSelect={() => setExpanded(true)}>
+                    <SlidersHorizontal aria-hidden="true" />
+                    {t('savedFoods.editValues')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
-              <DropdownMenuSeparator />
               {/* Deletes at once; the toast's Undo restores it. */}
               <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
                 <Trash2 aria-hidden="true" />
