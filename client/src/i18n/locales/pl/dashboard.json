@@ -295,7 +295,7 @@
     "draftNamePlaceholder": "Nazwa (np. Owsianka)",
     "cancelButton": "Anuluj",
     "noMatches": "Brak wyników.",
-    "emptyState": "Nie masz jeszcze zapisanych produktów. Użyj przycisku \"Zapisz\" w formularzu wpisu lub kliknij \"Nowy\".",
+    "emptyState": "Nie masz jeszcze zapisanych produktów. Użyj przycisku \"Dodaj do zapisanych produktów\" w formularzu wpisu lub kliknij \"Nowy\".",
     "changeEmojiTitle": "Zmień emoji",
     "deleteSavedFoodAriaLabel": "Usuń zapisany produkt",
     "undoLabel": "Cofnij",
@@ -408,7 +408,8 @@
     "previousDay": "Poprzedni dzień",
     "nextDay": "Następny dzień",
     "pickDate": "Wybierz datę, wybrano {{date}}",
-    "backToToday": "Wróć do dzisiaj"
+    "backToToday": "Wróć do dzisiaj",
+    "yesterday": "Wczoraj"
   },
   "viewSwitcher": {
     "label": "Czyj dzień",
@@ -434,7 +435,8 @@
     "title": "Jeszcze nic nie zapisano",
     "body": "To, co dziś zjesz, pojawi się tutaj.",
     "action": "Dodaj pierwszy produkt",
-    "friend": "{{name}} nic nie zapisał(a) tego dnia."
+    "friend": "{{name}} nic nie zapisał(a) tego dnia.",
+    "bodyPast": "To, co zjesz tego dnia, pojawi się tutaj."
   },
   "entryRow": {
     "untitled": "Bez nazwy",

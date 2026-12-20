@@ -63,10 +63,10 @@ export default function Admin() {
         onValueChange={(v) => navigate({ hash: `#${v}` }, { replace: true })}
         className="gap-4 lg:gap-6"
       >
-        <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-11 lg:w-fit lg:group-data-[orientation=horizontal]/tabs:h-9">
-          <TabsTrigger value="users" className="px-4">{t('adminTabs.users')}</TabsTrigger>
-          <TabsTrigger value="invites" className="px-4">{t('adminTabs.invites')}</TabsTrigger>
-          <TabsTrigger value="settings" className="px-4">{t('adminTabs.settings')}</TabsTrigger>
+        <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-auto lg:w-fit lg:group-data-[orientation=horizontal]/tabs:h-9">
+          <TabsTrigger value="users" className="min-h-11 px-4 lg:min-h-0">{t('adminTabs.users')}</TabsTrigger>
+          <TabsTrigger value="invites" className="min-h-11 px-4 lg:min-h-0">{t('adminTabs.invites')}</TabsTrigger>
+          <TabsTrigger value="settings" className="min-h-11 px-4 lg:min-h-0">{t('adminTabs.settings')}</TabsTrigger>
         </TabsList>
         <TabsContent value="users">
           <AdminUsers users={data.users} sort={userSort} onSortChange={setUserSort} />

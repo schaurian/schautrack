@@ -287,7 +287,7 @@
     "draftNamePlaceholder": "Naam (bijv. Havermout)",
     "cancelButton": "Annuleren",
     "noMatches": "Geen resultaten.",
-    "emptyState": "Nog geen opgeslagen eten. Gebruik de knop \"Opslaan\" op het formulier, of klik op \"Nieuw\".",
+    "emptyState": "Nog geen opgeslagen eten. Gebruik de knop \"Toevoegen aan opgeslagen voeding\" op het formulier, of klik op \"Nieuw\".",
     "changeEmojiTitle": "Emoji wijzigen",
     "deleteSavedFoodAriaLabel": "Opgeslagen eten verwijderen",
     "undoLabel": "Ongedaan maken",
@@ -390,7 +390,8 @@
     "previousDay": "Vorige dag",
     "nextDay": "Volgende dag",
     "pickDate": "Kies een datum, {{date}} geselecteerd",
-    "backToToday": "Terug naar vandaag"
+    "backToToday": "Terug naar vandaag",
+    "yesterday": "Gisteren"
   },
   "viewSwitcher": {
     "label": "Wiens dag",
@@ -414,7 +415,8 @@
     "title": "Nog niets geregistreerd",
     "body": "Wat je vandaag eet, verschijnt hier.",
     "action": "Voeg je eerste voeding toe",
-    "friend": "{{name}} heeft voor deze dag niets geregistreerd."
+    "friend": "{{name}} heeft voor deze dag niets geregistreerd.",
+    "bodyPast": "Wat je op deze dag eet, verschijnt hier."
   },
   "entryRow": {
     "untitled": "Naamloos",

@@ -287,7 +287,7 @@
     "draftNamePlaceholder": "Name (z. B. Haferbrei)",
     "cancelButton": "Abbrechen",
     "noMatches": "Keine Treffer.",
-    "emptyState": "Noch keine gespeicherten Lebensmittel. Nutze den Button \"Speichern\" im Eintragsformular oder klicke auf \"Neu\".",
+    "emptyState": "Noch keine gespeicherten Lebensmittel. Nutze den Button \"Zu gespeicherten Lebensmitteln\" im Eintragsformular oder klicke auf \"Neu\".",
     "changeEmojiTitle": "Emoji ändern",
     "deleteSavedFoodAriaLabel": "Gespeichertes Lebensmittel löschen",
     "undoLabel": "Rückgängig",
@@ -390,7 +390,8 @@
     "previousDay": "Vorheriger Tag",
     "nextDay": "Nächster Tag",
     "pickDate": "Datum wählen, {{date}} ausgewählt",
-    "backToToday": "Zurück zu heute"
+    "backToToday": "Zurück zu heute",
+    "yesterday": "Gestern"
   },
   "viewSwitcher": {
     "label": "Wessen Tag",
@@ -414,7 +415,8 @@
     "title": "Noch nichts erfasst",
     "body": "Was du heute isst, erscheint hier.",
     "action": "Erstes Lebensmittel hinzufügen",
-    "friend": "{{name}} hat für diesen Tag nichts erfasst."
+    "friend": "{{name}} hat für diesen Tag nichts erfasst.",
+    "bodyPast": "Was du an diesem Tag isst, erscheint hier."
   },
   "entryRow": {
     "untitled": "Ohne Namen",

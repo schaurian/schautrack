@@ -186,6 +186,13 @@ describe('Dashboard URL state and view switcher', () => {
     renderAt('/dashboard');
     expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add your first food' })).toBeInTheDocument();
+    expect(screen.getByText('What you eat today shows up here.')).toBeInTheDocument();
+  });
+
+  it('does not say "today" in the empty state of a past day', async () => {
+    renderAt('/dashboard?date=2026-11-01');
+    expect(await screen.findByText('What you eat on this day shows up here.')).toBeInTheDocument();
+    expect(screen.queryByText(/today shows up here/)).toBeNull();
   });
 });
 

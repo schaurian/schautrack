@@ -287,7 +287,7 @@
     "draftNamePlaceholder": "Nome (es. Porridge)",
     "cancelButton": "Annulla",
     "noMatches": "Nessun risultato.",
-    "emptyState": "Nessun cibo salvato ancora. Usa il pulsante \"Salva\" nel modulo della voce, oppure premi \"Nuovo\".",
+    "emptyState": "Nessun cibo salvato ancora. Usa il pulsante \"Aggiungi agli alimenti salvati\" nel modulo della voce, oppure premi \"Nuovo\".",
     "changeEmojiTitle": "Cambia emoji",
     "deleteSavedFoodAriaLabel": "Elimina cibo salvato",
     "undoLabel": "Annulla",
@@ -390,7 +390,8 @@
     "previousDay": "Giorno precedente",
     "nextDay": "Giorno successivo",
     "pickDate": "Scegli una data, selezionata: {{date}}",
-    "backToToday": "Torna a oggi"
+    "backToToday": "Torna a oggi",
+    "yesterday": "Ieri"
   },
   "viewSwitcher": {
     "label": "Giornata di chi",
@@ -414,7 +415,8 @@
     "title": "Ancora nessuna registrazione",
     "body": "Quello che mangi oggi compare qui.",
     "action": "Aggiungi il primo alimento",
-    "friend": "{{name}} non ha registrato nulla per questo giorno."
+    "friend": "{{name}} non ha registrato nulla per questo giorno.",
+    "bodyPast": "Quello che mangi in questo giorno compare qui."
   },
   "entryRow": {
     "untitled": "Senza nome",
