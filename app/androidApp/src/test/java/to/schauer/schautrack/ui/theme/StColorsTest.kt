@@ -78,9 +78,9 @@ class StColorsTest {
         val l = lightStColors(); val d = darkStColors()
         assertEquals(listOf("#15803D", "#B45309", "#B91C1C"), listOf(l.success, l.warning, l.destructiveText).map { it.toHex() })
         assertEquals(listOf("#4ADE80", "#FBBF24", "#F87777"), listOf(d.success, d.warning, d.destructiveText).map { it.toHex() })
-        // Review r1 #28: the logo tile is the palette's primary in each theme, not the icon's purple.
-        assertEquals(l.primary to l.primaryFg, l.brand to l.brandFg)
-        assertEquals(d.primary to d.primaryFg, d.brand to d.brandFg)
+        // One logo colour everywhere: the tile and mark are public/logo.svg's purple in both themes.
+        assertEquals(listOf("#7E22CE", "#F3E8FF"), listOf(l.brand, l.brandFg).map { it.toHex() })
+        assertEquals(listOf("#7E22CE", "#F3E8FF"), listOf(d.brand, d.brandFg).map { it.toHex() })
         assertEquals("#4F46E5", l.macro.of("calories")?.toHex())
         assertEquals("#22D3EE", d.macro.of("protein")?.toHex())
     }

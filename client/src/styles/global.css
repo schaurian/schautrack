@@ -20,8 +20,10 @@
   --destructive: #b91c1c; --destructive-foreground: #ffffff;
   --success: #15803d;     --success-foreground: #ffffff;
   --warning: #b45309;     --warning-foreground: #ffffff;
-  /* The logo tile takes the palette's sky, not the app icon's purple (review r1 #28). */
-  --brand: var(--primary); --brand-foreground: var(--primary-foreground);
+  /* The logo tile is the app icon's purple everywhere: the same fill and mark as public/logo.svg. */
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  /* The tile's edge: the fill itself on light (6.7:1 on the sidebar). */
+  --brand-border: var(--brand);
   --border: #e4e4e7;      --input: #d4d4d8;   --ring: #0284c7;
   /* Outlines of unselected controls (checkboxes, toggles): >= 3:1 on white and the sidebar (WCAG 1.4.11; review r1 P3). */
   --control-border: #858590;
@@ -51,8 +53,11 @@
   --destructive: #f87777; --destructive-foreground: #450a0a;
   --success: #4ade80;     --success-foreground: #052e16;
   --warning: #fbbf24;     --warning-foreground: #451a03;
-  /* The logo tile takes the palette's sky, not the app icon's purple (review r1 #28). */
-  --brand: var(--primary); --brand-foreground: var(--primary-foreground);
+  /* The logo tile keeps the icon's purple in dark too, so it reads as the same mark. */
+  --brand: #7e22ce;       --brand-foreground: #f3e8ff;
+  /* The purple fill is ~2.3:1 on the dark surfaces, so the tile gets a lighter
+     purple edge at >= 3:1 (WCAG 1.4.11) instead of a different fill. */
+  --brand-border: color-mix(in srgb, var(--brand), #ffffff 30%);
   --border: color-mix(in srgb, var(--dark-base), #ffffff 14%);
   --input: color-mix(in srgb, var(--dark-base), #ffffff 22%);
   --control-border: color-mix(in srgb, var(--dark-base), #ffffff 40%);
@@ -79,7 +84,7 @@
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success); --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning); --color-warning-foreground: var(--warning-foreground);
-  --color-brand: var(--brand); --color-brand-foreground: var(--brand-foreground);
+  --color-brand: var(--brand); --color-brand-foreground: var(--brand-foreground); --color-brand-border: var(--brand-border);
   --color-macro-kcal: var(--macro-kcal); --color-macro-protein: var(--macro-protein);
   --color-macro-carbs: var(--macro-carbs); --color-macro-fat: var(--macro-fat);
   --color-macro-fiber: var(--macro-fiber); --color-macro-sugar: var(--macro-sugar);
