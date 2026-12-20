@@ -100,3 +100,29 @@ describe('SavedFoodsModal delete toast', () => {
     });
   });
 });
+
+// The row menu's "Edit" only did what tapping the name already does (start
+// the inline rename), so it is gone; the name stays the way to rename.
+describe('SavedFoodsModal row actions', () => {
+  beforeEach(() => {
+    vi.mocked(listSavedFoods).mockResolvedValue({ ok: true, savedFoods: [food(1)] } as never);
+  });
+
+  it('has no Edit menu item, and tapping the name renames', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SavedFoodsModal isOpen onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'More actions' }));
+    await screen.findByRole('menuitem', { name: 'Delete saved food' });
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Food 1' }));
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Food 1');
+  });
+});

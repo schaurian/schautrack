@@ -3,11 +3,13 @@ package to.schauer.schautrack.ui.settings.sections
 import to.schauer.schautrack.platform.Strings
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
@@ -68,6 +71,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.theme.StSize
 
 /**
  * Settings → Saved foods (L2): a card with the count and "Manage saved foods",
@@ -196,17 +200,26 @@ private fun FoodRow(vm: SavedFoodsViewModel, s: SavedFoodsState, food: SavedFood
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        food.emoji?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        Column(Modifier.weight(1f)) {
-            Text(
-                food.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val summary = savedSummary(food, caloriesEnabled, macros)
-            if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = c.mutedFg, maxLines = 1)
+        // Tapping the food opens its editor, as tapping the name does on the web;
+        // there is no separate Edit button.
+        Row(
+            Modifier.weight(1f).heightIn(min = StSize.control)
+                .clickable(onClickLabel = stringResource(Res.string.common__ui_edit), role = Role.Button) { vm.edit(food) }
+                .testTag("saved-foods-open-${food.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            food.emoji?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    food.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                val summary = savedSummary(food, caloriesEnabled, macros)
+                if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = c.mutedFg, maxLines = 1)
+            }
+            if (food.useCount > 0) Text("${food.useCount}×", style = MaterialTheme.typography.labelSmall, color = c.mutedFg)
         }
-        if (food.useCount > 0) Text("${food.useCount}×", style = MaterialTheme.typography.labelSmall, color = c.mutedFg)
-        StIconButton(LucideIcons.Pencil, stringResource(Res.string.common__ui_edit), { vm.edit(food) }, Modifier.testTag("saved-foods-edit-${food.id}"))
         StIconButton(
             LucideIcons.Trash, stringResource(Res.string.dashboard__savedfoods_deletesavedfoodarialabel), { vm.delete(food) },
             Modifier.testTag("saved-foods-delete-${food.id}"), enabled = s.busy == null,
