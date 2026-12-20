@@ -527,12 +527,14 @@ function SavedFoodRow({
             <DropdownMenuContent align="end">
               {/* No "Edit": tapping the name renames, the emoji slot changes the emoji. */}
               {hasPills && (
-                <DropdownMenuItem onSelect={() => setExpanded(true)}>
-                  <SlidersHorizontal aria-hidden="true" />
-                  {t('savedFoods.editValues')}
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem onSelect={() => setExpanded(true)}>
+                    <SlidersHorizontal aria-hidden="true" />
+                    {t('savedFoods.editValues')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
-              <DropdownMenuSeparator />
               {/* Deletes at once; the toast's Undo restores it. */}
               <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
                 <Trash2 aria-hidden="true" />

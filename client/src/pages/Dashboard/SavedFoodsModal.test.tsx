@@ -2,9 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SavedFood } from '@/types';
+import type { SavedFood, User as AppUser } from '@/types';
 import { Toaster } from '@/components/ui/sonner';
 import { useToastStore } from '@/stores/toastStore';
+import { useAuthStore } from '@/stores/authStore';
 import SavedFoodsModal from './SavedFoodsModal';
 
 // Deleting saved foods in a row must leave one delete toast — the latest —
@@ -106,6 +107,7 @@ describe('SavedFoodsModal delete toast', () => {
 describe('SavedFoodsModal row actions', () => {
   beforeEach(() => {
     vi.mocked(listSavedFoods).mockResolvedValue({ ok: true, savedFoods: [food(1)] } as never);
+    useAuthStore.setState({ user: null });
   });
 
   it('has no Edit menu item, and tapping the name renames', async () => {
@@ -124,5 +126,23 @@ describe('SavedFoodsModal row actions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Food 1' }));
     expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Food 1');
+  });
+
+  // With calories and every macro off there is nothing to "Edit values", so
+  // Delete is the only item and no separator may dangle above it.
+  it('has no stray separator when there are no values to edit', async () => {
+    useAuthStore.setState({ user: { macrosEnabled: { calories: false } } as unknown as AppUser });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SavedFoodsModal isOpen onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'More actions' }));
+    await screen.findByRole('menuitem', { name: 'Delete saved food' });
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    expect(screen.queryByRole('separator')).toBeNull();
   });
 });
