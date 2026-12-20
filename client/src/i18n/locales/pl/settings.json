@@ -31,6 +31,10 @@
     },
     "timezone": {
       "label": "Strefa czasowa"
+    },
+    "weekStart": {
+      "automatic": "Automatycznie ({{day}})",
+      "label": "Pierwszy dzień tygodnia"
     }
   },
   "todo": {

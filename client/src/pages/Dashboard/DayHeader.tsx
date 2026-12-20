@@ -13,6 +13,8 @@ import { addDays } from './useDashboardParams';
 interface Props {
   date: string;
   todayStr: string;
+  /** The calendar's first column, 0 = Sunday: the same week start as the Timeline. */
+  firstDay?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   setDate: (d: string) => void;
   /** Rendered only for your own day; a friend's day is read-only. */
   onAddFood?: () => void;
@@ -26,7 +28,7 @@ interface Props {
  * one "Add food" button: at lg beside the date, below lg at the end of the row
  * under the title (there is no floating button, which covered page content).
  */
-export default function DayHeader({ date, todayStr, setDate, onAddFood, children }: Props) {
+export default function DayHeader({ date, todayStr, firstDay, setDate, onAddFood, children }: Props) {
   const { t } = useTranslation('dashboard');
   const [open, setOpen] = useState(false);
   const isToday = date === todayStr;
@@ -75,6 +77,7 @@ export default function DayHeader({ date, todayStr, setDate, onAddFood, children
                   today={today}
                   disabled={{ after: today }}
                   endMonth={today}
+                  weekStartsOn={firstDay}
                   onSelect={(d) => {
                     if (!d) return;
                     setDate(localDateStr(d));

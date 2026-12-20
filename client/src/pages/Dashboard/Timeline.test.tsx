@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -126,6 +126,36 @@ describe('Timeline week strip', () => {
     expect(screen.getByRole('button', { name: 'Next week' })).toBeEnabled();
   });
 
+  it('puts the weekday letters right over the first row\'s rings, not over its name', () => {
+    renderTimeline();
+    const header = screen.getByTestId('week-header');
+    const first = cards()[0];
+    expect(first).toContainElement(header);
+    expect(header.nextElementSibling).toBe(within(first).getByTestId('week-grid'));
+    expect(within(cards()[1]).queryByTestId('week-header')).toBeNull();
+  });
+
+  it('starts the week on the given weekday: Saturday', () => {
+    renderTimeline({ firstDay: 6, todayStr: '2026-12-20', selectedDate: '2026-12-20', sharedViews: [view({ todayStr: '2026-12-20' })] });
+    expect(screen.getByTestId('week-header')).toHaveTextContent(/^SSMTWTF$/);
+    expect(rings(cards()[0]).map((b) => b.textContent)).toEqual(['19', '20', '21', '22', '23', '24', '25']);
+    expect(screen.getByTestId('week-title')).toHaveTextContent(/^Dec 19\s–\s25This week$/);
+  });
+
+  it('shows a lone row as a plain row, not a selected tab', () => {
+    renderTimeline({ sharedViews: [view({ dailyStats: MINE })] });
+    const card = cards()[0];
+    expect(card).not.toHaveAttribute('role');
+    expect(card).not.toHaveAttribute('tabindex');
+    expect(card).not.toHaveAttribute('aria-pressed');
+    expect(card.querySelector('.border-b-2')).toBeNull();
+    // With a second person the rows are tabs again.
+    cleanup();
+    renderTimeline();
+    expect(cards()[0]).toHaveAttribute('role', 'button');
+    expect(cards()[0]).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('lines seven days up under the weekday header, today outlined and the rest of the week not pickable', () => {
     renderTimeline();
     expect(screen.getByTestId('week-header')).toHaveTextContent(/^MTWTFSS$/);
@@ -195,8 +225,11 @@ describe('Timeline week strip', () => {
   it('keeps a legend of the goals the rings stand for and the over colour', () => {
     renderTimeline({ sharedViews: GOAL_VIEWS });
     const legend = screen.getByTestId('timeline-legend');
-    expect(Array.from(legend.querySelectorAll('li')).map((li) => li.getAttribute('data-legend'))).toEqual(['calories', 'protein', 'fat', 'over']);
-    expect(legend).toHaveTextContent('CaloriesProteinFatOver a limit');
+    expect(Array.from(legend.querySelectorAll('li')).map((li) => li.getAttribute('data-legend'))).toEqual(['calories', 'protein', 'fat', 'zero', 'over']);
+    expect(legend).toHaveTextContent('CaloriesProteinFatNothing loggedOver a limit');
+    // The empty day's swatch is the bare track in the outline colour, no arc.
+    const zero = legend.querySelector('[data-legend="zero"] svg') as SVGElement;
+    expect(Array.from(zero.querySelectorAll('circle')).map((c) => c.getAttribute('stroke'))).toEqual(['var(--control-border)']);
   });
 });
 
@@ -236,11 +269,13 @@ describe('Timeline goal rings', () => {
       ['fat', '1.00', 'var(--warning)', 'over'],
     ]);
     expect(arcs(settled)[2]).toHaveAttribute('stroke-dasharray', '6 4');
-    // Nothing logged: three bare tracks. A future day: three dotted tracks.
+    // Nothing logged: three bare tracks in the 3:1 outline colour. A future
+    // day: no ring at all (a dotted one read as the amber dashed "over").
     expect(empty.querySelectorAll('[data-ring]')).toHaveLength(3);
     expect(arcs(empty)).toHaveLength(0);
-    expect(future.querySelectorAll('[data-ring]')).toHaveLength(3);
-    expect(Array.from(future.querySelectorAll('[data-ring] circle')).every((c) => c.getAttribute('stroke-dasharray') === '2 4')).toBe(true);
+    expect(Array.from(empty.querySelectorAll('[data-track]')).map((c) => c.getAttribute('stroke'))).toEqual(Array(3).fill('var(--control-border)'));
+    expect(Array.from(today.querySelectorAll('[data-track]')).map((c) => c.getAttribute('stroke'))).toEqual(Array(3).fill('var(--border)'));
+    expect(future.querySelectorAll('circle')).toHaveLength(0);
   });
 
   it('says every goal in the day label, with the numbers', () => {

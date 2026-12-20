@@ -23,11 +23,19 @@ interface Props {
   /** The dashboard's selected day and whether this card's person is the one shown. */
   selectedDate: string;
   isActive: boolean;
+  /**
+   * More than one person in the strip: the card is a tab that switches to its
+   * person. Alone, there is nothing to switch to, so it is a plain row with
+   * no underline.
+   */
+  selectable?: boolean;
+  /** The weekday letters, drawn right over this card's rings (the first card's). */
+  weekdays?: string[];
   onDotClick: (date: string) => void;
   onSelect: () => void;
 }
 
-export default function ShareCard({ view, todayStr, dates, loading = false, selectedDate, isActive, onDotClick, onSelect }: Props) {
+export default function ShareCard({ view, todayStr, dates, loading = false, selectedDate, isActive, selectable = true, weekdays, onDotClick, onSelect }: Props) {
   const { t } = useTranslation('dashboard');
   const byDate = new Map(loading ? [] : view.dailyStats.map((s) => [s.date, s]));
   // The person's own today (their timezone): that day is still running.
@@ -78,25 +86,32 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
   return (
     <div
       data-testid="share-card"
-      role="button"
-      tabIndex={0}
-      aria-pressed={isActive}
-      aria-label={view.isSelf ? t('dashboard.viewOwnDayAriaLabel') : t('dashboard.viewFriendDayAriaLabel', { label: view.label })}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        // Only self-trigger when the card itself is focused, so Enter/Escape
-        // inside the label input (which bubbles up) doesn't also select.
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      className="group cursor-pointer rounded-md px-1 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      data-selectable={selectable || undefined}
+      {...(selectable ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-pressed': isActive,
+        'aria-label': view.isSelf ? t('dashboard.viewOwnDayAriaLabel') : t('dashboard.viewFriendDayAriaLabel', { label: view.label }),
+        onClick: onSelect,
+        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          // Only self-trigger when the card itself is focused, so Enter/Escape
+          // inside the label input (which bubbles up) doesn't also select.
+          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+            e.preventDefault();
+            onSelect();
+          }
+        },
+      } : {})}
+      className={cn(
+        'group rounded-md px-1 py-1.5 outline-none',
+        selectable && 'cursor-pointer focus-visible:ring-[3px] focus-visible:ring-ring/50',
+      )}
     >
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <div className={cn(
-          'inline-flex min-w-0 items-center gap-1.5 border-b-2 pb-0.5 text-sm font-semibold transition-colors',
-          isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'
+          'inline-flex min-w-0 items-center gap-1.5 pb-0.5 text-sm font-semibold transition-colors',
+          selectable && 'border-b-2',
+          selectable && (isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'),
         )}>
           {editing && canEditLabel ? (
             <InlineEditInput
@@ -135,6 +150,11 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
           it must not also bubble up to the card's own "switch person" click,
           whose separate URL update would land on the stale query string and
           drop the day. */}
+      {showDays && weekdays && (
+        <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'mb-1 text-xs font-medium text-muted-foreground')}>
+          {weekdays.map((d, i) => <span key={i}>{d}</span>)}
+        </div>
+      )}
       {showDays && (
         <div
           data-testid="week-grid"

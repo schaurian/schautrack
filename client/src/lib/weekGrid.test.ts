@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstWeekday, weekDates, weekOffsetOf, weekStartOf, weekTitle, weekdayLabels, weekRows } from './weekGrid';
+import { autoFirstWeekday, firstWeekday, resolveFirstDay, weekDates, weekOffsetOf, weekStartOf, weekTitle, weekdayLabels, weekRows } from './weekGrid';
 
 // Design review r1 #8: the timeline was 14 unlabelled squares wrapping 7+7 or
 // 9+5, today first. It is now calendar weeks from the locale's first weekday.
@@ -48,6 +48,52 @@ describe('firstWeekday', () => {
         else delete proto[k];
       }
     }
+  });
+});
+
+describe('autoFirstWeekday', () => {
+  it('follows the browser locale, which carries the region', () => {
+    expect(autoFirstWeekday(null, 'en-US')).toBe(0);
+    expect(autoFirstWeekday(null, 'en-GB')).toBe(1);
+    expect(autoFirstWeekday('en', 'en-GB')).toBe(1);
+    expect(autoFirstWeekday('de', 'de-AT')).toBe(1);
+  });
+
+  it('uses the picked app language when the browser speaks another one', () => {
+    expect(autoFirstWeekday('de', 'en-US')).toBe(1);
+    expect(autoFirstWeekday('pt', 'en-GB')).toBe(0); // bare pt is likely Brazil: Sunday
+  });
+
+  it('falls back to English (US) without any language', () => {
+    expect(autoFirstWeekday(null, undefined)).toBe(0);
+    expect(autoFirstWeekday(null, '')).toBe(0);
+  });
+});
+
+describe('resolveFirstDay', () => {
+  it('honours an explicit pick over the locale', () => {
+    expect(resolveFirstDay('monday', null, 'en-US')).toBe(1);
+    expect(resolveFirstDay('sunday', 'de', 'de-DE')).toBe(0);
+    expect(resolveFirstDay('saturday', null, 'en-US')).toBe(6);
+  });
+
+  it('is Automatic for null, undefined or an unknown value', () => {
+    expect(resolveFirstDay(null, null, 'en-US')).toBe(0);
+    expect(resolveFirstDay(undefined, null, 'de-DE')).toBe(1);
+    expect(resolveFirstDay('friday', null, 'en-GB')).toBe(1);
+  });
+});
+
+describe('a Saturday week', () => {
+  // 2026-12-20 is a Sunday: its Saturday week began the day before.
+  it('lays out the week, its labels and offsets from Saturday', () => {
+    expect(weekDates('2026-12-20', 6, 0)).toEqual(['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+    expect(weekDates('2026-12-20', 6, -1)[0]).toBe('2026-12-12');
+    expect(weekdayLabels('en-US', 6)).toEqual(['S', 'S', 'M', 'T', 'W', 'T', 'F']);
+    expect(weekOffsetOf('2026-12-19', '2026-12-20', 6)).toBe(0);
+    expect(weekOffsetOf('2026-12-18', '2026-12-20', 6)).toBe(-1);
+    // The same yesterday is last week when weeks start on Sunday.
+    expect(weekOffsetOf('2026-12-19', '2026-12-20', 0)).toBe(-1);
   });
 });
 

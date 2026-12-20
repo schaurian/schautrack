@@ -4,6 +4,8 @@ export interface User {
   timezone: string;
   weightUnit: 'kg' | 'lb';
   language: string | null;
+  /** First day of the week the person picked; null (or absent from an older server) is Automatic. */
+  weekStart?: 'monday' | 'sunday' | 'saturday' | null;
   dailyGoal: number | null;
   totpEnabled: boolean;
   macrosEnabled: Record<string, boolean>;

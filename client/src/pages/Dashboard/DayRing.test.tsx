@@ -78,6 +78,8 @@ describe('DayRing', () => {
   it('outlines today and fills it in the goal colours', () => {
     const { button, arc } = ring({ isToday: true, stat: stat('pending', 500, undefined, kcal(500, 'pending')) });
     expect(button).toHaveAttribute('data-today', 'true');
+    expect(button.getAttribute('aria-label')).toMatch(/, Today, Tue, Oct 27$/);
+    expect(button.querySelector('[data-track]')).toHaveAttribute('stroke', 'var(--border)');
     expect(button).toHaveClass('border-muted-foreground');
     expect(arc).toHaveAttribute('stroke', 'var(--macro-kcal)');
     expect(arc).toHaveAttribute('data-fraction', '0.25');
@@ -93,6 +95,12 @@ describe('DayRing', () => {
   it('shows an empty day as the bare track with a muted number', () => {
     const { button, arc } = ring({ stat: stat('zero', 0, undefined, kcal(0, 'zero')) });
     expect(arc).toBeNull();
+    // The track is all there is, so it takes the 3:1 outline colour.
+    expect(button.querySelector('[data-track]')).toHaveAttribute('stroke', 'var(--control-border)');
+    // Selected, it sits on the accent background, where --control-border is under 3:1 in dark.
+    cleanup();
+    const selected = ring({ isSelected: true, stat: stat('zero', 0, undefined, kcal(0, 'zero')) });
+    expect(selected.button.querySelector('[data-track]')).toHaveAttribute('stroke', 'var(--muted-foreground)');
     expect(button.querySelector('span')).toHaveClass('text-muted-foreground');
     expect(button).toHaveAttribute('title', 'Tue, Oct 27 — no entries');
   });
@@ -101,7 +109,9 @@ describe('DayRing', () => {
     const { button, onClick } = ring({ isFuture: true });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('data-future', 'true');
-    expect(button.querySelector('circle')).toHaveAttribute('stroke-dasharray', '2 4');
+    // No ring at all: a dotted track was easy to read as the amber dashed "over" ring.
+    expect(button.querySelectorAll('circle')).toHaveLength(0);
+    expect(button).toHaveAttribute('title', 'Tue, Oct 27 — upcoming');
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });

@@ -33,6 +33,7 @@ type User struct {
 	WeightUnit          string          `json:"weight_unit"`
 	TimezoneManual      bool            `json:"timezone_manual"`
 	Language            *string         `json:"language"`
+	WeekStart           *string         `json:"week_start"` // "monday" | "sunday" | "saturday"; nil = Automatic (locale)
 	TodosEnabled        bool            `json:"todos_enabled"`
 	NotesEnabled        bool            `json:"notes_enabled"`
 	BodyFatEnabled      bool            `json:"body_fat_enabled"`

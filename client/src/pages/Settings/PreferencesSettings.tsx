@@ -8,10 +8,21 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ThemeToggle } from '@/components/app/ThemeToggle';
+import { activeLocale } from '@/lib/format';
+import { WEEK_START_DAY, autoFirstWeekday, type WeekStart } from '@/lib/weekGrid';
 import { SettingsCard } from './SettingsSection';
 
 /** Radix Select disallows an item with value="" — map this sentinel back to ''. */
 const AUTO = '__auto__';
+
+/** The pickable week starts, in the order the menu lists them. */
+const WEEK_STARTS: WeekStart[] = ['monday', 'sunday', 'saturday'];
+
+/** A weekday's full name in the UI's locale, 0 = Sunday ("Monday", "Montag"). */
+function weekdayName(day: number, locale: string): string {
+  // 2026-11-01 is a Sunday.
+  return new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2026, 10, 1 + day));
+}
 
 interface Props {
   user: User;
@@ -36,11 +47,13 @@ export default function PreferencesSettings({ user, timezones, onSave }: Props) 
   const [weightUnit, setWeightUnit] = useState(user.weightUnit);
   // '' = Automatic (browser language); a code = explicit override.
   const [language, setLanguage] = useState<string>(user.language ?? '');
+  // '' = Automatic (from the language/region); a day = explicit choice.
+  const [weekStart, setWeekStart] = useState<string>(user.weekStart ?? '');
 
-  const data = useMemo(() => ({ timezone, weightUnit, language }), [timezone, weightUnit, language]);
+  const data = useMemo(() => ({ timezone, weightUnit, language, weekStart }), [timezone, weightUnit, language, weekStart]);
 
   const saveFn = useCallback(async (d: typeof data) => {
-    await savePreferences({ weight_unit: d.weightUnit, timezone: d.timezone, language: d.language });
+    await savePreferences({ weight_unit: d.weightUnit, timezone: d.timezone, language: d.language, week_start: d.weekStart });
     onSave();
   }, [onSave]);
 
@@ -56,6 +69,8 @@ export default function PreferencesSettings({ user, timezones, onSave }: Props) 
       i18n.changeLanguage(code);
     }
   };
+
+  const locale = activeLocale();
 
   return (
     <>
@@ -85,6 +100,19 @@ export default function PreferencesSettings({ user, timezones, onSave }: Props) 
               <SelectContent>
                 <SelectItem value="kg">{t('preferences.weightUnit.kg')}</SelectItem>
                 <SelectItem value="lb">{t('preferences.weightUnit.lb')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Separator className="sm:hidden" />
+          <Field id="pref-week-start" label={t('preferences.weekStart.label')}>
+            <Select value={weekStart || AUTO} onValueChange={(v) => setWeekStart(v === AUTO ? '' : v)}>
+              <SelectTrigger id="pref-week-start" data-testid="pref-week-start" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {/* Automatic names the day it resolves to, so the choice is never a guess. */}
+                <SelectItem value={AUTO}>
+                  {t('preferences.weekStart.automatic', { day: weekdayName(autoFirstWeekday(language || null, navigator.language), locale) })}
+                </SelectItem>
+                {WEEK_STARTS.map((ws) => <SelectItem key={ws} value={ws}>{weekdayName(WEEK_START_DAY[ws], locale)}</SelectItem>)}
               </SelectContent>
             </Select>
           </Field>
