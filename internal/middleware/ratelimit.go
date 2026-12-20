@@ -79,12 +79,14 @@ func NewRateLimiter(max int, window time.Duration, trustProxy bool) *RateLimiter
 // the public API surface.
 func NewProblemRateLimiter(max int, window time.Duration, trustProxy bool) *RateLimiter {
 	rl := NewRateLimiter(max, window, trustProxy)
-	rl.reject = func(w http.ResponseWriter, r *http.Request, retryAfter time.Duration) {
-		setRetryAfter(w, retryAfter)
-		apierr.Write(w, r, apierr.TooManyRequests(fmt.Sprintf(
-			"You have made too many requests. Retry in %d seconds.", retryAfterSeconds(retryAfter))))
-	}
+	rl.reject = rejectProblem
 	return rl
+}
+
+func rejectProblem(w http.ResponseWriter, r *http.Request, retryAfter time.Duration) {
+	setRetryAfter(w, retryAfter)
+	apierr.Write(w, r, apierr.TooManyRequests(fmt.Sprintf(
+		"You have made too many requests. Retry in %d seconds.", retryAfterSeconds(retryAfter))))
 }
 
 func rejectJSON(w http.ResponseWriter, _ *http.Request, retryAfter time.Duration) {
@@ -217,6 +219,39 @@ func NewUserRateLimiter(max int, window time.Duration, trustProxy bool) *RateLim
 	rl.keyFn = func(r *http.Request) string {
 		if t := GetAPIToken(r); t != nil {
 			return "user:" + strconv.Itoa(t.UserID)
+		}
+		return "ip:" + clientIP(r, trustProxy)
+	}
+	return rl
+}
+
+// NewAccountRateLimiter buckets by ACCOUNT across both surfaces: the user
+// behind an /api/v1 token, or the logged-in session user. One instance can
+// therefore be mounted on a session route and its /api/v1 twin so the two
+// share a single budget — two limiters would hand every account the sum.
+//
+// The rejection follows the surface the request came in on: problem+json when
+// it carries an API token (every /api/v1 response must be RFC 9457), the
+// legacy {"error": ...} shape otherwise, which is what the SPA reads.
+//
+// Mount BELOW the authentication middleware (RequireAPIToken / RequireLogin).
+// An unauthenticated request falls back to its IP rather than sharing one
+// empty key.
+func NewAccountRateLimiter(max int, window time.Duration, trustProxy bool) *RateLimiter {
+	rl := NewRateLimiter(max, window, trustProxy)
+	rl.reject = func(w http.ResponseWriter, r *http.Request, retryAfter time.Duration) {
+		if GetAPIToken(r) != nil {
+			rejectProblem(w, r, retryAfter)
+			return
+		}
+		rejectJSON(w, r, retryAfter)
+	}
+	rl.keyFn = func(r *http.Request) string {
+		if t := GetAPIToken(r); t != nil {
+			return "user:" + strconv.Itoa(t.UserID)
+		}
+		if u := GetCurrentUser(r); u != nil {
+			return "user:" + strconv.Itoa(u.ID)
 		}
 		return "ip:" + clientIP(r, trustProxy)
 	}

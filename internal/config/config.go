@@ -53,7 +53,11 @@ type Config struct {
 	RateLimitAPI      int
 	RateLimitAPIToken int
 	RateLimitBarcode  int
-	TrustProxy        bool
+	// RateLimitLinkRequest is per ACCOUNT per hour, shared by the app's link
+	// form and POST /api/v1/link-requests (each answer reveals whether an
+	// email has an account).
+	RateLimitLinkRequest int
+	TrustProxy           bool
 
 	// SMTP
 	SMTPHost   string
@@ -132,6 +136,14 @@ func Load() (*Config, error) {
 		rateLimitBarcode = 30
 	}
 
+	// Link requests are an account-existence oracle ("no account for that
+	// email"), so they are metered per account per hour. 10 comfortably covers
+	// MaxLinks (10) plus typos; 0/unset means the default, like the others.
+	rateLimitLinkRequest, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_LINK_REQUEST"))
+	if rateLimitLinkRequest == 0 {
+		rateLimitLinkRequest = 10
+	}
+
 	iosAppIDs, err := parseIOSAppIDs(os.Getenv("IOS_APP_IDS"))
 	if err != nil {
 		return nil, err
@@ -172,12 +184,13 @@ func Load() (*Config, error) {
 		UpdateRepo:     envOr("UPDATE_REPO", "schaurian/schautrack"),
 		UpdateBaseURL:  os.Getenv("UPDATE_BASE_URL"),
 
-		RateLimitAuth:     rateLimitAuth,
-		RateLimitStrict:   rateLimitStrict,
-		RateLimitAPI:      rateLimitAPI,
-		RateLimitAPIToken: rateLimitAPIToken,
-		RateLimitBarcode:  rateLimitBarcode,
-		TrustProxy:        os.Getenv("TRUST_PROXY") != "false", // default true for k8s/docker
+		RateLimitAuth:        rateLimitAuth,
+		RateLimitStrict:      rateLimitStrict,
+		RateLimitAPI:         rateLimitAPI,
+		RateLimitAPIToken:    rateLimitAPIToken,
+		RateLimitBarcode:     rateLimitBarcode,
+		RateLimitLinkRequest: rateLimitLinkRequest,
+		TrustProxy:           os.Getenv("TRUST_PROXY") != "false", // default true for k8s/docker
 
 		SMTPHost:   os.Getenv("SMTP_HOST"),
 		SMTPPort:   smtpPort,

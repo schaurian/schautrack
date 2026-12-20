@@ -129,6 +129,15 @@ Three limiters are applied per client IP (the client IP is taken from
 
 Exceeding a limit returns `429 Too Many Requests`.
 
+One more limiter is keyed by **account**, not IP: **link** — 10 per hour on
+`POST /settings/link/request`, the same instance that guards
+`POST /api/v1/link-requests`, so both surfaces share one budget
+(`middleware.NewAccountRateLimiter`). A link request answers "no account found for
+that email" with a distinct `404`; the sharing feature needs that answer (and
+registration already reveals the same fact), so the limit, not a vaguer response, is
+what keeps it from being an address-enumeration oracle. Its `429` uses the session
+shape (`{"error": …}` + `Retry-After`) here and problem+json on `/api/v1`.
+
 The public API mirrors the strict and barcode ceilings on its own
 `POST /api/v1/ai/estimate` and `GET /api/v1/barcode/{code}`, bucketed per
 account rather than per IP, so a personal access token is not a cheaper route
@@ -322,7 +331,7 @@ returns `401` when unauthenticated.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/settings/link/request` | Session +CSRF | Request a link to another account. |
+| POST | `/settings/link/request` | Session +CSRF (link) | Request a link to another account. `404` when no account has that email — deliberately distinct (see Rate limiting). |
 | POST | `/settings/link/respond` | Session +CSRF | Accept/decline a link request. |
 | POST | `/settings/link/remove` | Session +CSRF | Remove an existing link. |
 | POST | `/links/{id}/label` | Session +CSRF | Set a custom label on a link. |
@@ -352,9 +361,24 @@ should be confirmed against the handler in `internal/handler/`.
   "app": "schautrack",
   "status": "ok",
   "version": "1.2.3",
-  "pool": { "totalCount": 4, "idleCount": 3, "waitingCount": 0 }
+  "pool": {
+    "totalConns": 4,
+    "idleConns": 3,
+    "acquiredConns": 1,
+    "constructingConns": 0,
+    "maxConns": 10,
+    "emptyAcquireTotal": 66
+  }
 }
 ```
+
+The first five `pool` fields are live gauges from `pgxpool.Stat`: connections open,
+idle, checked out, being dialled, and the pool's ceiling. `emptyAcquireTotal` is
+**cumulative since process start** — every acquire that found no idle connection and
+had to wait — so watch its rate, not its value. pgxpool exposes no gauge for callers
+blocked right now; exhaustion shows as `acquiredConns` at `maxConns` with
+`emptyAcquireTotal` climbing. (Before this change the counter was published as
+`waitingCount`, which made an idle pool look exhausted.)
 
 `status` is `"ok"` (200), `"error"` (503, DB unreachable) or `"shutting_down"`
 (503, during graceful shutdown).

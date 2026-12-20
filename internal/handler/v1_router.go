@@ -76,8 +76,10 @@ type V1Handler struct {
 
 	// LinkRequestLimiter caps POST /link-requests per ACCOUNT. A link request
 	// emails nobody but does reveal whether an address has an account, so it
-	// is metered like the app's own request form rather than at the API-wide
-	// ceiling. Nil disables, as above.
+	// is metered rather than left at the API-wide ceiling. Production passes
+	// the same middleware.NewAccountRateLimiter instance that guards the app's
+	// own POST /settings/link/request, so both surfaces draw on one budget.
+	// Nil disables, as above.
 	LinkRequestLimiter *middleware.RateLimiter
 
 	// Auth guards everything except GET /openapi.json. Nil means

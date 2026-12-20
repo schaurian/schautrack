@@ -188,6 +188,14 @@
                 "null"
               ]
             },
+            "linkRequest": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null"
+              ]
+            },
             "strict": {
               "type": [
                 "string",

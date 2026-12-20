@@ -121,3 +121,46 @@ func TestHealthEndpointShuttingDown_IncludesVersionAndApp(t *testing.T) {
 		t.Errorf("app = %v, want schautrack", resp["app"])
 	}
 }
+
+// fakePoolStat reports a pool that is completely idle now but has, over its
+// lifetime, had to wait for a connection many times — the state that made the
+// old body read like exhaustion.
+type fakePoolStat struct{}
+
+func (fakePoolStat) TotalConns() int32        { return 6 }
+func (fakePoolStat) IdleConns() int32         { return 6 }
+func (fakePoolStat) AcquiredConns() int32     { return 0 }
+func (fakePoolStat) ConstructingConns() int32 { return 0 }
+func (fakePoolStat) MaxConns() int32          { return 10 }
+func (fakePoolStat) EmptyAcquireCount() int64 { return 66 }
+
+// TestHealthPoolStatsAreLiveGauges pins the health body's pool block: live
+// gauges under their own names, and the cumulative empty-acquire counter only
+// under a name that says it is cumulative. It used to be "waitingCount", so an
+// idle pool reported 66 waiters.
+func TestHealthPoolStatsAreLiveGauges(t *testing.T) {
+	got := poolStats(fakePoolStat{})
+
+	want := map[string]any{
+		"totalConns":        int32(6),
+		"idleConns":         int32(6),
+		"acquiredConns":     int32(0),
+		"constructingConns": int32(0),
+		"maxConns":          int32(10),
+		"emptyAcquireTotal": int64(66),
+	}
+	if len(got) != len(want) {
+		t.Errorf("pool block has %d fields, want %d: %v", len(got), len(want), got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("pool[%q] = %v (%T), want %v (%T)", k, got[k], got[k], v, v)
+		}
+	}
+	// No field may present a lifetime counter as a current number of waiters.
+	for _, stale := range []string{"waitingCount", "waiting", "totalCount", "idleCount"} {
+		if _, ok := got[stale]; ok {
+			t.Errorf("pool block still has %q: %v", stale, got)
+		}
+	}
+}

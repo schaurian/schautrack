@@ -201,6 +201,10 @@ config:
     # One value covers both so the API cannot become the cheaper path to the
     # same third-party database.
     barcode: ""
+    # RATE_LIMIT_LINK_REQUEST — link requests per ACCOUNT per hour, shared by
+    # the app's link form and POST /api/v1/link-requests (app default: 10).
+    # Each answer reveals whether an email has an account.
+    linkRequest: ""
   # Allow search engine indexing (sets ROBOTS_INDEX env var)
   robotsIndex: false
   # Base URL for SEO meta tags and the `servers` entry of the API's OpenAPI

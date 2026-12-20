@@ -21,6 +21,10 @@ services:
       # it was testing — a flake that looks exactly like a real regression.
       - RATE_LIMIT_API=100000
       - RATE_LIMIT_API_TOKEN=100000
+      # Per account per HOUR, in memory, on a long-lived shared stack: the
+      # account-linking spec reuses the same per-worker users every run, so the
+      # production default (10) would be reached after a handful of reruns.
+      - RATE_LIMIT_LINK_REQUEST=100000
       # Keep the shared-IP captcha counter from gating unrelated sessions —
       # all suite traffic is one IP and some specs fail logins on purpose.
       # The per-session captcha counter (captcha.spec) is unaffected.
