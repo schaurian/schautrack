@@ -39,10 +39,18 @@ function psql(sql: string): string {
     .trim();
 }
 
-/** Local date N days back, formatted YYYY-MM-DD. */
+/**
+ * The demo accounts' timezone. The server's "today" is the user's local date,
+ * so every date and time below is computed in it: a seed run late in the UTC
+ * evening must not put "today's" meals on yesterday. Override with DEMO_TZ
+ * (any IANA zone) to move "today" to a fuller day of the week.
+ */
+const DEMO_TZ = process.env.DEMO_TZ || 'Europe/Berlin';
+
+/** The demo timezone's date N days back, formatted YYYY-MM-DD. */
 function day(offset: number): string {
-  const d = new Date();
-  d.setUTCHours(12, 0, 0, 0);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: DEMO_TZ }).format(new Date()); // YYYY-MM-DD
+  const d = new Date(`${today}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - offset);
   return d.toISOString().slice(0, 10);
 }
@@ -114,7 +122,7 @@ const DAY_TEMPLATES: Array<Array<[string, number]>> = [
 function insertEntry(userId: string, date: string, hour: number, key: string) {
   const [name, kcal, p, c, f, fib, s] = MEALS[key];
   psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, protein_g, carbs_g, fat_g, fiber_g, sugar_g, created_at)
-        VALUES (${userId}, '${date}', ${kcal}, '${name.replace(/'/g, "''")}', ${p}, ${c}, ${f}, ${fib}, ${s}, '${date} ${String(hour).padStart(2, '0')}:20:00+00')`);
+        VALUES (${userId}, '${date}', ${kcal}, '${name.replace(/'/g, "''")}', ${p}, ${c}, ${f}, ${fib}, ${s}, ('${date} ${String(hour).padStart(2, '0')}:20:00'::timestamp AT TIME ZONE '${DEMO_TZ}'))`);
 }
 
 function insertDay(userId: string, date: string, template: Array<[string, number]>) {
@@ -137,7 +145,7 @@ function seedDemo(userId: string) {
 
   psql(`UPDATE users SET
       daily_goal = 2200,
-      timezone = 'Europe/Berlin',
+      timezone = '${DEMO_TZ}',
       timezone_manual = true,
       language = 'en',
       week_start = '${weekStartForFullStrip()}',
@@ -217,7 +225,7 @@ function seedDemo(userId: string) {
 
 function seedFriend(demoId: string, friendId: string) {
   wipe(friendId);
-  psql(`UPDATE users SET daily_goal = 2200, timezone = 'Europe/Berlin', weight_unit = 'kg', week_start = '${weekStartForFullStrip()}',
+  psql(`UPDATE users SET daily_goal = 2200, timezone = '${DEMO_TZ}', weight_unit = 'kg', week_start = '${weekStartForFullStrip()}',
           macros_enabled = '{"calories": true, "protein": true, "carbs": true, "fat": true, "fiber": true, "sugar": true, "auto_calc_calories": false}',
           macro_goals = '{"calories": 2200, "protein": 110, "carbs": 260, "fat": 75, "fiber": 25, "sugar": 60,
                           "calories_mode": "limit", "protein_mode": "target", "carbs_mode": "limit",

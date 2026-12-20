@@ -15,6 +15,11 @@ glows or shadows).
 
 ## Regenerate
 
+The week strip fills best when "today" is late in the week. The seed picks
+the week start that fits, and `DEMO_TZ` (default `Europe/Berlin`) moves "today"
+across midnight; the current set was seeded with `DEMO_TZ=America/New_York` on
+a Sunday.
+
 ```sh
 # 1. Web: test stack on :3001, seed, capture (Playwright).
 npm run screenshots
