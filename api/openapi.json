@@ -7446,7 +7446,7 @@
               "string",
               "null"
             ],
-            "description": "The first scheduled day missed, if the streak is broken."
+            "description": "The first scheduled day missed, if the streak is broken. Never a day before the todo was created (on its owner's calendar), so a todo created today has none."
           },
           "name": {
             "type": "string",

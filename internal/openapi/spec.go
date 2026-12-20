@@ -517,7 +517,7 @@ func schemas() map[string]*Schema {
 			"time_of_day":  nullStr("HH:MM it is due at, if set."),
 			"completed":    boolean("Whether it is done on this date."),
 			"streak":       integer("Consecutive scheduled days completed, ending on this date."),
-			"missed_since": nullStr("The first scheduled day missed, if the streak is broken."),
+			"missed_since": nullStr("The first scheduled day missed, if the streak is broken. Never a day before the todo was created (on its owner's calendar), so a todo created today has none."),
 		}, "id", "name", "time_of_day", "completed", "streak", "missed_since"),
 		"TodoDayList": object("Todos scheduled for a date.", map[string]*Schema{
 			"data": array(ref("TodoDay"), "Timed todos first, in time order, then untimed."),

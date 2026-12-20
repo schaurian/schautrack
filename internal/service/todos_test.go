@@ -111,6 +111,7 @@ func TestComputeStreak(t *testing.T) {
 		schedule        json.RawMessage
 		completions     []string
 		asOf            string
+		createdOn       string // "" = unbounded (creation date unknown)
 		wantStreak      int
 		wantMissedSince string
 	}{
@@ -186,11 +187,77 @@ func TestComputeStreak(t *testing.T) {
 			wantStreak:      0,
 			wantMissedSince: "",
 		},
+		{
+			name:            "todo created today shows nothing missed",
+			schedule:        daily,
+			asOf:            "2025-03-17",
+			createdOn:       "2025-03-17",
+			wantStreak:      0,
+			wantMissedSince: "", // the 30 days before it did not exist yet
+		},
+		{
+			name:            "todo created yesterday, not done, missed since its creation day",
+			schedule:        daily,
+			asOf:            "2025-03-17",
+			createdOn:       "2025-03-16",
+			wantStreak:      0,
+			wantMissedSince: "2025-03-16",
+		},
+		{
+			name:            "todo created three days ago, never done, stops at the creation day",
+			schedule:        daily,
+			asOf:            "2025-03-17",
+			createdOn:       "2025-03-14",
+			wantStreak:      0,
+			wantMissedSince: "2025-03-14", // not 2025-02-15
+		},
+		{
+			name:            "viewing a day before the todo existed shows nothing missed",
+			schedule:        daily,
+			asOf:            "2025-03-10",
+			createdOn:       "2025-03-17",
+			wantStreak:      0,
+			wantMissedSince: "",
+		},
+		{
+			name:            "weekly todo created on an off-day counts only scheduled days after it",
+			schedule:        mwf,
+			asOf:            "2025-03-21", // Friday
+			createdOn:       "2025-03-18", // Tuesday; Mon 03-17 predates it
+			wantStreak:      0,
+			wantMissedSince: "2025-03-19", // Wed
+		},
+		{
+			name:            "weekly todo created on an off-day with no scheduled day since",
+			schedule:        mwf,
+			asOf:            "2025-03-19", // Wednesday
+			createdOn:       "2025-03-18", // Tuesday
+			wantStreak:      0,
+			wantMissedSince: "",
+		},
+		{
+			name:            "a completion before creation still counts toward the streak",
+			schedule:        daily,
+			completions:     []string{"2025-03-17", "2025-03-16", "2025-03-15"},
+			asOf:            "2025-03-17",
+			createdOn:       "2025-03-17", // completions back-dated / imported
+			wantStreak:      3,
+			wantMissedSince: "",
+		},
+		{
+			name:            "completed day after creation still stops the walk first",
+			schedule:        daily,
+			completions:     []string{"2025-03-15"},
+			asOf:            "2025-03-17",
+			createdOn:       "2025-03-01",
+			wantStreak:      0,
+			wantMissedSince: "2025-03-16",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStreak, gotMissed := ComputeStreak(tt.schedule, tt.completions, tt.asOf)
+			gotStreak, gotMissed := ComputeStreak(tt.schedule, tt.completions, tt.asOf, tt.createdOn)
 			if gotStreak != tt.wantStreak {
 				t.Errorf("streak = %d, want %d", gotStreak, tt.wantStreak)
 			}
@@ -213,7 +280,7 @@ func TestComputeStreakCapsAt365(t *testing.T) {
 	for i := 0; i < 400; i++ {
 		full = append(full, asOf.AddDate(0, 0, -i).Format("2006-01-02"))
 	}
-	if streak, missed := ComputeStreak(daily, full, "2025-03-17"); streak != 365 || missed != "" {
+	if streak, missed := ComputeStreak(daily, full, "2025-03-17", ""); streak != 365 || missed != "" {
 		t.Errorf("full window: got streak=%d missed=%q, want streak=365 missed=\"\"", streak, missed)
 	}
 
@@ -226,7 +293,7 @@ func TestComputeStreakCapsAt365(t *testing.T) {
 		}
 		gapAtEdge = append(gapAtEdge, asOf.AddDate(0, 0, -i).Format("2006-01-02"))
 	}
-	if streak, _ := ComputeStreak(daily, gapAtEdge, "2025-03-17"); streak != 364 {
+	if streak, _ := ComputeStreak(daily, gapAtEdge, "2025-03-17", ""); streak != 364 {
 		t.Errorf("gap at window edge: got streak=%d, want 364", streak)
 	}
 }
