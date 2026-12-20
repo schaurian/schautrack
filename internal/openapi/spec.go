@@ -168,7 +168,8 @@ and ` + "`GET /barcode/{code}`" + ` reach a paid provider and a third-party food
 database respectively, so they are capped at the same rate the app's own UI
 gets rather than at the API-wide ceiling; a token is not a cheaper route to
 them than a browser. ` + "`POST /link-requests`" + ` is capped per account too, since
-each request tells the caller whether an email has an account.
+each request tells the caller whether an email has an account; that budget is
+shared with the app's own link-request form, so the API is not a second one.
 
 Exceeding any of the three returns ` + "`429`" + ` with a ` + "`Retry-After`" + `
 header giving the number of seconds until the window reopens. Honour it rather
@@ -1621,7 +1622,8 @@ func parityPaths() map[string]*PathItem {
 
 		"/link-requests": {Post: &Operation{
 			OperationID: "createLinkRequest", Summary: "Ask another account to link",
-			Description: "Rate limited per account. Problem types: `no-such-account` (404), `self-link` (422), " +
+			Description: "Rate limited per account, sharing one budget with the app's own link-request form. " +
+				"Problem types: `no-such-account` (404), `self-link` (422), " +
 				"`already-linked` (409, also when a request is already pending either way) and `link-limit` " +
 				"(409, either account has no free slot).",
 			Tags: []string{"Links"}, Scope: service.ScopeLinksWrite,

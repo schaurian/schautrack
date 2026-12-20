@@ -85,6 +85,9 @@ data:
   {{- if .barcode }}
   RATE_LIMIT_BARCODE: {{ .barcode | quote }}
   {{- end }}
+  {{- if .linkRequest }}
+  RATE_LIMIT_LINK_REQUEST: {{ .linkRequest | quote }}
+  {{- end }}
   {{- end }}
   {{- with .Values.config.captcha }}
   {{- /*

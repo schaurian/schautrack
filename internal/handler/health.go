@@ -54,16 +54,43 @@ func Health(pool *pgxpool.Pool, buildVersion string) http.HandlerFunc {
 			return
 		}
 
-		stat := pool.Stat()
 		json.NewEncoder(w).Encode(map[string]any{
 			"app":     "schautrack",
 			"status":  "ok",
 			"version": buildVersion,
-			"pool": map[string]any{
-				"totalCount":   stat.TotalConns(),
-				"idleCount":    stat.IdleConns(),
-				"waitingCount": stat.EmptyAcquireCount(),
-			},
+			"pool":    poolStats(pool.Stat()),
 		})
+	}
+}
+
+// poolStatter is the slice of *pgxpool.Stat the health body reports. It is an
+// interface so the mapping can be tested without a database: pgxpool.Stat has
+// only unexported fields and the pool's ok branch needs a live Ping.
+type poolStatter interface {
+	TotalConns() int32
+	IdleConns() int32
+	AcquiredConns() int32
+	ConstructingConns() int32
+	MaxConns() int32
+	EmptyAcquireCount() int64
+}
+
+// poolStats renders the pool snapshot for GET /api/health.
+//
+// The first five fields are gauges: what the pool holds right now. pgxpool has
+// no gauge for "callers currently blocked in Acquire", so none is reported —
+// this used to publish EmptyAcquireCount as "waitingCount", but that is a
+// counter of every acquire since startup that found no idle connection and had
+// to wait, so a healthy pool read "idle 6 / total 6 / waiting 66" and looked
+// exhausted. It is still useful (its rate shows contention), so it stays,
+// under a name that says it is cumulative.
+func poolStats(s poolStatter) map[string]any {
+	return map[string]any{
+		"totalConns":        s.TotalConns(),
+		"idleConns":         s.IdleConns(),
+		"acquiredConns":     s.AcquiredConns(),
+		"constructingConns": s.ConstructingConns(),
+		"maxConns":          s.MaxConns(),
+		"emptyAcquireTotal": s.EmptyAcquireCount(),
 	}
 }

@@ -218,3 +218,23 @@ func TestV1AuthDefaultsToTokenAuth(t *testing.T) {
 		t.Fatalf("status = %d, want 401 — a nil V1Handler.Auth must not leave /api/v1 open", rec.Code)
 	}
 }
+
+// TestV1LinkRequestIsRateLimited — POST /link-requests tells the caller
+// whether an email has an account, so it is metered per account on the real
+// route table, rejecting with problem+json before the handler runs. (An empty
+// body makes the handler answer 400 without touching the nil pool, so the
+// first two calls exercise the limiter without a database.)
+func TestV1LinkRequestIsRateLimited(t *testing.T) {
+	h := &V1Handler{
+		Auth:               stubAuth(1, 7, service.ScopeLinksWrite),
+		LinkRequestLimiter: middleware.NewAccountRateLimiter(2, time.Hour, false),
+	}
+	router := h.MountAPIV1(nil)
+
+	for i := range 2 {
+		if rec := v1Do(t, router, http.MethodPost, "/link-requests"); rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("request %d: 429 before the budget was spent", i+1)
+		}
+	}
+	checkProblem429(t, v1Do(t, router, http.MethodPost, "/link-requests"), "third link request")
+}

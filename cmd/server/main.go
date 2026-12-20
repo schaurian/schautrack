@@ -291,8 +291,16 @@ func main() {
 	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/2fa/backup-codes", settingsHandler.RegenerateBackupCodes)
 
 	// Link routes
+	//
+	// A link request answers "no account for that email" distinctly — the
+	// sharing feature needs it, and registration reveals the same fact — so
+	// the account-wide limiter is what stops it being an address oracle. The
+	// SAME instance guards POST /api/v1/link-requests below: one budget per
+	// account across both surfaces, not one each. After CSRF, so a forged
+	// cross-site POST cannot spend the user's budget.
+	linkRequestLimiter := middleware.NewAccountRateLimiter(cfg.RateLimitLinkRequest, time.Hour, cfg.TrustProxy)
 	linksHandler := &handler.LinksHandler{Pool: pool, Broker: sseBroker}
-	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/link/request", linksHandler.LinkRequest)
+	r.With(middleware.RequireLogin, session.CsrfProtection, linkRequestLimiter.Middleware).Post("/settings/link/request", linksHandler.LinkRequest)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/link/respond", linksHandler.LinkRespond)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/link/remove", linksHandler.LinkRemove)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/links/{id}/label", linksHandler.LinkLabel)
@@ -393,7 +401,7 @@ func main() {
 		// so a per-token budget is a per-token budget times MaxTokensPerUser.
 		AILimiter:          middleware.NewUserRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy),
 		BarcodeLimiter:     middleware.NewUserRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy),
-		LinkRequestLimiter: middleware.NewUserRateLimiter(10, time.Hour, cfg.TrustProxy),
+		LinkRequestLimiter: linkRequestLimiter, // shared with /settings/link/request
 	}
 	apiV1IPLimiter := middleware.NewProblemRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
 	r.With(apiV1IPLimiter.Middleware).Mount("/api/v1", v1Handler.MountAPIV1(pool))
