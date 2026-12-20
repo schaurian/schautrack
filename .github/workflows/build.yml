@@ -594,7 +594,8 @@ jobs:
         id: platforms
         run: |
           # arm64 is built only for the images anyone actually pulls, i.e. the
-          # releases published from main. It runs under QEMU emulation and costs
+          # releases published from main. It used to run under QEMU (now native
+          # on ubuntu-24.04-arm, see build-and-push) and cost
           # ~6.4 min of runner time per pull request (vs ~1.4 min for amd64) to
           # produce an image that is discarded when the branch merges. It was
           # already skipped on staging; the condition is inverted here so
@@ -690,7 +691,12 @@ jobs:
           VERSION: ${{ needs.compute-version.outputs.version }}
 
   build-and-push:
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
+    # The linux/arm64 leg (releases only, see compute-version) runs natively on
+    # GitHub's hosted arm64 runner, free for public repos. It cannot run on the
+    # self-hosted main-ha-schautrack pool: those Talos nodes have no binfmt_misc
+    # module, so QEMU setup fails ("cannot mount binfmt_misc filesystem: no such
+    # device"; release run 50661893445). Every other leg and job stays on the pool.
+    runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     needs: compute-version
     # Deliberately not serialised. Two reasons:
     #   1. This is a matrix job, and one job-level concurrency group is shared by
@@ -712,10 +718,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up QEMU
-        if: matrix.platform != 'linux/amd64'
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
