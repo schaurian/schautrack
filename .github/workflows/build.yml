@@ -617,7 +617,7 @@ jobs:
           # than before. If that ever bites, build both on main pushes too rather
           # than reverting to both on every PR.
           # Releases only: a dispatched release run, or a v* tag rebuild.
-          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$EVENT" == "workflow_dispatch" || "$EVENT" == "pull_request" || "$GITHUB_REF" == refs/tags/v* ]]; then  # TEMP: prove the arm64 leg on the PR
             echo 'platforms=["linux/amd64","linux/arm64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'platforms=["linux/amd64"]' >> "$GITHUB_OUTPUT"
@@ -817,7 +817,7 @@ jobs:
 
           # 'latest' only for a release (dispatched release run or v* tag);
           # 'main' for every main build, which is what staging runs.
-          if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$EVENT" == "workflow_dispatch" || "$EVENT" == "pull_request" || "$GITHUB_REF" == refs/tags/v* ]]; then  # TEMP: prove the arm64 leg on the PR
             TAGS+=("${REGISTRY}/${IMAGE_NAME}:latest")
           elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             TAGS+=("${REGISTRY}/${IMAGE_NAME}:main")
