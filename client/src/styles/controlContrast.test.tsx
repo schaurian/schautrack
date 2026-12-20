@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Switch } from '@/components/ui/switch';
 import { Toggle } from '@/components/ui/toggle';
+import { Logo } from '@/components/app/Logo';
 // @ts-expect-error -- the client tsconfig has no node types; vitest runs this file in node.
 import { readFileSync } from 'node:fs';
 
@@ -60,10 +61,41 @@ describe('control outline contrast', () => {
     expect(thumb.className).toContain('dark:data-[state=unchecked]:bg-muted-foreground');
   });
 
-  it('logo tile takes the palette primary in both themes (review r1 #28)', () => {
+  // The owner's call (2026-12-20): one logo colour everywhere. The in-app tile
+  // is the purple of public/logo.svg (launcher icon, favicon, store images) in
+  // both themes, so the two can no longer drift apart.
+  it("logo tile and mark use public/logo.svg's purple in both themes", () => {
+    const svg: string = readFileSync('../public/logo.svg', 'utf8');
+    const fill = svg.match(/<rect[^>]*fill="(#[0-9a-f]{6})"/i)?.[1];
+    const stroke = svg.match(/<g[^>]*stroke="(#[0-9a-f]{6})"/i)?.[1];
+    expect(fill).toBe('#7e22ce');
     for (const block of [lightBlock, darkBlock]) {
-      expect(token('brand', block)).toBe('var(--primary)');
-      expect(token('brand-foreground', block)).toBe('var(--primary-foreground)');
+      expect(token('brand', block)).toBe(fill);
+      expect(token('brand-foreground', block)).toBe(stroke);
     }
+    expect(contrast(hex(stroke as string), hex(fill as string))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('logo tile edge reaches 3:1 on the light and dark surfaces it sits on', () => {
+    const brand = hex(token('brand', lightBlock) as string);
+    expect(token('brand-border', lightBlock)).toBe('var(--brand)');
+    for (const surface of ['background', 'sidebar', 'card']) {
+      expect(contrast(brand, hex(token(surface, lightBlock) as string)), surface).toBeGreaterThanOrEqual(3);
+    }
+    const base = hex(token('dark-base', css) as string);
+    const pct = Number(token('brand-border', darkBlock)?.match(/^color-mix\(in srgb, var\(--brand\), #ffffff (\d+)%\)$/)?.[1]);
+    const edge = mix(hex(token('brand', darkBlock) as string), [255, 255, 255], pct);
+    // background, sidebar (+3%), card (+5%), popover (+7%), muted (+10%)
+    for (const step of [0, 3, 5, 7, 10]) {
+      expect(contrast(edge, mix(base, [255, 255, 255], step)), `+${step}%`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('the Logo draws its tile with the brand fill and edge', () => {
+    const { container } = render(<Logo />);
+    const rect = container.querySelector('rect') as SVGRectElement;
+    expect(rect.getAttribute('fill')).toBe('var(--brand)');
+    expect(rect.getAttribute('stroke')).toBe('var(--brand-border)');
+    expect(container.querySelector('g')?.getAttribute('stroke')).toBe('var(--brand-foreground)');
   });
 });

@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import to.schauer.schautrack.ui.theme.brandBorder
 import to.schauer.schautrack.ui.theme.VectorInk
 
 /**
@@ -42,14 +44,16 @@ object LogoMark {
 }
 
 /**
- * The web's Logo: the mark on the brand tile (rx 7 of 32, the palette's
- * primary in the app), the mark scaled to 22/32 of the tile in `brandFg`.
+ * The web's Logo: the mark on the purple brand tile (rx 7 of 32), the mark
+ * scaled to 22/32 of the tile in `brandFg`, as on the app icon. The 1dp edge
+ * is `brandBorder`, which only shows on dark.
  */
 @Composable
 fun Logo(modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null) {
     val c = LocalStColors.current
+    val shape = RoundedCornerShape(size * (7f / 32f))
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * (7f / 32f))).background(c.brand),
+        modifier.size(size).clip(shape).background(c.brand).border(1.dp, c.brandBorder, shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(LogoMark.vector, contentDescription = contentDescription, modifier = Modifier.size(size * (22f / 32f)), tint = c.brandFg)

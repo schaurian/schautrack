@@ -47,6 +47,7 @@ Dark surfaces resolve to: background `#1a1a1a`, card `#252525`, popover `#2a2a2a
 | `warning-foreground` on `warning` | 5.02 | 8.97 |
 | `destructive-foreground` on `destructive` | 6.47 | 6.07 |
 | `brand-foreground` on `brand` | 5.92 | 5.92 |
+| `brand-border` (logo tile edge) on `sidebar` | 6.69 | 4.19 |
 | `foreground` on `sidebar` | 16.97 | 13.75 |
 | `primary` on `accent` | 5.17 | 5.52 |
 
@@ -74,6 +75,7 @@ Mirror these values. On dark, derive the surfaces from the base with the same pe
 | success / warning / destructive | `#15803d` / `#b45309` / `#b91c1c` | `#4ade80` / `#fbbf24` / `#f87777` |
 | on success / warning / destructive | `#ffffff` ×3 | `#052e16` / `#451a03` / `#450a0a` |
 | brand tile / mark (logo) | `#7e22ce` / `#f3e8ff` | same |
+| brand tile edge (`brand-border`) | = `brand` | `brand` + 30% white (`#a564dd`) |
 | macro kcal, protein, carbs | `#4f46e5`, `#0e7490`, `#7c3aed` | `#8b95f9`, `#22d3ee`, `#a78bfa` |
 | macro fat, fiber, sugar | `#c2410c`, `#4d7c0f`, `#be185d` | `#fb923c`, `#a3e635`, `#f472b6` |
 | chart 1–5 | `#0369a1`, `#9333ea`, `#15803d`, `#b45309`, `#be185d` | `#38bdf8`, `#c084fc`, `#4ade80`, `#fbbf24`, `#f472b6` |

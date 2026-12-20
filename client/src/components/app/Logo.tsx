@@ -1,10 +1,11 @@
 import { cn } from '@/lib/utils';
 
 /**
- * The Schautrack mark: a plate with a crossed fork and spoon on the brand
- * tile. In the app the --brand tokens follow the palette's primary (sky), so
- * the tile matches the UI; public/logo.svg keeps the icon's purple for
- * favicons and the store images.
+ * The Schautrack mark: a plate with a crossed fork and spoon on the purple
+ * brand tile, as on the app icon. The tile and the mark come from the --brand
+ * tokens, which match public/logo.svg (favicons, store images) in both themes.
+ * The tile's edge is --brand-border: the fill itself on light, a lighter purple
+ * on dark so the tile still separates from the grey surface at 3:1.
  */
 export function Logo({ className, title }: { className?: string; title?: string }) {
   return (
@@ -15,7 +16,16 @@ export function Logo({ className, title }: { className?: string; title?: string 
       aria-hidden={title ? undefined : true}
       aria-label={title}
     >
-      <rect width="32" height="32" rx="7" fill="var(--brand)" />
+      <rect
+        x="0.5"
+        y="0.5"
+        width="31"
+        height="31"
+        rx="6.5"
+        fill="var(--brand)"
+        stroke="var(--brand-border)"
+        strokeWidth={1}
+      />
       <g
         transform="translate(5 5) scale(0.6875)"
         fill="none"

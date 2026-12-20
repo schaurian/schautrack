@@ -2,6 +2,7 @@ package to.schauer.schautrack.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +21,18 @@ class ControlContrastTest {
                 assertTrue("controlBorder on ${if (c.isDark) "dark" else "light"} surface is $r:1", r >= 3f)
             }
         }
+    }
+
+    @Test
+    fun `the purple logo tile's edge is at least 3 to 1 on every surface it sits on`() {
+        for (c in listOf(lightStColors(), darkStColors(), darkStColors(Color(0xFF242424)))) {
+            for (surface in listOf(c.background, c.card, c.popover)) {
+                val r = contrast(c.brandBorder, surface)
+                assertTrue("brandBorder on ${if (c.isDark) "dark" else "light"} surface is $r:1", r >= 3f)
+            }
+        }
+        // Light draws no visible edge: it is the fill itself.
+        assertEquals(lightStColors().brand, lightStColors().brandBorder)
     }
 
     @Test
