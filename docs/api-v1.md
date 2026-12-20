@@ -2001,7 +2001,7 @@ A todo as it applies to one date.
 | --- | --- | --- | --- |
 | `completed` | `boolean` | yes | Whether it is done on this date. |
 | `id` | `integer` | yes | The todo's identifier. |
-| `missed_since` | `string` or `null` | yes | The first scheduled day missed, if the streak is broken. |
+| `missed_since` | `string` or `null` | yes | The first scheduled day missed, if the streak is broken. Never a day before the todo was created (on its owner's calendar), so a todo created today has none. |
 | `name` | `string` | yes | What to do. |
 | `streak` | `integer` | yes | Consecutive scheduled days completed, ending on this date. |
 | `time_of_day` | `string` or `null` | yes | HH:MM it is due at, if set. |

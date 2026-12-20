@@ -107,7 +107,7 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.Pool.Query(r.Context(),
-		"SELECT id, name, schedule, time_of_day FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
+		"SELECT id, name, schedule, time_of_day, created_at FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
 		tgt.User.ID)
 	if err != nil {
 		apierr.Write(w, r, dbFail("list todos for day", err))
@@ -120,11 +120,12 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 		Name      string
 		Schedule  json.RawMessage
 		TimeOfDay *string
+		CreatedAt *time.Time
 	}
 	var scheduled []todoRow
 	for rows.Next() {
 		var t todoRow
-		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.CreatedAt); err != nil {
 			apierr.Write(w, r, dbFail("scan todo for day", err))
 			return
 		}
@@ -185,8 +186,11 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// The owner's calendar decides the creation day, so a linked
+		// reader sees the same missed_since as the owner does.
+		ownerTz := tgt.tz()
 		for _, t := range scheduled {
-			streak, missed := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], date)
+			streak, missed := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], date, todoCreatedOn(t.CreatedAt, ownerTz))
 			item := v1TodoDay{
 				ID: t.ID, Name: t.Name, TimeOfDay: t.TimeOfDay,
 				Completed: doneToday[t.ID], Streak: streak,

@@ -64,8 +64,15 @@ func IsScheduledForDate(scheduleJSON json.RawMessage, dateStr string) bool {
 // asOf is completed, or the immediately preceding scheduled day was completed,
 // missedSince is "".
 //
+// createdOn is the todo's creation date ("YYYY-MM-DD") on its owner's calendar.
+// A day before it never counts as missed: the todo did not exist yet, so a todo
+// created today reports no missedSince, and one created three days ago and
+// never done reports its creation day at most. "" leaves the walk unbounded
+// (the full 30 days). The streak is deliberately not bounded by it —
+// completions may be back-dated or imported from before the row was created.
+//
 // An unparseable asOf yields (0, "").
-func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf string) (streak int, missedSince string) {
+func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf, createdOn string) (streak int, missedSince string) {
 	start, err := time.Parse("2006-01-02", asOf)
 	if err != nil {
 		return 0, ""
@@ -94,10 +101,13 @@ func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf 
 	// missed_since: only when asOf itself is not completed. Walk backwards from
 	// the day before asOf up to 30 days, recording the earliest scheduled day in
 	// the unbroken run of missed scheduled days. Stop at the first completed
-	// scheduled day.
+	// scheduled day, or at the day before the todo was created.
 	if !completed[asOf] {
 		for i := 1; i <= 30; i++ {
 			d := start.AddDate(0, 0, -i).Format("2006-01-02")
+			if createdOn != "" && d < createdOn {
+				break
+			}
 			if !IsScheduledForDate(scheduleJSON, d) {
 				continue
 			}

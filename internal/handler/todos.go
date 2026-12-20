@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -252,7 +253,7 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.Pool.Query(r.Context(),
-		"SELECT id, name, schedule, time_of_day, sort_order FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
+		"SELECT id, name, schedule, time_of_day, sort_order, created_at FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
 		targetUserID)
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to load todos")
@@ -266,11 +267,12 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 		Schedule  json.RawMessage
 		TimeOfDay *string
 		SortOrder int
+		CreatedAt *time.Time
 	}
 	var scheduled []todoItem
 	for rows.Next() {
 		var t todoItem
-		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.SortOrder); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.SortOrder, &t.CreatedAt); err != nil {
 			slog.Error("scanning a scheduled todo row", "error", err)
 			ErrorJSON(w, http.StatusInternalServerError, "Could not load todos")
 			return
@@ -336,8 +338,11 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 				}
 				datesByTodo[tid] = append(datesByTodo[tid], d)
 			}
+			// Days before a todo existed are never "missed"; its creation
+			// day is read on the owner's calendar, like the dates themselves.
+			ownerTz := todoOwnerTz(r, user, targetUser)
 			for _, t := range scheduled {
-				streak, ms := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], dateStr)
+				streak, ms := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], dateStr, todoCreatedOn(t.CreatedAt, ownerTz))
 				streaks[t.ID] = streak
 				if ms != "" {
 					missedSince[t.ID] = ms
@@ -454,4 +459,30 @@ func (h *TodosHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 
 	h.Broker.BroadcastTodoChange(user.ID)
 	OkJSON(w)
+}
+
+// todoOwnerTz is the zone of the account that owns the todos being read. Your
+// own todos fall back to your client's zone like the rest of the dashboard; a
+// linked account's never borrow the viewer's — they fall back to UTC.
+func todoOwnerTz(r *http.Request, viewer, owner *model.User) string {
+	if owner == nil || viewer == nil || owner.ID == viewer.ID {
+		if viewer == nil {
+			return "UTC"
+		}
+		return getUserTimezone(r, viewer)
+	}
+	if tz := owner.GetTimezone(); tz != "" {
+		return tz
+	}
+	return "UTC"
+}
+
+// todoCreatedOn is a todo's creation date on its owner's calendar, or "" when
+// the row has no created_at (the column is nullable), which leaves the
+// missed-day walk unbounded.
+func todoCreatedOn(createdAt *time.Time, tz string) string {
+	if createdAt == nil {
+		return ""
+	}
+	return service.FormatDateInTz(*createdAt, tz)
 }
