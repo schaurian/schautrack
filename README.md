@@ -7,7 +7,7 @@
 
 Schautrack is a self-hostable, open-source nutrition tracker — log calories, macros, and weight, set goals, and share progress with friends.
 
-![Schautrack on desktop and mobile](docs/screenshots/hero.png)
+![Schautrack in dark mode on a desktop and two phones: the Today screen with the calorie ring, macro bars, todos and this week's rings, and the Add food sheet](docs/screenshots/hero.png)
 
 ## Goals
 

@@ -28,9 +28,9 @@ By default, the app connects to the hosted instance, but you can change the serv
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshot-1.png" width="200">
-  <img src="assets/screenshot-2.png" width="200">
-  <img src="assets/screenshot-3.png" width="200">
+  <img src="assets/screenshot-1.png" width="200" alt="Your whole day at a glance: the Today screen with the calorie ring and five macro bars">
+  <img src="assets/screenshot-2.png" width="200" alt="Log food in seconds: the Add food sheet with barcode, photo and saved foods">
+  <img src="assets/screenshot-3.png" width="200" alt="Keep each other on track: this week's rings for you and a friend">
 </p>
 
 ## Building

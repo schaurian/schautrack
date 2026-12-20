@@ -121,6 +121,17 @@ function insertDay(userId: string, date: string, template: Array<[string, number
   for (const [key, hour] of template) insertEntry(userId, date, hour, key);
 }
 
+/**
+ * The week start (of the three the app offers) that puts today furthest into
+ * the week, so the Today week strip shows days of history rather than one
+ * filled day and six empty ones, whatever weekday the capture runs on.
+ */
+function weekStartForFullStrip(): string {
+  const today = new Date(`${day(0)}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  const starts: Array<[string, number]> = [['monday', 1], ['sunday', 0], ['saturday', 6]];
+  return starts.reduce((best, cur) => ((today - cur[1] + 7) % 7 > (today - best[1] + 7) % 7 ? cur : best))[0];
+}
+
 function seedDemo(userId: string) {
   wipe(userId);
 
@@ -129,6 +140,7 @@ function seedDemo(userId: string) {
       timezone = 'Europe/Berlin',
       timezone_manual = true,
       language = 'en',
+      week_start = '${weekStartForFullStrip()}',
       weight_unit = 'kg',
       todos_enabled = true,
       notes_enabled = true,
@@ -205,9 +217,11 @@ function seedDemo(userId: string) {
 
 function seedFriend(demoId: string, friendId: string) {
   wipe(friendId);
-  psql(`UPDATE users SET daily_goal = 1900, timezone = 'Europe/Berlin', weight_unit = 'kg',
-          macros_enabled = '{"calories": true, "protein": true}',
-          macro_goals = '{"calories": 1900, "protein": 110, "calories_mode": "limit", "protein_mode": "target"}'
+  psql(`UPDATE users SET daily_goal = 2200, timezone = 'Europe/Berlin', weight_unit = 'kg', week_start = '${weekStartForFullStrip()}',
+          macros_enabled = '{"calories": true, "protein": true, "carbs": true, "fat": true, "fiber": true, "sugar": true, "auto_calc_calories": false}',
+          macro_goals = '{"calories": 2200, "protein": 110, "carbs": 260, "fat": 75, "fiber": 25, "sugar": 60,
+                          "calories_mode": "limit", "protein_mode": "target", "carbs_mode": "limit",
+                          "fat_mode": "limit", "fiber_mode": "target", "sugar_mode": "limit"}'
         WHERE id = ${friendId}`);
 
   for (let back = 20; back >= 0; back--) {
@@ -219,9 +233,9 @@ function seedFriend(demoId: string, friendId: string) {
   // friend row in the screenshots.
   psql(`DELETE FROM account_links WHERE requester_id = ${demoId} OR target_id = ${demoId}`);
   psql(`INSERT INTO account_links (requester_id, target_id, status, requester_label, target_label, requester_shares, target_shares)
-        VALUES (${demoId}, ${friendId}, 'accepted', 'Friend', 'Demo',
+        VALUES (${demoId}, ${friendId}, 'accepted', 'Alex', 'Sam',
                 '{"nutrition": true, "weight": true, "todos": true, "notes": false}',
-                '{"nutrition": true, "weight": false, "todos": true, "notes": false}')`);
+                '{"nutrition": true, "weight": false, "todos": false, "notes": false}')`);
 }
 
 const demoId = upsertUser(DEMO_EMAIL);
