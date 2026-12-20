@@ -7,8 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { localDateStr, parseLocalDate } from '@/lib/date';
-import { formatDay } from '@/lib/format';
+import { formatDate, formatDay } from '@/lib/format';
 import { addDays } from './useDashboardParams';
+
+// The title is compact so it fits beside ‹ date › at 360px without an
+// ellipsis; the pill next to it carries the weekday.
+const TITLE_THIS_YEAR: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+const TITLE_OTHER_YEAR: Intl.DateTimeFormatOptions = { year: '2-digit', month: 'numeric', day: 'numeric' };
 
 interface Props {
   date: string;
@@ -21,8 +26,10 @@ interface Props {
 }
 
 /**
- * "Today" title with ‹ date › on the right. The date opens a calendar; days
- * after the server's today are disabled there and on ›. The header carries the
+ * The viewed day's name as the title ("Today", "Yesterday", else the date in
+ * the active locale, with its year when that is not this year; compact), so a past day
+ * never reads as today while you add to it. ‹ date › on the right opens a
+ * calendar; days after the server's today are disabled there and on ›. The header carries the
  * one "Add food" button: at lg beside the date, below lg at the end of the row
  * under the title (there is no floating button, which covered page content).
  */
@@ -31,6 +38,11 @@ export default function DayHeader({ date, todayStr, setDate, onAddFood, children
   const [open, setOpen] = useState(false);
   const isToday = date === todayStr;
   const label = isToday ? t('dashboard.todayLabel') : formatDay(date, 'short');
+  const title = isToday
+    ? t('nav.today', { ns: 'common' })
+    : date === addDays(todayStr, -1)
+      ? t('dayHeader.yesterday')
+      : formatDate(date, undefined, date.slice(0, 4) === todayStr.slice(0, 4) ? TITLE_THIS_YEAR : TITLE_OTHER_YEAR);
   const selected = parseLocalDate(date);
   const today = parseLocalDate(todayStr);
 
@@ -42,7 +54,9 @@ export default function DayHeader({ date, todayStr, setDate, onAddFood, children
 
   return (
     <PageHeader
-      title={t('nav.today', { ns: 'common' })}
+      title={title}
+      // Below 380px a 24px "Yesterday" does not fit beside ‹ date ›.
+      titleClassName="max-[379px]:text-xl"
       actions={
         <>
           <div className="flex items-center">

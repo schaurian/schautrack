@@ -371,12 +371,12 @@
   },
   "sections": {
     "goals": "Ziele & Erfassung",
-    "preferences": "Einstellungen",
+    "preferences": "Präferenzen",
     "sharing": "Teilen",
     "ai": "KI",
     "help": "Hilfe & Info",
     "languageRegion": "Sprache & Region",
-    "description": "Ziele, Einstellungen und Teilen"
+    "description": "Ziele, Präferenzen und Teilen"
   },
   "accountSections": {
     "profile": "Profil",

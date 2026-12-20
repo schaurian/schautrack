@@ -108,11 +108,13 @@
     "backToToday": "Back to today",
     "nextDay": "Next day",
     "pickDate": "Choose a date, {{date}} selected",
-    "previousDay": "Previous day"
+    "previousDay": "Previous day",
+    "yesterday": "Yesterday"
   },
   "emptyDay": {
     "action": "Add your first food",
     "body": "What you eat today shows up here.",
+    "bodyPast": "What you eat on this day shows up here.",
     "friend": "{{name}} hasn't logged anything for this day.",
     "title": "Nothing logged yet"
   },
@@ -337,7 +339,7 @@
     "draftNamePlaceholder": "Name (e.g. Porridge)",
     "editValues": "Edit values",
     "editValuesAriaLabel": "Edit values of {{name}}",
-    "emptyState": "No saved foods yet. Use the \"Save\" button on the entry form, or hit \"New\".",
+    "emptyState": "No saved foods yet. Use the \"Add to saved foods\" button on the entry form, or hit \"New\".",
     "lessButton": "− less",
     "logQuantityButton": "Log {{count}}×",
     "logQuantityButton_one": "Log {{count}}×",

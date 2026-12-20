@@ -287,7 +287,7 @@
     "draftNamePlaceholder": "Nome (ex.: Papas de aveia)",
     "cancelButton": "Cancelar",
     "noMatches": "Sem resultados.",
-    "emptyState": "Ainda não há alimentos guardados. Use o botão \"Guardar\" no formulário de registo, ou clique em \"Novo\".",
+    "emptyState": "Ainda não há alimentos guardados. Use o botão \"Adicionar aos alimentos guardados\" no formulário de registo, ou clique em \"Novo\".",
     "changeEmojiTitle": "Mudar emoji",
     "deleteSavedFoodAriaLabel": "Eliminar alimento guardado",
     "undoLabel": "Desfazer",
@@ -390,7 +390,8 @@
     "previousDay": "Dia anterior",
     "nextDay": "Dia seguinte",
     "pickDate": "Escolher uma data, {{date}} selecionada",
-    "backToToday": "Voltar a hoje"
+    "backToToday": "Voltar a hoje",
+    "yesterday": "Ontem"
   },
   "viewSwitcher": {
     "label": "Dia de quem",
@@ -414,7 +415,8 @@
     "title": "Ainda nada registado",
     "body": "O que comer hoje aparece aqui.",
     "action": "Adicione o primeiro alimento",
-    "friend": "{{name}} não registou nada neste dia."
+    "friend": "{{name}} não registou nada neste dia.",
+    "bodyPast": "O que comer neste dia aparece aqui."
   },
   "entryRow": {
     "untitled": "Sem nome",

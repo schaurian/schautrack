@@ -266,7 +266,7 @@ export default function Dashboard() {
                   <EmptyState
                     icon={UtensilsCrossed}
                     title={t('emptyDay.title')}
-                    body={t('emptyDay.body')}
+                    body={selectedDate === todayStr ? t('emptyDay.body') : t('emptyDay.bodyPast')}
                     action={
                       <Button onClick={() => setAddOpen(true)}>
                         <Plus aria-hidden="true" />

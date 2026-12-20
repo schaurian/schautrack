@@ -287,7 +287,7 @@
     "draftNamePlaceholder": "Nombre (p. ej. Gachas)",
     "cancelButton": "Cancelar",
     "noMatches": "Sin resultados.",
-    "emptyState": "Aún no tienes alimentos guardados. Usa el botón «Guardar» del formulario de entrada, o pulsa «Nuevo».",
+    "emptyState": "Aún no tienes alimentos guardados. Usa el botón «Añadir a alimentos guardados» del formulario de entrada, o pulsa «Nuevo».",
     "changeEmojiTitle": "Cambiar emoji",
     "deleteSavedFoodAriaLabel": "Eliminar alimento guardado",
     "undoLabel": "Deshacer",
@@ -390,7 +390,8 @@
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
     "pickDate": "Elige una fecha; seleccionada: {{date}}",
-    "backToToday": "Volver a hoy"
+    "backToToday": "Volver a hoy",
+    "yesterday": "Ayer"
   },
   "viewSwitcher": {
     "label": "Día de quién",
@@ -414,7 +415,8 @@
     "title": "Aún no hay registros",
     "body": "Lo que comas hoy aparecerá aquí.",
     "action": "Añade tu primer alimento",
-    "friend": "{{name}} no ha registrado nada este día."
+    "friend": "{{name}} no ha registrado nada este día.",
+    "bodyPast": "Lo que comas este día aparecerá aquí."
   },
   "entryRow": {
     "untitled": "Sin nombre",

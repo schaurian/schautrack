@@ -16,7 +16,9 @@ export function ConsentNotice() {
         {t('plan.metricsForm.consentNotice')}{' '}
         <button
           type="button"
-          className="inline font-medium text-foreground underline underline-offset-4"
+          // Below lg a 44px-tall hit area around the inline link; the negative
+          // margin keeps the line height of the sentence it sits in.
+          className="inline-flex min-h-11 -my-3.5 items-center align-baseline whitespace-nowrap font-medium text-foreground underline underline-offset-4 lg:my-0 lg:inline lg:min-h-0"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
