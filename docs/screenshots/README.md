@@ -8,8 +8,8 @@ glows or shadows).
 
 | What | Where | Made by |
 | --- | --- | --- |
-| Web captures, README hero, link preview | `docs/screenshots/*.png` (`hero.png`, `og.png`) | `scripts/screenshots.ts` |
-| Android captures (1080x2400, not committed) | any folder | `scripts/android-shots.sh` + `StoreShotsFlow` |
+| Web captures, README hero, link preview | `docs/screenshots/*.png` (`hero.png`, `og.png`; `dashboard.png` stays for outside links) | `scripts/screenshots.ts` |
+| Android captures (1080x2400, not committed) | any folder | `scripts/android-shots.sh` + `StoreShotsFlow` (skipped unless `-e storeShots true`, which the script passes) |
 | Google Play / F-Droid phone screenshots, feature graphic | `app/fastlane/metadata/android/en-US/images/` (`phoneScreenshots/1..6.png`, `featureGraphic.png`), copies in `app/assets/` | `scripts/store-frames.ts` |
 | schautrack.com images | the `gh-pages` branch: `shots/`, `og.png` | `scripts/site-shots.sh` |
 
@@ -43,8 +43,9 @@ Nothing uploads listing images automatically: `android-release.yml` publishes
 only the app bundle. To replace the listing images, either upload
 `phoneScreenshots/1..6.png` and `featureGraphic.png` by hand in Play Console
 (Grow users > Store presence > Main store listing > Phone screenshots, Feature
-graphic; delete the old ones first), or run fastlane `supply` with the Play
-service account:
+graphic; delete the old ones first). That is the tested route. fastlane
+`supply` with the Play service account should do the same, but this command
+has not been run against the listing yet:
 
 ```sh
 fastlane supply --package_name to.schauer.schautrack \

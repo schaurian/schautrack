@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -16,8 +17,10 @@ import org.junit.runner.RunWith
  * (`scripts/android-shots.sh` runs only this class). Signs in to the seeded
  * demo account (`scripts/demo-seed.ts`), switches to the dark theme and writes
  * `dark-store-*.png` to [SHOTS]; `scripts/store-frames.ts` frames them.
- * The script disables the on-screen keyboard first: text goes in through
- * semantics, and a (light) keyboard must never cover a capture.
+ * Text goes in through semantics, and [hideKeyboard] closes the (light)
+ * keyboard before a capture. Skipped unless `-e storeShots true` is passed,
+ * so a full `connectedStagingDebugAndroidTest` run against the regular test
+ * account never runs it.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreShotsFlow : E2eBase() {
@@ -30,6 +33,7 @@ class StoreShotsFlow : E2eBase() {
 
     @Test
     fun capture() {
+        assumeTrue("capture run only: pass -e storeShots true", args.getString("storeShots") == "true")
         launch()
         setTheme(Mode.Dark)
         // Sign-in, with a self-hosted address filled in: the "your server" picture.

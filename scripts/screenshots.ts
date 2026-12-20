@@ -9,6 +9,7 @@
  * emulated colour scheme, so a capture can never fall back to light.
  *
  * Writes docs/screenshots/*.png:
+ *   dashboard (desktop, down to the week card; linked from outside),
  *   dashboard-desktop, dashboard-mobile, add-sheet-mobile, plan-desktop,
  *   plan-mobile, settings-desktop, settings-mobile   raw app captures
  *   card-macros, card-timeline, card-trend           single cards, for the website
@@ -65,6 +66,24 @@ async function shot(page: Page, name: string, fullPage = false) {
   await settle(page);
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
   console.log(`  ${OUT}/${name}.png${fullPage ? ' (full page)' : ''}`);
+}
+
+/**
+ * Crop from the top of the page down to the bottom of `endAt`, so the image
+ * ends on a section boundary instead of slicing a card in half.
+ */
+async function shotThrough(page: Page, name: string, endAt: string) {
+  await settle(page);
+  const box = await page.locator(endAt).first().boundingBox();
+  if (!box) throw new Error(`${endAt} not on ${page.url()}`);
+  // A viewport as tall as the crop, so the fixed sidebar reaches the bottom.
+  const viewport = page.viewportSize()!;
+  const height = Math.ceil(box.y + box.height + 12);
+  await page.setViewportSize({ width: viewport.width, height });
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.setViewportSize(viewport);
+  console.log(`  ${OUT}/${name}.png (${height}px tall)`);
 }
 
 /** One card, with a little of the page around it so its border is not clipped. */
@@ -164,6 +183,9 @@ async function composeOg(browser: Browser) {
   const desktop = await newDarkPage(browser, DESKTOP, 2);
   await login(desktop);
   await shot(desktop, 'dashboard-desktop');
+  // The historical standalone dashboard.png: kept because pages outside this
+  // repository may link it.
+  await shotThrough(desktop, 'dashboard', '[data-testid="timeline"]');
   await card(desktop, 'card-macros', '[data-testid="today-summary"]');
   await card(desktop, 'card-timeline', '[data-testid="timeline"]');
 

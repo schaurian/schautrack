@@ -78,7 +78,7 @@ function featureHtml(img: string) {
     .brand img { width: 72px; height: 72px; border-radius: 16px; outline: 1.5px solid ${FRAME.edge}; }
     .brand span { font-size: 44px; font-weight: 700; letter-spacing: -0.01em; }
     h1 { position: absolute; left: 72px; top: 228px; width: 540px; font-size: 40px; line-height: 1.15; font-weight: 700; text-wrap: balance; }
-    p { position: absolute; left: 72px; top: 336px; width: 560px; font-size: 21px; line-height: 1.4; color: ${FRAME.inkMuted}; }
+    p { position: absolute; left: 72px; top: 336px; width: 560px; font-size: 21px; line-height: 1.4; color: ${FRAME.inkMuted}; text-wrap: balance; }
     .phone { left: 690px; top: 52px; width: 270px; border-radius: 34px; border-width: 6px; }
     .phone img { border-radius: 28px; }
   </style></head><body>
