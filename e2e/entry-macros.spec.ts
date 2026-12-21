@@ -102,7 +102,7 @@ test.describe('Entry with Macros', () => {
     }
     // Each macro is a 44px target below lg (this project runs at a phone width or desktop).
     const box = await row.getByTestId('entry-row-macro-protein').boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) < 1024 ? 44 : 32);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) < 1024 ? 44 : 36);
 
     // The row menu no longer has Edit.
     await row.getByRole('button', { name: 'Entry actions' }).click();

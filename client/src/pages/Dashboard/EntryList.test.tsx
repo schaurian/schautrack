@@ -381,6 +381,21 @@ describe('EntryList rows', () => {
     expect(updateEntry).toHaveBeenCalledWith(5, { carbs_g: 12 });
   });
 
+  it('draws each macro as a body-size chip that is a 44px target below lg', () => {
+    renderRows([entry(5, 'Water', 0)]);
+    const line = document.querySelector('[data-entry-macros]');
+    expect(line).toHaveClass('text-base', 'flex-wrap');
+    const chip = screen.getByRole('button', { name: 'Add Carbs' });
+    expect(chip).toHaveClass('min-h-11', 'min-w-11', 'rounded-full', 'bg-muted');
+  });
+
+  it('opens the inline input when the macro letter itself is tapped', async () => {
+    const user = userEvent.setup();
+    renderRows([{ ...entry(5, 'Shake', 200), macros: { protein: 30, carbs: null, fat: null } }]);
+    await user.click(screen.getByTestId('entry-row-macro-protein').querySelector('[aria-hidden="true"]')!);
+    expect(screen.getByRole('textbox', { name: 'Protein for Shake' })).toHaveValue('30');
+  });
+
   it('has no Edit item in the row menu', async () => {
     const user = userEvent.setup();
     renderRows([entry(5, 'Shake', 200)]);

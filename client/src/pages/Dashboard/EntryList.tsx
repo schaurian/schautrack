@@ -157,6 +157,9 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
 
 const SAVED_FEEDBACK_MS = 2000;
 
+/** A macro on the entry row: a pill on `muted`, 44px high below lg (36px from lg). */
+const MACRO_CHIP = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-muted px-3 lg:min-h-9';
+
 function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, claimDelete, forgetDelete, onUpdate, onSaveAsFood, onDeleted, onSaved }: {
   entry: Entry;
   claimDelete: (id: number) => boolean;
@@ -478,24 +481,23 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
       </div>
 
       {shownMacros.length > 0 && (
-        // One step below the name (text-sm vs text-base). Each macro is its own
-        // 44px target below lg; five fit a 360px phone, and more wrap whole.
-        // -ml-1.5 lines the first letter up with the name's text.
-        <div data-entry-macros="" className="-ml-1.5 flex flex-wrap items-center gap-x-1 text-sm tabular-nums">
+        // Body-size chips (text-base, as the name), each its own 44px target below
+        // lg. Wider than the row, they wrap whole; nothing is truncated.
+        <div data-entry-macros="" className="mt-1 flex flex-wrap items-center gap-1.5 text-base tabular-nums">
           {shownMacros.map((key) => {
             const val = entry.macros?.[key] ?? null;
             const label = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key;
             const short = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.short || key;
-            const letter = <span aria-hidden="true" className={cn('font-medium', MACRO_TEXT[key])}>{short}</span>;
+            const letter = <span aria-hidden="true" className={cn('font-semibold', MACRO_TEXT[key])}>{short}</span>;
             const value = val != null
               ? <span className="text-foreground">{val}</span>
               : <span className="text-muted-foreground" data-empty="">–</span>;
             if (editing === key) {
               return (
-                <span key={key} className="inline-flex min-h-11 items-center gap-1 px-1.5 lg:min-h-8">
+                <span key={key} className={cn(MACRO_CHIP, 'pr-1.5')}>
                   {letter}
                   <InlineEditInput
-                    className="w-[6ch] px-1 py-0 aria-invalid:border-destructive"
+                    className="w-[6ch] bg-background px-1 py-0 aria-invalid:border-destructive"
                     value={editValue}
                     onChange={(e) => handleEditChange(e.target.value)}
                     onBlur={handleSave}
@@ -512,7 +514,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             if (!canEdit) {
               // A linked account's row: read-only, so not a control at all.
               return (
-                <span key={key} data-testid={`entry-row-macro-${key}`} className="inline-flex min-h-11 items-center gap-1 px-1.5 lg:min-h-8">
+                <span key={key} data-testid={`entry-row-macro-${key}`} className={MACRO_CHIP}>
                   {letter}
                   <span className="sr-only">{label}</span>
                   {' '}{value}
@@ -530,7 +532,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 aria-label={val == null ? t('entries.addMacroAriaLabel', { macro: label }) : undefined}
                 onClick={() => handleEdit(key, val)}
                 onKeyDown={blockRepeat}
-                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-start gap-1 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8 lg:min-w-8"
+                className={cn(MACRO_CHIP, 'cursor-pointer outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50')}
               >
                 {letter}
                 <span className="sr-only">{label}</span>

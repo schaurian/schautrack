@@ -7,11 +7,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,9 +38,9 @@ import to.schauer.schautrack.ui.theme.SchautrackTheme
 import java.time.Duration
 
 /**
- * Five macros at three digits fit one line of a 360dp phone, each a 48dp-high
- * target. Native graphics: legacy mode measures text as zero-width, so the
- * line would always "fit".
+ * The entry row's macro chips at 360dp: body-size text (16sp), each a 48dp-high
+ * target, all inside the screen, wrapping whole onto at most two lines with
+ * every value in full. Native graphics: legacy mode measures text as zero-width.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w360dp-h800dp-xhdpi")
@@ -54,7 +57,7 @@ class EntryRowMacrosFitTest {
     }
 
     @Test
-    fun `five three-digit macros fit one line at 360dp, each 48dp high`() {
+    fun `five three-digit macro chips are 16sp, 48dp high and wrap whole at 360dp`() {
         val fake = FakeApis()
         val me: Me = fakeMe().let {
             it.copy(user = it.user.copy(onboardingCompleted = true, enabled = MacroSet(true, true, true, true, true, true)))
@@ -84,10 +87,24 @@ class EntryRowMacrosFitTest {
         val keys = listOf("protein", "carbs", "fat", "fiber", "sugar")
         val pills = keys.map { k -> nodes.single { it.config.getOrNull(SemanticsProperties.TestTag) == "entry-macro-7-$k" } }
         val density = activity.resources.displayMetrics.density
-        val tops = pills.map { it.boundsInRoot.top }
-        assertEquals("all five on one line: $tops", 1, tops.toSet().size)
-        for (p in pills) assertTrue("48dp target: ${p.boundsInRoot}", p.boundsInRoot.height / density >= 47.9f)
-        val right = pills.last().boundsInRoot.right / density
-        assertTrue("inside the 360dp screen: $right", right <= 360f)
+        val tops = pills.map { it.boundsInRoot.top }.toSet()
+        assertTrue("at most two lines: $tops", tops.size <= 2)
+        for ((k, p) in keys.zip(pills)) {
+            val b = p.boundsInRoot
+            assertTrue("$k is a 48dp target: $b", b.height / density >= 47.9f && b.width / density >= 47.9f)
+            assertTrue("$k inside the 360dp screen: $b", b.right / density <= 360f)
+            val texts = p.children.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString("") { it.text }
+            assertEquals("$k shows its value in full", listOf("P", "C", "F", "Fi", "S")[keys.indexOf(k)] + "100", texts)
+            for (t in p.children) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                t.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                for (l in layouts) {
+                    assertEquals("$k text is body size", 16f, l.layoutInput.style.fontSize.value, 0.01f)
+                    assertEquals("$k on one line", 1, l.lineCount)
+                    assertFalse("$k is not ellipsized", l.isLineEllipsized(0))
+                }
+                assertTrue("$k text inside its chip: ${t.boundsInRoot} in $b", t.boundsInRoot.right <= b.right + 0.5f && t.boundsInRoot.left >= b.left - 0.5f)
+            }
+        }
     }
 }

@@ -186,6 +186,10 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Compose's test rule under Robolectric: it drives its own recomposer and frame
+    // clock and finds popup and dialog roots (EntryRowMacrosTest opens both).
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     // Instrumented e2e flows (E2eBase and the lanes' *Flow classes).
     androidTestImplementation(libs.androidx.test.runner)

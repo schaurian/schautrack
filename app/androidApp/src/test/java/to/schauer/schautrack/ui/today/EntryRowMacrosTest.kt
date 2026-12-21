@@ -2,23 +2,26 @@ package to.schauer.schautrack.ui.today
 
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.After
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -41,27 +44,19 @@ import java.time.Duration
 
 /**
  * The entry row shows every macro the viewer tracks, an empty one as "–", and
- * each is a tap target that opens the edit sheet; the row menu has no Edit.
- * Entry 6 has no macros at all; entry 5 has protein only.
+ * each is a chip that opens the edit sheet on its own field; the row menu has
+ * no Edit. Entry 6 has no macros at all; entry 5 has protein only.
+ *
+ * Compose's test rule, not a hand-rolled walk of the activity's views: the
+ * menu and the sheet are windows of their own, and after a tap only the rule's
+ * own recomposer reliably brought them up in the full unit suite.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class EntryRowMacrosTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
     private val friend = 99L
-
-    // Every compose root created during the test, popups and sheets included (they are
-    // windows of their own). Compose's test rule tracks them the same way; walking
-    // WindowManagerGlobal instead found them in isolation but not in the full suite.
-    private val created = mutableListOf<ViewRootForTest>()
-
-    @After
-    fun forgetRoots() {
-        ViewRootForTest.onViewCreatedCallback = null
-    }
-
-    private fun settle() {
-        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
-    }
 
     private fun show(viewFriend: Boolean = false) {
         val fake = FakeApis()
@@ -72,15 +67,13 @@ class EntryRowMacrosTest {
         fake.links.links = Links(listOf(Link(userId = friend, email = "kim@example.org", sharesWithMe = Shares(nutrition = true), macrosEnabled = mapOf("calories" to true, "protein" to true, "carbs" to true))))
         fake.entries.entries += Entry(id = 5, date = me.server.today, calories = 120, name = "Shake", macros = Macros(protein = 30))
         fake.entries.entries += Entry(id = 6, date = me.server.today, calories = 0, name = "Water", macros = Macros())
-        ViewRootForTest.onViewCreatedCallback = { created += it }
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val vm = TodayViewModel(fake.apis, me, rollover = false)
-        settle()
+        idle()
         if (viewFriend) {
             vm.selectUser(friend)
-            settle()
+            idle()
         }
-        activity.setContent {
+        rule.setContent {
             SchautrackTheme {
                 CompositionLocalProvider(LocalStToastState provides StToastState()) {
                     TodayScreen(
@@ -90,70 +83,67 @@ class EntryRowMacrosTest {
                 }
             }
         }
-        settle()
+        rule.waitForIdle()
     }
 
-    /** The roots still on screen: a closed popup or sheet detaches. */
-    private fun roots(): List<ViewRootForTest> = created.filter { it.view.isAttachedToWindow }
-
-    private fun nodes(): List<SemanticsNode> {
-        val out = mutableListOf<SemanticsNode>()
-        fun walk(n: SemanticsNode) {
-            out += n
-            n.children.forEach(::walk)
-        }
-        roots().forEach { walk(it.semanticsOwner.unmergedRootSemanticsNode) }
-        return out
+    private fun idle() {
+        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
     }
 
-    private fun tag(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.TestTag)
-    private fun node(t: String) = nodes().singleOrNull { tag(it) == t }
-    private fun texts(n: SemanticsNode): String =
-        (n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.map(::texts)).joinToString("")
+    /** The text under a node, unmerged: "C–" for the carbs chip of an entry without carbs. */
+    private fun text(tag: String): String {
+        fun texts(n: SemanticsNode): List<String> =
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::texts)
+        return texts(rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()).joinToString("")
+    }
+
+    private fun tagStartsWith(prefix: String) = SemanticsMatcher("tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }
 
     @Test
     fun `an entry without macros shows every tracked macro as a dash`() {
         show()
         for (k in listOf("protein", "carbs", "fat", "fiber")) {
-            val n = node("entry-macro-6-$k")
-            assertNotNull("entry-macro-6-$k shown", n)
-            assertTrue("$k is a dash: ${texts(n!!)}", texts(n).endsWith("–"))
+            assertEquals("$k is a dash", true, text("entry-macro-6-$k").endsWith("–"))
         }
-        assertNull("sugar is not tracked", node("entry-macro-6-sugar"))
+        rule.onAllNodesWithTag("entry-macro-6-sugar").assertCountEquals(0)
         // Fiber is "Fi", as on the web: it used to take the label's first letter, "F", like fat.
-        assertEquals("Fi–", texts(node("entry-macro-6-fiber")!!))
-        assertEquals("F–", texts(node("entry-macro-6-fat")!!))
-        assertEquals("P30", texts(node("entry-macro-5-protein")!!))
-        assertEquals("C–", texts(node("entry-macro-5-carbs")!!))
-        assertEquals(listOf("Protein –"), node("entry-macro-6-protein")!!.config.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals("Fi–", text("entry-macro-6-fiber"))
+        assertEquals("F–", text("entry-macro-6-fat"))
+        assertEquals("P30", text("entry-macro-5-protein"))
+        assertEquals("C–", text("entry-macro-5-carbs"))
+        val described = rule.onNodeWithTag("entry-macro-6-protein").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+        assertEquals(listOf("Protein –"), described)
     }
 
     @Test
-    fun `tapping an empty macro opens the edit sheet`() {
+    fun `tapping a macro chip opens the edit sheet on that macro`() {
         show()
-        assertNull(node("entry-edit-sheet"))
-        node("entry-macro-6-carbs")!!.config[SemanticsActions.OnClick].action!!.invoke()
-        settle()
-        assertNotNull("edit sheet open", node("entry-edit-sheet"))
-        assertNotNull(node("entry-edit-carbs"))
+        rule.onAllNodesWithTag("entry-edit-sheet").assertCountEquals(0)
+        rule.onNodeWithTag("entry-macro-6-carbs").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("entry-edit-sheet").assertExists()
+        rule.onNodeWithTag("entry-edit-carbs").assertIsFocused()
+        rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
     }
 
     @Test
     fun `the row menu has no Edit item`() {
         show()
-        node("entry-actions-6")!!.config[SemanticsActions.OnClick].action!!.invoke()
-        settle()
-        val tags = nodes().mapNotNull(::tag)
-        assertTrue("menu open: $tags", "delete-entry-6" in tags && "save-food-6" in tags)
-        assertFalse("no Edit in the menu: $tags", tags.any { it.startsWith("edit-entry-") })
+        rule.onNodeWithTag("entry-actions-6").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("delete-entry-6").assertExists()
+        rule.onNodeWithTag("save-food-6").assertExists()
+        rule.onAllNodes(tagStartsWith("edit-entry-")).assertCountEquals(0)
     }
 
     @Test
     fun `a friend's empty macros are dashes that are not tap targets`() {
         show(viewFriend = true)
-        val carbs = node("entry-macro-6-carbs")!!
-        assertEquals("C–", texts(carbs))
+        assertEquals("C–", text("entry-macro-6-carbs"))
+        val carbs = rule.onNodeWithTag("entry-macro-6-carbs").fetchSemanticsNode()
         assertNull("not clickable in a friend's view", carbs.config.getOrNull(SemanticsActions.OnClick))
-        assertNull("fat is not shared", node("entry-macro-6-fat"))
+        rule.onAllNodesWithTag("entry-macro-6-fat").assertCountEquals(0)
     }
 }
