@@ -1,0 +1,78 @@
+# iOS release lanes. Run from app/:  bundle exec fastlane ios <lane>
+# Android does not use fastlane (Gradle Play Publisher); fastlane/metadata/android is its Play listing.
+#
+# Auth is an App Store Connect API key only, never an Apple ID:
+#   ASC_KEY_ID, ASC_ISSUER_ID   the key's id and issuer id
+#   ASC_KEY_PATH                path to the AuthKey_<id>.p8 file
+#   APPLE_TEAM_ID               optional, defaults to the team in iosApp/project.yml
+#   VERSION_NAME                marketing version (CFBundleShortVersionString), e.g. 0.1.0
+#   BUILD_NUMBER                optional; default is the latest TestFlight build + 1
+
+opt_out_usage
+default_platform(:ios)
+
+BUNDLE_ID = "to.schauer.schautrack"
+IOS_DIR = File.expand_path("../iosApp")
+
+def asc_api_key
+  %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH].each do |name|
+    UI.user_error!("#{name} is not set (see app/CLAUDE.md, iOS release)") if ENV[name].to_s.empty?
+  end
+  app_store_connect_api_key(
+    key_id: ENV["ASC_KEY_ID"],
+    issuer_id: ENV["ASC_ISSUER_ID"],
+    key_filepath: ENV["ASC_KEY_PATH"],
+    duration: 1200,
+    in_house: false
+  )
+end
+
+platform :ios do
+  desc "Registers the bundle id with the Associated Domains capability (idempotent) and checks the App Store Connect app record"
+  lane :register do
+    asc_api_key
+    bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+    if bundle.nil?
+      UI.message("registering bundle id #{BUNDLE_ID}")
+      bundle = Spaceship::ConnectAPI::BundleId.create(name: "Schautrack", platform: "IOS", identifier: BUNDLE_ID)
+    end
+    # Passkeys (webcredentials) and invite links (applinks), see iosApp/schautrack/schautrack.entitlements.
+    type = Spaceship::ConnectAPI::BundleIdCapability::Type::ASSOCIATED_DOMAINS
+    unless bundle.get_capabilities.any? { |c| c.capability_type == type }
+      UI.message("enabling #{type} on #{BUNDLE_ID}")
+      bundle.create_capability(type)
+    end
+    # The App Store Connect API cannot create an app record; that is a one-time step in the web UI.
+    if Spaceship::ConnectAPI::App.find(BUNDLE_ID).nil?
+      UI.user_error!("No App Store Connect app for #{BUNDLE_ID}. Create it once: App Store Connect > Apps > + > New App " \
+                     "(iOS, name Schautrack, bundle id #{BUNDLE_ID}, SKU schautrack), then run this again.")
+    end
+    UI.success("#{BUNDLE_ID}: bundle id, capability and app record are in place")
+  end
+
+  desc "Archives, signs (cloud-managed, via the API key) and uploads a build to TestFlight"
+  lane :beta do
+    UI.user_error!("VERSION_NAME is not set") if ENV["VERSION_NAME"].to_s.empty?
+    register
+    build_number = ENV["BUILD_NUMBER"].to_s.empty? ?
+      latest_testflight_build_number(app_identifier: BUNDLE_ID, initial_build_number: 0) + 1 :
+      ENV["BUILD_NUMBER"].to_i
+    UI.message("building #{ENV['VERSION_NAME']} (#{build_number})")
+
+    # build.sh reads VERSION_NAME / VERSION_CODE (the same inputs as the APK) and the ASC_* key.
+    ENV["VERSION_CODE"] = build_number.to_s
+    sh(File.join(IOS_DIR, "build.sh"), "--archive")
+
+    upload_to_testflight(
+      app_identifier: BUNDLE_ID,
+      ipa: File.join(IOS_DIR, "build/export/Schautrack.ipa"),
+      # Internal testers get every processed build; nothing goes to external review.
+      distribute_external: false,
+      skip_waiting_for_build_processing: true
+    )
+
+    if ENV["GITHUB_OUTPUT"]
+      File.open(ENV["GITHUB_OUTPUT"], "a") { |f| f.puts("build_number=#{build_number}") }
+    end
+  end
+end

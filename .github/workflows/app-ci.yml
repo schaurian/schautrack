@@ -55,6 +55,9 @@ jobs:
           python3 app/scripts/gen_strings.py --check
           python3 -m unittest app/scripts/test_gen_strings.py
 
+      - name: Release version scripts (android-v / ios-v tag lines)
+        run: python3 -m unittest app/scripts/test_release_scripts.py
+
       - name: Assemble, lint and unit-test (prod debug), shared tests on the JVM
         working-directory: app
         run: ./gradlew --no-daemon :androidApp:assembleProdDebug :androidApp:lintProdDebug :androidApp:testProdDebugUnitTest :shared:testAndroidHostTest

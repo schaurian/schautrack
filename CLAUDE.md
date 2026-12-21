@@ -189,14 +189,21 @@ host). Until the move it was `android/`, imported from the separate
   and `chart-lint.yml` use path allowlists without `app/**`, so an app-only
   change runs none of them.
 - Release: `.github/workflows/android-release.yml`, manual dispatch only.
+- iOS release: `.github/workflows/ios-release.yml`, manual dispatch on `main`
+  (`gh workflow run ios-release.yml --ref main`), on w7. Uploads to TestFlight
+  with an App Store Connect API key (secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+  `ASC_KEY_P8_B64`; cloud-managed signing, no certificate on the runner) via
+  `app/fastlane` (`fastlane ios beta`), then tags `ios-vX.Y.Z`. Details:
+  [app/CLAUDE.md](app/CLAUDE.md#ios-release-testflight).
 - Staging app: `.github/workflows/android-staging.yml`, manual dispatch on `main`
   (`gh workflow run android-staging.yml --ref main`). Publishes the `staging`
   flavor (`to.schauer.schautrack.staging`, server staging.schautrack.com) to
   that package's Play `alpha` track; `contents: read`, never tags.
-- **Tags:** Android releases are tagged `android-vX.Y.Z`. Plain `v*` tags are the
+- **Tags:** Android releases are tagged `android-vX.Y.Z`, iOS releases
+  `ios-vX.Y.Z` (each platform versions on its own). Plain `v*` tags are the
   backend's: `scripts/next-version.sh`, `cliff.toml` and `build.yml`'s changelog
   step only read `v[0-9]*`, and a `v*` tag push starts the container/Helm
-  release. Never give an Android release a `v*` tag.
+  release. Never give an app release a `v*` tag.
 
 ## Database Schema Notes
 
