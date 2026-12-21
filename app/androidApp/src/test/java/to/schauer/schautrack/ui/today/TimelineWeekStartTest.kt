@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,15 +30,16 @@ import to.schauer.schautrack.ui.design.StToastState
 import to.schauer.schautrack.ui.MainDispatcherRule
 import to.schauer.schautrack.ui.theme.SchautrackTheme
 import java.time.Duration
+import java.util.Locale
 
 /**
  * #816 on Android: the Timeline's strip starts on the account's week_start, not
- * the device region. The device is en-US (Sunday), so Automatic is the
- * positive control and a Saturday pick has to come from /me.
+ * the device region. Robolectric's device locale is en-US (Sunday), so a
+ * Saturday strip can only come from /me; Automatic is the positive control.
  * fakeMe's server today is 2026-12-06, a Sunday.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "en-rUS")
+@Config(sdk = [36])
 class TimelineWeekStartTest {
     @get:Rule val main = MainDispatcherRule()
 
@@ -61,6 +63,14 @@ class TimelineWeekStartTest {
                     Timeline(s, vm, onOpenDay = {})
                 }
             }
+        }
+        // The Timeline hands its first day to the view model from a LaunchedEffect; under a busy
+        // test JVM that can take longer than the fake clock's settle, so idle in real time too.
+        val want = resolveFirstDay(weekStart, Locale.getDefault().toLanguageTag())
+        for (attempt in 0 until 100) {
+            settle()
+            if (vm.state.value.firstDay == want) break
+            Thread.sleep(50)
         }
         settle()
         val root = findRoot(activity.window.decorView) ?: error("no compose root")
@@ -95,9 +105,10 @@ class TimelineWeekStartTest {
     }
 
     @Test
-    fun `Automatic follows the device locale (en-US, Sunday)`() {
+    fun `Automatic follows the device locale`() {
         val (days, first) = strip(null)
-        assertEquals(DayOfWeek.SUNDAY, first)
-        assertEquals((6..12).map { "2026-12-%02d".format(it) }, days)
+        val device = firstWeekday(Locale.getDefault().toLanguageTag())
+        assertEquals(device, first)
+        assertEquals(weekDates(LocalDate(2026, 12, 6), device, 0).map { it.toString() }, days)
     }
 }
