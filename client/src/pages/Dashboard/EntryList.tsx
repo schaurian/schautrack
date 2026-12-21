@@ -527,16 +527,25 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 type="button"
                 data-testid={`entry-row-macro-${key}`}
                 data-edit-field={key}
-                // An empty macro reads "Add protein"; a filled one "Protein 30",
-                // which contains every word a voice user reads off the screen but "P".
-                aria-label={val == null ? t('entries.addMacroAriaLabel', { macro: label }) : undefined}
                 onClick={() => handleEdit(key, val)}
                 onKeyDown={blockRepeat}
                 className={cn(MACRO_CHIP, 'cursor-pointer outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50')}
               >
                 {letter}
-                <span className="sr-only">{label}</span>
-                {' '}{value}
+                {/* The name comes from the content, not an aria-label (which axe's
+                    label-content-name-mismatch flags): an empty macro reads "Add
+                    Carbs", its dash hidden; a filled one "Protein 30". */}
+                {val == null ? (
+                  <>
+                    <span className="sr-only">{t('entries.addMacroAriaLabel', { macro: label })}</span>
+                    <span aria-hidden="true" className="text-muted-foreground" data-empty="">–</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="sr-only">{label}</span>
+                    {' '}{value}
+                  </>
+                )}
               </button>
             );
           })}
