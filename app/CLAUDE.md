@@ -30,7 +30,7 @@ apply here too; this file adds only what is specific to the app.
 - Data goes over `/api/v1` with the app's bearer token (`stk_…`). The session surface (cookie + CSRF + step-up) is used only for what a token must never reach: sign-in and pre-auth flows, credentials (password, 2FA, passkeys, email, SSO), API tokens, export/import, account deletion, the AI key, and admin. `StepUpRequired` from a session call opens `StepUpSheet` and retries once.
 - Navigation is four bottom tabs (Today, Plan, Settings, Account) with a small typed back stack in `ui/shell/Nav.kt`; Admin is a route under Account. No Navigation-Compose.
 - `MIN_SERVER_VERSION` (`data/ServerCompat.kt`) is the first server release with the v1 parity endpoints; older servers get the "server too old" screen.
-- Live updates come from `GET /api/v1/events` (okhttp-sse) while the app is in the foreground; events only trigger refetches.
+- Live updates come from `GET /api/v1/events` (okhttp-sse) while the app is in the foreground; events only trigger refetches. Events sent while the stream is closed are lost, so every return to the foreground (and a reconnect) refetches `/me` and emits the app-local `ServerEvent.Resync` (`SessionScope.onForeground`/`relay`); every screen that listens for events must also reload on `isResync`.
 - Passkeys use Credential Manager without Play services, so they need Android 14 (API 34) or later; SSO uses a Custom Tab and a PKCE handoff to `<applicationId>:/oidc-done`.
 
 ## Design rules
