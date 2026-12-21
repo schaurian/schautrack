@@ -58,7 +58,7 @@ w0() {  # ssh to w0, retrying while the YubiKey is busy with another session (ex
   done; return 255
 }
 SCRATCH=/path/to/your/scratchpad/emu; mkdir -p "$SCRATCH"   # where screenshots land locally
-APK=$(w0 '~/bin/schautrack-emu build main')        # any pushed branch, tag or sha; prints the APK path
+APK=$(w0 '~/bin/schautrack-emu build main')        # a pushed branch, tag or full 40-char sha; prints the APK path
 w0 "~/bin/schautrack-emu up && ~/bin/schautrack-emu install $APK && ~/bin/schautrack-emu launch"
 w0 '~/bin/schautrack-emu dump' | grep -o 'text="[^"]*"[^>]*bounds="[^"]*"'   # find tap targets
 w0 '~/bin/schautrack-emu tap 540 731 && ~/bin/schautrack-emu text https://staging.schautrack.com'
@@ -69,9 +69,9 @@ w0 '~/bin/schautrack-emu down'                     # always finish with down
 
 - The other subcommands are `status`, `swipe X1 Y1 X2 Y2 [ms]`, `key KEYCODE`, `stop-app`, `logcat [args]` (no args dumps the app's log) and `adb ARGS…`, which runs on the emulator's serial.
 - The debug package is `to.schauer.schautrack.debug` (`prodDebug`). It has no default server, so type one on the login screen. If you log in, use a throwaway staging account, never production.
+- `build` fetches from GitHub, so push your branch first. A short sha can't be fetched. Another agent's `gradle --stop` on w0 can kill a build ("stop command received"); just run it again.
 - `up`, `down` and `status` share a lock, `build` has its own, and the emulator always listens on `emulator-5584`. That makes calls from parallel agents safe: there is at most one instance. Other emulators and the taldro CI also run on w0, so never use a bare `adb`, `adb kill-server` or `pkill emulator`.
-- Booting from the snapshot takes about 7s; a cold boot takes about 35s. `down` saves the snapshot first, which takes a few seconds, so installed apps and app state survive. `down --discard` skips the save.
-- Instrumented flows (`e2e/*Flow.kt`) run against the same device: `adb -s emulator-5584`, or `ANDROID_SERIAL=emulator-5584` for Gradle on w0.
+- Booting from the snapshot takes 6–17s, depending on load; a cold boot takes about 35s. `down` saves the snapshot first, which takes from 2s to about a minute, so installed apps and app state survive. `down --discard` skips the save and returns to the last saved state.
 
 ## CI/CD
 
