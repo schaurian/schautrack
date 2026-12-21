@@ -44,6 +44,10 @@ func TestMigrationStepsOrdered(t *testing.T) {
 		// Data migrations read columns created by the macros migration.
 		{"macros", "calorie_goal_to_macro_goals"},
 		{"macros", "auto_calc_calories"},
+		// The goal migration's jsonb_set fails on a JSON-null macro_goals,
+		// which the repair turns back into an object first.
+		{"macros", "macro_settings_json_repair"},
+		{"macro_settings_json_repair", "calorie_goal_to_macro_goals"},
 		// todos/todo_completions reference users(id) from base.
 		{"base", "todos"},
 	}

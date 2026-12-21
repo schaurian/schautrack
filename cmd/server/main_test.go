@@ -200,3 +200,47 @@ func TestMissingAssetReturns404NotIndexHTML(t *testing.T) {
 		}
 	})
 }
+
+// HEAD is a GET without the body: uptime monitors, `curl -I` and link
+// previews send it. The SPA fallback answered every non-GET with 404, so HEAD /
+// failed while GET / was 200.
+func TestSPAFallbackAnswersHEADLikeGET(t *testing.T) {
+	clientDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(clientDir, "index.html"), []byte("<!doctype html><title>app</title>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	handler := spaFallback(clientDir, filepath.Join(clientDir, "no-such-public"))
+	for _, path := range []string{"/", "/settings", "/index.html"} {
+		get := httptest.NewRecorder()
+		handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, path, nil))
+		head := httptest.NewRecorder()
+		handler.ServeHTTP(head, httptest.NewRequest(http.MethodHead, path, nil))
+		if get.Code != http.StatusOK || head.Code != get.Code {
+			t.Errorf("%s: GET %d, HEAD %d; want 200 for both", path, get.Code, head.Code)
+		}
+		if head.Body.Len() != 0 {
+			t.Errorf("%s: HEAD returned a %d-byte body", path, head.Body.Len())
+		}
+	}
+	post := httptest.NewRecorder()
+	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/", nil))
+	if post.Code != http.StatusNotFound {
+		t.Errorf("POST /: %d, want 404 (only GET and HEAD are served)", post.Code)
+	}
+}
+
+// The probes answer HEAD as well as GET: a monitor or load balancer probing
+// with HEAD got 405 from a GET-only route while the service was healthy. The
+// router is assembled inside main(), so like the CSRF and rate-limit guards
+// this reads the source.
+func TestProbeRoutesAcceptHEAD(t *testing.T) {
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{`Head("/livez", handler.Livez)`, `Head("/health", handler.Health(`} {
+		if !strings.Contains(string(src), route) {
+			t.Errorf("main.go does not register %s; HEAD on the probe answers 405", route)
+		}
+	}
+}

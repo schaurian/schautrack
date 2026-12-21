@@ -7,6 +7,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"schautrack/internal/dbtest"
 )
 
 // TestRetrySchemaInitReturnsLastError is a regression guard for the fail-fast
@@ -170,5 +175,125 @@ func TestAccountLinksShareColumns(t *testing.T) {
 		if columnDefault == nil || !strings.Contains(*columnDefault, "'{}'") {
 			t.Errorf("column %s column_default = %v, want it to contain '{}'", col, columnDefault)
 		}
+	}
+}
+
+// TestMigrationsHealJSONNullMacroSettings: an account import used to store
+// macro_goals and macros_enabled as JSON null. With users.daily_goal still set,
+// the calorie-goal migration then called jsonb_set on that null on every boot
+// and failed with "cannot set path in scalar", so the server could not start.
+// The re-run must succeed and turn the broken row back into objects, with the
+// legacy goal moved into macro_goals.calories. A row whose goal already lives
+// in macro_goals loses the stale column, which would otherwise resurface as
+// the goal when macro_goals.calories is cleared.
+func TestMigrationsHealJSONNullMacroSettings(t *testing.T) {
+	url := dbtest.FreshDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool, err := NewPool(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := runAllMigrations(ctx, pool); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+
+	var broken, stale int
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, password_hash, daily_goal, macro_goals, macros_enabled)
+		VALUES ('json-null@migration.test', 'x', 1800, 'null'::jsonb, 'null'::jsonb) RETURNING id`).Scan(&broken); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, password_hash, daily_goal, macro_goals)
+		VALUES ('stale-goal@migration.test', 'x', 1500, '{"calories": 2000}'::jsonb) RETURNING id`).Scan(&stale); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := runAllMigrations(ctx, pool); err != nil {
+		t.Fatalf("re-run with a JSON-null macro_goals (the next pod start): %v", err)
+	}
+
+	var goalsType, enabledType string
+	var calories, dailyGoal *int
+	if err := pool.QueryRow(ctx, `SELECT jsonb_typeof(macro_goals), jsonb_typeof(macros_enabled),
+		(macro_goals ->> 'calories')::int, daily_goal FROM users WHERE id = $1`, broken).
+		Scan(&goalsType, &enabledType, &calories, &dailyGoal); err != nil {
+		t.Fatal(err)
+	}
+	if goalsType != "object" || enabledType != "object" {
+		t.Errorf("repaired row: macro_goals is JSON %s, macros_enabled is JSON %s; want objects", goalsType, enabledType)
+	}
+	if calories == nil || *calories != 1800 || dailyGoal != nil {
+		t.Errorf("repaired row: macro_goals.calories = %v, daily_goal = %v; want 1800 and NULL", calories, dailyGoal)
+	}
+
+	if err := pool.QueryRow(ctx, `SELECT (macro_goals ->> 'calories')::int, daily_goal FROM users WHERE id = $1`, stale).
+		Scan(&calories, &dailyGoal); err != nil {
+		t.Fatal(err)
+	}
+	if calories == nil || *calories != 2000 || dailyGoal != nil {
+		t.Errorf("row with both goals: macro_goals.calories = %v, daily_goal = %v; want 2000 and NULL", calories, dailyGoal)
+	}
+}
+
+// TestRerunMigrationsTakeNoExclusiveTableLock: every pod start, and every test
+// package in CI, re-runs the migrations against a schema that is already
+// complete. ALTER TABLE ... ADD COLUMN IF NOT EXISTS (and ADD CONSTRAINT caught
+// as duplicate_object, SET DEFAULT, DROP NOT NULL) take ACCESS EXCLUSIVE on the
+// table before finding nothing to do, so the no-op re-run queued behind — and
+// deadlocked with — ordinary queries: CI run 50684876998 failed with
+// "migration body_fat: ERROR: deadlock detected". Here another session holds
+// ACCESS SHARE (what any SELECT takes) on every table while the migrations
+// re-run under a lock_timeout; a single ACCESS EXCLUSIVE request fails it.
+func TestRerunMigrationsTakeNoExclusiveTableLock(t *testing.T) {
+	url := dbtest.FreshDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool, err := NewPool(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := runAllMigrations(ctx, pool); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+
+	reader, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close(context.Background())
+	tx, err := reader.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	rows, err := tx.Query(ctx, `SELECT quote_ident(tablename) FROM pg_tables WHERE schemaname = current_schema()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tables) < 10 {
+		t.Fatalf("found %d tables after migrating; the lock below would prove nothing", len(tables))
+	}
+	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tables, ", ")+" IN ACCESS SHARE MODE"); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = "3s"
+	rerun, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rerun.Close()
+	if err := runAllMigrations(ctx, rerun); err != nil {
+		t.Errorf("re-running the migrations while another session reads every table: %v", err)
 	}
 }
