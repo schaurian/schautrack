@@ -35,6 +35,21 @@ class PendingLinksTest {
         job.cancel()
     }
 
+    // Stale-data bug: a request sent while the app was in the background shows after a resync.
+    @Test
+    fun `a resync refetches the pending requests`() = runTest(UnconfinedTestDispatcher()) {
+        val links = FakeLinksApi(Links())
+        val events = FakeEventsApi()
+        val pending = PendingLinks(links)
+        val job = pending.watch(backgroundScope, events.flow)
+        assertEquals(0, pending.incoming.value)
+
+        links.links = Links(pending = PendingDto(incoming = listOf(LinkRequest(9, "bo@example.org"))))
+        events.flow.emit(ServerEvent.Resync)
+        assertEquals(1, pending.incoming.value)
+        job.cancel()
+    }
+
     // Review round 1 (row 39): a request that arrives while the app is open is announced once, by its email.
     @Test
     fun `a new incoming request is announced, ones present at start are not`() = runTest(UnconfinedTestDispatcher()) {

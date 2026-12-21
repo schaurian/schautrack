@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.ServerEvent
 
@@ -21,6 +24,7 @@ class SessionScope(
     val token: String,
     val apis: Apis,
     val tokenRejected: MutableStateFlow<Boolean> = MutableStateFlow(false),
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 
@@ -33,6 +37,12 @@ class SessionScope(
 
     /** Whether the shell has started once in this session (screens load from their init then). */
     private var started = false
+
+    /** Whether the stream has connected once in this session. */
+    private var connectedBefore = false
+
+    /** When the last resync ran; a `ready` right after one adds nothing. */
+    private var lastResync: TimeMark? = null
 
     /**
      * The signed-in shell's ON_START. The stream runs only in the foreground,
@@ -51,26 +61,34 @@ class SessionScope(
 
     /**
      * Relays one foreground period's [stream] into [events]. The server sends
-     * `ready` on each connection; the first follows [onForeground]'s resync, a
-     * later one is a reconnect after a drop, whose gap is caught up the same way.
+     * `ready` on each connection. Every connection but the session's first
+     * follows a gap (background, a pause without a stop, a dropped stream, or a
+     * resume while offline whose [onForeground] refetch failed), so it resyncs
+     * too, unless a resync ran in the last [RESYNC_COALESCE]: a plain resume
+     * then fetches once, not twice (the token's rate limit is 60 a minute).
      */
     suspend fun relay(stream: Flow<ServerEvent>, refreshMe: () -> Unit) {
-        var connected = false
         stream.collect { e ->
             if (e.name == "ready") {
-                if (connected) resync(refreshMe)
-                connected = true
+                val recent = lastResync?.let { it.elapsedNow() < RESYNC_COALESCE } == true
+                if (connectedBefore && !recent) resync(refreshMe)
+                connectedBefore = true
             }
             events.emit(e)
         }
     }
 
     private fun resync(refreshMe: () -> Unit) {
+        lastResync = clock.markNow()
         refreshMe()
         events.tryEmit(ServerEvent.Resync)
     }
 
     fun close() = viewModelStore.clear()
+
+    companion object {
+        val RESYNC_COALESCE = 5.seconds
+    }
 }
 
 /**

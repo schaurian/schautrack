@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -99,23 +101,45 @@ class SessionScopeTest {
     }
 
     @Test
-    fun `a reconnect within one foreground period resyncs, the first ready does not`() = runTest(UnconfinedTestDispatcher()) {
-        val scope = scope("tok-a")
+    fun `every connection after the session's first catches up, unless a resync just ran`() = runTest(UnconfinedTestDispatcher()) {
+        val time = TestTimeSource()
+        val scope = SessionScope("tok-a", FakeApis().apis, clock = time)
         val seen = mutableListOf<ServerEvent>()
         val job = launch { scope.events.collect { seen += it } }
         var meLoads = 0
         val ready = ServerEvent("ready", null)
         val change = ServerEvent("entry-change", 7)
+        fun resyncs() = seen.count { it.isResync }
 
         scope.relay(flowOf(ready, change)) { meLoads++ }
-        assertEquals(0, meLoads)
+        assertEquals("the session's first connection: the screens just loaded", 0, meLoads)
         assertEquals(listOf(ready, change), seen)
 
-        seen.clear()
-        // Dropped and reconnected: the events of the gap are lost.
-        scope.relay(flowOf(ready, change, ready)) { meLoads++ }
+        // A later connection: back from a pause, a drop, or a resume while offline
+        // whose ON_START refetch failed. Whatever the gap held was never heard.
+        time += 10.seconds
+        scope.relay(flowOf(ready)) { meLoads++ }
         assertEquals(1, meLoads)
-        assertEquals(listOf(ready, change, ServerEvent.Resync, ready), seen)
+        assertEquals(1, resyncs())
+
+        // A reconnect right after a resync adds nothing.
+        time += 1.seconds
+        scope.relay(flowOf(ready)) { meLoads++ }
+        assertEquals(1, resyncs())
+
+        // A plain resume: ON_START resyncs, and the stream's ready that follows does not again.
+        time += 10.seconds
+        scope.onForeground { meLoads++ }
+        scope.onForeground { meLoads++ }
+        assertEquals(2, resyncs())
+        scope.relay(flowOf(ready)) { meLoads++ }
+        assertEquals("one fetch per resume, not two", 2, resyncs())
+
+        // Later again: the connection catches up, and a second ready right behind it is coalesced.
+        time += 10.seconds
+        scope.relay(flowOf(ready, change, ready)) { meLoads++ }
+        assertEquals(3, resyncs())
+        assertEquals(3, meLoads)
         job.cancel()
     }
 }
