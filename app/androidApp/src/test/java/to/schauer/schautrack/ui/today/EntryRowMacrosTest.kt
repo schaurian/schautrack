@@ -120,7 +120,9 @@ class EntryRowMacrosTest {
             assertTrue("$k is a dash: ${texts(n!!)}", texts(n).endsWith("–"))
         }
         assertNull("sugar is not tracked", node("entry-macro-6-sugar"))
+        // Fiber is "Fi", as on the web: it used to take the label's first letter, "F", like fat.
         assertEquals("Fi–", texts(node("entry-macro-6-fiber")!!))
+        assertEquals("F–", texts(node("entry-macro-6-fat")!!))
         assertEquals("P30", texts(node("entry-macro-5-protein")!!))
         assertEquals("C–", texts(node("entry-macro-5-carbs")!!))
         assertEquals(listOf("Protein –"), node("entry-macro-6-protein")!!.config.getOrNull(SemanticsProperties.ContentDescription))
