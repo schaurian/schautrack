@@ -517,7 +517,10 @@ func (h *EntriesHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		rangeDays = min(max(requestedRange, 7), MaxHistoryDays)
 	}
 
-	startDate, endDate := sanitizeDateRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"), rangeDays, viewerTz)
+	// The range is the TARGET's calendar, like todayStrTz below: clamped to
+	// the viewer's today, a friend whose zone is ahead never had their own
+	// today loaded, and todayTotal read 0 however much they had logged.
+	startDate, endDate := sanitizeDateRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"), rangeDays, targetTz)
 	dayOptions := service.BuildDayOptionsBetween(startDate, endDate, MaxHistoryDays)
 	if len(dayOptions) == 0 {
 		dayOptions = []string{service.FormatDateInTz(time.Now(), targetTz)}
@@ -534,6 +537,16 @@ func (h *EntriesHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	todayTotal := totalsByDate[todayStrTz]
+	if todayStrTz < oldest || todayStrTz > newest {
+		// An explicit start/end that leaves today out still reports today.
+		todayTotals, err := getTotalsByDate(r, h.Pool, targetUserID, todayStrTz, todayStrTz)
+		if err != nil {
+			slog.Error("overview: failed to load today's total", "error", err)
+			ErrorJSON(w, http.StatusInternalServerError, "Failed to load entries")
+			return
+		}
+		todayTotal = todayTotals[todayStrTz]
+	}
 	threshold := mu.GoalThreshold
 	enabledMacros := service.GetEnabledMacros(mu)
 	macroGoals := service.GetMacroGoals(mu)

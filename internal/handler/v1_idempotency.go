@@ -56,6 +56,10 @@ const (
 	// enough that the table does not grow without bound.
 	idempotencyTTL = 24 * time.Hour
 
+	// idempotencyBookkeepingTimeout bounds storing (or releasing) a claim
+	// after the handler ran, on a context detached from the request.
+	idempotencyBookkeepingTimeout = 10 * time.Second
+
 	maxIdempotencyKeyLen = 255
 )
 
@@ -147,12 +151,21 @@ func (h *V1Handler) withIdempotency(next http.HandlerFunc) http.HandlerFunc {
 		rec := &recorder{ResponseWriter: w}
 		next(rec, r)
 
+		// The bookkeeping below must not use r.Context(). A client that gives
+		// up mid-request — the very case an Idempotency-Key exists for —
+		// cancels it, and the UPDATE or DELETE then fails, leaving the claim
+		// at response_status 0: every retry with the key answers 409 "still
+		// in progress" until the row expires, although the work was done.
+		// Detached from the request, bounded on its own.
+		bookCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), idempotencyBookkeepingTimeout)
+		defer cancel()
+
 		// Only successful creates are worth replaying. A failed request should
 		// be retryable normally — storing a 422 would pin the client to an
 		// error it may have already fixed. Releasing the claim lets the retry
 		// through.
 		if rec.status < 200 || rec.status > 299 {
-			if _, err := h.Pool.Exec(r.Context(),
+			if _, err := h.Pool.Exec(bookCtx,
 				`DELETE FROM api_idempotency WHERE user_id = $1 AND idempotency_key = $2`,
 				user.ID, key); err != nil {
 				slogWarn("failed to release idempotency claim after an error response", err)
@@ -160,7 +173,7 @@ func (h *V1Handler) withIdempotency(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if _, err := h.Pool.Exec(r.Context(), `
+		if _, err := h.Pool.Exec(bookCtx, `
 			UPDATE api_idempotency
 			SET response_status = $3, response_body = $4, response_location = $5
 			WHERE user_id = $1 AND idempotency_key = $2`,

@@ -161,8 +161,12 @@ func main() {
 		// /livez is the liveness probe (process alive, no dependency check);
 		// /health is readiness (also pings the database). Keep them split —
 		// see handler.Livez for why a DB check must never gate liveness.
+		// HEAD too: monitors and load balancers probe with it, and a GET-only
+		// route answers them 405 while the service is perfectly healthy.
 		r.Get("/livez", handler.Livez)
+		r.Head("/livez", handler.Livez)
 		r.Get("/health", handler.Health(pool, cfg.BuildVersion))
+		r.Head("/health", handler.Health(pool, cfg.BuildVersion))
 		r.Get("/latest-version", handler.LatestVersion(updateProvider, cfg.UpdateCheckEnabled))
 		r.Get("/csrf", handler.CsrfToken)
 		r.Get("/me", handler.Me(pool, cfg.AdminEmail, settingsCache, cfg))
@@ -532,7 +536,10 @@ func spaFallback(clientDir, publicDir string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Method != http.MethodGet {
+		// HEAD is a GET without the body (uptime checks, `curl -I`, link
+		// previews); http.ServeFile already answers it correctly. Same rule
+		// as middleware.IsStaticAsset.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
 			return
 		}

@@ -303,7 +303,10 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 	for _, dateStr := range dayOptions {
 		total := totalsByDate[dateStr]
 		_, hasEntries := totalsByDate[dateStr]
-		dayOver := dateStr != today
+		// Only a day BEFORE today is over: a future day (pre-logged, or a
+		// viewer whose zone is behind) is as open as today is. An empty today
+		// (unknown) keeps judging every day.
+		dayOver := today == "" || dateStr < today
 		var statuses []string
 		var pick *dotCandidate
 		reasonStatus := ""

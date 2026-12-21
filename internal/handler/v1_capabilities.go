@@ -160,15 +160,13 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The calorie goal under either name: goals.calories also writes the
-	// daily_goal column, which service.GetCalorieGoal falls back to — so a
-	// cleared goal reads back as cleared rather than as the old column value.
+	// goals.calories is written into macro_goals by the macro merge below; the
+	// legacy daily_goal column is cleared, whether the goal is set or cleared.
+	// Writing the value there too resurrected it: service.GetCalorieGoal falls
+	// back to the column, so a goal later cleared in Settings (which rewrites
+	// macro_goals only) came straight back.
 	if in.Goals != nil && in.Goals.Calories.Set && !in.DailyGoal.Set {
-		if v := in.Goals.Calories.Value; v == nil {
-			set("daily_goal", nil)
-		} else {
-			set("daily_goal", *v)
-		}
+		set("daily_goal", nil)
 	}
 
 	if f := in.Features; f != nil {
