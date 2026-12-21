@@ -15,10 +15,13 @@ glows or shadows).
 
 ## Regenerate
 
-The week strip fills best when "today" is late in the week. The seed picks
-the week start that fits, and `DEMO_TZ` (default `Europe/Berlin`) moves "today"
-across midnight; the current set was seeded with `DEMO_TZ=America/New_York` on
-a Sunday.
+The week strip (web Timeline, Android "This week") is captured one week
+back: both capture flows press "Previous week" and wait until both rows count
+seven logged days, because this week only holds the days up to today and is
+mostly empty early in the week. The seed fills six weeks for the demo account
+and three for Alex, so last week is always full. `DEMO_TZ` (default
+`Europe/Berlin`) sets the demo accounts' timezone; use one where it is not
+yet near midnight, or "today" can roll over mid-run and come out empty.
 
 ```sh
 # 1. Web: test stack on :3001, seed, capture (Playwright).
@@ -90,10 +93,9 @@ The `schautrack` AVD is 1080x2340, not the Pixel 6's 1080x2400; the Play
 frames scale to width and `site-shots.sh` picks the crop by height, so both
 work. On gh-pages, the Android `<img>`s are then 540x1085.
 
-**The weekday matters.** The server's "today" is the real date, and the
-Android app starts the week on Monday (Sunday in Sunday-first regions), not on
-the account's `week_start`. A run on a Sunday fills the whole week strip; a
-run on a Monday shows one day on Android and three on the web (Saturday start).
+**The weekday no longer matters** for the week strip: both flows capture
+last week (see Regenerate). The server's "today" is still the real date, so
+re-seed right before capturing, never across midnight in `DEMO_TZ`.
 
 ## Upload to Google Play
 
