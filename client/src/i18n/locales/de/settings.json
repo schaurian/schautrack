@@ -60,6 +60,7 @@
     "consentWithdrawn": "Einwilligung widerrufen. Schautrack fragt vor der nächsten Foto-Schätzung erneut.",
     "heading": "KI-Einstellungen",
     "keySavedHint": "Dein API-Schlüssel mit der Endung {{last4}} ist gespeichert.",
+    "keyStorageUnavailable": "Dieser Server kann keine eigenen API-Schlüssel speichern: Der Betreiber hat AI_KEY_ENCRYPTION_SECRET nicht gesetzt.",
     "provider": "Anbieter",
     "providerDefault": "Standard",
     "modelLabel": "Modell (optional)",

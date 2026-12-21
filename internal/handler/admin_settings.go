@@ -126,7 +126,7 @@ var adminSettings = []AdminSetting{
 	{Key: "smtp_pass", Env: "SMTP_PASS", Section: "smtp", Tier: "restart", Secret: true,
 		Help: "SMTP password."},
 	{Key: "smtp_from", Env: "SMTP_FROM", Section: "smtp", Tier: "restart",
-		Help:     "From address for outgoing email. Defaults to support email if unset.",
+		Help:     "From address for outgoing email. Required: email stays off unless SMTP host and from address are both set.",
 		Validate: validEmail},
 	{Key: "smtp_secure", Env: "SMTP_SECURE", Section: "smtp", Tier: "restart",
 		Help:     `Use TLS from the start (true) or upgrade via STARTTLS (false).`,

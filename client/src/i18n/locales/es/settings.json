@@ -60,6 +60,7 @@
     "consentWithdrawn": "Consentimiento retirado. Schautrack volverá a preguntar antes de la próxima estimación por foto.",
     "heading": "Configuración de IA",
     "keySavedHint": "Tu clave API que termina en {{last4}} está guardada.",
+    "keyStorageUnavailable": "Este servidor no puede guardar claves de API personales: su administrador no ha configurado AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Proveedor",
     "providerDefault": "Predeterminado",
     "modelLabel": "Modelo (opcional)",

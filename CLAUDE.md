@@ -347,7 +347,7 @@ Features:
 - `ENABLE_BARCODE`: Enable barcode scanning via OpenFoodFacts (default: `true`, set `false` to disable)
 
 Registration:
-- `ENABLE_REGISTRATION`: `open` (default, anyone can register) or `false`/`invite` (requires invite code). Can also be set via admin panel.
+- `ENABLE_REGISTRATION`: `open` (default, anyone can register), `invite` (invite code required) or `false` (sign-up closed; invite codes do not work either). Can also be set via admin panel.
 
 Security / rate limiting:
 - `TRUST_PROXY`: Trust `X-Forwarded-For`/`X-Real-Ip` headers for rate limiting (default: `true`, set `false` for direct-access deployments without a reverse proxy)
@@ -382,8 +382,8 @@ Passkeys / WebAuthn (enabled when `PASSKEYS_RP_ID` is set):
 
 AI Configuration (Global Fallbacks):
 - `AI_PROVIDER`: Default AI provider (`openai`, `claude`, `gemini`, or `ollama`)
-- `AI_KEY`: Global API key (fallback when users don't have their own)
-- `AI_KEY_ENCRYPTION_SECRET`: Random 32-byte hex string used to encrypt user API keys in the database
+- `AI_KEY`: Global API key; when set it takes precedence over every user's personal key
+- `AI_KEY_ENCRYPTION_SECRET`: 64 hex characters (`openssl rand -hex 32`) that encrypt personal API keys. Without a valid one `POST /settings/ai` refuses a key (never stores plaintext) and `/api/settings` reports `aiKeyStorageAvailable: false`; plaintext keys from older versions are encrypted at startup once it is set (`service.EncryptPlaintextAIKeys`)
 - `AI_ENDPOINT`: Optional custom endpoint override (leave blank to use provider defaults)
 - `AI_MODEL`: Optional model override (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemma3:12b`)
 - `AI_DAILY_LIMIT`: Daily AI request limit per user when using global key (default: unlimited; the Helm chart sets it to 10)

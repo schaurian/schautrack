@@ -14,6 +14,8 @@ export interface User {
   preferredAiProvider: string | null;
   hasAiKey: boolean;
   aiKeyLast4?: string;
+  /** False when the server has no usable AI_KEY_ENCRYPTION_SECRET and refuses a personal key (/api/settings). */
+  aiKeyStorageAvailable?: boolean;
   /** Who food photos go to with consent on file ("OpenAI"); null when there is none (/api/settings). */
   aiPhotoConsentProvider?: string | null;
   aiModel: string | null;

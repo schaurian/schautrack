@@ -281,11 +281,19 @@ func (h *SettingsHandler) AISettings(w http.ResponseWriter, r *http.Request) {
 	// API key
 	trimmedKey := strings.TrimSpace(body.AIKey)
 	if trimmedKey != "" {
-		keyToStore := trimmedKey
-		if h.AIKeyEncryptSecret != "" {
-			if encrypted := service.EncryptApiKey(trimmedKey, h.AIKeyEncryptSecret); encrypted != "" {
-				keyToStore = encrypted
-			}
+		// A personal key is stored encrypted or not at all. Without a usable
+		// AI_KEY_ENCRYPTION_SECRET it used to be written in plaintext, which
+		// both exposed it at rest and left it unusable (DecryptApiKey cannot
+		// read a plaintext value), while the save reported success.
+		if !service.ValidAIKeySecret(h.AIKeyEncryptSecret) {
+			ErrorJSON(w, http.StatusConflict, "This server cannot store personal API keys: its operator has not set AI_KEY_ENCRYPTION_SECRET.")
+			return
+		}
+		keyToStore := service.EncryptApiKey(trimmedKey, h.AIKeyEncryptSecret)
+		if keyToStore == "" {
+			slog.Error("encrypting personal AI key failed")
+			ErrorJSON(w, http.StatusInternalServerError, "Could not save the API key.")
+			return
 		}
 		updates = append(updates, fmt.Sprintf("ai_key = $%d", idx))
 		values = append(values, keyToStore)

@@ -35,6 +35,16 @@ describe('AISettings', () => {
     expect(screen.queryByRole('button', { name: 'Reset to defaults' })).toBeNull();
   });
 
+  it('disables the key field and says why when the server cannot store keys', () => {
+    const { unmount } = render(<AISettings user={{ ...base, aiKeyStorageAvailable: false }} onSave={() => {}} />);
+    expect(screen.getByLabelText('API key')).toBeDisabled();
+    expect(screen.getByTestId('ai-key-storage-off')).toHaveTextContent("This server can't store personal API keys");
+    unmount();
+    render(<AISettings user={{ ...base, aiKeyStorageAvailable: true }} onSave={() => {}} />);
+    expect(screen.getByLabelText('API key')).toBeEnabled();
+    expect(screen.queryByTestId('ai-key-storage-off')).toBeNull();
+  });
+
   it('shows the consent on file and withdraws it', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
