@@ -75,9 +75,9 @@ type loadedConfig struct {
 func loadWithStored(t *testing.T, stored map[string]string) loadedConfig {
 	t.Helper()
 	for i := range adminSettings {
-		_ = os.Setenv(adminSettings[i].Env, "")
+		t.Setenv(adminSettings[i].Env, "")
 	}
-	applyStoredSettings(stored, os.Getenv, os.Setenv)
+	applyStoredSettings(stored, os.Getenv, func(k, v string) error { t.Setenv(k, v); return nil })
 	cfg, err := ReloadConfig(&config.Config{BuildVersion: "test"})
 	if err != nil {
 		t.Fatalf("ReloadConfig: %v", err)
