@@ -10,7 +10,8 @@ This chart deploys [Schautrack](https://github.com/schaurian/schautrack) on a Ku
 
 - Kubernetes 1.22+
 - Helm 3.x
-- PV provisioner support (for `mode: bundled`), or the CloudNativePG operator >= 1.24 (for `mode: cnpg`)
+- PV provisioner support with a default StorageClass (for `mode: bundled`;
+  otherwise set `postgresql.persistence.storageClass`), or the CloudNativePG operator >= 1.24 (for `mode: cnpg`)
 
 ## Installing
 
@@ -49,8 +50,10 @@ config:
 
 postgresql:
   # mode: bundled (the default) — a single Postgres Pod with a PVC
+  # Required in bundled mode: install fails without it. Better, leave it out
+  # and set the top-level existingSecret (see "Using an existing secret").
   auth:
-    password: ""  # Use sealed-secrets or external-secrets
+    password: "change-me"  # openssl rand -hex 16; never commit a real one
 
   # ...or CloudNativePG, for backups, PITR and failover:
   # mode: cnpg
@@ -82,10 +85,22 @@ helm install schautrack oci://ghcr.io/schaurian/charts/schautrack --version <rel
 helm uninstall schautrack
 ```
 
-> **Note:** This does not delete the PersistentVolumeClaim. To delete all data:
-> ```bash
-> kubectl delete pvc -l app.kubernetes.io/instance=schautrack
-> ```
+What happens to the database depends on the engine:
+
+- **`mode: bundled`** — the PVC carries `helm.sh/resource-policy: keep`, so
+  `helm uninstall` leaves it (and the data) in place. Reinstalling under the
+  same release name and namespace picks it up again. To delete the data:
+  ```bash
+  kubectl delete pvc -l app.kubernetes.io/instance=schautrack
+  ```
+  Set `postgresql.persistence.resourcePolicy: ""` to have Helm delete it with
+  the release. ArgoCD does not honour Helm's resource policy: deleting the
+  Application with pruning deletes the PVC.
+- **`mode: cnpg`** — `helm uninstall` deletes the CloudNativePG `Cluster`, and
+  the operator deletes its PVCs with it. **The data is gone** unless you have
+  a backup (`postgresql.backup.*`) or a dump. Take one before uninstalling.
+- **External database** — nothing in the cluster holds data; the database is
+  untouched.
 
 ## Configuration
 
@@ -138,7 +153,7 @@ spec:
 
 ### Using an external database
 
-Disable the in-chart CloudNativePG cluster and provide a connection string:
+Disable the in-chart database (bundled or CloudNativePG) and provide a connection string:
 
 ```yaml
 postgresql:
@@ -283,9 +298,9 @@ GitLab for `schaurian/schautrack`, which does not exist there.
 | `config.port` | Port the application listens on | `3000` |
 | `config.adminEmail` | Email with admin access | `""` |
 | `config.supportEmail` | Support contact email | `""` |
-| `config.enableBarcode` | Enable barcode scanning via OpenFoodFacts | `""` (true) |
-| `config.enableRegistration` | `open` or `false`/`invite` (requires invite code) | `""` (open) |
-| `config.trustProxy` | Trust X-Forwarded-For headers for rate limiting | `""` (true) |
+| `config.enableBarcode` | Enable barcode scanning via OpenFoodFacts; `false` turns it off | `""` (true) |
+| `config.enableRegistration` | `open`, `invite` (invite code required) or `false` (sign-up closed, invite codes do not work either) | `""` (open) |
+| `config.trustProxy` | Trust X-Forwarded-For headers for rate limiting; `false` keys on the socket peer | `""` (true) |
 | `config.robotsIndex` | Allow search engine indexing | `false` |
 | `config.baseUrl` | Base URL for SEO meta tags and the OpenAPI `servers` entry (auto-detects if empty) | `""` |
 | `config.stepUpTTL` | Step-up auth grace window after login before sensitive auth-method changes require re-prompting. Any Go duration (e.g. `5s`, `10m`, `1h`); empty = server default of 30m | `""` |
@@ -311,9 +326,6 @@ application default, not a value this chart writes into the ConfigMap. See
 | `config.trustProxy` | `TRUST_PROXY` | Whether the limiters above key on `X-Forwarded-For` / `X-Real-Ip` instead of the socket peer. Leave default behind an ingress. | `""` (`true`) |
 
 Both API limits reject with `429` and a `Retry-After` header.
-
-The barcode-lookup limiter (30 per minute) is not configurable in this release;
-see [issue #366](https://github.com/schaurian/schautrack/issues/366).
 
 ### CAPTCHA
 
@@ -412,12 +424,13 @@ install is a data migration, not a values change: see
 |-----------|-------------|---------|
 | `postgresql.image.repository` | PostgreSQL image | `postgres` |
 | `postgresql.image.tag` | PostgreSQL version | `18-alpine` |
-| `postgresql.auth.password` | Database password (**required**) | `""` |
+| `postgresql.auth.password` | Database password. **Required** unless the top-level `existingSecret` is set; rendering fails without one | `""` |
 | `postgresql.persistence.enabled` | Enable persistence | `true` |
 | `postgresql.persistence.existingClaim` | Use an existing PVC (ignores the other persistence options) | `""` |
 | `postgresql.persistence.size` | PVC size | `5Gi` |
-| `postgresql.persistence.storageClass` | Storage class | `"-"` |
+| `postgresql.persistence.storageClass` | Storage class: `""` = cluster default, `"-"` = `storageClassName: ""` (pre-bound PV only), else that class. An existing PVC keeps its class on `helm upgrade` | `""` |
 | `postgresql.persistence.accessMode` | PVC access mode | `ReadWriteOnce` |
+| `postgresql.persistence.resourcePolicy` | `keep` makes `helm uninstall` leave the PVC; `""` lets Helm delete it | `keep` |
 | `postgresql.livenessProbe` / `.readinessProbe` | Probes for the postgres container. The defaults are literal strings naming the *default* database/user, so override them if you change `auth.database` or `auth.username` | `pg_isready -U schautrack -d schautrack` |
 
 #### mode: cnpg
@@ -493,8 +506,14 @@ default), `tcpSocket`, `exec`, or `grpc` — plus the usual timing fields
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `livenessProbe` | Liveness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 10`, `periodSeconds: 30` |
+| `livenessProbe` | Liveness probe for the app container | `httpGet /api/livez` on port `http`, `initialDelaySeconds: 10`, `periodSeconds: 30` |
 | `readinessProbe` | Readiness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 5`, `periodSeconds: 10` |
+
+Liveness uses `/api/livez`, which never touches the database; readiness uses
+`/api/health`, which does. A liveness check that pings Postgres fails on every
+replica at once during a database outage, and kubelet then restarts them all
+together. `/api/livez` exists since app v2.5.0; on an older image set
+`livenessProbe.httpGet.path: /api/health`.
 
 **Setting a value merges with the default, it does not replace it.** Helm
 deep-merges a values file on top of the chart's defaults key by key, so
@@ -529,8 +548,8 @@ possibly mid-rollout.
 | `tolerations` | Tolerations | `[]` |
 | `affinity` | Affinity rules | `{}` |
 | `podAnnotations` | Pod annotations | `{}` |
-| `podSecurityContext` | Pod security context | `{}` |
-| `securityContext` | Container security context | `{}` |
+| `podSecurityContext` | Pod security context | non-root UID/GID/fsGroup 1000, `seccompProfile: RuntimeDefault` |
+| `securityContext` | Container security context | non-root UID 1000, no privilege escalation, drop `ALL` capabilities |
 
 ### Service Account
 
@@ -542,8 +561,33 @@ possibly mid-rollout.
 
 ## Upgrading
 
-The chart follows semantic versioning; no breaking changes have been released
-through the current `0.5.x` series. `helm upgrade` in place is safe.
+The chart is versioned with the application. `helm upgrade` in place is safe
+unless a section below says otherwise.
+
+### First release after 2.11.1
+
+- **Liveness probe moved to `/api/livez`** (readiness stays on `/api/health`),
+  so a database outage no longer restarts every replica at once. Needs app
+  v2.5.0 or later.
+- **`false` now reaches the app** for `config.enableRegistration`,
+  `config.trustProxy` and `config.enableBarcode`. Before, a YAML boolean
+  `false` was dropped and the permissive app default (open sign-up, trusted
+  `X-Forwarded-For`, barcode on) applied. If you set one of them to `false`
+  and relied on it doing nothing, remove it.
+- **Bundled mode requires `postgresql.auth.password`** (or the top-level
+  `existingSecret`). An empty password used to render a Postgres that never
+  initialised; it is now a render error.
+- **The bundled PVC uses the cluster's default StorageClass** instead of
+  `storageClassName: ""`. `storageClassName` is immutable, so an existing PVC
+  keeps the class it was created with: `helm upgrade` reads it back from the
+  cluster. **ArgoCD, Flux or `helm template | kubectl apply` cannot read it
+  back.** If such a release was created with the old default, set
+  `postgresql.persistence.storageClass: "-"` before upgrading, or the sync
+  fails with `spec is immutable`.
+- **The bundled PVC is kept on `helm uninstall`** (`helm.sh/resource-policy:
+  keep`). See [Uninstalling](#uninstalling).
+- A space in `postgresql.auth.password` is now encoded as `%20` in
+  `DATABASE_URL` (it was `+`, which the app read literally).
 
 ### 0.5.0
 

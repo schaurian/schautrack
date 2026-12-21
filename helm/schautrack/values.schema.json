@@ -712,6 +712,11 @@
             "accessMode": {
               "type": "string"
             },
+            "resourcePolicy": {
+              "type": "string",
+              "enum": ["keep", ""],
+              "description": "\"keep\" (default) sets helm.sh/resource-policy: keep on the PVC so helm uninstall leaves the database volume behind; \"\" lets Helm delete it."
+            },
             "annotations": {
               "type": "object"
             },

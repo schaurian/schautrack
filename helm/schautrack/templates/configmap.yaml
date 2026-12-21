@@ -36,10 +36,17 @@ data:
   {{- if .Values.ai.dailyLimit }}
   AI_DAILY_LIMIT: {{ .Values.ai.dailyLimit | quote }}
   {{- end }}
-  {{- if .Values.config.enableBarcode }}
+  {{- /*
+    ENABLE_BARCODE, ENABLE_REGISTRATION and TRUST_PROXY: `false` is the value
+    that matters (barcode off, sign-up closed, X-Forwarded-For untrusted), and
+    a plain `if` drops it, silently leaving the app's permissive default in
+    place. Same `kindIs "bool"` guard as UPDATE_CHECK_ENABLED below: emit any
+    real boolean, any non-empty string; omit only unset/"".
+  */}}
+  {{- if or (kindIs "bool" .Values.config.enableBarcode) .Values.config.enableBarcode }}
   ENABLE_BARCODE: {{ .Values.config.enableBarcode | quote }}
   {{- end }}
-  {{- if .Values.config.enableRegistration }}
+  {{- if or (kindIs "bool" .Values.config.enableRegistration) .Values.config.enableRegistration }}
   ENABLE_REGISTRATION: {{ .Values.config.enableRegistration | quote }}
   {{- end }}
   {{- with .Values.config.updateCheck }}
@@ -66,7 +73,7 @@ data:
   UPDATE_BASE_URL: {{ .baseUrl | quote }}
   {{- end }}
   {{- end }}
-  {{- if .Values.config.trustProxy }}
+  {{- if or (kindIs "bool" .Values.config.trustProxy) .Values.config.trustProxy }}
   TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
   {{- end }}
   {{- with .Values.config.rateLimit }}
