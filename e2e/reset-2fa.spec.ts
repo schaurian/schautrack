@@ -45,10 +45,10 @@ test('login shows 2FA prompt', async ({ browser }) => {
   await page.waitForLoadState('domcontentloaded');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // Should see TOTP input — not redirect to dashboard
-  const totpInput = page.getByLabel('2FA Code');
+  const totpInput = page.getByLabel('2FA code');
   await expect(totpInput).toBeVisible({ timeout: 10000 });
 
   await context.close();
@@ -62,10 +62,10 @@ test('"Lost your authenticator?" link is clickable', async ({ browser }) => {
   await page.waitForLoadState('domcontentloaded');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // Wait for TOTP prompt
-  await expect(page.getByLabel('2FA Code')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByLabel('2FA code')).toBeVisible({ timeout: 10000 });
 
   // "Lost your authenticator?" should be an interactive button (not a greyed-out span)
   const lostLink = page.getByRole('button', { name: /lost your authenticator/i });
@@ -86,10 +86,10 @@ test('reset 2FA via email code', async ({ browser }) => {
   await page.waitForLoadState('domcontentloaded');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // Wait for TOTP prompt then click "Lost your authenticator?"
-  await expect(page.getByLabel('2FA Code')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByLabel('2FA code')).toBeVisible({ timeout: 10000 });
   await page.getByRole('button', { name: /lost your authenticator/i }).click();
 
   // Reset request form: email and password fields should appear
@@ -128,14 +128,14 @@ test('login works without 2FA after reset', async ({ browser }) => {
   await page.waitForLoadState('domcontentloaded');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // Should go straight to dashboard — no TOTP prompt
   await page.waitForURL('/dashboard', { timeout: 15000 });
   await expect(page).toHaveURL(/\/dashboard/);
 
   // TOTP input must NOT be visible
-  const totpInput = page.getByLabel('2FA Code');
+  const totpInput = page.getByLabel('2FA code');
   await expect(totpInput).not.toBeVisible();
 
   await context.close();

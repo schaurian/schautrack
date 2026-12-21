@@ -132,7 +132,7 @@ describe('Plan setup', () => {
     const setup = await screen.findByTestId('plan-setup-card');
     const done = setup.querySelector('[data-step="details"]')!;
     expect(done).toHaveAttribute('data-done', 'true');
-    const label = within(done as HTMLElement).getByText('Your Details');
+    const label = within(done as HTMLElement).getByText('Your details');
     expect(label).toHaveClass('text-muted-foreground');
     expect(label).not.toHaveClass('line-through');
   });
@@ -143,7 +143,7 @@ describe('Plan setup', () => {
     expect(await screen.findByTestId('plan-chart')).toBeInTheDocument();
     expect(screen.queryByTestId('plan-setup-card')).not.toBeInTheDocument();
     expect(screen.getByTestId('plan-progress')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recommended Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recommended budget' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Calorie and macro goals/ })).toHaveAttribute('href', '/settings#goals');
     expect(screen.queryByLabelText('Height (cm)')).not.toBeInTheDocument();
     const details = screen.getByTestId('plan-details');
@@ -204,7 +204,7 @@ describe('Plan setup', () => {
     const computed = { bmr: 1800, tdee: 2500, budgetKcal: 2000, budgetClamped: false, ratePerWeek: 0.5, etaWeeks: 15, etaDate: '2027-03-01', planCurve: [], bmrFormula: 'mifflin' };
     vi.mocked(getPlan).mockResolvedValue({ ...PLAN, computed } as unknown as PlanResponse);
     const { unmount } = renderPlan();
-    await screen.findByRole('heading', { name: 'Recommended Budget' });
+    await screen.findByRole('heading', { name: 'Recommended budget' });
     expect(screen.queryByTestId('plan-current-goal')).not.toBeInTheDocument();
     unmount();
     vi.mocked(getPlan).mockResolvedValue({ ...PLAN, computed: { ...computed, budgetKcal: 2300 } } as unknown as PlanResponse);

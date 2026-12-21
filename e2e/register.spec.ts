@@ -29,7 +29,7 @@ test.describe('Registration', () => {
 
     await page.getByLabel('Email').fill('consent-free@example.com');
     await page.getByLabel('Password', { exact: true }).fill('test1234test');
-    await page.getByLabel('Confirm Password').fill('test1234test');
+    await page.getByLabel('Confirm password').fill('test1234test');
     await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
 
     psql(`DELETE FROM admin_settings WHERE key = 'enable_legal'`);
@@ -44,7 +44,8 @@ test.describe('Registration', () => {
     await page.getByText('Create account').click();
     await expect(page).toHaveURL(/\/register/);
 
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+    // The header carries its own "Sign in" link; the one under the form is in <main>.
+    await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await context.close();
@@ -56,9 +57,9 @@ test.describe('Registration', () => {
 
     await page.goto('/register');
     await page.getByLabel('Password', { exact: true }).fill('test1234test');
-    await page.getByLabel('Confirm Password').fill('different');
+    await page.getByLabel('Confirm password').fill('different');
     // Blur the confirm field to trigger validation
-    await page.getByLabel('Confirm Password').blur();
+    await page.getByLabel('Confirm password').blur();
 
     // The field is flagged invalid (the FormMessage is wired to it) and its
     // border is the destructive token (light theme #b91c1c).
@@ -79,9 +80,9 @@ test.describe('Registration', () => {
 
     await page.goto('/register');
     await page.getByLabel('Password', { exact: true }).fill('test1234test');
-    await page.getByLabel('Confirm Password').fill('test1234test');
+    await page.getByLabel('Confirm password').fill('test1234test');
     // Blur to trigger touched state
-    await page.getByLabel('Confirm Password').blur();
+    await page.getByLabel('Confirm password').blur();
 
     // A match is shown without hue: data-status="success" plus a check icon.
     const confirmInput = page.locator('#confirm-password');
@@ -115,11 +116,11 @@ test.describe('Registration', () => {
     await expect(submitButton).toBeDisabled();
 
     // Fill confirm with mismatched value — still disabled
-    await page.getByLabel('Confirm Password').fill('different');
+    await page.getByLabel('Confirm password').fill('different');
     await expect(submitButton).toBeDisabled();
 
     // Fix confirm password to match — now enabled (there is no consent step)
-    await page.getByLabel('Confirm Password').fill('test1234test');
+    await page.getByLabel('Confirm password').fill('test1234test');
     await expect(submitButton).toBeEnabled();
     await expect(hint).toHaveCount(0);
 

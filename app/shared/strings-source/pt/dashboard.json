@@ -1,6 +1,6 @@
 {
   "aiPhoto": {
-    "modalTitle": "Estimativa de Calorias por IA",
+    "modalTitle": "Estimativa de calorias por IA",
     "foodPreviewAlt": "Pré-visualização da comida",
     "startingCamera": "A iniciar câmara...",
     "capturePhotoAriaLabel": "Capturar fotografia",
@@ -22,7 +22,7 @@
     "consentFailed": "Não foi possível guardar a sua escolha. Tente novamente."
   },
   "barcodeScan": {
-    "modalTitle": "Ler Código de Barras",
+    "modalTitle": "Ler código de barras",
     "manualTab": "Manual",
     "startingCamera": "A iniciar câmara...",
     "cameraNotAvailable": "Câmara não disponível.",
@@ -33,11 +33,11 @@
     "calPer100g": "{{value}} kcal por 100g",
     "kcalValue": "{{value}} kcal",
     "servingSizeSuffix": " · dose: {{size}}",
-    "addEntryButton": "Adicionar Registo",
-    "scanAnotherButton": "Ler Outro",
+    "addEntryButton": "Adicionar registo",
+    "scanAnotherButton": "Ler outro",
     "attributionPrefix": "Os dados do código de barras são enviados para e fornecidos por",
     "attributionLinkText": "Open Food Facts",
-    "tryAgainButton": "Tentar Novamente",
+    "tryAgainButton": "Tentar novamente",
     "errorProductNotFound": "Produto não encontrado.",
     "errorNoCalorieData": "Não há dados de calorias disponíveis.",
     "errorLookupFailed": "A procura falhou. Tente novamente.",
@@ -154,7 +154,7 @@
       "insufficientData": "Dados insuficientes"
     },
     "card": {
-      "title": "Objetivo de Peso",
+      "title": "Objetivo de peso",
       "trend": {
         "ahead": "Adiantado",
         "onTrack": "Dentro do previsto",
@@ -166,17 +166,17 @@
     },
     "status": {
       "title": "Estado",
-      "currentWeightLabel": "Peso Atual",
+      "currentWeightLabel": "Peso atual",
       "bmiLabel": "IMC",
       "addHeightWeight": "Adicionar altura e peso",
-      "healthyRangeLabel": "Intervalo Saudável",
-      "bodyFatLabel": "Gordura Corporal",
+      "healthyRangeLabel": "Intervalo saudável",
+      "bodyFatLabel": "Gordura corporal",
       "leanFatSplit": "{{lean}} {{unit}} de massa magra · {{fat}} {{unit}} de gordura",
       "bodyFatMeasured": "Medido em {{date}}",
       "bodyFatStale": "{{days}} dias de idade — não usado no teu orçamento"
     },
     "recommendedBudget": {
-      "title": "Orçamento Recomendado",
+      "title": "Orçamento recomendado",
       "currentGoalLabel": "Objetivo calórico atual: {{value}} kcal/dia",
       "clampedNotice": "Ajustado a um mínimo seguro",
       "applyButton": "Aplicar como o meu objetivo calórico",
@@ -210,25 +210,25 @@
       "rateUnitLabel": "{{unit}}/semana",
       "targetDateLabel": "Data-Alvo",
       "targetWeightLabel": "Peso-Alvo",
-      "title": "Configuração do Objetivo",
+      "title": "Configuração do objetivo",
       "weeksLabel_one": " semana",
       "weeksLabel_other": " semanas"
     },
     "metricsForm": {
-      "title": "Os Seus Dados",
+      "title": "Os seus dados",
       "hideLabel": "Ocultar",
       "editLabel": "Editar",
       "completeProfileLabel": "Complete o seu perfil",
       "heightLabel": "Altura (cm)",
       "heightPlaceholder": "ex.: 175",
-      "birthYearLabel": "Ano de Nascimento",
+      "birthYearLabel": "Ano de nascimento",
       "birthYearPlaceholder": "ex.: 1990",
       "sexLabel": "Sexo",
       "selectPlaceholder": "Selecionar…",
       "sexMale": "Masculino",
       "sexFemale": "Feminino",
       "sexOther": "Outro",
-      "activityLevelLabel": "Nível de Atividade",
+      "activityLevelLabel": "Nível de atividade",
       "consentNotice": "Dados de saúde opcionais, processados apenas neste servidor para calcular o seu plano, com base no seu consentimento. Remova-os a qualquer momento com Limpar ou eliminando a sua conta.",
       "clearButton": "Limpar",
       "toastCleared": "Dados limpos",
@@ -238,13 +238,13 @@
         "light": "Ligeiro (1-3 dias/semana)",
         "moderate": "Moderado (3-5 dias/semana)",
         "active": "Ativo (6-7 dias/semana)",
-        "veryActive": "Muito Ativo (trabalho físico ou 2×/dia)"
+        "veryActive": "Muito ativo (trabalho físico ou 2×/dia)"
       },
       "consentWhyLink": "Porque perguntamos",
       "consentWhy": "Peso, altura, idade e gordura corporal são dados de saúde nos termos do RGPD. O art. 9.º, n.º 2, alínea a), do RGPD só permite tratá-los com o seu consentimento explícito, que dá ao introduzi-los. Pode retirá-lo a qualquer momento."
     },
     "chart": {
-      "title": "Tendência de Peso",
+      "title": "Tendência de peso",
       "sparkTitle": "Minigráfico de tendência de peso",
       "sparkTitleTarget": ", meta {{value}} {{unit}}",
       "fullTitleBase": "Gráfico de progresso de peso: peso registado",

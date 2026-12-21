@@ -18,7 +18,7 @@ test.describe.serial('Settings Extra', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Wait for the settings page to fully render
-    await expect(page.getByText('Nutrition Goals')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 15000 });
 
     // Wait 3 seconds without any interaction
     await page.waitForTimeout(3000);
@@ -35,7 +35,7 @@ test.describe.serial('Settings Extra', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Scroll to AI Settings card
-    const aiHeading = page.getByText('AI Settings');
+    const aiHeading = page.getByText('AI settings');
     await expect(aiHeading).toBeVisible({ timeout: 10000 });
     await aiHeading.scrollIntoViewIfNeeded();
 
@@ -65,7 +65,7 @@ test.describe.serial('Settings Extra', () => {
     // Reload and verify model persisted
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('AI Settings')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('AI settings')).toBeVisible({ timeout: 10000 });
 
     if (modelVisible) {
       const reloadedModel = page.locator('input[placeholder*="gpt-4o"]').or(
@@ -95,7 +95,7 @@ test.describe.serial('Settings Extra', () => {
     await page.goto('/settings');
     await page.waitForLoadState('domcontentloaded');
 
-    const aiHeading = page.getByText('AI Settings');
+    const aiHeading = page.getByText('AI settings');
     await expect(aiHeading).toBeVisible({ timeout: 10000 });
     await aiHeading.scrollIntoViewIfNeeded();
 
@@ -128,7 +128,7 @@ test.describe.serial('Settings Extra', () => {
     // Reload — if key was saved, the placeholder should show masked dots
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByText('AI Settings')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('AI settings')).toBeVisible({ timeout: 10000 });
 
     const reloadedAiCard = page.getByTestId('ai-settings-card');
     const reloadedKey = reloadedAiCard.locator('input[type="password"]').first();
@@ -183,7 +183,7 @@ test.describe.serial('Settings Extra', () => {
     const { context: ctx, page } = await loginUser(browser, user.email, user.password);
     await page.goto('/account');
     await expect(page.getByTestId('account-page')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the admin panel' })).toHaveCount(0);
     await ctx.close();
   });
