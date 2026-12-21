@@ -46,6 +46,34 @@ apply here too; this file adds only what is specific to the app.
 - The web's locale JSON is the one wording table. Never edit `strings_web.xml` by hand: refresh `strings-source/` from the web's `client/src/i18n/locales` (record the commit in `SOURCE_REF`) and run `python3 app/scripts/gen_strings.py`. CI runs it with `--check`.
 - App-only wording (no web counterpart) goes in `res/values/strings_app.xml`, English only. Never change a web key's English value for the app's sake.
 
+## Emulator on w0
+
+A headless emulator on w0 runs debug builds, so you can drive the app and take screenshots without a phone. It uses the `schautrack` AVD: API 36, Google APIs, x86_64, 1080x2340, KVM with swiftshader. Everything goes through `~/bin/schautrack-emu` on w0, which is installed from [`app/scripts/schautrack-emu`](scripts/schautrack-emu). After changing the script, reinstall it with `scp app/scripts/schautrack-emu w0:bin/`. `~/bin` is not on the PATH of a non-interactive ssh session, so call it by full path. SSH needs the YubiKey, and a "Permission denied" means another session is holding the key, so the `w0` function below retries.
+
+```bash
+w0() {  # ssh to w0, retrying while the YubiKey is busy with another session (exit 255)
+  local rc
+  for _ in 1 2 3 4 5 6; do
+    ssh -o ControlPath=none -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o LogLevel=ERROR w0 "$@" && return 0
+    rc=$?; [ $rc -ne 255 ] && return $rc; sleep 4
+  done; return 255
+}
+SCRATCH=/path/to/your/scratchpad/emu; mkdir -p "$SCRATCH"   # where screenshots land locally
+APK=$(w0 '~/bin/schautrack-emu build main')        # a pushed branch, tag or full 40-char sha; prints the APK path
+w0 "~/bin/schautrack-emu up && ~/bin/schautrack-emu install $APK && ~/bin/schautrack-emu launch"
+w0 '~/bin/schautrack-emu dump' | grep -o 'text="[^"]*"[^>]*bounds="[^"]*"'   # find tap targets
+w0 '~/bin/schautrack-emu tap 540 731 && ~/bin/schautrack-emu text https://staging.schautrack.com'
+w0 '~/bin/schautrack-emu shot login'              # prints ~/.cache/schautrack-emu/shots/login.png
+w0 'cat ~/.cache/schautrack-emu/shots/login.png' > "$SCRATCH/login.png"   # copy it back
+w0 '~/bin/schautrack-emu down'                     # always finish with down
+```
+
+- The other subcommands are `status`, `swipe X1 Y1 X2 Y2 [ms]`, `key KEYCODE`, `stop-app`, `logcat [args]` (no args dumps the app's log) and `adb ARGS…`, which runs on the emulator's serial.
+- The debug package is `to.schauer.schautrack.debug` (`prodDebug`). It has no default server, so type one on the login screen. If you log in, use a throwaway staging account, never production.
+- `build` fetches from GitHub, so push your branch first. A short sha can't be fetched. Another agent's `gradle --stop` on w0 can kill a build ("stop command received"); just run it again.
+- `up`, `down` and `status` share a lock, `build` has its own, and the emulator always listens on `emulator-5584`. That makes calls from parallel agents safe: there is at most one instance. Other emulators and the taldro CI also run on w0, so never use a bare `adb`, `adb kill-server` or `pkill emulator`.
+- Booting from the snapshot takes 6–17s, depending on load; a cold boot takes about 35s. `down` saves the snapshot first, which takes from 2s to about a minute, so installed apps and app state survive. `down --discard` skips the save and returns to the last saved state.
+
 ## CI/CD
 
 - `app-ci.yml` runs `gen_strings.py --check`, then `:androidApp:assembleProdDebug lintProdDebug testProdDebugUnitTest` and `:shared:testAndroidHostTest` (job `android`), and `:shared:iosSimulatorArm64Test` plus `app/iosApp/build.sh --simulator` on the w7 runner (job `ios`), on pushes and pull requests that touch `app/**`; keep lint error-clean so it stays green
