@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Determine the Android app's next semver from Conventional Commits since its
-# last android-v* tag, counting only commits that touch the app (android/, app/ since the KMP move). This repo is
-# a monorepo: plain v* tags belong to the backend (build.yml), so they must
-# never be read or produced here. Prints e.g. "android-v0.8.0".
+# Determine the app's next semver from Conventional Commits since its last
+# release tag, counting only commits that touch the app (android/, app/ since
+# the KMP move). This repo is a monorepo: plain v* tags belong to the backend
+# (build.yml), so they must never be read or produced here.
+#
+# TAG_PREFIX picks the platform's tag line: android-v (default) or ios-v. Each
+# platform versions on its own, from its own last tag. Prints e.g.
+# "android-v0.8.0", or "ios-v0.1.0" with TAG_PREFIX=ios-v.
 
-last_tag=$(git describe --tags --match "android-v[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
+prefix="${TAG_PREFIX:-android-v}"
+case "$prefix" in
+  android-v|ios-v) ;;
+  *) echo "TAG_PREFIX must be android-v or ios-v, not '$prefix'" >&2; exit 1 ;;
+esac
+
+last_tag=$(git describe --tags --match "${prefix}[0-9]*.[0-9]*.[0-9]*" --abbrev=0 2>/dev/null || true)
 if [[ -z "$last_tag" ]]; then
-  last_tag="android-v0.0.0"
+  last_tag="${prefix}0.0.0"
   range=""
 else
   range="${last_tag}..HEAD"
@@ -42,7 +52,7 @@ if [[ ${#commits[@]} -gt 0 && $major -eq 0 && $minor -eq 0 && $patch -eq 0 ]]; t
   patch=1
 fi
 
-IFS='.' read -r cur_major cur_minor cur_patch <<<"${last_tag#android-v}"
+IFS='.' read -r cur_major cur_minor cur_patch <<<"${last_tag#"$prefix"}"
 
 if [[ $major -eq 1 ]]; then
   cur_major=$((cur_major + 1))
@@ -55,5 +65,5 @@ else
   cur_patch=$((cur_patch + 1))
 fi
 
-next_version="android-v${cur_major}.${cur_minor}.${cur_patch}"
+next_version="${prefix}${cur_major}.${cur_minor}.${cur_patch}"
 printf '%s\n' "$next_version"

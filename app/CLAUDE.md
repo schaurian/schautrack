@@ -86,6 +86,16 @@ w0 '~/bin/schautrack-emu down'                     # always finish with down
   - `ANDROID_UPLOAD_KEY_ALIAS`
   - `ANDROID_UPLOAD_KEY_PASS`
 
+## iOS release (TestFlight)
+
+- `ios-release.yml` (manual dispatch on `main`: `gh workflow run ios-release.yml --ref main`) runs on w7: `bundle exec fastlane ios beta` (from `app/`) links the release Kotlin framework, regenerates the Xcode project, archives (`iosApp/build.sh --archive`), exports a signed IPA, uploads it to TestFlight, then the workflow tags `ios-vX.Y.Z` and creates a GitHub Release (never "latest"). Internal testers get each build once Apple has processed it; nothing goes to external review
+- **Tags:** iOS has its own line, `ios-vX.Y.Z`, from `TAG_PREFIX=ios-v scripts/bump-version.sh` (the default stays `android-v`; `scripts/test_release_scripts.py` holds both). Never `v*` (the backend's). The build number (`CFBundleVersion`) is the latest TestFlight build + 1, so it never collides with an earlier upload
+- **Signing is cloud-managed** through the App Store Connect API key: the archive is ad-hoc signed (it keeps `schautrack.entitlements`; the team has no registered device, so no development profile exists), and `xcodebuild -exportArchive -allowProvisioningUpdates -authenticationKey*` re-signs it with Apple's cloud-held distribution certificate and an App Store profile Xcode creates itself. No `.p12`, no profile and no temporary keychain on w7. `build.sh` fails the export when the signed app has lost the associated domains (passkeys, invite links)
+- `fastlane ios register` registers `to.schauer.schautrack` with the Associated Domains capability (idempotent) and fails with instructions when the App Store Connect app record is missing: the API cannot create one, so it is a one-time *New App* in the web UI (iOS, name Schautrack, bundle id `to.schauer.schautrack`, SKU `schautrack`)
+- Required GitHub secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_B64` (the `.p8`, base64). The workflow stops before checkout when one is missing. The team (`KAZMSNYV43`) is public and comes from `project.yml`; `APPLE_TEAM_ID` overrides it for local runs only. The key needs the Admin role (cloud-managed distribution certificates); it is a team key, so it is shared with every app on the team
+- w7 prerequisites: Xcode, `brew install xcodegen ruby` (keg-only Ruby 4 at `/opt/homebrew/opt/ruby/bin`). `Gemfile.lock` pins fastlane with sha256 checksums and is installed frozen; release runs use their own `GRADLE_USER_HOME`, `KONAN_DATA_DIR` and `BUNDLE_PATH` next to the workspace, so nothing a pull-request CI run wrote ends up in a signed build
+- Archive locally without a key (no export): `app/iosApp/build.sh --archive`
+
 ## Deprecation Checks
 
 - When updating SDK versions, check for deprecated APIs and update to modern alternatives

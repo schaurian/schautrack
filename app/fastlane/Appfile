@@ -1,0 +1,3 @@
+# Bundle id and team of the Release (App Store) build; Debug is ...staging.debug and never uploaded.
+app_identifier("to.schauer.schautrack")
+team_id(ENV["APPLE_TEAM_ID"].to_s.empty? ? "KAZMSNYV43" : ENV["APPLE_TEAM_ID"])

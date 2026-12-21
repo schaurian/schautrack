@@ -1,0 +1,5 @@
+# fastlane for the iOS TestFlight release (fastlane/Fastfile, .github/workflows/ios-release.yml).
+# Gemfile.lock pins every gem with its sha256; ios-release.yml installs it frozen.
+source "https://rubygems.org"
+
+gem "fastlane", "~> 2.243"
