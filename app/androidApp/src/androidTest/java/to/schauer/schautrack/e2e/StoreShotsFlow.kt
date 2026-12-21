@@ -2,6 +2,7 @@ package to.schauer.schautrack.e2e
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -50,10 +51,20 @@ class StoreShotsFlow : E2eBase() {
         check(backgroundIsDark()) { "the capture must be in the dark theme" }
         shot("store-today")
 
+        // Last week, which the seed fills for both people: this week holds only
+        // the days up to today, so early in the week it showed one ring and six
+        // empty ones. Both rows must count seven logged days before the capture.
+        scrollTo("week-prev")
+        compose.onNodeWithTag("week-prev").performClick()
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasText("of 7 on goal", substring = true)).fetchSemanticsNodes().size == 2
+        }
         // The week strip right under the header, so the frame (which cuts off
         // the bottom of the screen) shows both people's rows.
         bringTo("timeline", headerBottom("view-switcher-row") + 40)
         shot("store-week")
+        compose.onNodeWithTag("week-next").performClick()
+        compose.waitForIdle()
 
         scrollTo("todos-card")
         shot("store-todos")

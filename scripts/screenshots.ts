@@ -52,6 +52,23 @@ async function login(page: Page) {
 }
 
 /**
+ * Step the Timeline back to last week, which the seed fills for both people.
+ * This week holds only the days up to today, so on a Monday it showed one to
+ * three rings and four empty ones; last week is full whatever the weekday.
+ * Fails unless both rows count seven logged days.
+ */
+async function lastFullWeek(page: Page) {
+  const timeline = page.getByTestId('timeline');
+  await timeline.getByRole('button', { name: 'Previous week', exact: true }).click();
+  await page.waitForFunction(
+    () => (document.querySelector('[data-testid="timeline"]')?.textContent?.match(/ of 7 on goal/g) ?? []).length === 2,
+    undefined,
+    { timeout: 20000 },
+  );
+  await settle(page);
+}
+
+/**
  * Wait for the view to stop moving. The rings and macro bars animate their
  * width/stroke on mount, so capturing too early freezes them mid-sweep.
  */
@@ -182,6 +199,7 @@ async function composeOg(browser: Browser) {
   // ---- desktop -----------------------------------------------------------
   const desktop = await newDarkPage(browser, DESKTOP, 2);
   await login(desktop);
+  await lastFullWeek(desktop);
   await shot(desktop, 'dashboard-desktop');
   // The historical standalone dashboard.png: kept because pages outside this
   // repository may link it.
