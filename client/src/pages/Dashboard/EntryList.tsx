@@ -10,7 +10,7 @@ import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/ent
 import { MACRO_TEXT } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { nextToastSeq, useToastStore } from '@/stores/toastStore';
-import { Check, MoreHorizontal, Pencil, Bookmark, Trash2 } from 'lucide-react';
+import { Check, MoreHorizontal, Bookmark, Trash2 } from 'lucide-react';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { Button } from '@/components/ui/button';
 import {
@@ -157,6 +157,9 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
 
 const SAVED_FEEDBACK_MS = 2000;
 
+/** A macro on the entry row: a pill on `muted`, 44px high below lg (36px from lg). */
+const MACRO_CHIP = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-muted px-3 lg:min-h-9';
+
 function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, claimDelete, forgetDelete, onUpdate, onSaveAsFood, onDeleted, onSaved }: {
   entry: Entry;
   claimDelete: (id: number) => boolean;
@@ -179,10 +182,6 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
   const [savingFood, setSavingFood] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
-  // "Edit" from the row menu: every enabled field shows, so a macro that has no
-  // value yet can be filled in. Collapses when focus leaves the row.
-  const [expanded, setExpanded] = useState(false);
-  const pendingEditFocus = useRef(false);
   // Delete picked from the menu: the row handles focus itself (handleDeleted),
   // so the menu must not hand it back to this row's trigger afterwards.
   const pendingDeleteFocus = useRef(false);
@@ -340,8 +339,9 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
 
   const caloriesLabel = t('entries.caloriesLabel');
   const kcalEditable = canEdit && !autoCalcCalories;
-  // Compact by default: only macros with a value. Edit shows every enabled one.
-  const shownMacros = enabledMacros.filter((key) => expanded || editing === key || entry.macros?.[key] != null);
+  // Every enabled macro, filled or not: an empty one is a faint "–" that is
+  // itself the way to fill it in, so the row needs no separate Edit mode.
+  const shownMacros = enabledMacros;
   const blockRepeat = (e: React.KeyboardEvent) => {
     // A held Enter that ended an edit keeps auto-repeating on the control focus
     // returns to, and each repeat would reopen the editor and save again.
@@ -349,14 +349,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
   };
 
   return (
-    <div
-      ref={rowRef}
-      data-entry-row=""
-      className="py-2.5"
-      onBlur={(e) => {
-        if (expanded && !e.currentTarget.contains(e.relatedTarget as Node | null)) setExpanded(false);
-      }}
-    >
+    <div ref={rowRef} data-entry-row="" className="py-2.5">
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {/* Typography lives on the wrapper so the edit input inherits it and the text doesn't jump. */}
         <span className="-ml-2 min-w-0 flex-1 truncate text-base font-medium">
@@ -458,32 +451,17 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                   if (!active || active === document.body || active.closest('[data-slot="dropdown-menu-content"]')) {
                     rowRef.current?.querySelector<HTMLElement>('[data-entry-actions]')?.focus();
                   }
-                  return;
                 }
-                // "Edit": focus the name in the now expanded row instead of the trigger.
-                if (!pendingEditFocus.current) return;
-                pendingEditFocus.current = false;
-                e.preventDefault();
-                rowRef.current?.querySelector<HTMLElement>('[data-edit-field="name"]')?.focus();
               }}
             >
-              <DropdownMenuItem
-                className="min-h-11 lg:min-h-8"
-                onSelect={() => {
-                  pendingEditFocus.current = true;
-                  setExpanded(true);
-                }}
-              >
-                <Pencil aria-hidden="true" />
-                {t('ui.edit', { ns: 'common' })}
-              </DropdownMenuItem>
               {entry.name && (
                 <DropdownMenuItem className="min-h-11 lg:min-h-8" disabled={savingFood} onSelect={handleSaveAsFood}>
                   <Bookmark aria-hidden="true" />
                   {t('entries.saveAsQuickAddLabel')}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuSeparator />
+              {/* Nothing to separate Delete from on a nameless entry. */}
+              {entry.name && <DropdownMenuSeparator />}
               <DropdownMenuItem
                 variant="destructive"
                 className="min-h-11 lg:min-h-8"
@@ -503,51 +481,72 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
       </div>
 
       {shownMacros.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
-          {shownMacros.map((key, i) => {
+        // Body-size chips (text-base, as the name), each its own 44px target below
+        // lg. Wider than the row, they wrap whole; nothing is truncated.
+        <div data-entry-macros="" className="mt-1 flex flex-wrap items-center gap-1.5 text-base tabular-nums">
+          {shownMacros.map((key) => {
             const val = entry.macros?.[key] ?? null;
             const label = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key;
             const short = MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.short || key;
+            const letter = <span aria-hidden="true" className={cn('font-semibold', MACRO_TEXT[key])}>{short}</span>;
+            const value = val != null
+              ? <span className="text-foreground">{val}</span>
+              : <span className="text-muted-foreground" data-empty="">–</span>;
+            if (editing === key) {
+              return (
+                <span key={key} className={cn(MACRO_CHIP, 'pr-1.5')}>
+                  {letter}
+                  <InlineEditInput
+                    className="w-[6ch] bg-background px-1 py-0 aria-invalid:border-destructive"
+                    value={editValue}
+                    onChange={(e) => handleEditChange(e.target.value)}
+                    onBlur={handleSave}
+                    onKeyDown={handleKeyDown}
+                    inputMode="tel"
+                    autoFocus
+                    aria-invalid={editError ? true : undefined}
+                    aria-describedby={editError ? editErrorId : undefined}
+                    aria-label={editAriaLabel(key)}
+                  />
+                </span>
+              );
+            }
+            if (!canEdit) {
+              // A linked account's row: read-only, so not a control at all.
+              return (
+                <span key={key} data-testid={`entry-row-macro-${key}`} className={MACRO_CHIP}>
+                  {letter}
+                  <span className="sr-only">{label}</span>
+                  {' '}{value}
+                </span>
+              );
+            }
             return (
-              <span key={key} className="inline-flex items-center gap-1">
-                {i > 0 && <span aria-hidden="true">·</span>}
-                {editing === key ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span aria-hidden="true" className={cn('font-medium', MACRO_TEXT[key])}>{short}</span>
-                    <InlineEditInput
-                      className="w-[5ch] px-1 py-0 aria-invalid:border-destructive"
-                      value={editValue}
-                      onChange={(e) => handleEditChange(e.target.value)}
-                      onBlur={handleSave}
-                      onKeyDown={handleKeyDown}
-                      inputMode="tel"
-                      autoFocus
-                      aria-invalid={editError ? true : undefined}
-                      aria-describedby={editError ? editErrorId : undefined}
-                      aria-label={editAriaLabel(key)}
-                    />
-                  </span>
+              <button
+                key={key}
+                type="button"
+                data-testid={`entry-row-macro-${key}`}
+                data-edit-field={key}
+                onClick={() => handleEdit(key, val)}
+                onKeyDown={blockRepeat}
+                className={cn(MACRO_CHIP, 'cursor-pointer outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50')}
+              >
+                {letter}
+                {/* The name comes from the content, not an aria-label (which axe's
+                    label-content-name-mismatch flags): an empty macro reads "Add
+                    Carbs", its dash hidden; a filled one "Protein 30". */}
+                {val == null ? (
+                  <>
+                    <span className="sr-only">{t('entries.addMacroAriaLabel', { macro: label })}</span>
+                    <span aria-hidden="true" className="text-muted-foreground" data-empty="">–</span>
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    data-testid={`entry-row-macro-${key}`}
-                    data-edit-field={key}
-                    disabled={!canEdit}
-                    onClick={() => handleEdit(key, val)}
-                    onKeyDown={blockRepeat}
-                    className={cn(
-                      'inline-block min-h-6 min-w-6 rounded-sm px-0.5 text-center leading-6 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                      canEdit ? 'cursor-pointer hover:text-foreground' : 'cursor-default',
-                    )}
-                  >
-                    {/* The short label is visual only; the name is "Protein 30", so it
-                        contains every word a voice user reads off the screen but "P". */}
-                    <span aria-hidden="true" className={cn('font-medium', MACRO_TEXT[key])}>{short}</span>
+                  <>
                     <span className="sr-only">{label}</span>
-                    {' '}{val != null ? val : '–'}
-                  </button>
+                    {' '}{value}
+                  </>
                 )}
-              </span>
+              </button>
             );
           })}
         </div>

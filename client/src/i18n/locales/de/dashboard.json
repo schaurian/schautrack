@@ -85,6 +85,7 @@
   "entries": {
     "logSectionTitle": "Eintragen",
     "addFood": "Essen hinzufügen",
+    "addMacroAriaLabel": "{{macro}} hinzufügen",
     "fieldAmbiguous": "Schreib {{whole}} oder {{decimal}} für eine Dezimalzahl",
     "fieldAmbiguousDecimal": "Schreib {{decimal}} für eine Dezimalzahl",
     "fieldComputedRange": "Die Kalorien aus diesen Makros übersteigen {{max}}",

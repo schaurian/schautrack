@@ -33,13 +33,6 @@ async function editPill(user: ReturnType<typeof userEvent.setup>, label: RegExp,
   return input;
 }
 
-// A macro without a value is not printed on the compact row; "Edit" in the row
-// menu shows every enabled field so it can be filled in.
-async function expandRow(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: i18n.t('entryRow.actions', { ns: 'dashboard' }) }));
-  await user.click(await screen.findByRole('menuitem', { name: i18n.t('ui.edit', { ns: 'common' }) }));
-}
-
 describe('EntryList inline edit', () => {
   beforeEach(() => {
     vi.mocked(updateEntry).mockReset();
@@ -61,7 +54,6 @@ describe('EntryList inline edit', () => {
     await i18n.changeLanguage('de');
     const user = userEvent.setup();
     renderList();
-    await expandRow(user);
     await editPill(user, /Fat|Fett/, '2*7,5');
     expect(updateEntry).toHaveBeenCalledWith(7, { fat_g: 15 });
   });

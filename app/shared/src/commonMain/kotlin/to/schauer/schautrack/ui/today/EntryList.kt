@@ -1,15 +1,20 @@
 package to.schauer.schautrack.ui.today
 
 import to.schauer.schautrack.resources.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
@@ -18,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +31,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -52,6 +64,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.design.icon
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.theme.StSize
 
 /** Lucide `utensils-crossed` (ISC), the web's empty-day icon. */
 private val UtensilsCrossed: ImageVector by lazy {
@@ -66,7 +79,7 @@ private val UtensilsCrossed: ImageVector by lazy {
 
 /**
  * The Entries card: "Entries n" with "date — whose", then one row per entry
- * (name, time, kcal, actions menu) with a muted macro line, or the empty state.
+ * (name, time, kcal, actions menu) with a line of every shown macro, or the empty state.
  * Write controls exist only on your own day.
  */
 @Composable
@@ -79,7 +92,8 @@ fun EntriesCard(
     onSaveAsFood: (Entry) -> Unit,
 ) {
     val c = LocalStColors.current
-    var editing by remember { mutableStateOf<Entry?>(null) }
+    // The entry being edited, and the field to focus: a tapped macro, or null for the name.
+    var editing by remember { mutableStateOf<Pair<Entry, Metric?>?>(null) }
     StCard(Modifier.testTag("entries-card")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.dashboard__dashboard_entriessectiontitle), style = MaterialTheme.typography.titleMedium, color = c.cardFg)
@@ -111,13 +125,13 @@ fun EntriesCard(
             Column {
                 s.entries.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
-                    EntryRow(e, s, onEdit = { editing = e }, onDelete = { onDelete(e) }, onSaveAsFood = { onSaveAsFood(e) })
+                    EntryRow(e, s, onEdit = { field -> editing = e to field }, onDelete = { onDelete(e) }, onSaveAsFood = { onSaveAsFood(e) })
                 }
             }
         }
     }
-    editing?.let { e ->
-        EntryEditSheet(e, s, onDismiss = { editing = null }, onSave = { name, kcal, macros ->
+    editing?.let { (e, field) ->
+        EntryEditSheet(e, s, field, onDismiss = { editing = null }, onSave = { name, kcal, macros ->
             onUpdate(e, name, kcal, macros)
             editing = null
         })
@@ -125,12 +139,14 @@ fun EntriesCard(
 }
 
 @Composable
-private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
+private fun EntryRow(e: Entry, s: TodayState, onEdit: (Metric?) -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
     val c = LocalStColors.current
-    val macros = Metric.macros.filter(s::entryMacroShown).mapNotNull { m -> macroValue(e, m)?.let { m to it } }
+    // Every macro the viewer tracks (or the friend shares), filled or not: a missing
+    // value is a faint "–", and tapping it is how it gets filled in (the web's row).
+    val macros = Metric.macros.filter(s::entryMacroShown).map { m -> m to macroValue(e, m) }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("entry-row-${e.id}")) {
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val nameMod = if (s.canEdit) Modifier.clickable(onClick = onEdit) else Modifier
+            val nameMod = if (s.canEdit) Modifier.clickable(onClick = { onEdit(null) }) else Modifier
             Text(
                 e.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.dashboard__entryrow_untitled),
                 nameMod.weight(1f).padding(vertical = 4.dp).testTag("entry-row-name"),
@@ -148,31 +164,68 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -
                         withStyle(SpanStyle(color = c.mutedFg, fontSize = MaterialTheme.typography.bodySmall.fontSize)) { append(" kcal") }
                     },
                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.cardFg,
-                    modifier = Modifier.testTag("entry-kcal"),
+                    // Tapping the kcal edits it, as on the web: the sheet opens on Calories.
+                    modifier = (
+                        if (s.canEdit) {
+                            Modifier.heightIn(min = StSize.controlLg).clip(RoundedCornerShape(StRadius.md))
+                                .clickable(onClickLabel = stringResource(Res.string.common__ui_edit), role = Role.Button) { onEdit(Metric.Calories) }
+                                .wrapContentHeight().padding(horizontal = 4.dp)
+                        } else Modifier
+                    ).testTag("entry-kcal"),
                 )
             }
-            if (s.canEdit) EntryMenu(e, onEdit, onDelete, onSaveAsFood)
+            if (s.canEdit) EntryMenu(e, onDelete, onSaveAsFood)
         }
         if (macros.isNotEmpty()) {
-            val labels = macros.map { (m, _) -> macroLabel(m).take(1) }
-            // The web's entry row: each macro's letter in its own colour, the numbers muted.
-            Text(
-                buildAnnotatedString {
-                    macros.forEachIndexed { i, (m, v) ->
-                        if (i > 0) append(" · ")
-                        withStyle(SpanStyle(color = c.macro.of(m.key) ?: c.mutedFg)) { append(labels[i]) }
-                        append(" $v")
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.mutedFg,
-                modifier = Modifier.testTag("entry-macros"),
-            )
+            // Body-size chips (bodyLarge, as the name), each its own 48dp target that
+            // opens the edit sheet on that macro. Wider than the row, they wrap whole.
+            FlowRow(
+                Modifier.padding(top = 4.dp).testTag("entry-macros"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                macros.forEach { (m, v) -> EntryMacro(e, m, v, s.canEdit) { onEdit(m) } }
+            }
         }
     }
 }
 
+private val MacroPadX = 12.dp
+
+/** The web's macro letters on the entry row ("Fi" keeps fiber apart from fat). */
+private fun macroShort(m: Metric): String = when (m) {
+    Metric.Protein -> "P"
+    Metric.Carbs -> "C"
+    Metric.Fat -> "F"
+    Metric.Fiber -> "Fi"
+    Metric.Sugar -> "S"
+    Metric.Calories -> "kcal"
+}
+
 @Composable
-private fun EntryMenu(e: Entry, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
+private fun EntryMacro(e: Entry, m: Metric, v: Int?, canEdit: Boolean, onEdit: () -> Unit) {
+    val c = LocalStColors.current
+    val label = macroLabel(m)
+    val shape = CircleShape
+    val tap = if (canEdit) {
+        Modifier.clip(shape).clickable(onClickLabel = stringResource(Res.string.common__ui_edit), role = Role.Button, onClick = onEdit)
+    } else Modifier
+    Row(
+        Modifier.heightIn(min = StSize.controlLg).widthIn(min = StSize.controlLg).clip(shape).background(c.muted).then(tap)
+            .semantics(mergeDescendants = true) { contentDescription = "$label ${v ?: "–"}" }
+            .padding(horizontal = MacroPadX)
+            .testTag("entry-macro-${e.id}-${m.key}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
+        Text(macroShort(m), style = style.copy(fontWeight = FontWeight.SemiBold), color = c.macro.of(m.key) ?: c.mutedFg)
+        Text(v?.toString() ?: "–", style = style, color = if (v != null) c.cardFg else c.mutedFg)
+    }
+}
+
+@Composable
+private fun EntryMenu(e: Entry, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
     val c = LocalStColors.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -182,7 +235,6 @@ private fun EntryMenu(e: Entry, onEdit: () -> Unit, onDelete: () -> Unit, onSave
             containerColor = c.popover, shape = RoundedCornerShape(StRadius.md),
             border = androidx.compose.foundation.BorderStroke(1.dp, c.border), tonalElevation = 0.dp,
         ) {
-            MenuItem(stringResource(Res.string.common__ui_edit), LucideIcons.Pencil, "edit-entry-${e.id}") { open = false; onEdit() }
             MenuItem(stringResource(Res.string.dashboard__entries_saveasquickaddlabel), LucideIcons.Star, "save-food-${e.id}") { open = false; onSaveAsFood() }
             MenuItem(stringResource(Res.string.dashboard__entries_deleteentryarialabel), LucideIcons.Trash, "delete-entry-${e.id}") { open = false; onDelete() }
         }
@@ -214,10 +266,11 @@ private fun macroValue(e: Entry, m: Metric): Int? = when (m) {
  * them out) and each enabled macro. Only changed fields are sent.
  */
 @Composable
-private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSave: (String, Int?, Map<Metric, Int?>) -> Unit) {
+private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: () -> Unit, onSave: (String, Int?, Map<Metric, Int?>) -> Unit) {
     var name by rememberSaveable(e.id) { mutableStateOf(e.name.orEmpty()) }
     var kcal by rememberSaveable(e.id) { mutableStateOf(e.calories.toString()) }
     val macroText = remember(e.id) { s.enabledMacros.associateWith { m -> mutableStateOf(macroValue(e, m)?.toString().orEmpty()) } }
+    val focusField = remember { FocusRequester() }
     val editCalories = s.caloriesEnabled && !s.me.features.autoCalcCalories
     val decimalComma = AmountExpression.localeUsesDecimalComma()
     val (values, errors) = checkEntryEdit(kcal, macroText.mapValues { it.value.value }, editCalories, decimalComma)
@@ -245,17 +298,29 @@ private fun EntryEditSheet(e: Entry, s: TodayState, onDismiss: () -> Unit, onSav
             EditAmountField(
                 kcal, { kcal = it }, stringResource(Res.string.dashboard__entries_calorieslabel), "kcal",
                 errors[Metric.Calories.key], decimalComma, "entry-edit-kcal",
+                if (focus == Metric.Calories) Modifier.focusRequester(focusField) else Modifier,
             )
         }
         for ((m, st) in macroText) {
-            EditAmountField(st.value, { st.value = it }, "${macroLabel(m)} (g)", "g", errors[m.key], decimalComma, "entry-edit-${m.key}")
+            EditAmountField(
+                st.value, { st.value = it }, "${macroLabel(m)} (g)", "g", errors[m.key], decimalComma, "entry-edit-${m.key}",
+                if (m == focus) Modifier.focusRequester(focusField) else Modifier,
+            )
         }
+        // Opened from a macro chip or the kcal: that field takes focus (and the keypad).
+        // Here, inside the sheet, so the field exists by the time the effect runs.
+        // Under auto-calc there is no kcal field, so a kcal tap focuses nothing.
+        val hasField = if (focus == Metric.Calories) editCalories else focus in macroText
+        if (focus != null && hasField) LaunchedEffect(e.id, focus) { focusField.requestFocus() }
     }
 }
 
 /** One amount field of the edit sheet: expression input, "= n" preview, the web's error wording. */
 @Composable
-private fun EditAmountField(value: String, onChange: (String) -> Unit, label: String, unit: String, err: FieldCheck?, decimalComma: Boolean, tag: String) {
+private fun EditAmountField(
+    value: String, onChange: (String) -> Unit, label: String, unit: String, err: FieldCheck?, decimalComma: Boolean, tag: String,
+    focus: Modifier = Modifier,
+) {
     val preview = if (err == null) amountPreview(value, 1, decimalComma) else null
     StTextField(
         value, { onChange(it.take(AmountExpression.MAX_LENGTH)) }, label = label, isError = err != null,
@@ -267,6 +332,6 @@ private fun EditAmountField(value: String, onChange: (String) -> Unit, label: St
                 color = LocalStColors.current.mutedFg, maxLines = 1, modifier = Modifier.testTag("$tag-preview"),
             )
         },
-        fieldModifier = Modifier.testTag(tag),
+        fieldModifier = focus.testTag(tag),
     )
 }

@@ -87,6 +87,7 @@
   "entries": {
     "logSectionTitle": "Dziennik",
     "addFood": "Dodaj posiłek",
+    "addMacroAriaLabel": "Dodaj {{macro}}",
     "fieldAmbiguous": "Wpisz {{whole}} albo {{decimal}} dla ułamka dziesiętnego",
     "fieldAmbiguousDecimal": "Wpisz {{decimal}} dla ułamka dziesiętnego",
     "fieldComputedRange": "Kalorie z tych makr przekraczają {{max}}",

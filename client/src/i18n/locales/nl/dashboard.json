@@ -85,6 +85,7 @@
   "entries": {
     "logSectionTitle": "Log",
     "addFood": "Voeding toevoegen",
+    "addMacroAriaLabel": "{{macro}} toevoegen",
     "fieldAmbiguous": "Schrijf {{whole}}, of {{decimal}} voor een decimaal getal",
     "fieldAmbiguousDecimal": "Schrijf {{decimal}} voor een decimaal getal",
     "fieldComputedRange": "De calorieën uit deze macro's overschrijden {{max}}",
