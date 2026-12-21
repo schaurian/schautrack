@@ -1,22 +1,43 @@
 /**
- * Captures the README screenshots from the seeded demo account.
+ * Captures the README and website screenshots from the seeded demo account.
  *
  *   npm run screenshots          # stack + seed + capture (see package.json)
  *   npx tsx scripts/screenshots.ts   # capture only, against a running stack
  *
- * Writes docs/screenshots/*.png. hero.png is composed from the full desktop
- * dashboard capture and two mobile viewport captures.
+ * Every capture is DARK mode (owner, 2026-12-20: dark-mode pictures only).
+ * The theme is forced through the app's own preference key, not just the
+ * emulated colour scheme, so a capture can never fall back to light.
+ *
+ * Writes docs/screenshots/*.png:
+ *   dashboard (desktop, down to the week card; linked from outside),
+ *   dashboard-desktop, dashboard-mobile, add-sheet-mobile, plan-desktop,
+ *   plan-mobile, settings-desktop, settings-mobile   raw app captures
+ *   card-macros, card-timeline, card-trend           single cards, for the website
+ *   hero.png                                         the README hero, composed
+ *   og.png                                           schautrack.com's link preview, composed
+ *
+ * `scripts/site-shots.sh` turns these into the website's avif/webp/jpg set and
+ * `scripts/store-frames.ts` frames the Android captures for Google Play.
  */
 import { chromium, type Page, type Browser } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'fs';
+import { FRAME } from './frame-style';
 
 const BASE = process.env.SCREENSHOT_BASE_URL || 'http://localhost:3001';
-const OUT = 'docs/screenshots';
+const OUT = process.env.SCREENSHOT_OUT || 'docs/screenshots';
 const EMAIL = 'demo@schautrack.app';
 const PASSWORD = 'demo1234demo';
 
-const DESKTOP = { width: 1280, height: 900 };
+const DESKTOP = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
+
+async function newDarkPage(browser: Browser, viewport: { width: number; height: number }, scale: number) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, colorScheme: 'dark', reducedMotion: 'reduce' });
+  await ctx.addInitScript(() => {
+    try { localStorage.setItem('schautrack.theme', 'dark'); } catch { /* private mode: colorScheme still says dark */ }
+  });
+  return ctx.newPage();
+}
 
 async function login(page: Page) {
   await page.goto(`${BASE}/login`);
@@ -37,6 +58,8 @@ async function login(page: Page) {
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1200);
+  const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  if (!dark) throw new Error(`${page.url()} rendered in light mode`);
 }
 
 async function shot(page: Page, name: string, fullPage = false) {
@@ -46,58 +69,65 @@ async function shot(page: Page, name: string, fullPage = false) {
 }
 
 /**
- * Crop from the top of the page down to the bottom of `endAt`, so the hero
- * ends on a section boundary instead of slicing a card in half. Falls back to
- * a plain viewport shot if the anchor isn't on the page.
+ * Crop from the top of the page down to the bottom of `endAt`, so the image
+ * ends on a section boundary instead of slicing a card in half.
  */
 async function shotThrough(page: Page, name: string, endAt: string) {
   await settle(page);
-  const box = await page.locator(endAt).first().boundingBox().catch(() => null);
-  const clip = box ? { x: 0, y: 0, width: page.viewportSize()!.width, height: Math.ceil(box.y + box.height + 10) } : undefined;
-  // fullPage as well, or a clip taller than the viewport gets capped at the fold.
-  await page.screenshot({ path: `${OUT}/${name}.png`, clip, fullPage: true });
-  console.log(`  ${OUT}/${name}.png${clip ? ` (cropped to ${clip.height}px)` : ''}`);
+  const box = await page.locator(endAt).first().boundingBox();
+  if (!box) throw new Error(`${endAt} not on ${page.url()}`);
+  // A viewport as tall as the crop, so the fixed sidebar reaches the bottom.
+  const viewport = page.viewportSize()!;
+  const height = Math.ceil(box.y + box.height + 12);
+  await page.setViewportSize({ width: viewport.width, height });
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.setViewportSize(viewport);
+  console.log(`  ${OUT}/${name}.png (${height}px tall)`);
 }
 
+/** One card, with a little of the page around it so its border is not clipped. */
+async function card(page: Page, name: string, selector: string) {
+  await settle(page);
+  const el = page.locator(selector).first();
+  await el.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const box = await el.boundingBox();
+  if (!box) throw new Error(`${selector} not on ${page.url()}`);
+  const pad = 12;
+  await page.screenshot({
+    path: `${OUT}/${name}.png`,
+    clip: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
+  });
+  console.log(`  ${OUT}/${name}.png (${selector})`);
+}
 
 /**
- * Compose the README hero: the desktop app with two phones in front of it.
- *
- * Rendered as a page and screenshotted rather than stitched with an image
- * library — the browser is already here, and CSS gives us rounded corners,
- * bezels and shadows for free. Both source images are inlined so the page has
- * no external requests to wait on.
+ * Compose the README hero: the desktop app and two phones side by side, on
+ * the flat brand stage (no gradients, glows or shadows — see frame-style.ts).
+ * Rendered as a page because the browser is already here.
  */
 async function composeHero(browser: Browser) {
   const inline = (file: string) => `data:image/png;base64,${readFileSync(`${OUT}/${file}`).toString('base64')}`;
-
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { width: 1600px; height: 900px; background: #1a1a1a; display: grid; place-items: center; }
-    /* The dark theme's grey stage, lit by the brand sky and purple. */
-    .stage {
-      position: relative; width: 1600px; height: 900px; overflow: hidden;
-      background:
-        radial-gradient(circle at 85% 0%, rgba(168, 85, 247, 0.16), transparent 45%),
-        radial-gradient(circle at 10% 90%, rgba(14, 165, 233, 0.12), transparent 45%),
-        #1a1a1a;
-    }
+    body { width: 1600px; height: 682px; background: ${FRAME.stage}; }
+    .stage { position: relative; width: 1600px; height: 682px; overflow: hidden; background: ${FRAME.stage}; }
+    /* Side by side, nothing overlapping, all three the same height, so every
+       screen reads whole. 880x550 keeps the desktop capture's 16:10. */
     .desktop {
-      position: absolute; right: 60px; top: 130px; width: 1010px; height: 616px;
-      overflow: hidden; border-radius: 18px;
-      box-shadow: 0 0 0 1px #333, 0 40px 90px #000;
+      position: absolute; left: 64px; top: 64px; width: 884px; height: 554px; overflow: hidden;
+      border-radius: 14px; border: 2px solid ${FRAME.edge}; background: ${FRAME.edge};
     }
     .desktop img { width: 100%; display: block; }
-    /* No fixed height: at this width the phone screenshot fits whole, so the
-       frame never cuts through a card. */
     .phone {
-      position: absolute; width: 250px; overflow: hidden;
-      border-radius: 38px; border: 8px solid #111; background: #111;
-      box-shadow: 0 0 0 1px #333, 0 34px 74px #000;
+      position: absolute; top: 64px; width: 266px; height: 554px; overflow: hidden;
+      border-radius: 36px; border: 8px solid ${FRAME.bezel}; outline: 2px solid ${FRAME.edge}; outline-offset: -1px;
+      background: ${FRAME.bezel};
     }
-    .phone img { width: 100%; display: block; }
-    .phone-back { left: 70px; top: 140px; }
-    .phone-front { left: 310px; top: 285px; }
+    .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; border-radius: 28px; }
+    .phone-back { left: 980px; }
+    .phone-front { left: 1270px; }
   </style></head><body>
     <div class="stage">
       <div class="desktop"><img src="${inline('dashboard-desktop.png')}"></div>
@@ -105,51 +135,99 @@ async function composeHero(browser: Browser) {
       <div class="phone phone-front"><img src="${inline('add-sheet-mobile.png')}"></div>
     </div>
   </body></html>`;
-
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 682 }, deviceScaleFactor: 2 });
   await page.setContent(html, { waitUntil: 'load' });
   await page.locator('.stage').screenshot({ path: `${OUT}/hero.png` });
   await page.close();
   console.log(`  ${OUT}/hero.png (composed)`);
 }
 
+/**
+ * The link preview (og:image) for schautrack.com: 1200x630, the wordmark and
+ * line next to the desktop app, on the same flat stage as the hero.
+ */
+async function composeOg(browser: Browser) {
+  const data = (path: string, type: string) => `data:${type};base64,${readFileSync(path).toString('base64')}`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    @font-face { font-family: 'Noto Sans'; font-weight: 400; src: url(${data('scripts/store-assets/noto-sans-latin-400-normal.woff2', 'font/woff2')}) format('woff2'); }
+    @font-face { font-family: 'Noto Sans'; font-weight: 700; src: url(${data('scripts/store-assets/noto-sans-latin-700-normal.woff2', 'font/woff2')}) format('woff2'); }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1200px; height: 630px; overflow: hidden; background: ${FRAME.stage}; font-family: ${FRAME.font}; color: ${FRAME.ink}; }
+    .brand { position: absolute; left: 64px; top: 64px; display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 700; }
+    .brand img { width: 56px; height: 56px; border-radius: 13px; outline: 1.5px solid ${FRAME.edge}; }
+    h1 { position: absolute; left: 64px; top: 170px; width: 470px; font-size: 54px; line-height: 1.08; font-weight: 700; letter-spacing: -0.015em; text-wrap: balance; }
+    p { position: absolute; left: 64px; top: 440px; width: 440px; font-size: 24px; line-height: 1.4; color: ${FRAME.inkMuted}; text-wrap: balance; }
+    .desktop { position: absolute; left: 580px; top: 64px; width: 860px; height: 538px; overflow: hidden;
+               border-radius: 14px; border: 2px solid ${FRAME.edge}; }
+    .desktop img { width: 100%; display: block; }
+  </style></head><body>
+    <div class="brand"><img src="${data('public/logo.svg', 'image/svg+xml')}">Schautrack</div>
+    <h1>Track what you eat, on your own server</h1>
+    <p>Open-source calorie and macro tracker. Self-host it with Docker.</p>
+    <div class="desktop"><img src="${data(`${OUT}/dashboard-desktop.png`, 'image/png')}"></div>
+  </body></html>`;
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  await page.setContent(html, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: `${OUT}/og.png` });
+  await page.close();
+  console.log(`  ${OUT}/og.png (composed)`);
+}
+
 (async () => {
   mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  console.log(`capturing from ${BASE}`);
+  console.log(`capturing from ${BASE} (dark)`);
 
   // ---- desktop -----------------------------------------------------------
-  const desktop = await browser.newPage({ viewport: DESKTOP, deviceScaleFactor: 2 });
+  const desktop = await newDarkPage(browser, DESKTOP, 2);
   await login(desktop);
-  await shot(desktop, 'dashboard-desktop', true);
-  // Keep the historical standalone dashboard.png ending on a whole card.
-  await shotThrough(desktop, 'dashboard', 'section[aria-labelledby="history-heading"]');
+  await shot(desktop, 'dashboard-desktop');
+  // The historical standalone dashboard.png: kept because pages outside this
+  // repository may link it.
+  await shotThrough(desktop, 'dashboard', '[data-testid="timeline"]');
+  await card(desktop, 'card-macros', '[data-testid="today-summary"]');
+  await card(desktop, 'card-timeline', '[data-testid="timeline"]');
 
   await desktop.goto(`${BASE}/plan`);
-  await shot(desktop, 'plan-desktop', true);
+  await shot(desktop, 'plan-desktop');
+
+  // The chart card at the width the website shows it, so its labels are not
+  // shrunk to nothing the way a full-width desktop card would be.
+  const narrow = await newDarkPage(browser, { width: 640, height: 900 }, 2);
+  await login(narrow);
+  await narrow.goto(`${BASE}/plan`);
+  await card(narrow, 'card-trend', '[data-slot="card"]:has([data-testid="plan-chart-legend"])');
+  await narrow.context().close();
 
   await desktop.goto(`${BASE}/settings`);
-  await shot(desktop, 'settings-desktop', true);
+  await shot(desktop, 'settings-desktop');
 
   // ---- mobile ------------------------------------------------------------
-  const mobile = await browser.newPage({ viewport: MOBILE, deviceScaleFactor: 3 });
+  const mobile = await newDarkPage(browser, MOBILE, 3);
   await login(mobile);
   await shot(mobile, 'dashboard-mobile');
 
   await mobile.goto(`${BASE}/plan`);
-  await shot(mobile, 'plan-mobile', true);
+  await shot(mobile, 'plan-mobile');
 
   await mobile.goto(`${BASE}/settings`);
   await shot(mobile, 'settings-mobile');
 
-  // The add sheet, with the quick-add chips visible.
+  // The add sheet with a meal typed in, so the form reads as in use rather
+  // than as an empty form with a disabled button.
   await mobile.goto(`${BASE}/dashboard`);
   await settle(mobile);
-  await mobile.getByRole('button', { name: 'Add food' }).click();
-  await mobile.getByRole('dialog', { name: 'Add food' }).waitFor({ timeout: 10000 });
+  await mobile.getByTestId('add-food-mobile').click();
+  const sheet = mobile.getByRole('dialog', { name: 'Add food' });
+  await sheet.waitFor({ timeout: 10000 });
+  await sheet.locator('#entry-name').fill('Flat white');
+  await sheet.locator('#entry-calories').fill('120');
+  await mobile.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await sheet.evaluate((el) => el.querySelector('[data-slot="drawer-content"], [role="dialog"]')?.scrollTo(0, 0));
   await shot(mobile, 'add-sheet-mobile');
 
   await composeHero(browser);
-
+  await composeOg(browser);
   await browser.close();
 })();

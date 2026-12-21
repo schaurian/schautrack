@@ -1,0 +1,49 @@
+#!/bin/sh
+# Build schautrack.com's screenshot set (gh-pages: shots/ and og.png) from the
+# raw captures. Dark mode only (owner, 2026-12-20).
+#
+#   scripts/site-shots.sh <gh-pages checkout> <dir with dark-store-*.png>
+#
+# Inputs: docs/screenshots/*.png from scripts/screenshots.ts (web) and the
+# emulator captures from scripts/android-shots.sh. Needs ImageMagick 7 with
+# AVIF and WebP. Each picture gets avif + webp + a jpg fallback, at the sizes
+# the page's <picture> elements ask for.
+set -eu
+
+SITE=${1:?gh-pages checkout}
+DROID=${2:?dir with dark-store-*.png}
+WEB=docs/screenshots
+OUT="$SITE/shots"
+mkdir -p "$OUT"
+
+# name source width [crop geometry]
+emit() {
+  name=$1 src=$2 width=$3 crop=${4:-}
+  for ext in avif webp jpg; do
+    case $ext in avif) q=62 ;; webp) q=82 ;; jpg) q=86 ;; esac
+    # -alpha remove: an alpha channel let the old Android AVIFs render
+    # see-through on the page's tinted plates.
+    if [ -n "$crop" ]; then
+      magick "$src" -crop "$crop" +repage -alpha remove -alpha off -resize "${width}x" -strip -quality $q "$OUT/$name-$width.$ext"
+    else
+      magick "$src" -alpha remove -alpha off -resize "${width}x" -strip -quality $q "$OUT/$name-$width.$ext"
+    fi
+  done
+  echo "  $OUT/$name-$width.{avif,webp,jpg} $(magick identify -format '%wx%h' "$OUT/$name-$width.jpg")"
+}
+
+emit hero-desk-dark   "$WEB/dashboard-desktop.png" 1200
+emit hero-desk-dark   "$WEB/dashboard-desktop.png" 2000
+emit hero-phone-dark  "$WEB/dashboard-mobile.png"  480
+emit add-dark         "$WEB/add-sheet-mobile.png"  640
+emit macros-dark      "$WEB/card-macros.png"       1100
+emit trend-dark       "$WEB/card-trend.png"        1100
+emit timeline-dark    "$WEB/card-timeline.png"     820
+
+# The emulator's status bar (top 110 px) and gesture pill (below 2330) are
+# not the app; 1080x2400 -> 1080x2220.
+emit android-today-dark "$DROID/dark-store-today.png" 540 1080x2220+0+110
+emit android-add-dark   "$DROID/dark-store-add.png"   540 1080x2220+0+110
+
+magick "$WEB/og.png" -alpha remove -alpha off "$SITE/og.png"
+echo "  $SITE/og.png"
