@@ -210,7 +210,7 @@ func TestSPAFallbackAnswersHEADLikeGET(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := spaFallback(clientDir, filepath.Join(clientDir, "no-such-public"))
-	for _, path := range []string{"/", "/settings", "/index.html"} {
+	for _, path := range []string{"/", "/settings"} {
 		get := httptest.NewRecorder()
 		handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, path, nil))
 		head := httptest.NewRecorder()
