@@ -37,7 +37,7 @@ func TestIsEncryptedAPIKey(t *testing.T) {
 	if ct := EncryptApiKey("sk-proj-abc123", testAIKeySecret); !IsEncryptedAPIKey(ct) {
 		t.Errorf("EncryptApiKey output %q not recognised as encrypted", ct)
 	}
-	for _, plain := range []string{"sk-proj-abc123", "sk-ant-api03-xyz", "AIzaSyD-gemini", "a:b:c", "ollama:local:key", ""} {
+	for _, plain := range []string{"sk-proj-abc123", "sk-ant-api03-xyz", "AIzaSyD-gemini", "a:b:c", "ollama:local:key", "AAAAAAAAAAAAAAAA:AAAA:AAAA", ""} {
 		if IsEncryptedAPIKey(plain) {
 			t.Errorf("plaintext %q recognised as encrypted", plain)
 		}

@@ -64,12 +64,9 @@ func aiKeyOf(t *testing.T, ctx context.Context, pool *pgxpool.Pool, id int) *str
 func TestRemovedAIKeyStaysRemovedAcrossRestarts(t *testing.T) {
 	ctx, pool := backfillTestDB(t)
 
-	// A deployment that already ran the old every-boot backfill: ai_key exists,
-	// but there is no marker yet (the first boot of this version). The user
-	// had removed their key, so only the legacy column still holds it.
-	if _, err := pool.Exec(ctx, `DELETE FROM schema_data_migrations WHERE name = 'ai_key_legacy_backfill'`); err != nil {
-		t.Fatal(err)
-	}
+	// A deployment that already ran the old every-boot backfill: ai_key
+	// exists. The user had removed their key, so only the legacy column still
+	// holds it.
 	var removed int
 	if err := pool.QueryRow(ctx, `INSERT INTO users (email, password_hash, openai_api_key, preferred_ai_provider, ai_key)
 		VALUES ('removed@aikey.test', 'x', 'OLD-ENCRYPTED-KEY', 'openai', NULL) RETURNING id`).Scan(&removed); err != nil {
@@ -92,9 +89,6 @@ func TestLegacyAIKeyBackfillRunsOnceOnUpgrade(t *testing.T) {
 
 	// Rewind to the pre-ai_key schema.
 	if _, err := pool.Exec(ctx, `ALTER TABLE users DROP COLUMN ai_key, DROP COLUMN ai_key_last4`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(ctx, `DELETE FROM schema_data_migrations WHERE name = 'ai_key_legacy_backfill'`); err != nil {
 		t.Fatal(err)
 	}
 	var legacy int
