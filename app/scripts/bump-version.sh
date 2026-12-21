@@ -28,13 +28,16 @@ major=0
 minor=0
 patch=0
 
+# Runs under macOS's /bin/bash 3.2 (the iOS release on w7): no mapfile, no
+# associative arrays, and no "${empty[@]}" under set -u. Read the log line by line.
+log_args=(--format="%s%n%b")
 if [[ -n "$range" ]]; then
-  mapfile -t commits < <(git log --format="%s%n%b" "$range" -- android app)
-else
-  mapfile -t commits < <(git log --format="%s%n%b" -- android app)
+  log_args+=("$range")
 fi
 
-for line in "${commits[@]}"; do
+lines=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  lines=$((lines + 1))
   lower=$(printf '%s' "$line" | tr '[:upper:]' '[:lower:]')
   if [[ "$lower" == *"breaking change"* ]] || [[ "$lower" =~ ^[a-z]+!\: ]]; then
     major=1
@@ -46,9 +49,9 @@ for line in "${commits[@]}"; do
       patch=1
     fi
   fi
-done
+done < <(git log "${log_args[@]}" -- android app)
 
-if [[ ${#commits[@]} -gt 0 && $major -eq 0 && $minor -eq 0 && $patch -eq 0 ]]; then
+if [[ $lines -gt 0 && $major -eq 0 && $minor -eq 0 && $patch -eq 0 ]]; then
   patch=1
 fi
 
