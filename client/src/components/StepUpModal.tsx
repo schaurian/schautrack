@@ -51,7 +51,7 @@ export default function StepUpModal() {
 
   const cancel = () => {
     pending?.cancel();
-    clear();
+    clear(pending);
   };
 
   const submitPassword = async (e: React.SubmitEvent) => {
@@ -62,7 +62,7 @@ export default function StepUpModal() {
     try {
       await stepUpPasswordTOTP(password, token || undefined);
       await pending.retry();
-      clear();
+      clear(pending);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('stepUp.errors.stepUpFailed'));
       setLoading(null);
@@ -79,7 +79,7 @@ export default function StepUpModal() {
       const credential = await startAuthentication({ optionsJSON: opts as never });
       await stepUpPasskeyFinish(credential as unknown as Record<string, unknown>);
       await pending.retry();
-      clear();
+      clear(pending);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('stepUp.errors.passkeyFailed'));
       setLoading(null);

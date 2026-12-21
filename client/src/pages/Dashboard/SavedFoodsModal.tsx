@@ -360,7 +360,8 @@ function SavedFoodRow({
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('savedFoods.toastUpdateFailed'));
     }
-    setEditing(null);
+    // Close only the field this save was for, not one opened since.
+    setEditing((cur) => (cur === field ? null : cur));
   };
 
   const handleSave = () => save(editing, editValue);

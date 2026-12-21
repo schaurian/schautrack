@@ -353,10 +353,10 @@ describe('EntryForm Track row', () => {
     const user = userEvent.setup();
     renderForm();
     expect(track()).toBeDisabled();
-    expect(track()).toHaveAccessibleDescription('Enter a name or calories to track.');
+    expect(track()).toHaveAccessibleDescription('Enter calories or macros to track.');
     await user.type(field('entry-calories'), '120');
     expect(track()).toBeEnabled();
-    expect(screen.queryByText('Enter a name or calories to track.')).toBeNull();
+    expect(screen.queryByText('Enter calories or macros to track.')).toBeNull();
   });
 
   it('keeps Track the form\'s own submit button', () => {

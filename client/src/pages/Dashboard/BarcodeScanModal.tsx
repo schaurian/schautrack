@@ -4,6 +4,7 @@ import Quagga from '@ericblade/quagga2';
 import { AlertCircle, Camera, Keyboard, Loader2, Upload } from 'lucide-react';
 import { lookupBarcode } from '@/api/barcode';
 import { MACRO_LABELS } from '@/lib/macros';
+import { parseDecimalInput } from '@/lib/decimal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -236,7 +237,7 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
 
   const scaled = useMemo(() => {
     if (!product) return null;
-    const g = parseFloat(grams) || 0;
+    const g = parseDecimalInput(grams) ?? 0;
     const factor = g / 100;
     const calories = Math.round(product.caloriesPer100g * factor);
     const macros: Record<string, number> = {};
@@ -388,8 +389,8 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
               <Button
                 type="button"
                 variant="outline"
-                aria-pressed={parseFloat(grams) === product.servingQuantity}
-                className={presetClass(parseFloat(grams) === product.servingQuantity)}
+                aria-pressed={parseDecimalInput(grams) === product.servingQuantity}
+                className={presetClass(parseDecimalInput(grams) === product.servingQuantity)}
                 onClick={() => handleServingPreset(product.servingQuantity ?? 0)}
               >
                 {product.servingSize || `${product.servingQuantity}g`}
@@ -398,8 +399,8 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
             <Button
               type="button"
               variant="outline"
-              aria-pressed={parseFloat(grams) === 100}
-              className={presetClass(parseFloat(grams) === 100)}
+              aria-pressed={parseDecimalInput(grams) === 100}
+              className={presetClass(parseDecimalInput(grams) === 100)}
               onClick={() => handleServingPreset(100)}
             >
               100g

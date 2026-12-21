@@ -171,11 +171,15 @@ export default function Dashboard() {
   // outcome is settled (computeMacroStatus). A friend's today is their own date.
   const viewToday = (isSelf ? dashboard?.todayStr : activeView?.todayStr) ?? dashboard?.todayStr ?? '';
   const dayOver = selectedDate < viewToday;
+  // A finished day with nothing logged was not "on goal": it stays neutral
+  // and says so, as its week-strip ring does (weekStrip RING_STATUS 'zero').
+  const nothingLogged = dayOver && !!dayData?.entries && dayData.entries.length === 0;
+  const judged = dayOver && !nothingLogged;
 
   const selectedCalorieStatus = useMemo(() => {
     if (!dashboard) return { statusClass: '', statusText: '' };
-    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0, dayOver);
-  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf, dayOver]);
+    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0, judged);
+  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf, judged]);
 
   const selectedMacroStatuses = useMemo(() => {
     if (!dashboard) return {};
@@ -183,10 +187,10 @@ export default function Dashboard() {
     for (const key of dashboard.enabledMacros) {
       const total = selectedMacroTotals[key] || 0;
       const goal = viewMacroGoals[key] ?? null;
-      statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold, dayOver);
+      statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold, judged);
     }
     return statuses;
-  }, [selectedMacroTotals, dashboard, viewMacroGoals, dayOver]);
+  }, [selectedMacroTotals, dashboard, viewMacroGoals, judged]);
 
   if (isError && !dashboard) {
     return <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />;
@@ -247,6 +251,7 @@ export default function Dashboard() {
               macroStatuses={selectedMacroStatuses}
               macroModes={dashboard.macroModes}
               showDeltas={canEdit}
+              nothingLogged={nothingLogged}
               sharedMacros={sharedMacros}
             />
           )}
@@ -339,6 +344,7 @@ export default function Dashboard() {
             open={addOpen}
             onOpenChange={setAddOpen}
             selectedDate={selectedDate}
+            maxDate={dashboard.todayStr}
             config={dashboard}
             onTracked={() => {
               setAddOpen(false);

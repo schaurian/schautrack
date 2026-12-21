@@ -33,6 +33,8 @@ interface Props {
    * never a "0 / 250 g" bar that would read as "ate none".
    */
   sharedMacros?: string[] | null;
+  /** A finished day with no entries: the calorie line says so instead of "2000 left". */
+  nothingLogged?: boolean;
 }
 
 /** "480 left" / "+24 over" / "30 to go" / "Goal met", localized. */
@@ -135,7 +137,7 @@ function MacroRow({ macroKey, label, value, goal, mode, status, showDelta, share
 /** The day's summary: calorie ring with what is left, and one bar per macro. */
 export default function TodayPanel({
   dailyGoal, todayTotal, caloriesEnabled, calorieStatus,
-  enabledMacros, macroGoals, todayMacroTotals, macroStatuses, macroModes, showDeltas, sharedMacros,
+  enabledMacros, macroGoals, todayMacroTotals, macroStatuses, macroModes, showDeltas, sharedMacros, nothingLogged = false,
 }: Props) {
   const { t, i18n } = useTranslation('dashboard');
   const deltaText = useDeltaText();
@@ -182,7 +184,7 @@ export default function TodayPanel({
               className={cn('flex items-center gap-1 text-sm font-medium tabular-nums', STATUS_TEXT[calorieSt])}
             >
               <StatusIcon status={calorieSt} />
-              {deltaText(calorieDelta)}
+              {nothingLogged ? t('timeline.legend.zero') : deltaText(calorieDelta)}
             </span>
           )}
         </div>
