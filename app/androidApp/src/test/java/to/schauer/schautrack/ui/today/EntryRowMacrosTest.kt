@@ -1,8 +1,6 @@
 package to.schauer.schautrack.ui.today
 
 import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -50,6 +49,16 @@ import java.time.Duration
 class EntryRowMacrosTest {
     private val friend = 99L
 
+    // Every compose root created during the test, popups and sheets included (they are
+    // windows of their own). Compose's test rule tracks them the same way; walking
+    // WindowManagerGlobal instead found them in isolation but not in the full suite.
+    private val created = mutableListOf<ViewRootForTest>()
+
+    @After
+    fun forgetRoots() {
+        ViewRootForTest.onViewCreatedCallback = null
+    }
+
     private fun settle() {
         repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
     }
@@ -63,6 +72,7 @@ class EntryRowMacrosTest {
         fake.links.links = Links(listOf(Link(userId = friend, email = "kim@example.org", sharesWithMe = Shares(nutrition = true), macrosEnabled = mapOf("calories" to true, "protein" to true, "carbs" to true))))
         fake.entries.entries += Entry(id = 5, date = me.server.today, calories = 120, name = "Shake", macros = Macros(protein = 30))
         fake.entries.entries += Entry(id = 6, date = me.server.today, calories = 0, name = "Water", macros = Macros())
+        ViewRootForTest.onViewCreatedCallback = { created += it }
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val vm = TodayViewModel(fake.apis, me, rollover = false)
         settle()
@@ -83,19 +93,8 @@ class EntryRowMacrosTest {
         settle()
     }
 
-    /** Every compose root on screen, popups and sheets included (they are windows of their own). */
-    private fun roots(): List<ViewRootForTest> {
-        val wmg = Class.forName("android.view.WindowManagerGlobal")
-        val inst = wmg.getMethod("getInstance").invoke(null)
-        val views = wmg.getDeclaredField("mViews").apply { isAccessible = true }.get(inst) as List<*>
-        return views.filterIsInstance<View>().mapNotNull(::findRoot)
-    }
-
-    private fun findRoot(v: View): ViewRootForTest? {
-        if (v is ViewRootForTest) return v
-        if (v is ViewGroup) for (i in 0 until v.childCount) findRoot(v.getChildAt(i))?.let { return it }
-        return null
-    }
+    /** The roots still on screen: a closed popup or sheet detaches. */
+    private fun roots(): List<ViewRootForTest> = created.filter { it.view.isAttachedToWindow }
 
     private fun nodes(): List<SemanticsNode> {
         val out = mutableListOf<SemanticsNode>()
