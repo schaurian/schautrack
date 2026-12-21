@@ -46,7 +46,7 @@ async function login(page: Page) {
   await page.getByLabel('Password').fill(PASSWORD);
   const captcha = page.getByLabel(/captcha|challenge/i).first();
   if (await captcha.isVisible({ timeout: 800 }).catch(() => false)) await captcha.fill('1');
-  await page.getByRole('button', { name: 'Log In', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/dashboard/, { timeout: 20000 });
   await settle(page);
 }

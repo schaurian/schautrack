@@ -44,7 +44,8 @@ test.describe('Registration', () => {
     await page.getByText('Create account').click();
     await expect(page).toHaveURL(/\/register/);
 
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+    // The header carries its own "Sign in" link; the one under the form is in <main>.
+    await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await context.close();
