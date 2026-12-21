@@ -95,7 +95,7 @@ func TestListenerConnectClearsTheLinkCache(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	errc := make(chan error, 1)
-	go func() { errc <- b.listenOnce(ctx, url) }()
+	go func() { _, err := b.listenOnce(ctx, url); errc <- err }()
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -137,10 +137,17 @@ func TestListenerClearsOnlyOnceListening(t *testing.T) {
 	defer pub.Close(context.Background())
 
 	b := newTestBroker()
-	sentinel := b.Subscribe(9)
-	defer b.Unsubscribe(9, sentinel)
+	// Subscribed in the hook, not before: listenOnce ends every stream that
+	// was open before LISTEN was in place (they may have missed events).
+	var sentinel chan []byte
+	defer func() {
+		if sentinel != nil {
+			b.Unsubscribe(9, sentinel)
+		}
+	}()
 	hookErr := make(chan error, 1)
 	b.afterCacheClear = func() {
+		sentinel = b.Subscribe(9)
 		_, stamp, _ := b.cachedLinks(1)
 		b.storeLinks(1, stamp, []linkTarget{{userID: 2, shares: allShared}})
 		inv, _ := json.Marshal(envelope{Invalidate: []int{1}})
@@ -217,14 +224,15 @@ func TestLargeInvalidationReachesOtherInstances(t *testing.T) {
 	other := newTestBroker()
 	listening := make(chan struct{})
 	other.afterCacheClear = func() { close(listening) }
-	sentinel := other.Subscribe(9)
-	defer other.Unsubscribe(9, sentinel)
 	go other.listenOnce(ctx, url)
 	select {
 	case <-listening:
 	case <-time.After(10 * time.Second):
 		t.Fatal("listener never connected")
 	}
+	// Subscribed once listening: listenOnce ends streams opened before that.
+	sentinel := other.Subscribe(9)
+	defer other.Unsubscribe(9, sentinel)
 
 	ids := make([]int, 0, 2000)
 	for i := range 2000 {

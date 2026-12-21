@@ -82,16 +82,49 @@ func (b *Broker) Subscribe(userID int) chan []byte {
 	return ch
 }
 
+// Unsubscribe removes ch and closes it. A channel that endLocalStreams already
+// removed and closed is left alone, so a stream's deferred Unsubscribe after
+// that is a no-op rather than a double close.
 func (b *Broker) Unsubscribe(userID int, ch chan []byte) {
 	b.mu.Lock()
+	registered := false
 	if set, ok := b.clients[userID]; ok {
+		_, registered = set[ch]
 		delete(set, ch)
 		if len(set) == 0 {
 			delete(b.clients, userID)
 		}
 	}
 	b.mu.Unlock()
-	close(ch)
+	if registered {
+		close(ch)
+	}
+}
+
+// endLocalStreams closes every stream this instance holds. Each one's
+// ServeFiltered loop then returns, and its client reconnects — which is the
+// one signal every client already treats as "refetch everything": the web app
+// revalidates its queries when its EventSource reopens, and the native apps
+// emit their resync. It runs once LISTEN is (re)established: an event
+// published while this instance was not listening never reached its streams,
+// and nothing else would tell them.
+func (b *Broker) endLocalStreams() {
+	b.mu.Lock()
+	clients := b.clients
+	b.clients = make(map[int]map[chan []byte]struct{})
+	// Closed under the write lock: deliverLocal sends under the read lock, so
+	// no send can race a close here.
+	n := 0
+	for _, set := range clients {
+		for ch := range set {
+			close(ch)
+			n++
+		}
+	}
+	b.mu.Unlock()
+	if n > 0 {
+		slog.Info("sse: ended local streams after a listener gap so clients resync", "streams", n)
+	}
 }
 
 // notifyChannel is the Postgres LISTEN/NOTIFY channel every instance uses to
@@ -174,10 +207,19 @@ func (b *Broker) deliverLocal(userID int, eventName string, data []byte) {
 // event to this instance's subscribers. It reconnects with backoff, and uses
 // its own connection rather than one from the shared pool — a LISTEN occupies
 // its connection permanently, and the pool is sized for request traffic.
+//
+// The backoff grows only across attempts that never got LISTEN in place. A
+// connection that did listen resets it, so a drop after a healthy session is
+// retried after listenRetryMin again. It used to double on every drop for the
+// life of the process, leaving each later gap deaf for longer: 1, 2, 4 … 30 s.
 func (b *Broker) Listen(ctx context.Context, dsn string) {
-	backoff := time.Second
+	backoff := listenRetryMin
 	for {
-		if err := b.listenOnce(ctx, dsn); err != nil && ctx.Err() == nil {
+		listened, err := b.listenOnce(ctx, dsn)
+		if listened {
+			backoff = listenRetryMin
+		}
+		if err != nil && ctx.Err() == nil {
 			slog.Error("sse: listener connection lost", "error", err, "retry_in", backoff)
 		}
 		if ctx.Err() != nil {
@@ -188,31 +230,43 @@ func (b *Broker) Listen(ctx context.Context, dsn string) {
 			return
 		case <-time.After(backoff):
 		}
-		backoff = min(backoff*2, 30*time.Second)
+		backoff = min(backoff*2, listenRetryMax)
 	}
 }
 
-func (b *Broker) listenOnce(ctx context.Context, dsn string) error {
+// The listener's reconnect backoff bounds.
+const (
+	listenRetryMin = time.Second
+	listenRetryMax = 30 * time.Second
+)
+
+// listenOnce holds one LISTEN connection until it fails. listened reports
+// whether LISTEN was in place at some point, which is what resets Listen's
+// backoff.
+func (b *Broker) listenOnce(ctx context.Context, dsn string) (listened bool, err error) {
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer conn.Close(context.Background())
 
 	if _, err := conn.Exec(ctx, "LISTEN "+notifyChannel); err != nil {
-		return err
+		return false, err
 	}
-	// Invalidations published while this instance was not listening — before
-	// the first connect, or during a reconnect gap — are lost, so nothing in
-	// the cache can be trusted any more. Cleared only now that LISTEN is in
-	// place: every invalidation from here on will be heard.
+	// Events published while this instance was not listening — before the
+	// first connect, or during a reconnect gap — never reached the streams it
+	// holds. Ending them makes every client reconnect and refetch.
+	b.endLocalStreams()
+	// Invalidations from that gap are lost the same way, so nothing in the
+	// cache can be trusted any more. Both happen only now that LISTEN is in
+	// place: every event and invalidation from here on will be heard.
 	b.clearLinkCache()
 	slog.Info("sse: listening for cross-instance events", "channel", notifyChannel)
 
 	for {
 		n, err := conn.WaitForNotification(ctx)
 		if err != nil {
-			return err
+			return true, err
 		}
 		b.handleNotification(n.Payload)
 	}

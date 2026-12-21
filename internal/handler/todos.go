@@ -101,15 +101,6 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	user := middleware.GetCurrentUser(r)
 
-	var count int
-	if err := h.Pool.QueryRow(r.Context(), "SELECT COUNT(*)::int FROM todos WHERE user_id = $1 AND archived = FALSE", user.ID).Scan(&count); err != nil {
-		slog.Error("failed to count todos", "error", err)
-	}
-	if count >= service.MaxTodos {
-		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Maximum %d todos allowed", service.MaxTodos))
-		return
-	}
-
 	timeOfDayStr, _ := body["time_of_day"].(string)
 	timeOfDay := service.ValidateTimeOfDay(timeOfDayStr)
 
@@ -118,11 +109,19 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var timeOfDayOut *string
 	var sortOrderOut int
 	var createdAtOut time.Time
-	err := h.Pool.QueryRow(r.Context(),
-		"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id, schedule, time_of_day, sort_order, created_at",
-		user.ID, name, result.Schedule, timeOfDay, count,
-	).Scan(&id, &scheduleOut, &timeOfDayOut, &sortOrderOut, &createdAtOut)
+	err := withUserCap(r.Context(), h.Pool, service.LockTodos, user.ID, countActiveTodosSQL, service.MaxTodos,
+		func(tx pgx.Tx, count int) error {
+			return tx.QueryRow(r.Context(),
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id, schedule, time_of_day, sort_order, created_at",
+				user.ID, name, result.Schedule, timeOfDay, count,
+			).Scan(&id, &scheduleOut, &timeOfDayOut, &sortOrderOut, &createdAtOut)
+		})
+	if errors.Is(err, errAtCap) {
+		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Maximum %d todos allowed", service.MaxTodos))
+		return
+	}
 	if err != nil {
+		slog.Error("failed to create todo", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to create todo")
 		return
 	}
@@ -398,46 +397,13 @@ func (h *TodosHandler) Toggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One transaction that locks the todo's row first. DELETE-then-INSERT as
-	// two autocommit statements let two overlapping toggles of the same day
-	// (a double tap, two devices) both delete nothing and both insert; the
-	// loser hit todo_completions_unique_idx and answered 500. With the row
-	// lock the second toggle waits for the first and undoes it, as two
-	// sequential taps would. The locking read is also the ownership check.
-	tx, err := h.Pool.Begin(r.Context())
+	completed, err := toggleTodoCompletion(r.Context(), h.Pool, user.ID, todoID, dateStr)
+	if errors.Is(err, pgx.ErrNoRows) {
+		ErrorJSON(w, http.StatusNotFound, "Todo not found")
+		return
+	}
 	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
-		return
-	}
-	defer tx.Rollback(r.Context())
-
-	var owned bool
-	if err := tx.QueryRow(r.Context(),
-		"SELECT TRUE FROM todos WHERE id = $1 AND user_id = $2 AND archived = FALSE FOR UPDATE",
-		todoID, user.ID).Scan(&owned); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			ErrorJSON(w, http.StatusNotFound, "Todo not found")
-			return
-		}
-		slog.Error("failed to verify todo ownership", "error", err)
-		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
-		return
-	}
-
-	tag, err := tx.Exec(r.Context(), "DELETE FROM todo_completions WHERE todo_id = $1 AND completion_date = $2", todoID, dateStr)
-	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
-		return
-	}
-	completed := false
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(r.Context(), "INSERT INTO todo_completions (todo_id, user_id, completion_date) VALUES ($1, $2, $3)", todoID, user.ID, dateStr); err != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
-			return
-		}
-		completed = true
-	}
-	if err := tx.Commit(r.Context()); err != nil {
+		slog.Error("failed to toggle todo", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
 		return
 	}

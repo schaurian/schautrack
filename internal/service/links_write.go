@@ -201,8 +201,20 @@ func RespondLink(ctx context.Context, pool *pgxpool.Pool, userID, requestID int,
 	}
 
 	if !accept {
-		_, err := pool.Exec(ctx, "DELETE FROM account_links WHERE id = $1 AND target_id = $2", requestID, userID)
-		return requesterID, err
+		// status = 'pending' guard: the pending check above ran outside any
+		// transaction, so an accept from another tab (or v1) may have committed
+		// since. Without the guard, the "decline" deleted that ACCEPTED link
+		// and still answered success.
+		tag, err := pool.Exec(ctx,
+			"DELETE FROM account_links WHERE id = $1 AND target_id = $2 AND status = 'pending'",
+			requestID, userID)
+		if err != nil {
+			return 0, err
+		}
+		if tag.RowsAffected() == 0 {
+			return 0, ErrLinkNotFound
+		}
+		return requesterID, nil
 	}
 
 	tx, err := pool.Begin(ctx)

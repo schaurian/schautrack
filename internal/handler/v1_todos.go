@@ -268,17 +268,6 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := v1User(r)
-	var count int
-	if err := h.Pool.QueryRow(r.Context(),
-		"SELECT COUNT(*)::int FROM todos WHERE user_id = $1 AND archived = FALSE", user.ID).Scan(&count); err != nil {
-		apierr.Write(w, r, dbFail("count todos", err))
-		return
-	}
-	if count >= service.MaxTodos {
-		apierr.Write(w, r, apierr.Conflict(
-			fmt.Sprintf("You already have the maximum of %d todos.", service.MaxTodos)))
-		return
-	}
 
 	var timeOfDay *string
 	if in.TimeOfDay != nil {
@@ -289,9 +278,20 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	t, err := scanTodo(h.Pool.QueryRow(r.Context(),
-		"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING "+todoSelect,
-		user.ID, name, sched.Schedule, timeOfDay, count))
+	var t *v1Todo
+	err := withUserCap(r.Context(), h.Pool, service.LockTodos, user.ID, countActiveTodosSQL, service.MaxTodos,
+		func(tx pgx.Tx, count int) error {
+			var err error
+			t, err = scanTodo(tx.QueryRow(r.Context(),
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING "+todoSelect,
+				user.ID, name, sched.Schedule, timeOfDay, count))
+			return err
+		})
+	if errors.Is(err, errAtCap) {
+		apierr.Write(w, r, apierr.Conflict(
+			fmt.Sprintf("You already have the maximum of %d todos.", service.MaxTodos)))
+		return
+	}
 	if err != nil {
 		apierr.Write(w, r, dbFail("create todo", err))
 		return

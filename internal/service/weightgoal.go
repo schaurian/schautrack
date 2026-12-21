@@ -62,6 +62,14 @@ func UpsertActiveGoal(ctx context.Context, pool *pgxpool.Pool, g *model.WeightGo
 	}
 	defer tx.Rollback(ctx)
 
+	// Two saves at once (a double-tap, two tabs) used to both find no other
+	// active goal to abandon under READ COMMITTED, both insert, and the second
+	// one failed on weight_goals_one_active_idx with a 500. Serialised, the
+	// second save abandons the first one's goal and replaces it.
+	if err := LockUser(ctx, tx, LockWeightGoal, g.UserID); err != nil {
+		return nil, err
+	}
+
 	if _, err := tx.Exec(ctx,
 		"UPDATE weight_goals SET status = 'abandoned', updated_at = NOW() WHERE user_id = $1 AND status = 'active'",
 		g.UserID); err != nil {
