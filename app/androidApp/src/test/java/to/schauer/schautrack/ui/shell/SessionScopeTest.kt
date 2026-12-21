@@ -3,11 +3,19 @@ package to.schauer.schautrack.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.fakes.FakeApis
 import kotlin.reflect.KClass
 
@@ -67,5 +75,71 @@ class SessionScopeTest {
         assertTrue(aVm.cleared)
         val again = scopes.scopeFor("tok-a") { scope("tok-a") }
         assertNotSame("the same token after a sign-out is a new session", a, again)
+    }
+
+    // Stale-data bug: the stream is closed in the background, so a return to the
+    // foreground must refetch /me and tell every screen to reload.
+    @Test
+    fun `every start after the first refetches me and emits a resync`() = runTest(UnconfinedTestDispatcher()) {
+        val scope = scope("tok-a")
+        val seen = mutableListOf<ServerEvent>()
+        val job = launch { scope.events.collect { seen += it } }
+        var meLoads = 0
+
+        scope.onForeground { meLoads++ }
+        assertEquals("the session's first start: the screens load from their init", 0, meLoads)
+        assertEquals(emptyList<ServerEvent>(), seen)
+
+        scope.onForeground { meLoads++ }
+        assertEquals(1, meLoads)
+        assertEquals(listOf(ServerEvent.Resync), seen)
+
+        scope.onForeground { meLoads++ }
+        assertEquals(2, meLoads)
+        assertEquals(2, seen.count { it.isResync })
+        job.cancel()
+    }
+
+    @Test
+    fun `every connection after the session's first catches up, unless a resync just ran`() = runTest(UnconfinedTestDispatcher()) {
+        val time = TestTimeSource()
+        val scope = SessionScope("tok-a", FakeApis().apis, clock = time)
+        val seen = mutableListOf<ServerEvent>()
+        val job = launch { scope.events.collect { seen += it } }
+        var meLoads = 0
+        val ready = ServerEvent("ready", null)
+        val change = ServerEvent("entry-change", 7)
+        fun resyncs() = seen.count { it.isResync }
+
+        scope.relay(flowOf(ready, change)) { meLoads++ }
+        assertEquals("the session's first connection: the screens just loaded", 0, meLoads)
+        assertEquals(listOf(ready, change), seen)
+
+        // A later connection: back from a pause, a drop, or a resume while offline
+        // whose ON_START refetch failed. Whatever the gap held was never heard.
+        time += 10.seconds
+        scope.relay(flowOf(ready)) { meLoads++ }
+        assertEquals(1, meLoads)
+        assertEquals(1, resyncs())
+
+        // A reconnect right after a resync adds nothing.
+        time += 1.seconds
+        scope.relay(flowOf(ready)) { meLoads++ }
+        assertEquals(1, resyncs())
+
+        // A plain resume: ON_START resyncs, and the stream's ready that follows does not again.
+        time += 10.seconds
+        scope.onForeground { meLoads++ }
+        scope.onForeground { meLoads++ }
+        assertEquals(2, resyncs())
+        scope.relay(flowOf(ready)) { meLoads++ }
+        assertEquals("one fetch per resume, not two", 2, resyncs())
+
+        // Later again: the connection catches up, and a second ready right behind it is coalesced.
+        time += 10.seconds
+        scope.relay(flowOf(ready, change, ready)) { meLoads++ }
+        assertEquals(3, resyncs())
+        assertEquals(3, meLoads)
+        job.cancel()
     }
 }

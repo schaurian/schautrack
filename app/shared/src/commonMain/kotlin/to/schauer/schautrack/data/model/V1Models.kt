@@ -641,4 +641,18 @@ data class LinkPatch(
 // ---- events ----
 
 /** A change notification from GET /events. A hint to refetch, never data. */
-data class ServerEvent(val name: String, val sourceUserId: Long?)
+data class ServerEvent(val name: String, val sourceUserId: Long?) {
+    /** True for [Resync]: every screen refetches what it shows, whoever it belongs to. */
+    val isResync: Boolean get() = name == RESYNC
+
+    companion object {
+        /**
+         * App-local, never sent by the server: the shell emits it when the app
+         * comes back to the foreground or the stream reconnects. Events are
+         * dropped while no stream is open, so on that edge nothing on screen can
+         * be trusted to be current.
+         */
+        const val RESYNC = "app-resync"
+        val Resync = ServerEvent(RESYNC, null)
+    }
+}

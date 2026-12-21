@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -210,10 +211,12 @@ private fun SignedInShell(
             LaunchedEffect(me.user.language) { platform.applyLanguage(me.user.language) }
             val events = scope.events
             val lifecycle = LocalLifecycleOwner.current.lifecycle
+            // Back in the foreground: catch up on what the closed stream missed.
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { scope.onForeground(home::refreshMe) }
             LaunchedEffect(scope, lifecycle) {
                 // Live updates only while the app is in the foreground (Decided question 16).
                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    apis.events.events().catch { }.collect { events.emit(it) }
+                    scope.relay(apis.events.events().catch { }, home::refreshMe)
                 }
             }
             val pending = remember(apis) { PendingLinks(apis.links) }

@@ -66,6 +66,8 @@ data class TodayState(
     /** The first day of the week [timeline] holds; null before it loaded. */
     val timelineWeek: LocalDate? = null,
     val loaded: Boolean = false,
+    /** Pull to refresh is running. */
+    val refreshing: Boolean = false,
     val error: String? = null,
     val pendingUndo: PendingUndo? = null,
     val savingWeight: Boolean = false,
@@ -178,6 +180,46 @@ class TodayViewModel(
         }
     }
 
+    /**
+     * Pull to refresh: `/me` (goals, enabled macros, today's date), the links,
+     * the day and the timeline; [TodayState.refreshing] until all have answered.
+     */
+    fun refresh() {
+        if (_state.value.refreshing) return
+        _state.update { it.copy(refreshing = true) }
+        viewModelScope.launch {
+            try {
+                val me = apis.me.me()
+                setMe(me)
+                onMeChanged(me)
+            } catch (_: IOException) {
+                // The day still reloads with the goals already on screen.
+            }
+            reload()
+            _state.update { it.copy(refreshing = false) }
+        }
+    }
+
+    /** Today was shown again (tab switch, back from a route): refetch a day already on screen; the first load runs from init. */
+    fun refreshIfLoaded() {
+        if (_state.value.loaded) viewModelScope.launch { reload() }
+    }
+
+    /** Links, the shown day and the timeline, without clearing what is on screen. `/me` is the caller's. */
+    private suspend fun reload() {
+        try {
+            val links = apis.links.links().data
+            _state.update { st ->
+                st.copy(links = links, viewUserId = st.viewUserId?.takeIf { id -> links.any { it.userId == id } })
+            }
+        } catch (_: IOException) {
+        }
+        refreshDay()
+        refreshTimeline()
+        dayJob?.join()
+        timelineJob?.join()
+    }
+
     /** Follows the shell's latest `/me` (a settings change, a goal applied on Plan). */
     fun setMe(me: Me) {
         val s = _state.value
@@ -208,6 +250,8 @@ class TodayViewModel(
     fun onEvent(e: ServerEvent) {
         val s = _state.value
         when {
+            // Back in the foreground: the shell refetched `/me`; the day may have changed too.
+            e.isResync -> viewModelScope.launch { reload() }
             e.name in DAY_EVENTS -> {
                 val viewed = s.viewUserId ?: s.me.user.id
                 val source = e.sourceUserId ?: s.me.user.id

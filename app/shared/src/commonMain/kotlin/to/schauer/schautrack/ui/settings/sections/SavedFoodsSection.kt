@@ -120,7 +120,7 @@ internal fun SavedFoodsMessages(vm: SavedFoodsViewModel, me: Me, events: SharedF
     val toasts = LocalStToastState.current
     val res = Strings
     if (events != null) LaunchedEffect(vm) {
-        events.collect { if (it.name == "saved-food-change" && it.sourceUserId in listOf(null, me.user.id)) vm.load() }
+        events.collect { if (it.isResync || (it.name == "saved-food-change" && it.sourceUserId in listOf(null, me.user.id))) vm.load() }
     }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->

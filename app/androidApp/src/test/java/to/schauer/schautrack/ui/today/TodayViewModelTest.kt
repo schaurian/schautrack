@@ -225,6 +225,62 @@ class TodayViewModelTest {
         assertEquals(before + 1, fake.entries.calls("list").size)
     }
 
+    // Stale-data bug (0.8.1 on a phone): macros edited on the web while the app was in the
+    // background never showed, because the stream is closed there and nothing refetched on return.
+    @Test
+    fun `a resync reloads the day, so macros edited elsewhere show without an event`() {
+        val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+        fake.entries.entries += entry(1, "2026-12-06", 300, name = "cat", protein = null)
+        val vm = vm()
+        settle()
+        vm.watch(events)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(0, vm.state.value.macroTotal(Metric.Protein))
+
+        // Edited on the web while backgrounded: no entry-change reached the app.
+        fake.entries.entries[0] = entry(1, "2026-12-06", 300, name = "cat", protein = 100)
+        events.tryEmit(ServerEvent.Resync)
+        settle()
+        assertEquals("a resync must refetch the day", 100, vm.state.value.macroTotal(Metric.Protein))
+        assertEquals(100, vm.state.value.entries.single().macros.protein)
+    }
+
+    @Test
+    fun `pull to refresh reloads me, so macros enabled elsewhere show, and the day`() {
+        val start = me().let { it.copy(user = it.user.copy(enabled = to.schauer.schautrack.data.model.MeUser.DEFAULT_ENABLED)) }
+        fake.me.me = start
+        fake.entries.entries += entry(1, "2026-12-06", 300, name = "cat", protein = null)
+        val vm = vm(start)
+        var pushed: Me? = null
+        vm.onMeChanged = { pushed = it }
+        settle()
+        assertFalse(Metric.Carbs in vm.state.value.enabledMacros)
+
+        val enabled = start.user.enabled.copy(protein = true, carbs = true, fat = true)
+        fake.me.me = start.copy(user = start.user.copy(enabled = enabled))
+        fake.entries.entries[0] = entry(1, "2026-12-06", 300, name = "cat", protein = 100)
+        vm.refresh()
+        assertTrue("the spinner shows while it runs", vm.state.value.refreshing)
+        settle()
+        val st = vm.state.value
+        assertFalse(st.refreshing)
+        assertEquals(listOf(Metric.Protein, Metric.Carbs, Metric.Fat), st.enabledMacros)
+        assertEquals("the shell gets the fresh me (Settings, Plan follow it)", enabled, pushed?.user?.enabled)
+        assertEquals(100, st.macroTotal(Metric.Protein))
+    }
+
+    @Test
+    fun `showing Today again refetches a loaded day, and not before the first load`() {
+        val vm = vm()
+        vm.refreshIfLoaded()
+        settle()
+        assertEquals("init's own load only", 1, fake.entries.calls("list").size)
+        fake.entries.entries += entry(1, "2026-12-06", 450)
+        vm.refreshIfLoaded()
+        settle()
+        assertEquals(450, vm.state.value.totalCalories)
+    }
+
     @Test
     fun `viewing a friend refetches on the friend's events, not on yours`() {
         fake.links.links = Links(listOf(Link(userId = 99, email = "kim@example.org", sharesWithMe = Shares(nutrition = true))))

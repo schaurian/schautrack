@@ -245,7 +245,7 @@ fun PlanScreen(
     LaunchedEffect(events, me.user.id) {
         events.collect { e ->
             val mine = e.sourceUserId == null || e.sourceUserId == me.user.id
-            if (mine && (e.name == "entry-change" || e.name == "settings-change")) vm.onChangeEvent()
+            if (e.isResync || (mine && (e.name == "entry-change" || e.name == "settings-change"))) vm.onChangeEvent()
         }
     }
     val today = remember(me.server.today) { runCatching { LocalDate.parse(me.server.today) }.getOrElse { LocalDate.now() } }

@@ -102,13 +102,13 @@ class SharingViewModel(
         viewModelScope.launch { refresh() }
     }
 
-    /** Refetches on every `link-*` event (link-change, link-label-change, link-shares-change). */
+    /** Refetches on every `link-*` event (link-change, link-label-change, link-shares-change) and on a resync. */
     fun watch(events: Flow<ServerEvent>) {
         // The ViewModel outlives an activity recreation and is asked again: one collector per flow.
         if (watching === events) return
         watchJob?.cancel()
         watching = events
-        watchJob = viewModelScope.launch { events.collect { if (it.name.startsWith("link-")) refresh() } }
+        watchJob = viewModelScope.launch { events.collect { if (it.name.startsWith("link-") || it.isResync) refresh() } }
     }
     private var watching: Flow<ServerEvent>? = null
     private var watchJob: Job? = null

@@ -143,6 +143,20 @@ class SharingViewModelTest {
         assertTrue(vm.state.value.links.data.isEmpty())
     }
 
+    // Stale-data bug: a link change made while the app was in the background arrives as no event.
+    @Test
+    fun `a resync refetches the links`() = runTest {
+        val api = FakeLinksApi(links())
+        val events = FakeEventsApi()
+        val vm = SharingViewModel(api)
+        vm.watch(events.flow)
+        val before = api.calls("links").size
+        api.links = Links()
+        events.flow.emit(ServerEvent.Resync)
+        assertEquals(before + 1, api.calls("links").size)
+        assertTrue(vm.state.value.links.data.isEmpty())
+    }
+
     // Round 2: the ViewModel now outlives an activity recreation and is asked to watch the same session flow again.
     @Test
     fun `watching the same flow twice refetches once per event`() = runTest {
