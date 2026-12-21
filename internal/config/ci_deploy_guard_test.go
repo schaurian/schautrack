@@ -72,7 +72,7 @@ func TestReleaseChainWaitsOnEveryGate(t *testing.T) {
 	if next := regexp.MustCompile(`\n  [a-z][a-z0-9-]*:\n`).FindStringIndex(job[1:]); next != nil {
 		job = job[:next[0]+1]
 	}
-	m :=regexp.MustCompile(`(?m)^    needs:\s*\[([^\]]*)\]`).FindStringSubmatch(job)
+	m := regexp.MustCompile(`(?m)^    needs:\s*\[([^\]]*)\]`).FindStringSubmatch(job)
 	if m == nil {
 		t.Fatal("compute-version has no `needs: [...]` list")
 	}
