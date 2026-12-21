@@ -935,7 +935,7 @@ func ensureOnboardingSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		if exists {
 			return nil
 		}
-		_, err := tx.Exec(ctx, `UPDATE users SET onboarding_completed_at = NOW()`)
+		_, err = tx.Exec(ctx, `UPDATE users SET onboarding_completed_at = NOW()`)
 		return err
 	})
 }
