@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -58,11 +59,14 @@ class EntryRowMacrosTest {
 
     private val friend = 99L
 
-    private fun show(viewFriend: Boolean = false) {
+    private fun show(viewFriend: Boolean = false, autoCalc: Boolean = false) {
         val fake = FakeApis()
         val me: Me = fakeMe().let {
             // Calories, protein, carbs, fat and fiber on; sugar off.
-            it.copy(user = it.user.copy(onboardingCompleted = true, enabled = MacroSet(true, true, true, true, true, false)))
+            it.copy(
+                user = it.user.copy(onboardingCompleted = true, enabled = MacroSet(true, true, true, true, true, false)),
+                features = it.features.copy(autoCalcCalories = autoCalc),
+            )
         }
         fake.links.links = Links(listOf(Link(userId = friend, email = "kim@example.org", sharesWithMe = Shares(nutrition = true), macrosEnabled = mapOf("calories" to true, "protein" to true, "carbs" to true))))
         fake.entries.entries += Entry(id = 5, date = me.server.today, calories = 120, name = "Shake", macros = Macros(protein = 30))
@@ -125,6 +129,29 @@ class EntryRowMacrosTest {
         rule.waitForIdle()
         rule.onNodeWithTag("entry-edit-sheet").assertExists()
         rule.onNodeWithTag("entry-edit-carbs").assertIsFocused()
+        rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
+    }
+
+    @Test
+    fun `tapping the kcal opens the edit sheet on Calories`() {
+        show()
+        rule.onAllNodesWithTag("entry-kcal").onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("entry-edit-sheet").assertExists()
+        rule.onNodeWithTag("entry-edit-kcal").assertIsFocused()
+        rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
+    }
+
+    // Under auto-calc the server works the calories out: the sheet has no kcal
+    // field, so the tap opens it with nothing focused.
+    @Test
+    fun `under auto-calc a kcal tap opens the sheet without focusing a field`() {
+        show(autoCalc = true)
+        rule.onAllNodesWithTag("entry-kcal").onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("entry-edit-sheet").assertExists()
+        rule.onAllNodesWithTag("entry-edit-kcal").assertCountEquals(0)
+        rule.onNodeWithTag("entry-edit-name").assertIsNotFocused()
         rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
     }
 

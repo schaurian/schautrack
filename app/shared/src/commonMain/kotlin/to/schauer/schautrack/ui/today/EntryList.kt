@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -163,7 +164,14 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: (Metric?) -> Unit, onDelet
                         withStyle(SpanStyle(color = c.mutedFg, fontSize = MaterialTheme.typography.bodySmall.fontSize)) { append(" kcal") }
                     },
                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = c.cardFg,
-                    modifier = Modifier.testTag("entry-kcal"),
+                    // Tapping the kcal edits it, as on the web: the sheet opens on Calories.
+                    modifier = (
+                        if (s.canEdit) {
+                            Modifier.heightIn(min = StSize.controlLg).clip(RoundedCornerShape(StRadius.md))
+                                .clickable(onClickLabel = stringResource(Res.string.common__ui_edit), role = Role.Button) { onEdit(Metric.Calories) }
+                                .wrapContentHeight().padding(horizontal = 4.dp)
+                        } else Modifier
+                    ).testTag("entry-kcal"),
                 )
             }
             if (s.canEdit) EntryMenu(e, onDelete, onSaveAsFood)
@@ -290,6 +298,7 @@ private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: (
             EditAmountField(
                 kcal, { kcal = it }, stringResource(Res.string.dashboard__entries_calorieslabel), "kcal",
                 errors[Metric.Calories.key], decimalComma, "entry-edit-kcal",
+                if (focus == Metric.Calories) Modifier.focusRequester(focusField) else Modifier,
             )
         }
         for ((m, st) in macroText) {
@@ -298,9 +307,11 @@ private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: (
                 if (m == focus) Modifier.focusRequester(focusField) else Modifier,
             )
         }
-        // Opened from a macro chip: that macro's field takes focus (and the keypad).
+        // Opened from a macro chip or the kcal: that field takes focus (and the keypad).
         // Here, inside the sheet, so the field exists by the time the effect runs.
-        if (focus != null && focus in macroText) LaunchedEffect(e.id, focus) { focusField.requestFocus() }
+        // Under auto-calc there is no kcal field, so a kcal tap focuses nothing.
+        val hasField = if (focus == Metric.Calories) editCalories else focus in macroText
+        if (focus != null && hasField) LaunchedEffect(e.id, focus) { focusField.requestFocus() }
     }
 }
 
