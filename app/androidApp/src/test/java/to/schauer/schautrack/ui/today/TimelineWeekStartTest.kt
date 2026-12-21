@@ -10,9 +10,11 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import kotlinx.datetime.DayOfWeek
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -20,13 +22,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import to.schauer.schautrack.data.model.Me
-import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.fakeMe
 import to.schauer.schautrack.ui.design.LocalStToastState
 import to.schauer.schautrack.ui.design.StToastState
-import to.schauer.schautrack.ui.shell.NavState
-import to.schauer.schautrack.ui.shell.TourController
+import to.schauer.schautrack.ui.MainDispatcherRule
 import to.schauer.schautrack.ui.theme.SchautrackTheme
 import java.time.Duration
 
@@ -39,6 +39,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en-rUS")
 class TimelineWeekStartTest {
+    @get:Rule val main = MainDispatcherRule()
+
     private fun settle() {
         repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
     }
@@ -53,10 +55,10 @@ class TimelineWeekStartTest {
         activity.setContent {
             SchautrackTheme {
                 CompositionLocalProvider(LocalStToastState provides StToastState()) {
-                    TodayScreen(
-                        fake.apis, me, NavState(), MutableSharedFlow<ServerEvent>(), TourController(),
-                        onMeChanged = {}, onSessionExpired = {}, viewModel = vm,
-                    )
+                    // The Timeline on its own: TodayScreen gates it on the day having loaded, which made
+                    // this test depend on background work finishing within the fake clock's settle.
+                    val s by vm.state.collectAsState()
+                    Timeline(s, vm, onOpenDay = {})
                 }
             }
         }
@@ -75,6 +77,7 @@ class TimelineWeekStartTest {
             n.children.forEach(::cells)
         }
         cells(grid.firstOrNull() ?: error("no week grid"))
+        check(days.size == 7) { "expected 7 day cells, got $days" }
         return days.sortedBy { it.first }.map { it.second } to vm.state.value.firstDay
     }
 
