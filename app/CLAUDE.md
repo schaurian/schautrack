@@ -47,7 +47,7 @@ apply here too; this file adds only what is specific to the app.
 
 ## Emulator on w0
 
-A headless emulator on w0 runs debug builds, so you can drive the app and take screenshots without a phone. It uses the `schautrack` AVD: API 36, Google APIs, x86_64, 1080x2340, KVM with swiftshader. Everything goes through `~/bin/schautrack-emu` on w0. `~/bin` is not on the PATH of a non-interactive ssh session, so call it by full path. SSH needs the YubiKey, and a "Permission denied" means another session is holding the key, so the `w0` function below retries.
+A headless emulator on w0 runs debug builds, so you can drive the app and take screenshots without a phone. It uses the `schautrack` AVD: API 36, Google APIs, x86_64, 1080x2340, KVM with swiftshader. Everything goes through `~/bin/schautrack-emu` on w0, which is installed from [`app/scripts/schautrack-emu`](scripts/schautrack-emu). After changing the script, reinstall it with `scp app/scripts/schautrack-emu w0:bin/`. `~/bin` is not on the PATH of a non-interactive ssh session, so call it by full path. SSH needs the YubiKey, and a "Permission denied" means another session is holding the key, so the `w0` function below retries.
 
 ```bash
 w0() {  # ssh to w0, retrying while the YubiKey is busy with another session (exit 255)

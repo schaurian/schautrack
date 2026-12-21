@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# schautrack-emu: one headless Android emulator (AVD "schautrack") on w0 for
+# installing Schautrack debug builds, driving them and taking screenshots.
+# Safe to call from parallel agents: up/down/status share one lock, build has
+# its own, and the emulator always runs on one fixed port (emulator-5584), so
+# there is at most one instance. Never use bare adb on w0: always -s emulator-5584.
+#
+#   schautrack-emu build [ref] | up | down [--discard] | status | install <apk> | shot [name]
+#   schautrack-emu tap X Y | swipe X1 Y1 X2 Y2 [ms] | text STRING | key KEYCODE
+#   schautrack-emu launch | stop-app | dump | logcat [args] | adb ARGS... | serial
+#   build: fetch a pushed ref, assembleProdDebug, print the APK path.
+#   shot: write ~/.cache/schautrack-emu/shots/<name>.png and print the path.
+set -euo pipefail
+
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+AVD=schautrack
+PORT=5584                      # console port; adb port is PORT+1
+SERIAL="emulator-$PORT"
+ADB="$ANDROID_HOME/platform-tools/adb"
+EMU="$ANDROID_HOME/emulator/emulator"
+STATE="$HOME/.cache/schautrack-emu"
+LOCK="$STATE/lock"
+SHOTS="$STATE/shots"
+LOG="$STATE/emulator.log"
+PKG=to.schauer.schautrack.debug
+BOOT_TIMEOUT=300
+# Identical flags on every boot, or the quickboot snapshot is rejected.
+EMU_FLAGS=(-avd "$AVD" -port "$PORT" -no-window -gpu swiftshader_indirect
+           -no-audio -no-boot-anim -no-metrics -no-snapshot-save)
+# Quickboot: -no-snapshot-save stops the emulator saving on exit (its own
+# exit-save came out truncated and was then rejected on boot); `down` saves
+# the snapshot explicitly instead, so installed apps and state survive.
+
+mkdir -p "$STATE" "$SHOTS"
+a() { "$ADB" -s "$SERIAL" "$@"; }
+
+with_lock() {          # with_lock <timeout-s> cmd...
+  local t=$1; shift
+  exec 9>"$LOCK"
+  flock -w "$t" 9 || { echo "schautrack-emu: lock busy (another agent?)" >&2; exit 75; }
+  "$@"
+}
+
+# Anchored to the binary (launcher or qemu), so an ssh/bash command line that
+# merely mentions these flags never matches.
+emu_pid() { pgrep -f -- "^[^ ]*(/emulator|qemu-system-[^ ]*) -avd $AVD -port $PORT( |\$)" | head -1 || true; }
+booted() { [ "$(a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+
+do_up() {
+  if [ -n "$(emu_pid)" ] && booted; then echo "up ($SERIAL, already running)"; return; fi
+  local t0; t0=$(date +%s)
+  if [ -z "$(emu_pid)" ]; then
+    "$ADB" start-server >/dev/null 2>&1 || true
+    echo "=== $(date -Is) up" >>"$LOG"
+    # Detached, stdio off the ssh session, lock fd 9 closed in the child.
+    setsid nohup "$EMU" "${EMU_FLAGS[@]}" </dev/null >>"$LOG" 2>&1 9>&- &
+  fi
+  local gone=0
+  while :; do
+    if booted; then break; fi
+    # The launcher hands off to qemu-system-*-headless and exits, so the
+    # process can be briefly absent; only give up after 10s without one.
+    if [ -z "$(emu_pid)" ]; then gone=$((gone + 1)); else gone=0; fi
+    if [ $gone -ge 10 ]; then echo "emulator exited; tail of $LOG:" >&2; tail -20 "$LOG" >&2; exit 1; fi
+    if [ $(( $(date +%s) - t0 )) -gt $BOOT_TIMEOUT ]; then echo "boot timed out after ${BOOT_TIMEOUT}s" >&2; exit 1; fi
+    sleep 1
+  done
+  # Keep the screen on and skip the keyguard so input lands in the app.
+  a shell settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true
+  a shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+  a shell wm dismiss-keyguard >/dev/null 2>&1 || true
+  echo "up ($SERIAL) in $(( $(date +%s) - t0 ))s"
+}
+
+do_down() {
+  local pid; pid=$(emu_pid)
+  [ -z "$pid" ] && { echo "down (was not running)"; return; }
+  if [ "${1:-}" != --discard ] && booted; then
+    # Save the quickboot snapshot explicitly (seconds to ~1 min); --discard skips it and
+    # the next `up` returns to the last saved state.
+    if a emu avd snapshot save default_boot 2>&1 | grep -q '^OK'; then echo "snapshot saved"
+    else echo "snapshot save failed; next up resumes the previous snapshot" >&2; fi
+  fi
+  a emu kill >/dev/null 2>&1 || true
+  for _ in $(seq 1 90); do [ -z "$(emu_pid)" ] && { echo "down"; return; }; sleep 1; done
+  echo "emulator did not exit after 90s; sending SIGTERM to $pid" >&2
+  kill "$pid" 2>/dev/null || true
+}
+
+do_status() {
+  local pid; pid=$(emu_pid)
+  if [ -z "$pid" ]; then echo "down"; return 1; fi
+  if booted; then echo "up ($SERIAL, pid $pid)"; else echo "booting ($SERIAL, pid $pid)"; fi
+  a shell dumpsys package "$PKG" 2>/dev/null | grep -m1 versionName | sed "s/^ */$PKG /" || true
+}
+
+do_build() {           # build a pushed branch/tag/sha of schaurian/schautrack
+  local ref=${1:-main} src="$STATE/src" sha apk
+  if [ ! -d "$src/.git" ]; then git clone -q https://github.com/schaurian/schautrack "$src"; fi
+  git -C "$src" fetch -q origin "$ref"
+  git -C "$src" checkout -q --force --detach FETCH_HEAD
+  git -C "$src" clean -qfd
+  sha=$(git -C "$src" rev-parse --short=8 HEAD)
+  echo "building $ref ($sha) :androidApp:assembleProdDebug ..." >&2
+  (cd "$src/app" && ./gradlew --no-daemon -q :androidApp:assembleProdDebug) >"$STATE/build.log" 2>&1 \
+    || { tail -30 "$STATE/build.log" >&2; exit 1; }
+  apk=$(ls -t "$src"/app/androidApp/build/outputs/apk/prod/debug/*.apk | head -1)
+  mkdir -p "$STATE/apk"; cp "$apk" "$STATE/apk/schautrack-$sha.apk"
+  echo "$STATE/apk/schautrack-$sha.apk"
+}
+
+need_up() { booted || { echo "emulator is not up; run: schautrack-emu up" >&2; exit 1; }; }
+
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  build)   exec 8>"$STATE/build.lock"
+           flock -w 1800 8 || { echo "build lock busy" >&2; exit 75; }
+           do_build "${1:-main}" 8>&- ;;
+  up)      with_lock 600 do_up ;;
+  down)    with_lock 600 do_down "${1:-}" ;;
+  status)  with_lock 30 do_status ;;
+  install) [ -f "${1:-}" ] || { echo "usage: install <apk>" >&2; exit 2; }
+           need_up; a install -r -g "$1" ;;
+  launch)  need_up; a shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+           for _ in $(seq 1 30); do   # wait until the app has window focus, then let it draw
+             a shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*$PKG" && { sleep 2; break; }
+             sleep 1
+           done
+           echo "launched $PKG" ;;
+  stop-app) need_up; a shell am force-stop "$PKG" ;;
+  shot)    need_up
+           name=${1:-shot-$(date +%Y%m%d-%H%M%S)}; name=${name%.png}
+           out="$SHOTS/$name.png"
+           a exec-out screencap -p >"$out"
+           echo "$out" ;;
+  tap)     need_up; a shell input tap "$1" "$2" ;;
+  swipe)   need_up; a shell input swipe "$@" ;;
+  text)    need_up; t=$*; t=${t// /%s}; t=${t//\'/\'\\\'\'}   # spaces -> %s, quote for the device shell
+           a shell "input text '$t'" ;;
+  key)     need_up; a shell input keyevent "$1" ;;
+  dump)    need_up; a shell uiautomator dump /sdcard/ui.xml >/dev/null; a exec-out cat /sdcard/ui.xml ;;
+  logcat)  need_up  # no args: dump the app's log (whole log if it is not running)
+           if [ $# -gt 0 ]; then a logcat "$@"; else
+             pid=$(a shell pidof "$PKG" | tr -d '\r' || true)
+             if [ -n "$pid" ]; then a logcat -d -v time --pid="$pid"; else a logcat -d -v time; fi
+           fi ;;
+  adb)     a "$@" ;;
+  serial)  echo "$SERIAL" ;;
+  *) sed -n '2,12p' "$0"; [ "$cmd" = help ] ;;
+esac
