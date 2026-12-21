@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -216,8 +217,24 @@ func TestStoredSettingAppliedAndStaysEditable(t *testing.T) {
 		t.Fatal("config still trusts X-Forwarded-For after trust_proxy=false was stored")
 	}
 
-	h := &AdminHandler{Pool: pool, Settings: database.NewSettingsCache(pool), Cfg: cfg}
+	settings := database.NewSettingsCache(pool)
 	rec := httptest.NewRecorder()
+	AdminData(pool, settings, "")(rec, httptest.NewRequest(http.MethodGet, "/api/admin", nil))
+	var data struct {
+		Settings map[string]struct {
+			Source string `json:"source"`
+			Value  string `json:"value"`
+		} `json:"settings"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
+		t.Fatalf("GET /api/admin: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := data.Settings["trust_proxy"]; got.Source != "db" || got.Value != "false" {
+		t.Fatalf("admin panel shows trust_proxy as %+v, want source db (an env source locks the field)", got)
+	}
+
+	h := &AdminHandler{Pool: pool, Settings: settings, Cfg: cfg}
+	rec = httptest.NewRecorder()
 	h.UpdateSettings(rec, httptest.NewRequest(http.MethodPost, "/admin/settings", bytes.NewBufferString(`{"settings":{"trust_proxy":"true"}}`)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("saving a DB-sourced setting after the overlay = %d %s, want 200", rec.Code, rec.Body.String())
