@@ -255,8 +255,14 @@ func TestOverviewOfAFriendAheadIncludesTheirToday(t *testing.T) {
 			TodayStr   string `json:"todayStr"`
 			TodayTotal int    `json:"todayTotal"`
 			GoalStatus string `json:"goalStatus"`
+			Range      struct {
+				End string `json:"end"`
+			} `json:"range"`
 		}
 		decodeJSON(t, rec, &out)
+		if query == "" && out.Range.End != friendToday {
+			t.Errorf("default range ends %s, want the friend's today %s (their calendar, not the viewer's)", out.Range.End, friendToday)
+		}
 		if out.TodayStr != friendToday {
 			t.Fatalf("overview%s: todayStr = %s, want the friend's today %s", query, out.TodayStr, friendToday)
 		}
