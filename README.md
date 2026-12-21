@@ -133,7 +133,7 @@ docker compose -f compose.dev.yml up --build
 
 ## Environment Variables
 
-Settings follow a strict priority hierarchy: **environment variables** > **admin panel** (`/admin`) > **user preferences**. When a higher-priority source sets a value, lower-priority sources are ignored and their UI controls are disabled.
+Settings follow a strict priority hierarchy: **environment variables** > **admin panel** (`/admin`) > **user preferences**. When a higher-priority source sets a value, lower-priority sources are ignored and their UI controls are disabled. Admin-panel settings marked *restart* (SMTP, OIDC, passkeys, `TRUST_PROXY`, `STEP_UP_TTL`, `RATE_LIMIT_AUTH`, `BASE_URL`, `ROBOTS_INDEX`, `SUPPORT_EMAIL`) are read at startup, so a change takes effect after the next restart; the others apply within a minute. `AI_KEY_ENCRYPTION_SECRET` is environment-only.
 
 ### Required
 

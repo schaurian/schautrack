@@ -67,7 +67,6 @@ export default function AdminSettings({
       if (!settings[k]?.dangerous) continue;
       const meta = settings[k];
       const phrase = k === 'passkeys_rp_id' ? t('admin.confirmPhraseInvalidatePasskeys')
-        : k === 'ai_key_encryption_secret' ? t('admin.confirmPhraseOrphanAiKeys')
         : t('admin.confirmPhraseGeneric');
       const typed = window.prompt(
         t('admin.dangerousPrompt', { envVar: meta.envVar, help: meta.help, phrase }),
