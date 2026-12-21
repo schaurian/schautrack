@@ -82,9 +82,11 @@ class TodayScreenFriendTest {
         val out = mutableSetOf<String>()
         fun walk(n: SemanticsNode) {
             n.config.getOrNull(SemanticsProperties.TestTag)?.let { out += it }
-            // The entry's macro line, as "entry-macros=P 30 · C 70" (round-2 finding 3).
+            // The entry's macro line, as "entry-macros=P30C70F20" (round-2 finding 3): one tap target per macro.
             if (n.config.getOrNull(SemanticsProperties.TestTag) == "entry-macros") {
-                out += "entry-macros=" + n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
+                fun texts(x: SemanticsNode): List<String> =
+                    x.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + x.children.flatMap(::texts)
+                out += "entry-macros=" + texts(n).joinToString("")
             }
             // Text under a few tagged nodes, as "<tag>=<text>", and their top edge, as "<tag>@top=<px>".
             val tag = n.config.getOrNull(SemanticsProperties.TestTag)

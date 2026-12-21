@@ -32,7 +32,7 @@ vi.mock('@/api/savedFoods', () => ({
   saveEntryAsFood: vi.fn(),
 }));
 
-import { createEntry, deleteEntry } from '@/api/entries';
+import { createEntry, deleteEntry, updateEntry } from '@/api/entries';
 
 const entry = (id: number, name: string, amount: number): Entry => ({
   id,
@@ -352,21 +352,53 @@ describe('EntryList rows', () => {
     expect(screen.getByRole('button', { name: 'Untitled' })).toBeInTheDocument();
   });
 
-  it('prints only the macros that have a value under the row', () => {
+  it('shows every enabled macro on the row, an empty one as a faint "–"', () => {
     renderRows([{ ...entry(5, 'Shake', 200), macros: { protein: 30, carbs: null, fat: null } }]);
-    const macros = document.querySelectorAll('[data-testid^="entry-row-macro-"]');
-    expect(macros).toHaveLength(1);
-    expect(macros[0]).toHaveAttribute('data-testid', 'entry-row-macro-protein');
+    const macros = Array.from(document.querySelectorAll('[data-testid^="entry-row-macro-"]'));
+    expect(macros.map((m) => m.getAttribute('data-testid'))).toEqual([
+      'entry-row-macro-protein', 'entry-row-macro-carbs', 'entry-row-macro-fat',
+    ]);
     expect(macros[0]).toHaveAccessibleName(/^Protein\s+30$/);
+    expect(screen.getByRole('button', { name: 'Add Carbs' })).toHaveTextContent('–');
+    expect(screen.getByRole('button', { name: 'Add Fat' })).toHaveTextContent('–');
+    expect(macros[1].querySelector('[data-empty]')).toHaveClass('text-muted-foreground');
   });
 
-  it('shows every enabled macro after Edit from the row menu', async () => {
+  it('shows all enabled macros as "–" on an entry without any', () => {
+    renderRows([entry(5, 'Water', 0)], ['protein', 'carbs', 'fat', 'fiber', 'sugar']);
+    for (const name of ['Protein', 'Carbs', 'Fat', 'Fiber', 'Sugar']) {
+      expect(screen.getByRole('button', { name: `Add ${name}` })).toHaveTextContent('–');
+    }
+  });
+
+  it('fills an empty macro by tapping its "–"', async () => {
+    vi.mocked(updateEntry).mockReset().mockResolvedValue({ ok: true } as never);
     const user = userEvent.setup();
-    renderRows([{ ...entry(5, 'Shake', 200), macros: { protein: 30, carbs: null, fat: null } }]);
+    renderRows([entry(5, 'Water', 0)]);
+    await user.click(screen.getByRole('button', { name: 'Add Carbs' }));
+    const input = screen.getByRole('textbox', { name: 'Carbs for Water' });
+    await user.type(input, '12{Enter}');
+    expect(updateEntry).toHaveBeenCalledWith(5, { carbs_g: 12 });
+  });
+
+  it('has no Edit item in the row menu', async () => {
+    const user = userEvent.setup();
+    renderRows([entry(5, 'Shake', 200)]);
     await user.click(triggers()[0]);
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
-    expect(document.querySelectorAll('[data-testid^="entry-row-macro-"]')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Shake' })).toHaveFocus();
+    await screen.findByRole('menuitem', { name: 'Delete entry' });
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Add to saved foods', 'Delete entry']);
+  });
+
+  it('shows a read-only row\'s empty macros as a "–" that is not a control', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EntryList entries={[entry(8, 'Tea', 5)]} canEdit={false} enabledMacros={['protein']} caloriesEnabled autoCalcCalories={false} />
+      </QueryClientProvider>,
+    );
+    const protein = screen.getByTestId('entry-row-macro-protein');
+    expect(protein.tagName).toBe('SPAN');
+    expect(protein).toHaveTextContent('Protein –');
+    expect(screen.queryByRole('button', { name: /Protein/ })).toBeNull();
   });
 
   it('deletes from the row menu, with no confirm, and offers Undo', async () => {

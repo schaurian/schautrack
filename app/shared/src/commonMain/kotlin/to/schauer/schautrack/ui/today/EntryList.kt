@@ -2,12 +2,15 @@ package to.schauer.schautrack.ui.today
 
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -52,6 +59,7 @@ import to.schauer.schautrack.ui.design.StTextField
 import to.schauer.schautrack.ui.design.icon
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
+import to.schauer.schautrack.ui.theme.StSize
 
 /** Lucide `utensils-crossed` (ISC), the web's empty-day icon. */
 private val UtensilsCrossed: ImageVector by lazy {
@@ -66,7 +74,7 @@ private val UtensilsCrossed: ImageVector by lazy {
 
 /**
  * The Entries card: "Entries n" with "date — whose", then one row per entry
- * (name, time, kcal, actions menu) with a muted macro line, or the empty state.
+ * (name, time, kcal, actions menu) with a line of every shown macro, or the empty state.
  * Write controls exist only on your own day.
  */
 @Composable
@@ -127,7 +135,9 @@ fun EntriesCard(
 @Composable
 private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
     val c = LocalStColors.current
-    val macros = Metric.macros.filter(s::entryMacroShown).mapNotNull { m -> macroValue(e, m)?.let { m to it } }
+    // Every macro the viewer tracks (or the friend shares), filled or not: a missing
+    // value is a faint "–", and tapping it is how it gets filled in (the web's row).
+    val macros = Metric.macros.filter(s::entryMacroShown).map { m -> m to macroValue(e, m) }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("entry-row-${e.id}")) {
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val nameMod = if (s.canEdit) Modifier.clickable(onClick = onEdit) else Modifier
@@ -151,28 +161,58 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: () -> Unit, onDelete: () -
                     modifier = Modifier.testTag("entry-kcal"),
                 )
             }
-            if (s.canEdit) EntryMenu(e, onEdit, onDelete, onSaveAsFood)
+            if (s.canEdit) EntryMenu(e, onDelete, onSaveAsFood)
         }
         if (macros.isNotEmpty()) {
-            val labels = macros.map { (m, _) -> macroLabel(m).take(1) }
-            // The web's entry row: each macro's letter in its own colour, the numbers muted.
-            Text(
-                buildAnnotatedString {
-                    macros.forEachIndexed { i, (m, v) ->
-                        if (i > 0) append(" · ")
-                        withStyle(SpanStyle(color = c.macro.of(m.key) ?: c.mutedFg)) { append(labels[i]) }
-                        append(" $v")
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = c.mutedFg,
-                modifier = Modifier.testTag("entry-macros"),
-            )
+            // One step below the name (bodyMedium vs bodyLarge), each macro its own 48dp
+            // target. Five fit a 360dp phone; more wrap whole instead of truncating.
+            // The offset lines the first letter up with the name above.
+            FlowRow(
+                Modifier.offset(x = -MacroPadX).testTag("entry-macros"),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                macros.forEach { (m, v) -> EntryMacro(e, m, v, s.canEdit, onEdit) }
+            }
         }
     }
 }
 
+private val MacroPadX = 6.dp
+
+/** The web's macro letters on the entry row ("Fi" keeps fiber apart from fat). */
+private fun macroShort(m: Metric): String = when (m) {
+    Metric.Protein -> "P"
+    Metric.Carbs -> "C"
+    Metric.Fat -> "F"
+    Metric.Fiber -> "Fi"
+    Metric.Sugar -> "S"
+    Metric.Calories -> "kcal"
+}
+
 @Composable
-private fun EntryMenu(e: Entry, onEdit: () -> Unit, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
+private fun EntryMacro(e: Entry, m: Metric, v: Int?, canEdit: Boolean, onEdit: () -> Unit) {
+    val c = LocalStColors.current
+    val label = macroLabel(m)
+    val shape = RoundedCornerShape(StRadius.md)
+    val tap = if (canEdit) {
+        Modifier.clip(shape).clickable(onClickLabel = stringResource(Res.string.common__ui_edit), role = Role.Button, onClick = onEdit)
+    } else Modifier
+    Row(
+        Modifier.heightIn(min = StSize.controlLg).widthIn(min = StSize.controlLg).then(tap)
+            .semantics(mergeDescendants = true) { contentDescription = "$label ${v ?: "–"}" }
+            .padding(horizontal = MacroPadX)
+            .testTag("entry-macro-${e.id}-${m.key}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    ) {
+        val style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+        Text(macroShort(m), style = style.copy(fontWeight = FontWeight.Medium), color = c.macro.of(m.key) ?: c.mutedFg)
+        Text(v?.toString() ?: "–", style = style, color = if (v != null) c.cardFg else c.mutedFg)
+    }
+}
+
+@Composable
+private fun EntryMenu(e: Entry, onDelete: () -> Unit, onSaveAsFood: () -> Unit) {
     val c = LocalStColors.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -182,7 +222,6 @@ private fun EntryMenu(e: Entry, onEdit: () -> Unit, onDelete: () -> Unit, onSave
             containerColor = c.popover, shape = RoundedCornerShape(StRadius.md),
             border = androidx.compose.foundation.BorderStroke(1.dp, c.border), tonalElevation = 0.dp,
         ) {
-            MenuItem(stringResource(Res.string.common__ui_edit), LucideIcons.Pencil, "edit-entry-${e.id}") { open = false; onEdit() }
             MenuItem(stringResource(Res.string.dashboard__entries_saveasquickaddlabel), LucideIcons.Star, "save-food-${e.id}") { open = false; onSaveAsFood() }
             MenuItem(stringResource(Res.string.dashboard__entries_deleteentryarialabel), LucideIcons.Trash, "delete-entry-${e.id}") { open = false; onDelete() }
         }

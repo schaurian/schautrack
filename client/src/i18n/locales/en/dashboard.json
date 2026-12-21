@@ -120,6 +120,7 @@
   },
   "entries": {
     "addFood": "Add food",
+    "addMacroAriaLabel": "Add {{macro}}",
     "addNameAndValuesFirstTitle": "Add a name and values first",
     "aiLimitReachedTitle": "Daily AI limit reached",
     "caloriesLabel": "Calories",
