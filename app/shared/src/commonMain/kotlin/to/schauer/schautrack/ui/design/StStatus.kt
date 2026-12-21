@@ -43,9 +43,11 @@ import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StColors
 
 /**
- * Status without hue (redesign plan, Decided question 6). success = on track,
- * warning = over within the threshold (or under a target), danger = beyond the
- * threshold, none = no goal.
+ * A goal's status, coloured as on the web (lib/status.ts): success = on track
+ * (`success`), warning = over within the threshold or under a target
+ * (`warning`, dashed), danger = beyond the threshold (`destructive`), none = no
+ * goal (muted, or the macro's own colour on a ring arc). Colour is never the
+ * only cue: an icon or text goes with it, and the warning ring is dashed.
  */
 enum class Status { Success, Warning, Danger, None }
 
