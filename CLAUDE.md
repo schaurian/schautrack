@@ -399,6 +399,20 @@ docker compose -f compose.dev.yml up -d --build
 2. Verify on staging
 3. Release: run *Build and Push* by hand on `main` (creates `vX.Y.Z`, the image, the chart and the GitHub Release)
 4. Production: bump `schautrack-prod` in the k8s repo by hand
+5. **Every release (web or Android): regenerate and publish the pictures everywhere** — `docs/screenshots` + README, schautrack.com (`gh-pages`), and the Google Play listing. Dark mode only, real captures of the seeded demo account, never a personal or production account. Run it on w0 with its emulator ([docs/screenshots/README.md](docs/screenshots/README.md#regenerate-on-w0) has the full script):
+   ```bash
+   # on w0, in a clone at the released sha: stack on :3001 + seed + web captures (Playwright image)
+   COMPOSE_PROJECT_NAME=schautrack-pics docker compose -f compose.test.yml -f <override dropping mailpit's host port> up -d --build --wait
+   docker run --rm --network host --user 1000:1000 --group-add <docker gid> -e HOME=/tmp -e COMPOSE_PROJECT_NAME=schautrack-pics \
+     -v /var/run/docker.sock:/var/run/docker.sock -v /usr/bin/docker:/usr/bin/docker:ro -v "$PWD":/work -w /work \
+     mcr.microsoft.com/playwright:v<@playwright/test version>-noble sh -c 'npm ci --ignore-scripts && npx tsx scripts/demo-seed.ts && npx tsx scripts/screenshots.ts'
+   # Android: staging debug + test APK, then the capture flow on the w0 emulator (never bare adb on w0)
+   (cd app && ./gradlew :androidApp:assembleStagingDebug :androidApp:assembleStagingDebugAndroidTest)
+   ~/bin/schautrack-emu up && ANDROID_SERIAL=emulator-5584 PATH=$HOME/Android/Sdk/platform-tools:$PATH sh scripts/android-shots.sh ../droid http://10.0.2.2:3001
+   # Play frames + feature graphic (same Playwright image), then the website set into a gh-pages clone
+   npx tsx scripts/store-frames.ts ../droid && sh scripts/site-shots.sh ../site ../droid
+   ```
+   Then: a `docs:` PR with the images, a PR against `gh-pages` (update `width`/`height` and alt texts that no longer match), and upload `app/fastlane/metadata/android/en-US/images/phoneScreenshots/1..6.png` + `featureGraphic.png` in Play Console (Store presence > Main store listing; delete the old ones first). Look at every image before committing.
 
 **IMPORTANT:** Never push directly to main, and never cut a release or touch production without the user's go-ahead.
 

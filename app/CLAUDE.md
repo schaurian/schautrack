@@ -78,6 +78,7 @@ w0 '~/bin/schautrack-emu down'                     # always finish with down
 
 - `app-ci.yml` runs `gen_strings.py --check`, then `:androidApp:assembleProdDebug lintProdDebug testProdDebugUnitTest` and `:shared:testAndroidHostTest` (job `android`), and `:shared:iosSimulatorArm64Test` plus `app/iosApp/build.sh --simulator` on the w7 runner (job `ios`), on pushes and pull requests that touch `app/**`; keep lint error-clean so it stays green
 - `android-release.yml` (manual dispatch on `main`) publishes to Google Play and creates a GitHub Release tagged `android-vX.Y.Z` with the signed APK. Android tags are always `android-v*`: plain `v*` tags belong to the backend and trigger `build.yml`'s container/Helm release
+- **Every Android release also refreshes the pictures:** the Play listing screenshots and feature graphic (`fastlane/metadata/android/en-US/images/`, ≤2:1, opaque PNG) and `assets/screenshot-1..3.png`, captured with `StoreShotsFlow` on the w0 emulator and framed by `scripts/store-frames.ts`. Commands: root `CLAUDE.md` > Deployment step 5 and [docs/screenshots/README.md](../docs/screenshots/README.md#regenerate-on-w0). Upload them in Play Console by hand.
 - Required GitHub secrets for Google Play publishing:
   - `PLAY_SERVICE_ACCOUNT_JSON_B64`
   - `ANDROID_UPLOAD_KEYSTORE_B64`
