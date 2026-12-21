@@ -111,11 +111,6 @@ android {
             // a prerequisite of the 4.17 bump rather than a tuning knob.
             all {
                 it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
-                // Every Robolectric class boots its own Android runtime in this one JVM. At
-                // Gradle's 512m default the heap ran out late in the run (OutOfMemoryError
-                // inside a Compose coroutine), which killed the AndroidUiDispatcher's effects
-                // for every later test, so LaunchedEffects silently stopped running.
-                it.maxHeapSize = "2g"
             }
         }
     }

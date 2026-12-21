@@ -24,12 +24,12 @@ import to.schauer.schautrack.ui.theme.lightStColors
 class StButtonTest {
 
     /** Composes a real StButton under [pref] and returns the content colour its label gets. */
-    private fun labelColour(pref: ThemePref, variant: StButtonVariant, enabled: Boolean = true, loading: Boolean = false): Color? {
+    private fun labelColour(pref: ThemePref, variant: StButtonVariant, enabled: Boolean = true): Color? {
         var seen: Color? = null
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             SchautrackTheme(pref = pref) {
-                StButton(onClick = {}, variant = variant, enabled = enabled, loading = loading) { seen = LocalContentColor.current }
+                StButton(onClick = {}, variant = variant, enabled = enabled) { seen = LocalContentColor.current }
             }
         }
         shadowOf(Looper.getMainLooper()).idle()
@@ -62,10 +62,8 @@ class StButtonTest {
         }
     }
 
-    @Test
-    fun `a loading button keeps its colours`() {
-        assertEquals(darkStColors().primaryFg, labelColour(ThemePref.Dark, StButtonVariant.Default, loading = true))
-    }
+    // `a loading button keeps its colours` lives in StButtonLoadingTest: its spinner is an infinite
+    // animation, and the unbounded looper idle() here spun on it until the test JVM ran out of heap.
 
     @Test
     fun `every disabled variant has an opaque, muted label`() {
