@@ -209,6 +209,12 @@ func TestMigrationsHealJSONNullMacroSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The goal migration must survive the broken row on its own, too: the
+	// repair step ahead of it is the fix, this guard is what keeps a row the
+	// repair ever misses from taking the boot down again.
+	if err := migrateCalorieGoalToMacroGoals(ctx, pool); err != nil {
+		t.Fatalf("calorie-goal migration on a JSON-null macro_goals: %v", err)
+	}
 	if err := runAllMigrations(ctx, pool); err != nil {
 		t.Fatalf("re-run with a JSON-null macro_goals (the next pod start): %v", err)
 	}
