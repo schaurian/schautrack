@@ -90,7 +90,7 @@ fun NoteCard(
     }
     val viewed = userId ?: me.user.id
     LaunchedEffect(vm, events) {
-        events.filter { it.name == "note-change" && (it.sourceUserId == null || it.sourceUserId == viewed) }
+        events.filter { it.isResync || (it.name == "note-change" && (it.sourceUserId == null || it.sourceUserId == viewed)) }
             .collectLatest {
                 delay(300)
                 vm.load()

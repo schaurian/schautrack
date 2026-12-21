@@ -48,6 +48,6 @@ class PendingLinks(private val links: LinksApi) {
     /** Refreshes now, then on each link event from [events], until [scope] ends. */
     fun watch(scope: CoroutineScope, events: Flow<ServerEvent>): Job = scope.launch {
         refresh()
-        events.collect { if (it.name.startsWith("link-")) refresh() }
+        events.collect { if (it.name.startsWith("link-") || it.isResync) refresh() }
     }
 }

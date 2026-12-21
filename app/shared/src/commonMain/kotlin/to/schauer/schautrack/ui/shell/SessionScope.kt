@@ -3,6 +3,7 @@ package to.schauer.schautrack.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import to.schauer.schautrack.data.api.Apis
@@ -29,6 +30,45 @@ class SessionScope(
      * screen ViewModel that subscribed once keeps receiving after it.
      */
     val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 64)
+
+    /** Whether the shell has started once in this session (screens load from their init then). */
+    private var started = false
+
+    /**
+     * The signed-in shell's ON_START. The stream runs only in the foreground,
+     * so whatever changed elsewhere while the app was in the background (on the
+     * web, by a linked account) arrived as events nobody heard. Every start but
+     * the session's first therefore refetches `/me` ([refreshMe]: goals, enabled
+     * macros, today's date) and tells every screen to reload ([ServerEvent.Resync]).
+     */
+    fun onForeground(refreshMe: () -> Unit) {
+        if (!started) {
+            started = true
+            return
+        }
+        resync(refreshMe)
+    }
+
+    /**
+     * Relays one foreground period's [stream] into [events]. The server sends
+     * `ready` on each connection; the first follows [onForeground]'s resync, a
+     * later one is a reconnect after a drop, whose gap is caught up the same way.
+     */
+    suspend fun relay(stream: Flow<ServerEvent>, refreshMe: () -> Unit) {
+        var connected = false
+        stream.collect { e ->
+            if (e.name == "ready") {
+                if (connected) resync(refreshMe)
+                connected = true
+            }
+            events.emit(e)
+        }
+    }
+
+    private fun resync(refreshMe: () -> Unit) {
+        refreshMe()
+        events.tryEmit(ServerEvent.Resync)
+    }
 
     fun close() = viewModelStore.clear()
 }

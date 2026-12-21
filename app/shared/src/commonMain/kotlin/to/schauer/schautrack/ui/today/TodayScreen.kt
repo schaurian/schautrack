@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +77,7 @@ import to.schauer.schautrack.ui.todos.TodosCard
  *
  * [viewModel] is a parameter so tests can hand in one they drive.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     apis: Apis,
@@ -91,6 +94,8 @@ fun TodayScreen(
     SideEffect { vm.onMeChanged = onMeChanged }
     LaunchedEffect(vm) { vm.watch(events) }
     LaunchedEffect(me) { vm.setMe(me) }
+    // Back on the tab: the retained ViewModel's day may be stale (changed on the web meanwhile).
+    LaunchedEffect(vm) { vm.refreshIfLoaded() }
 
     // Add food closes → refetch (the SSE echo alone can miss, as the web notes).
     var addWasOpen by remember { mutableStateOf(false) }
@@ -128,34 +133,40 @@ fun TodayScreen(
                 }
                 return@Column
             }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            PullToRefreshBox(
+                isRefreshing = s.refreshing,
+                onRefresh = vm::refresh,
+                modifier = Modifier.fillMaxSize().testTag("today-pull-refresh"),
             ) {
-                if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
-                    GoalPromptCard(apis, s.me, nav, onSetGoals = { nav.select(Tab.Settings) })
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
+                        GoalPromptCard(apis, s.me, nav, onSetGoals = { nav.select(Tab.Settings) })
+                    }
+                    // A section the viewed account does not share is left out (as on the web), never a "Not shared" card.
+                    if (s.showsNutrition) {
+                        TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
+                        EntriesCard(
+                            s, viewName,
+                            onAdd = openAdd,
+                            onDelete = vm::deleteEntry,
+                            onUpdate = vm::updateEntry,
+                            onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
+                        )
+                    }
+                    if (s.showsTodos && (s.canEdit && s.me.features.todos || !s.canEdit)) {
+                        TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                    }
+                    if (s.showsWeight) WeightCard(s, vm)
+                    if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
+                        NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                    }
+                    // A day ring already picks the day; Open day brings its summary and entries back into view.
+                    Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
+                    if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
                 }
-                // A section the viewed account does not share is left out (as on the web), never a "Not shared" card.
-                if (s.showsNutrition) {
-                    TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
-                    EntriesCard(
-                        s, viewName,
-                        onAdd = openAdd,
-                        onDelete = vm::deleteEntry,
-                        onUpdate = vm::updateEntry,
-                        onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
-                    )
-                }
-                if (s.showsTodos && (s.canEdit && s.me.features.todos || !s.canEdit)) {
-                    TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                }
-                if (s.showsWeight) WeightCard(s, vm)
-                if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
-                    NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                }
-                // A day ring already picks the day; Open day brings its summary and entries back into view.
-                Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
-                if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
             }
         }
     }

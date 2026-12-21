@@ -114,7 +114,7 @@ fun TodosCard(
     }
     val viewed = userId ?: me.user.id
     LaunchedEffect(vm, events) {
-        events.filter { it.name == "todo-change" && (it.sourceUserId == null || it.sourceUserId == viewed) }
+        events.filter { it.isResync || (it.name == "todo-change" && (it.sourceUserId == null || it.sourceUserId == viewed)) }
             .collectLatest {
                 delay(EVENT_DEBOUNCE_MS)
                 vm.load()
