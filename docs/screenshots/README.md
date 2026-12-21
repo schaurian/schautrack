@@ -9,7 +9,7 @@ glows or shadows).
 | What | Where | Made by |
 | --- | --- | --- |
 | Web captures, README hero, link preview | `docs/screenshots/*.png` (`hero.png`, `og.png`; `dashboard.png` stays for outside links) | `scripts/screenshots.ts` |
-| Android captures (1080x2400, not committed) | any folder | `scripts/android-shots.sh` + `StoreShotsFlow` (skipped unless `-e storeShots true`, which the script passes) |
+| Android captures (1080x2400, or 1080x2340 on w0; not committed) | any folder | `scripts/android-shots.sh` + `StoreShotsFlow` (skipped unless `-e storeShots true`, which the script passes) |
 | Google Play / F-Droid phone screenshots, feature graphic | `app/fastlane/metadata/android/en-US/images/` (`phoneScreenshots/1..6.png`, `featureGraphic.png`), copies in `app/assets/` | `scripts/store-frames.ts` |
 | schautrack.com images | the `gh-pages` branch: `shots/`, `og.png` | `scripts/site-shots.sh` |
 
@@ -41,6 +41,59 @@ On NixOS, Playwright's browsers and the Android emulator do not run on the
 host: run steps 1 and 3 in `mcr.microsoft.com/playwright:v<version>-noble` with
 the repository mounted, and the emulator in the same image with `/dev/kvm`
 passed through and the SDK mounted.
+
+## Regenerate on w0
+
+Every release refreshes the pictures (root `CLAUDE.md`, Deployment). The
+laptop runs NixOS, so the whole run happens on w0: its Docker, the Playwright
+image and the `schautrack` emulator (app/CLAUDE.md, "Emulator on w0"). This
+is how the v2.11.0 set was made (it ran as separate ssh calls; one script is
+shown here); `w0` is the retrying ssh function
+from app/CLAUDE.md.
+
+```sh
+SHA=$(git rev-parse origin/main)   # the released commit
+PW=v$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")-noble
+w0 "set -e; mkdir -p ~/pics && cd ~/pics
+  [ -d repo ] || git clone -q https://github.com/schaurian/schautrack repo
+  git -C repo fetch -q origin && git -C repo checkout -q --detach $SHA
+  [ -d site ] || git clone -q --branch gh-pages --single-branch https://github.com/schaurian/schautrack site
+  # taldro's mailpit holds :8025 on w0; the stack needs only :3001.
+  printf 'services:\n  mailpit:\n    ports: !reset []\n' > override.yml
+  cd repo
+  export COMPOSE_PROJECT_NAME=schautrack-pics ANDROID_HOME=\$HOME/Android/Sdk
+  docker compose -f compose.test.yml -f ../override.yml up -d --build --wait
+  PWRUN='docker run --rm --network host --user 1000:1000 --group-add 115 -e HOME=/tmp
+    -e COMPOSE_PROJECT_NAME=schautrack-pics -v /var/run/docker.sock:/var/run/docker.sock
+    -v /usr/bin/docker:/usr/bin/docker:ro -v \$PWD:/work -v \$HOME/pics/droid:/droid -w /work
+    mcr.microsoft.com/playwright:$PW'
+  mkdir -p ../droid
+  \$PWRUN sh -c 'npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npx tsx scripts/demo-seed.ts && npx tsx scripts/screenshots.ts'
+  (cd app && ./gradlew --no-daemon -q :androidApp:assembleStagingDebug :androidApp:assembleStagingDebugAndroidTest)
+  ~/bin/schautrack-emu up
+  # android-shots.sh calls plain adb: pin it to the schautrack emulator.
+  ANDROID_SERIAL=emulator-5584 PATH=\$ANDROID_HOME/platform-tools:\$PATH sh scripts/android-shots.sh ../droid http://10.0.2.2:3001
+  \$ANDROID_HOME/platform-tools/adb -s emulator-5584 uninstall to.schauer.schautrack.staging.debug.test
+  \$ANDROID_HOME/platform-tools/adb -s emulator-5584 uninstall to.schauer.schautrack.staging.debug
+  ~/bin/schautrack-emu down --discard
+  \$PWRUN npx tsx scripts/store-frames.ts /droid
+  sh scripts/site-shots.sh ../site ../droid"
+```
+
+Then copy the changed files back **by name** (`docs/screenshots/*.png`,
+`app/assets/screenshot-1..3.png`, `app/fastlane/.../featureGraphic.png` and
+`phoneScreenshots/1..6.png`; `site/shots/*` and `site/og.png` for the
+gh-pages PR), look at every one, and tear down with
+`COMPOSE_PROJECT_NAME=schautrack-pics docker compose -f compose.test.yml down -v`.
+
+The `schautrack` AVD is 1080x2340, not the Pixel 6's 1080x2400; the Play
+frames scale to width and `site-shots.sh` picks the crop by height, so both
+work. On gh-pages, the Android `<img>`s are then 540x1085.
+
+**The weekday matters.** The server's "today" is the real date, and the
+Android app starts the week on Monday (Sunday in Sunday-first regions), not on
+the account's `week_start`. A run on a Sunday fills the whole week strip; a
+run on a Monday shows one day on Android and three on the web (Saturday start).
 
 ## Upload to Google Play
 

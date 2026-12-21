@@ -40,10 +40,17 @@ emit macros-dark      "$WEB/card-macros.png"       1100
 emit trend-dark       "$WEB/card-trend.png"        1100
 emit timeline-dark    "$WEB/card-timeline.png"     820
 
-# The emulator's status bar (top 110 px) and gesture pill (below 2330) are
-# not the app; 1080x2400 -> 1080x2220.
-emit android-today-dark "$DROID/dark-store-today.png" 540 1080x2220+0+110
-emit android-add-dark   "$DROID/dark-store-add.png"   540 1080x2220+0+110
+# The emulator's status bar (top 110 px) and gesture pill are not the app:
+# 1080x2400 (Pixel 6 AVD) -> 1080x2220, 1080x2340 (w0's "schautrack" AVD,
+# pill from y=2290) -> 1080x2170.
+h=$(magick identify -format '%h' "$DROID/dark-store-today.png")
+case $h in
+  2400) app=1080x2220+0+110 ;;
+  2340) app=1080x2170+0+110 ;;
+  *) echo "unexpected capture height $h: add its crop to site-shots.sh" >&2; exit 1 ;;
+esac
+emit android-today-dark "$DROID/dark-store-today.png" 540 $app
+emit android-add-dark   "$DROID/dark-store-add.png"   540 $app
 
 magick "$WEB/og.png" -alpha remove -alpha off "$SITE/og.png"
 echo "  $SITE/og.png"
