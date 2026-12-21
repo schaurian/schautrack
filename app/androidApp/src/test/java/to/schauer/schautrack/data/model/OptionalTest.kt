@@ -55,8 +55,16 @@ class OptionalTest {
     }
 
     @Test
+    fun `me decodes the account's week_start, absent as Automatic`() {
+        val json = Fixtures.meV2().replace("\"language\":null,", "\"language\":null,\"week_start\":\"saturday\",")
+        assertEquals("saturday", ApiJson.decodeFromString<Me>(json).user.weekStart)
+        assertEquals(null, ApiJson.decodeFromString<Me>(Fixtures.meV2()).user.weekStart)
+    }
+
+    @Test
     fun `a pre-parity me still decodes with defaults`() {
         val me = ApiJson.decodeFromString<Me>(Fixtures.me())
+        assertEquals(null, me.user.weekStart)
         assertEquals(MacroSet.of<Int?>(null), me.user.goals)
         assertEquals(AiUsage(), me.user.ai)
         assertEquals("1.40.0", me.server.version)

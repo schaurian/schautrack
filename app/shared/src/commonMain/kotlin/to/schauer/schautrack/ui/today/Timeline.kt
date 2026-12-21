@@ -76,7 +76,7 @@ import kotlin.math.roundToLong
 fun Timeline(s: TodayState, vm: TodayViewModel, onOpenDay: () -> Unit) {
     val c = LocalStColors.current
     val localeTag = currentLocaleTag()
-    val firstDay = firstWeekday(localeTag)
+    val firstDay = resolveFirstDay(s.me.user.weekStart, localeTag)
     LaunchedEffect(firstDay) { vm.setFirstDay(firstDay) }
     val dates = weekDates(s.today, s.firstDay, s.weekOffset)
     // The last week's rows stay in hand while the next loads; never draw them under the new dates.

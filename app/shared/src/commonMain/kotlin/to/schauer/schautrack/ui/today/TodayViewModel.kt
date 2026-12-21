@@ -386,7 +386,7 @@ class TodayViewModel(
         refreshTimeline()
     }
 
-    /** The device region's first weekday; the shown week keeps the selected day. */
+    /** The resolved first weekday (account pick, else locale); the shown week keeps the selected day. */
     fun setFirstDay(first: DayOfWeek) {
         val s = _state.value
         if (first == s.firstDay) return

@@ -96,6 +96,8 @@ data class MeUser(
     val timezone: String = "UTC",
     @SerialName("weight_unit") val weightUnit: String = "kg",
     val language: String? = null,
+    /** The first day of the week the account picked ("monday", "sunday", "saturday"); null is Automatic (locale). */
+    @SerialName("week_start") val weekStart: String? = null,
     val goals: MacroSet<Int?> = MacroSet.of(null),
     @SerialName("goal_modes") val goalModes: MacroSet<String> = DEFAULT_MODES,
     val enabled: MacroSet<Boolean> = DEFAULT_ENABLED,
@@ -165,6 +167,8 @@ data class MePatch(
     @SerialName("weight_unit") val weightUnit: Optional<String> = Optional.Absent,
     /** null restores automatic. */
     val language: Optional<String> = Optional.Absent,
+    /** "monday" | "sunday" | "saturday"; null restores automatic. */
+    @SerialName("week_start") val weekStart: Optional<String> = Optional.Absent,
 ) {
     /** Convenience: `MePatch(goals = MacroPatch(...))` reads better through these. */
     constructor(goals: MacroPatch<Int>) : this(goals = Optional.Value(goals))

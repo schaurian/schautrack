@@ -16,6 +16,21 @@ import kotlin.math.roundToInt
 /** How far back ‹ goes: one year of weeks (web MAX_WEEKS_BACK). */
 const val MAX_WEEKS_BACK = 52
 
+/** The week starts a person can pick (users.week_start, web WEEK_START_DAY); null is Automatic. */
+val WEEK_START_DAY: Map<String, DayOfWeek> = linkedMapOf(
+    "monday" to DayOfWeek.MONDAY, "sunday" to DayOfWeek.SUNDAY, "saturday" to DayOfWeek.SATURDAY,
+)
+
+/**
+ * The column-0 weekday of every week the app draws (web resolveFirstDay): the
+ * account's `week_start`, else the locale's first weekday ([firstWeekday]).
+ */
+fun resolveFirstDay(weekStart: String?, localeTag: String): DayOfWeek =
+    weekStart?.let { WEEK_START_DAY[it] } ?: firstWeekday(localeTag)
+
+/** A date that falls on [day] (the week of 2026-11-02, a Monday), for printing a weekday's name. */
+fun dateOnWeekday(day: DayOfWeek): LocalDate = LocalDate(2026, 11, 2 + day.isoDayNumber - 1)
+
 /** The first day of the calendar week holding [day], weeks starting on [first]. */
 fun weekStartOf(day: LocalDate, first: DayOfWeek): LocalDate =
     day.minusDays((day.dayOfWeek.isoDayNumber - first.isoDayNumber + 7) % 7)

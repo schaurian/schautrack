@@ -72,6 +72,12 @@ import to.schauer.schautrack.ui.theme.StSize
 import to.schauer.schautrack.ui.theme.ThemePref
 import to.schauer.schautrack.ui.theme.clampDarkBase
 import to.schauer.schautrack.platform.LocalPlatform
+import to.schauer.schautrack.platform.currentLocaleTag
+import to.schauer.schautrack.data.formatDateSkeleton
+import to.schauer.schautrack.ui.today.WEEK_START_DAY
+import to.schauer.schautrack.ui.today.dateOnWeekday
+import to.schauer.schautrack.ui.today.firstWeekday
+import kotlinx.datetime.DayOfWeek
 
 /** The web's SUPPORTED_LANGUAGES: code and endonym, `en` first, the rest by endonym. */
 val SUPPORTED_LANGUAGES: List<Pair<String, String>> = listOf(
@@ -116,12 +122,14 @@ data class PreferencesState(
     val timezone: String,
     /** null = Automatic (follow the device). */
     val language: String?,
+    /** "monday" | "sunday" | "saturday"; null = Automatic (the locale's first weekday). */
+    val weekStart: String? = null,
     val saving: Boolean = false,
     val error: String? = null,
 )
 
 /**
- * Settings → Preferences' server half: weight unit, timezone and language,
+ * Settings → Preferences' server half: weight unit, timezone, language and first day of the week,
  * each saved on its own as soon as it is picked (a PATCH /me with that one
  * key). The echo goes to [echoes]; a failed save reverts the field.
  */
@@ -139,7 +147,10 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
     private val _languageSaved = MutableSharedFlow<String?>(replay = 1)
     val languageSaved: SharedFlow<String?> = _languageSaved.asSharedFlow()
 
-    private fun fromMe(me: Me) = PreferencesState(me.user.weightUnit, me.user.timezone, me.user.language?.takeIf { it.isNotEmpty() })
+    private fun fromMe(me: Me) = PreferencesState(
+        me.user.weightUnit, me.user.timezone, me.user.language?.takeIf { it.isNotEmpty() },
+        weekStart = me.user.weekStart?.takeIf { it in WEEK_START_DAY },
+    )
 
     private fun send(next: PreferencesState, patch: MePatch) {
         val before = _state.value
@@ -171,6 +182,12 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
     fun setLanguage(code: String?) {
         if (code == _state.value.language) return
         send(_state.value.copy(language = code), MePatch(language = Optional.Value(code)))
+    }
+
+    /** [ws] null = Automatic, sent as `null` (the locale decides again). */
+    fun setWeekStart(ws: String?) {
+        if (ws == _state.value.weekStart) return
+        send(_state.value.copy(weekStart = ws), MePatch(weekStart = Optional.Value(ws)))
     }
 
     /** Clears the replayed language once applied, so a recreated screen does not apply it again. */
@@ -253,6 +270,19 @@ fun PreferencesSection(
                 onSelect = vm::setWeightUnit,
                 label = stringResource(Res.string.settings__preferences_weightunit_label),
                 testTag = "pref-weight-unit",
+            )
+            StSeparator()
+            // The web's week-start Select: Automatic names the day it resolves to, so the choice is never a guess.
+            val locale = currentLocaleTag()
+            fun dayName(d: DayOfWeek) = formatDateSkeleton(dateOnWeekday(d), "EEEE", locale)
+            StSelect(
+                value = s.weekStart,
+                options = listOf<Pair<String?, String>>(
+                    null to stringResource(Res.string.settings__preferences_weekstart_automatic, dayName(firstWeekday(locale))),
+                ) + WEEK_START_DAY.map { (k, d) -> k to dayName(d) },
+                onSelect = vm::setWeekStart,
+                label = stringResource(Res.string.settings__preferences_weekstart_label),
+                testTag = "pref-week-start",
             )
             StSeparator()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

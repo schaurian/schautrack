@@ -341,6 +341,10 @@
     "rules": "At least {{min}} characters."
   },
   "preferences": {
+    "weekStart": {
+      "automatic": "Automatic ({{day}})",
+      "label": "First day of the week"
+    },
     "heading": "Internationalization",
     "timezone": {
       "label": "Timezone"

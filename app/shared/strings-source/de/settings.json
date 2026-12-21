@@ -23,6 +23,10 @@
     "unitGram": "g"
   },
   "preferences": {
+    "weekStart": {
+      "automatic": "Automatisch ({{day}})",
+      "label": "Erster Tag der Woche"
+    },
     "heading": "Internationalisierung",
     "weightUnit": {
       "label": "Gewichtseinheit",
