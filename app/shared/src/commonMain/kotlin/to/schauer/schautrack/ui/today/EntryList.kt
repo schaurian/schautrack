@@ -203,7 +203,7 @@ private fun EntryMacro(e: Entry, m: Metric, v: Int?, canEdit: Boolean, onEdit: (
             .padding(horizontal = MacroPadX)
             .testTag("entry-macro-${e.id}-${m.key}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
         Text(macroShort(m), style = style.copy(fontWeight = FontWeight.Medium), color = c.macro.of(m.key) ?: c.mutedFg)

@@ -530,7 +530,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 aria-label={val == null ? t('entries.addMacroAriaLabel', { macro: label }) : undefined}
                 onClick={() => handleEdit(key, val)}
                 onKeyDown={blockRepeat}
-                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8 lg:min-w-8"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-start gap-1 rounded-md px-1.5 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8 lg:min-w-8"
               >
                 {letter}
                 <span className="sr-only">{label}</span>
