@@ -129,7 +129,7 @@ func main() {
 	}
 
 	// Router
-	r := chi.NewRouter()
+	r := newRouter()
 	// AccessLog is outermost so it observes the final committed status (including
 	// Recovery's 500s) and emits one structured request log — the only source of
 	// request rates, latencies and error counts this deployment has.
@@ -489,6 +489,33 @@ func main() {
 	slog.Info("shutdown complete")
 }
 
+// newRouter returns the root router with headAsGet installed first, so every
+// GET route also answers HEAD. It must be registered before any route, which is
+// why it lives here and not among the r.Use calls in main.
+func newRouter() *chi.Mux {
+	r := chi.NewRouter()
+	r.Use(headAsGet)
+	return r
+}
+
+// headAsGet routes a HEAD request through the GET route table. net/http drops
+// the body of a HEAD response, so every GET handler already answers HEAD
+// correctly once it is reached. chi's own GetHead middleware is not enough
+// here: it only switches when no route matches HEAD, and the SPA catch-all
+// r.Handle("/*") matches every method, so HEAD /robots.txt would land in the
+// SPA fallback and 404. The request's own Method stays HEAD, so handlers (and
+// spaFallback) still see it.
+func headAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			if rctx := chi.RouteContext(r.Context()); rctx != nil {
+				rctx.RouteMethod = http.MethodGet
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // warnUncappedAIKey logs once at startup when the operator has supplied a
 // global AI key but no daily limit.
 //
@@ -532,7 +559,10 @@ func spaFallback(clientDir, publicDir string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Method != http.MethodGet {
+		// HEAD is GET without a body: uptime monitors, link checkers and CDNs
+		// probe with it, and http.ServeFile / http.FileServer already answer it
+		// correctly. Anything else (POST, PUT, ...) has no static meaning here.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
 			return
 		}
