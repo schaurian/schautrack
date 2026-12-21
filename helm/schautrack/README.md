@@ -493,7 +493,7 @@ default), `tcpSocket`, `exec`, or `grpc` — plus the usual timing fields
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `livenessProbe` | Liveness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 10`, `periodSeconds: 30` |
+| `livenessProbe` | Liveness probe for the app container | `httpGet /api/livez` on port `http` (process only; no DB check), `initialDelaySeconds: 10`, `periodSeconds: 30` |
 | `readinessProbe` | Readiness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 5`, `periodSeconds: 10` |
 
 **Setting a value merges with the default, it does not replace it.** Helm

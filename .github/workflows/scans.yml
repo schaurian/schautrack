@@ -1,13 +1,14 @@
 name: Security Scans
 
 # Issue #464. Three standalone security checks that complement the `vuln` job
-# in build.yml — and share its most important property: NOTHING in this file is
-# in the `needs:` chain of the release path, and nothing in build.yml may ever
-# grow a `needs:` on a job here. Every scanner below goes red on advisories
-# published upstream, on someone else's schedule; wiring one into the release
-# chain would mean a CVE announced at 03:00 blocks an unrelated hotfix from
-# shipping. A red X on the PR — and a failed scheduled run — is the whole
-# intervention (see the `vuln` job's comment for the long form).
+# in build.yml. NOTHING in this file is in the `needs:` chain of the release
+# path, and nothing in build.yml may ever grow a `needs:` on a job here. Every
+# scanner below goes red on advisories published upstream, on someone else's
+# schedule; wiring one into the release chain would mean a CVE announced at
+# 03:00 blocks an unrelated hotfix from shipping. A red X on the PR — and a
+# failed scheduled run — is the whole intervention. (`vuln` itself has gated
+# the release chain since 2026-12-22: govulncheck reports only reachable Go
+# findings, which these broader scanners do not.)
 #
 # Everything here runs on GitHub-hosted runners, with none of build.yml's
 # arc-runner expressions: the image build below cannot fit the memory-limited

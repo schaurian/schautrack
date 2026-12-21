@@ -7,7 +7,7 @@ name: Chart and Dockerfile Lint
 # ArgoCD's repo-server failed to generate target state — an outage-shaped
 # discovery, not a PR-shaped one. As a standalone check it reds the PR that
 # introduces the problem without being able to hold an unrelated release
-# hostage (the same reasoning build.yml's `vuln` job spells out).
+# hostage (the same reasoning scans.yml spells out).
 
 on:
   push:

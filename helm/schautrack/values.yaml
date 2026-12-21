@@ -88,11 +88,17 @@ resources: {}
 # responding. Rendered as-is via toYaml, so any valid Pod probe (httpGet,
 # tcpSocket, exec) plus the usual timing fields (initialDelaySeconds,
 # periodSeconds, timeoutSeconds, failureThreshold, successThreshold) may be
-# substituted wholesale. These defaults match what the chart hardcoded before
-# probes became overridable.
+# substituted wholesale.
+#
+# /api/livez, NOT /api/health: /api/health pings the database, so a database
+# blip (a CloudNativePG failover, a slow primary) would fail liveness on every
+# replica at once and the kubelet would restart all of them — turning a short
+# DB outage into an app outage. Liveness asks only "is the process alive";
+# the DB check belongs to readiness below, which takes a pod out of the
+# Service without restarting it. See handler.Livez.
 livenessProbe:
   httpGet:
-    path: /api/health
+    path: /api/livez
     port: http
   initialDelaySeconds: 10
   periodSeconds: 30
