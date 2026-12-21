@@ -1,0 +1,100 @@
+package to.schauer.schautrack.ui.today
+
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.datetime.DayOfWeek
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.data.model.ServerEvent
+import to.schauer.schautrack.fakes.FakeApis
+import to.schauer.schautrack.fakes.fakeMe
+import to.schauer.schautrack.ui.design.LocalStToastState
+import to.schauer.schautrack.ui.design.StToastState
+import to.schauer.schautrack.ui.shell.NavState
+import to.schauer.schautrack.ui.shell.TourController
+import to.schauer.schautrack.ui.theme.SchautrackTheme
+import java.time.Duration
+
+/**
+ * #816 on Android: the Timeline's strip starts on the account's week_start, not
+ * the device region. The device is en-US (Sunday), so Automatic is the
+ * positive control and a Saturday pick has to come from /me.
+ * fakeMe's server today is 2026-12-06, a Sunday.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "en-rUS")
+class TimelineWeekStartTest {
+    private fun settle() {
+        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
+    }
+
+    /** The dates of your own row's day cells, left to right, and the view model's first weekday. */
+    private fun strip(weekStart: String?): Pair<List<String>, DayOfWeek> {
+        val fake = FakeApis()
+        val me: Me = fakeMe().let { it.copy(user = it.user.copy(onboardingCompleted = true, weekStart = weekStart)) }
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val vm = TodayViewModel(fake.apis, me, rollover = false)
+        settle()
+        activity.setContent {
+            SchautrackTheme {
+                CompositionLocalProvider(LocalStToastState provides StToastState()) {
+                    TodayScreen(
+                        fake.apis, me, NavState(), MutableSharedFlow<ServerEvent>(), TourController(),
+                        onMeChanged = {}, onSessionExpired = {}, viewModel = vm,
+                    )
+                }
+            }
+        }
+        settle()
+        val root = findRoot(activity.window.decorView) ?: error("no compose root")
+        val grid = mutableListOf<SemanticsNode>()
+        fun walk(n: SemanticsNode) {
+            if (n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("week-grid-") == true) grid += n
+            n.children.forEach(::walk)
+        }
+        walk(root.semanticsOwner.unmergedRootSemanticsNode)
+        val days = mutableListOf<Pair<Float, String>>()
+        fun cells(n: SemanticsNode) {
+            val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+            if (tag != null && tag.startsWith("day-")) days += n.boundsInRoot.left to tag.takeLast(10)
+            n.children.forEach(::cells)
+        }
+        cells(grid.firstOrNull() ?: error("no week grid"))
+        return days.sortedBy { it.first }.map { it.second } to vm.state.value.firstDay
+    }
+
+    private fun findRoot(v: View): ViewRootForTest? {
+        if (v is ViewRootForTest) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) findRoot(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    @Test
+    fun `a Saturday week start draws the strip from Saturday`() {
+        val (days, first) = strip("saturday")
+        assertEquals(DayOfWeek.SATURDAY, first)
+        assertEquals((5..11).map { "2026-12-%02d".format(it) }, days)
+    }
+
+    @Test
+    fun `Automatic follows the device locale (en-US, Sunday)`() {
+        val (days, first) = strip(null)
+        assertEquals(DayOfWeek.SUNDAY, first)
+        assertEquals((6..12).map { "2026-12-%02d".format(it) }, days)
+    }
+}

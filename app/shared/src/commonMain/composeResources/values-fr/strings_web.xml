@@ -927,6 +927,8 @@
     <string name="settings__password_updatedtoast">Mot de passe mis à jour</string>
     <string name="settings__preferences_heading">Internationalisation</string>
     <string name="settings__preferences_timezone_label">Fuseau horaire</string>
+    <string name="settings__preferences_weekstart_automatic">Automatique (%1$s)</string>
+    <string name="settings__preferences_weekstart_label">Premier jour de la semaine</string>
     <string name="settings__preferences_weightunit_kg">Kilogrammes (kg)</string>
     <string name="settings__preferences_weightunit_label">Unité de poids</string>
     <string name="settings__preferences_weightunit_lb">Livres (lb)</string>

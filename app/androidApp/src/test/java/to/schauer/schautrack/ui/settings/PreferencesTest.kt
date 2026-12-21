@@ -72,6 +72,22 @@ class PreferencesTest {
     }
 
     @Test
+    fun `the week start is sent as week_start, Automatic as null`() = runTest {
+        val api = FakeMeApi()
+        val vm = PreferencesViewModel(api, api.me)
+        api.patchResult = api.me.let { it.copy(user = it.user.copy(weekStart = "saturday")) }
+        vm.setWeekStart("saturday")
+        runCurrent()
+        assertEquals("""{"week_start":"saturday"}""", body(api, 0))
+        assertEquals("saturday", vm.state.value.weekStart)
+        api.patchResult = null
+        vm.setWeekStart(null)
+        runCurrent()
+        assertEquals("""{"week_start":null}""", body(api, 1))
+        assertEquals(null, vm.state.value.weekStart)
+    }
+
+    @Test
     fun `the app locale switches only after the server stored the language`() = runTest {
         val api = FakeMeApi()
         val vm = PreferencesViewModel(api, api.me)

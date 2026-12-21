@@ -28,6 +28,30 @@ class WeekStripTest {
     }
 
     @Test
+    fun `the account's week start wins over the locale`() {
+        assertEquals(DayOfWeek.MONDAY, resolveFirstDay("monday", "en-US"))
+        assertEquals(DayOfWeek.SUNDAY, resolveFirstDay("sunday", "de-DE"))
+        assertEquals(DayOfWeek.SATURDAY, resolveFirstDay("saturday", "de-DE"))
+        assertEquals(DayOfWeek.SATURDAY, resolveFirstDay("saturday", "en-US"))
+    }
+
+    @Test
+    fun `no week start (Automatic) or an unknown one falls back to the locale`() {
+        assertEquals(DayOfWeek.SUNDAY, resolveFirstDay(null, "en-US"))
+        assertEquals(DayOfWeek.MONDAY, resolveFirstDay(null, "de-DE"))
+        assertEquals(DayOfWeek.MONDAY, resolveFirstDay("friday", "en-GB"))
+    }
+
+    @Test
+    fun `a Saturday week start lays the strip out Saturday to Friday`() {
+        // 2026-12-05 is a Saturday, 2026-12-11 (today here) a Friday.
+        val week = weekDates(d(11), resolveFirstDay("saturday", "de-DE"), 0)
+        assertEquals((5..11).map(::d), week)
+        assertEquals(DayOfWeek.SATURDAY, week.first().dayOfWeek)
+        assertEquals((12..18).map(::d), weekDates(d(12), resolveFirstDay("saturday", "de-DE"), 0))
+    }
+
+    @Test
     fun `the first weekday follows the region`() {
         assertEquals(DayOfWeek.SUNDAY, firstWeekday("en-US"))
         assertEquals(DayOfWeek.MONDAY, firstWeekday("en-GB"))
