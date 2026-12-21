@@ -36,7 +36,8 @@ apply here too; this file adds only what is specific to the app.
 ## Design rules
 
 - Every colour comes from `LocalStColors` / `MaterialTheme.colorScheme`; no `Color(0x…)` outside `ui/theme/` (`NoRawColorTest`). Red only as `destructive`.
-- Use the `ui/design` components (shadcn-matching: `StButton`, `StCard`, `StSheet`, `StTabs`, …); status is shown without hue (`Status` enum, hatching, dashes).
+- Use the `ui/design` components (shadcn-matching: `StButton`, `StCard`, `StSheet`, `StTabs`, …).
+- Colour parity with the web (docs/design/theme.md): `StColors` in `ui/theme/Color.kt` holds the web's token values for light and dark, and `toColorScheme()` maps them onto Material 3 so stock components land on them. Status is `success` / `warning` / `destructive` (`Status`, `statusStroke`, `statusTextColor` in `ui/design/StStatus.kt`), never colour alone: an icon or text goes with it, the warning ring is dashed. A macro's own colour comes from `LocalStColors.current.macro.of(key)` (`calories`/`kcal`, `protein`, `carbs`, `fat`, `fiber`, `sugar`); a status colour wins over it. Charts use `chart[0..4]`. Purple (`brand`) is the logo tile only, as on the web.
 - Dark mode is dark grey by default (`DarkBase` `#1A1A1A`), configurable per device to Black or Graphite (Settings → Preferences); light/dark/system is per device too.
 - Touch targets are at least 44dp; "today" always comes from `me.server.today`.
 

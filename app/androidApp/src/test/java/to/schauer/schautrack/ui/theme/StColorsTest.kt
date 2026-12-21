@@ -86,6 +86,25 @@ class StColorsTest {
     }
 
     @Test
+    fun `every macro and chart colour is the web's, by API key, in both themes`() {
+        // docs/design/theme.md, "Hand-off for the Android and iOS apps": macro kcal..sugar and chart 1-5.
+        val keys = listOf("calories", "protein", "carbs", "fat", "fiber", "sugar")
+        val l = lightStColors(); val d = darkStColors()
+        assertEquals(
+            listOf("#4F46E5", "#0E7490", "#7C3AED", "#C2410C", "#4D7C0F", "#BE185D"),
+            keys.map { l.macro.of(it)?.toHex() },
+        )
+        assertEquals(
+            listOf("#8B95F9", "#22D3EE", "#A78BFA", "#FB923C", "#A3E635", "#F472B6"),
+            keys.map { d.macro.of(it)?.toHex() },
+        )
+        assertEquals(l.macro.kcal, l.macro.of("kcal"))
+        assertNull(l.macro.of("water"))
+        assertEquals(listOf("#0369A1", "#9333EA", "#15803D", "#B45309", "#BE185D"), l.chart.map { it.toHex() })
+        assertEquals(listOf("#38BDF8", "#C084FC", "#4ADE80", "#FBBF24", "#F472B6"), d.chart.map { it.toHex() })
+    }
+
+    @Test
     fun `light tokens match the web's root variables`() {
         val l = lightStColors()
         assertEquals("#18181B", l.foreground.toHex())
