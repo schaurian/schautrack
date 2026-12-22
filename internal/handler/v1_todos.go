@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -218,10 +220,14 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := truncateUTF8(strings.TrimSpace(in.Name), 100)
+	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		apierr.Write(w, r, apierr.Unprocessable("A todo needs a name.",
 			apierr.InvalidParam{Name: "name", Reason: "required"}))
+		return
+	}
+	if prob := todoNameTooLong(name); prob != nil {
+		apierr.Write(w, r, prob)
 		return
 	}
 
@@ -234,6 +240,10 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 				apierr.InvalidParam{Name: "schedule", Reason: "malformed"}))
 			return
 		}
+	}
+	if prob := strictScheduleDays(scheduleAny); prob != nil {
+		apierr.Write(w, r, prob)
+		return
 	}
 	sched := service.ValidateSchedule(scheduleAny)
 	if !sched.Ok {
@@ -305,10 +315,14 @@ func (h *V1Handler) UpdateTodoV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if in.Name != nil {
-		name := truncateUTF8(strings.TrimSpace(*in.Name), 100)
+		name := strings.TrimSpace(*in.Name)
 		if name == "" {
 			apierr.Write(w, r, apierr.Unprocessable("A todo needs a name.",
 				apierr.InvalidParam{Name: "name", Reason: "must not be empty"}))
+			return
+		}
+		if prob := todoNameTooLong(name); prob != nil {
+			apierr.Write(w, r, prob)
 			return
 		}
 		set("name", name)
@@ -318,6 +332,10 @@ func (h *V1Handler) UpdateTodoV1(w http.ResponseWriter, r *http.Request) {
 		if err := json.Unmarshal(in.Schedule, &scheduleAny); err != nil {
 			apierr.Write(w, r, apierr.Unprocessable("The schedule is not valid JSON.",
 				apierr.InvalidParam{Name: "schedule", Reason: "malformed"}))
+			return
+		}
+		if prob := strictScheduleDays(scheduleAny); prob != nil {
+			apierr.Write(w, r, prob)
 			return
 		}
 		sched := service.ValidateSchedule(scheduleAny)
@@ -391,8 +409,12 @@ func (h *V1Handler) DeleteTodoV1(w http.ResponseWriter, r *http.Request) {
 	noContent(w)
 }
 
+// v1CompletionInput is the PUT body. Completed is a pointer so a body that
+// does not state the desired state — `{}`, `{"completed": null}` — is refused
+// rather than read as false: false DELETES the completion, so a client with a
+// serialisation bug silently un-completed the todo and broke its streak.
 type v1CompletionInput struct {
-	Completed bool `json:"completed"`
+	Completed *bool `json:"completed"`
 }
 
 // SetTodoCompletionV1 handles PUT /api/v1/todos/{id}/completions/{date}.
@@ -417,6 +439,12 @@ func (h *V1Handler) SetTodoCompletionV1(w http.ResponseWriter, r *http.Request) 
 		apierr.Write(w, r, prob)
 		return
 	}
+	if in.Completed == nil {
+		apierr.Write(w, r, apierr.Unprocessable("The body must state the completion.",
+			apierr.InvalidParam{Name: "completed", Reason: "required: true or false"}))
+		return
+	}
+	completed := *in.Completed
 
 	user := v1User(r)
 	var owned bool
@@ -431,7 +459,7 @@ func (h *V1Handler) SetTodoCompletionV1(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if in.Completed {
+	if completed {
 		if _, err := h.Pool.Exec(r.Context(),
 			`INSERT INTO todo_completions (todo_id, user_id, completion_date)
 			 VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, id, user.ID, date); err != nil {
@@ -447,7 +475,7 @@ func (h *V1Handler) SetTodoCompletionV1(w http.ResponseWriter, r *http.Request) 
 
 	h.broadcastTodos(user.ID)
 	writeV1(w, http.StatusOK, map[string]any{
-		"todo_id": id, "date": date, "completed": in.Completed,
+		"todo_id": id, "date": date, "completed": completed,
 	})
 }
 
@@ -455,4 +483,44 @@ func (h *V1Handler) broadcastTodos(userID int) {
 	if h.Broker != nil {
 		h.Broker.BroadcastTodoChange(userID)
 	}
+}
+
+// maxTodoName bounds a todo name in characters (code points), as the web's
+// and the app's input fields count it.
+const maxTodoName = 100
+
+// todoNameTooLong refuses a name over maxTodoName characters. v1 rejects
+// rather than truncates: a silently shortened name is data the caller sent
+// and was told was stored.
+func todoNameTooLong(name string) *apierr.Problem {
+	if utf8.RuneCountInString(name) <= maxTodoName {
+		return nil
+	}
+	return apierr.Unprocessable("The todo name is too long.",
+		apierr.InvalidParam{Name: "name", Reason: fmt.Sprintf("at most %d characters", maxTodoName)})
+}
+
+// strictScheduleDays refuses a weekday list with any element that is not an
+// ISO weekday. service.ValidateSchedule (shared with the web surface) drops
+// such elements and keeps the rest, so `[0, 1]` — Sunday in a 0-based
+// numbering — silently became Monday only. Duplicates stay tolerated: they
+// lose nothing.
+func strictScheduleDays(raw any) *apierr.Problem {
+	m, ok := raw.(map[string]any)
+	if !ok || m["type"] != "weekdays" {
+		return nil
+	}
+	days, ok := m["days"].([]any)
+	if !ok {
+		return nil // ValidateSchedule reports the missing list
+	}
+	for _, d := range days {
+		f, isNum := d.(float64)
+		if !isNum || f != math.Trunc(f) || f < 1 || f > 7 {
+			return apierr.Unprocessable("The schedule has an invalid day.",
+				apierr.InvalidParam{Name: "schedule.days",
+					Reason: "each day must be an ISO weekday: 1 (Monday) to 7 (Sunday)"})
+		}
+	}
+	return nil
 }

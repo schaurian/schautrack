@@ -83,7 +83,7 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := truncateUTF8(strings.TrimSpace(fmt.Sprintf("%v", body["name"])), 100)
+	name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", body["name"])), 100)
 	if name == "" {
 		ErrorJSON(w, http.StatusBadRequest, "Name is required")
 		return
@@ -149,7 +149,7 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 	idx := 1
 
 	if v, ok := body["name"]; ok {
-		name := truncateUTF8(strings.TrimSpace(fmt.Sprintf("%v", v)), 100)
+		name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", v)), 100)
 		if name == "" {
 			ErrorJSON(w, http.StatusBadRequest, "Name is required")
 			return
