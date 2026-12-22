@@ -3,7 +3,7 @@
 #
 #   scripts/android-shots.sh <out dir> [server]
 #
-# Prerequisites (see docs/screenshots.md):
+# Prerequisites (see docs/screenshots/README.md):
 #   - a server with the demo account: `npm run screenshots` (or the stack plus
 #     `npm run screenshots:seed`); default server http://10.0.2.2:3001, which is
 #     the host's :3001 as the emulator sees it

@@ -333,16 +333,16 @@ jobs:
           # author did not introduce. Renovate bumps this deliberately.
           version: v2.15.0
 
-  # Deliberately NOT in the `needs` chain of compute-version / build-and-push.
-  # govulncheck fails on vulnerabilities published upstream, which happens on
-  # the Go team's schedule and not this repo's: wiring it into the release path
-  # would mean a stdlib CVE announced at 03:00 blocks an unrelated hotfix from
-  # shipping, with nothing this repo can do about it until a patch release
-  # exists. As a standalone check it still shows a red X on the PR (and can be
-  # made a required check in branch protection) without holding deploys hostage.
+  # In compute-version's `needs` since the 2026-12-22 CI sweep. It was
+  # once deliberately left out, so that a CVE published upstream at 03:00
+  # could not block an unrelated hotfix. That left a hole: a reachable,
+  # known vulnerability could ship in an image, a chart and a release while
+  # this check sat red beside it. Releases are cut by hand, so a red scan now
+  # stops the publish and the fix is to patch (or bump) first. govulncheck
+  # only reports call-graph-reachable findings, so it blocks on real exposure.
   #
-  # `lint` above IS in that chain, deliberately differently: a lint failure is
-  # in this repo's own code and fixable by the author who caused it.
+  # `lint` above is in the same chain: a lint failure is in this repo's own
+  # code and fixable by the author who caused it.
   vuln:
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'main-ha-schautrack' }}
     steps:
@@ -545,8 +545,13 @@ jobs:
     # `e2e` is in this list (#457) so the release chain waits on it rather than
     # running alongside it — without that, a red E2E suite would still let
     # compute-version -> build-and-push -> create-manifest publish an image
-    # before the failure was even reported.
-    needs: [test, lint, e2e]
+    # before the failure was even reported. `contract` and `vuln` are here for
+    # the same reason: until the 2026-12-22 sweep a red contract test or a
+    # reachable govulncheck finding still published an image, chart and
+    # release. Neither job has an `if:`, so neither can be skipped (a skipped
+    # need would skip this job and every publish after it).
+    # internal/config/ci_deploy_guard_test.go fails if one drops out.
+    needs: [test, lint, e2e, contract, vuln]
     # Deliberately not serialised: this job only *reads* git state. A group here
     # would be theatre — it is released the moment the job ends, several jobs
     # before create-tag writes anything. Job-level concurrency cannot span a
