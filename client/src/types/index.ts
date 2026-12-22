@@ -193,9 +193,8 @@ export interface AcceptedLink {
   email: string;
   label: string | null;
   timezone: string;
+  /** The friend's tracked macros; `{}` unless they share nutrition with you. */
   macros_enabled: Record<string, boolean>;
-  macro_goals: Record<string, number>;
-  goal_threshold: number | null;
   shares: LinkShares;
 }
 

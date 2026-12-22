@@ -42,21 +42,47 @@ func decodeShareMap(b []byte) map[string]bool {
 	return SanitizeShareMap(m)
 }
 
+// LinkUser is one accepted link as seen from the caller. The friend's goals
+// and enabled macros are loaded for server-side use (dashboard stats, SSE);
+// what of them reaches the client is decided by MarshalJSON, not by struct
+// tags, because it depends on what the friend shares.
 type LinkUser struct {
-	LinkID        int             `json:"linkId"`
-	UserID        int             `json:"userId"`
-	Label         *string         `json:"label"`
-	Email         string          `json:"email"`
-	DailyGoal     *int            `json:"daily_goal"`
-	MacroGoals    json.RawMessage `json:"macro_goals"`
-	Timezone      string          `json:"timezone"`
-	GoalThreshold int             `json:"goal_threshold"`
-	MacrosEnabled json.RawMessage `json:"macros_enabled"`
+	LinkID        int
+	UserID        int
+	Label         *string
+	Email         string
+	DailyGoal     *int
+	MacroGoals    json.RawMessage
+	Timezone      string
+	GoalThreshold int
+	MacrosEnabled json.RawMessage
 	// SharesWithThem is what the caller shares toward the linked friend
 	// (serialized into the settings acceptedLinks payload as "shares").
-	SharesWithThem map[string]bool `json:"shares"`
+	SharesWithThem map[string]bool
 	// SharesToMe is what the friend shares toward the caller (dashboard only).
-	SharesToMe map[string]bool `json:"-"`
+	SharesToMe map[string]bool
+}
+
+// MarshalJSON is the settings acceptedLinks wire shape. The friend's calorie
+// goal, macro goals and threshold are never serialized: the dashboard sends
+// them, gated on the nutrition share, and nothing in the settings payload
+// needs them. Which macros the friend tracks (macros_enabled) is nutrition
+// data too, so it is sent only while the friend shares nutrition with the
+// caller, and as {} otherwise.
+func (lu LinkUser) MarshalJSON() ([]byte, error) {
+	macros := json.RawMessage(`{}`)
+	if lu.SharesToMe[ShareNutrition] && len(lu.MacrosEnabled) > 0 {
+		macros = lu.MacrosEnabled
+	}
+	return json.Marshal(struct {
+		LinkID        int             `json:"linkId"`
+		UserID        int             `json:"userId"`
+		Label         *string         `json:"label"`
+		Email         string          `json:"email"`
+		Timezone      string          `json:"timezone"`
+		MacrosEnabled json.RawMessage `json:"macros_enabled"`
+		Shares        map[string]bool `json:"shares"`
+	}{lu.LinkID, lu.UserID, lu.Label, lu.Email, lu.Timezone, macros, lu.SharesWithThem})
 }
 
 func (lu LinkUser) AsMacroUser() MacroUser {

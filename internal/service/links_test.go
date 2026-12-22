@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -122,5 +123,56 @@ func TestSanitizeShareMap(t *testing.T) {
 	}
 	if _, ok := got["bogus"]; ok {
 		t.Errorf("unknown key was not dropped: %v", got)
+	}
+}
+
+// DATA-4: the settings payload serialises every accepted link. A friend's
+// goals must never be in it, and which macros they track only while they
+// share nutrition with the caller.
+func TestLinkUserJSONHidesUnsharedNutrition(t *testing.T) {
+	base := LinkUser{
+		LinkID: 3, UserID: 7, Email: "friend@example.org", Timezone: "UTC",
+		DailyGoal:      intPtr(1337),
+		MacroGoals:     json.RawMessage(`{"calories":1337,"protein":4242}`),
+		GoalThreshold:  17,
+		MacrosEnabled:  json.RawMessage(`{"protein":true}`),
+		SharesWithThem: map[string]bool{ShareNutrition: true},
+	}
+	decode := func(lu LinkUser) map[string]json.RawMessage {
+		t.Helper()
+		// Marshal through a map, as the settings handler does.
+		b, err := json.Marshal(map[string]any{"acceptedLinks": []LinkUser{lu}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, leak := range []string{"1337", "4242", "daily_goal", "macro_goals", "goal_threshold"} {
+			if strings.Contains(string(b), leak) {
+				t.Errorf("payload leaks %q: %s", leak, b)
+			}
+		}
+		var out struct {
+			AcceptedLinks []map[string]json.RawMessage `json:"acceptedLinks"`
+		}
+		if err := json.Unmarshal(b, &out); err != nil || len(out.AcceptedLinks) != 1 {
+			t.Fatalf("decode %s: %v", b, err)
+		}
+		return out.AcceptedLinks[0]
+	}
+
+	shareNothing := base
+	shareNothing.SharesToMe = map[string]bool{}
+	got := decode(shareNothing)
+	if string(got["macros_enabled"]) != `{}` {
+		t.Errorf("nutrition not shared: macros_enabled = %s, want {}", got["macros_enabled"])
+	}
+	if string(got["shares"]) != `{"nutrition":true}` || string(got["userId"]) != "7" {
+		t.Errorf("link identity/shares lost: %v", got)
+	}
+
+	shareNutrition := base
+	shareNutrition.SharesToMe = map[string]bool{ShareNutrition: true}
+	got = decode(shareNutrition)
+	if string(got["macros_enabled"]) != `{"protein":true}` {
+		t.Errorf("nutrition shared: macros_enabled = %s, want the friend's", got["macros_enabled"])
 	}
 }
