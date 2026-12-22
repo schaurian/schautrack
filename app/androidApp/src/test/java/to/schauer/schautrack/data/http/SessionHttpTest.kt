@@ -126,6 +126,20 @@ class SessionHttpTest {
         }
     }
 
+    // Sweep APP-7: a session that died under the step-up sheet showed "That didn't match" forever.
+    @Test
+    fun `a step-up 401 for a missing session is SessionExpired, not a wrong password`() = runTest {
+        for (text in listOf("Authentication required", "Not authenticated")) {
+            server.enqueue(csrf("t"))
+            server.enqueue(json("""{"error":"$text"}""", 401))
+            try {
+                http.postJson("api/auth/step-up", """{"password":"right"}""")
+                fail("expected SessionExpired for $text")
+            } catch (_: SessionExpired) {
+            }
+        }
+    }
+
     @Test
     fun `ok false on a 200 is an ApiException with the server's text`() = runTest {
         server.enqueue(csrf("t"))

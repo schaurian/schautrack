@@ -54,6 +54,21 @@ class SessionScopeTest {
         assertFalse(vm.cleared)
     }
 
+    // Sweep APP-23: a session ViewModel kept the expiry lambda of the composition before an
+    // activity recreation, so re-auth never showed. The scope's callback follows the current shell.
+    @Test
+    fun `the session-expired callback a ViewModel kept reaches the current shell`() {
+        val scope = scope("tok-a")
+        val kept = scope.onSessionExpired
+        var before = 0
+        var after = 0
+        scope.setSessionExpiredHandler { before++ }
+        scope.setSessionExpiredHandler { after++ } // the activity was recreated
+        kept()
+        assertEquals(0, before)
+        assertEquals(1, after)
+    }
+
     @Test
     fun `another token clears the previous session's ViewModels`() {
         val scopes = SessionScopes()

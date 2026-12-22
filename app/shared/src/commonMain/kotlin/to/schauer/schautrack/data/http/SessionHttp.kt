@@ -239,7 +239,9 @@ class SessionHttp(
                             else ApiException(code, null, GENERIC),
                         )
                     }
-                    code == 401 && isStepUpPath(url) && !flag("lockout") ->
+                    // A step-up 401 is a wrong password, unless the session itself is gone
+                    // (RequireLogin's and the step-up handler's own "no session" answers).
+                    code == 401 && isStepUpPath(url) && !flag("lockout") && error !in NO_SESSION ->
                         Outcome.Fail(ApiException(401, null, error ?: "That didn't match. Please try again."))
                     code == 401 -> Outcome.Fail(error?.let { SessionExpired(it) } ?: SessionExpired())
                     else -> Outcome.Fail(ApiException(code, null, error ?: defaultMessage(code)))
@@ -284,6 +286,9 @@ class SessionHttp(
     private fun isStepUpPath(url: HttpUrl) = url.encodedPath.startsWith("/api/auth/step-up")
 
     companion object {
+        /** The server's 401 texts for "no signed-in session" (middleware.RequireLogin, handler.stepup). */
+        val NO_SESSION = setOf("Authentication required", "Not authenticated")
+
         const val OLD_SERVER = "This server does not offer the API the app needs. Update the server, or use the web version."
         private const val GENERIC = "The request failed."
         private const val PEEK_LIMIT = 64 * 1024
