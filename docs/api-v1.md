@@ -62,6 +62,7 @@ Besides the generic types each status carries (`validation-failed`,
 | `auto-calc-requires-macros` | 422 | `auto_calc_calories` needs protein, carbs and fat enabled. |
 | `no-current-weight` | 409 | A weight goal starts from the latest reading, and none is logged. |
 | `no-budget` | 409 | The plan has no budget to apply: no active goal, or incomplete body metrics. |
+| `budget-out-of-range` | 409 | The plan's budget is outside the 1–9999 kcal a calorie goal allows; the goal's pace is too steep. |
 | `link-limit` | 409 | You or the other account already has the maximum number of links. |
 | `already-linked` | 409 | The accounts are linked already, or a request between them is pending. |
 | `no-such-account` | 404 | No account has that email. |
@@ -1019,7 +1020,7 @@ POST /api/v1/plan/goal/apply-budget
 
 **Scope:** `plan:write`
 
-Writes the plan's computed daily budget to the account's calorie goal. Needs `plan:write` AND `settings:write`, because it changes a setting. Problem type `no-budget` (409) when the plan has no budget: no active goal, or incomplete body metrics.
+Writes the plan's computed daily budget to the account's calorie goal. Needs `plan:write` AND `settings:write`, because it changes a setting. Problem type `no-budget` (409) when the plan has no budget: no active goal, or incomplete body metrics. Problem type `budget-out-of-range` (409) when the budget is outside the 1–9999 kcal a calorie goal allows.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |

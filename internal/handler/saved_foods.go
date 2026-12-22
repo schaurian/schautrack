@@ -476,7 +476,7 @@ func (h *SavedFoodsHandler) Track(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	te, qty, ok := buildTrackedEntry(name, emoji, amount, protein, carbs, fat, fiber, sugar, body.Quantity)
+	te, qty, ok := buildTrackedEntry(name, emoji, amount, protein, carbs, fat, fiber, sugar, body.Quantity, userAutoCalc(user))
 	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Quantity too high for this entry")
 		return
@@ -549,7 +549,12 @@ type trackedEntry struct {
 // any macro would violate its column CHECK constraint (which would otherwise
 // surface as a 500 constraint violation on INSERT). The clamped qty is
 // returned so the caller can bump use_count by the same amount.
-func buildTrackedEntry(name string, emoji *string, amount, protein, carbs, fat, fiber, sugar *int, qty int) (trackedEntry, int, bool) {
+//
+// autoCalc is the TRACKING account's auto-calc setting (the food may be a
+// friend's, or saved before auto-calc was switched on): when it is on and the
+// multiplied food has protein, carbs or fat, the calories are computed from
+// them exactly as CreateEntry computes them, replacing the stored amount.
+func buildTrackedEntry(name string, emoji *string, amount, protein, carbs, fat, fiber, sugar *int, qty int, autoCalc bool) (trackedEntry, int, bool) {
 	if qty < 1 {
 		qty = 1
 	}
@@ -564,22 +569,27 @@ func buildTrackedEntry(name string, emoji *string, amount, protein, carbs, fat, 
 	}
 	entryName = truncateUTF8(entryName, 120)
 
-	entryAmount := 0
-	if amount != nil {
-		entryAmount = *amount * qty
-	}
-	if entryAmount > MaxEntryCalories || entryAmount < -MaxEntryCalories {
-		return trackedEntry{}, qty, false
-	}
-
 	// Multiplied macros must respect the macro column CHECK (0..999) just like
-	// the multiplied calorie amount above.
+	// the multiplied calorie amount below.
 	mProtein, okP := multiplyMacro(protein, qty)
 	mCarbs, okC := multiplyMacro(carbs, qty)
 	mFat, okF := multiplyMacro(fat, qty)
 	mFiber, okFi := multiplyMacro(fiber, qty)
 	mSugar, okS := multiplyMacro(sugar, qty)
 	if !okP || !okC || !okF || !okFi || !okS {
+		return trackedEntry{}, qty, false
+	}
+
+	entryAmount := 0
+	if amount != nil {
+		entryAmount = *amount * qty
+	}
+	if autoCalc {
+		if computed := service.ComputeCaloriesFromMacros(intOrZero(mProtein), intOrZero(mCarbs), intOrZero(mFat)); computed != nil && *computed > 0 {
+			entryAmount = *computed
+		}
+	}
+	if !entryCaloriesInRange(entryAmount) {
 		return trackedEntry{}, qty, false
 	}
 

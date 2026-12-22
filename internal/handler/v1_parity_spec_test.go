@@ -289,7 +289,7 @@ func TestParityRequestBodiesMatchSchema(t *testing.T) {
 func TestParityProblemTypesAreDocumented(t *testing.T) {
 	desc := openapi.Build("", "").Info.Description
 	for _, typ := range []string{
-		"auto-calc-requires-macros", "no-current-weight", "no-budget", "link-limit",
+		"auto-calc-requires-macros", "no-current-weight", "no-budget", "budget-out-of-range", "link-limit",
 		"already-linked", "no-such-account", "self-link",
 	} {
 		if !strings.Contains(desc, "| `"+typ+"` |") {

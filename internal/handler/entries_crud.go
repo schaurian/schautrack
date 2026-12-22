@@ -266,6 +266,12 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
+	hadEnergyMacros, err := lockEntryEnergyMacros(r.Context(), tx, entryID, user.ID)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Failed to update entry")
+		return
+	}
+
 	err = tx.QueryRow(r.Context(), query, values...).Scan(
 		&id, &entryDate, &amount, &entryName, &createdAt,
 		&proteinG, &carbsG, &fatG, &fiberG, &sugarG)
@@ -276,17 +282,16 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 
 	// Auto-calc calories
 	if autoCalc {
-		p, c, f := intOrZero(proteinG), intOrZero(carbsG), intOrZero(fatG)
-		if computed := service.ComputeCaloriesFromMacros(p, c, f); computed != nil {
-			if !entryCaloriesInRange(*computed) {
+		if computed, write := autoCalcAmount(hadEnergyMacros, proteinG, carbsG, fatG); write {
+			if !entryCaloriesInRange(computed) {
 				ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Calories computed from macros exceed the maximum of %d", MaxEntryCalories))
 				return
 			}
-			if _, err := tx.Exec(r.Context(), "UPDATE calorie_entries SET amount = $1 WHERE id = $2 AND user_id = $3", *computed, entryID, user.ID); err != nil {
+			if _, err := tx.Exec(r.Context(), "UPDATE calorie_entries SET amount = $1 WHERE id = $2 AND user_id = $3", computed, entryID, user.ID); err != nil {
 				ErrorJSON(w, http.StatusInternalServerError, "Failed to update entry")
 				return
 			}
-			amount = *computed
+			amount = computed
 		}
 	}
 
