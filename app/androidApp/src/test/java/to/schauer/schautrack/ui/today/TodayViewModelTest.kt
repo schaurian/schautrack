@@ -171,6 +171,35 @@ class TodayViewModelTest {
 
     // 3 lives in TodayScreenFriendTest (Robolectric, composed tree).
 
+    // Sweep APP-9: only the newest 120 readings were fetched, so an older day showed "No weigh-in".
+    @Test
+    fun `a day older than the newest 120 readings still shows its weigh-in and the one before`() {
+        var d = java.time.LocalDate.parse("2026-12-06")
+        repeat(200) { i -> fake.weight.weights += Weight(d.toString(), 70.0 + i / 10.0); d = d.minusDays(1) }
+        val vm = vm()
+        settle()
+        val old = LocalDate.parse("2026-06-01") // reading #188
+        vm.selectDay(old)
+        settle()
+        assertEquals("2026-06-01", vm.state.value.weight?.date)
+        assertEquals("2026-05-31", vm.state.value.lastWeight?.date)
+    }
+
+    // Sweep APP-10: the sheet shows one decimal, and re-sent 80.25 as 80.2 when only body fat was added.
+    @Test
+    fun `an untouched weight keeps its stored decimals when body fat is added`() {
+        fake.weight.weights += Weight("2026-12-06", 80.25)
+        val vm = vm()
+        settle()
+        vm.saveWeight(formatDecimal(80.25), "20")
+        settle()
+        assertEquals(80.25, fake.weight.calls("put").last().args[1])
+
+        vm.saveWeight("80.3", "20")
+        settle()
+        assertEquals(80.3, fake.weight.calls("put").last().args[1])
+    }
+
     // 4 — body fat: leave sends no key, clear sends null, a new number sets it.
     @Test
     fun `body fat is absent when left, null when cleared, a value when set`() {
