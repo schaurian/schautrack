@@ -268,7 +268,7 @@ func (s *Store) Save(w http.ResponseWriter, r *http.Request, sess *Session) erro
 		if !sess.expire.IsZero() && time.Until(sess.expire) < sess.MaxAge/2 {
 			if _, err := s.pool.Exec(r.Context(),
 				`UPDATE "session" SET expire = $2 WHERE sid = $1`,
-				sess.ID, time.Now().Add(sess.MaxAge)); err != nil {
+				sess.ID, time.Now().Add(sess.MaxAge).UTC()); err != nil {
 				return err
 			}
 		}
@@ -281,7 +281,9 @@ func (s *Store) Save(w http.ResponseWriter, r *http.Request, sess *Session) erro
 		return err
 	}
 
-	expire := time.Now().Add(sess.MaxAge)
+	// An instant, in UTC: "session".expire is TIMESTAMPTZ, so no zone on
+	// either side can shift it (DATA-14).
+	expire := time.Now().Add(sess.MaxAge).UTC()
 
 	_, err = s.pool.Exec(r.Context(), `
 		INSERT INTO "session" (sid, sess, expire)
@@ -393,12 +395,18 @@ func (s *Store) pruneLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			execCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			if _, err := s.pool.Exec(execCtx, `DELETE FROM "session" WHERE expire < NOW()`); err != nil {
+			if err := s.pruneExpired(execCtx); err != nil {
 				slog.Error("failed to prune expired sessions", "error", err)
 			}
 			cancel()
 		}
 	}
+}
+
+// pruneExpired deletes the rows whose expiry has passed.
+func (s *Store) pruneExpired(ctx context.Context) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM "session" WHERE expire < NOW()`)
+	return err
 }
 
 func generateSID() string {

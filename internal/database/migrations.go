@@ -58,11 +58,38 @@ func ensureBaseSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			CREATE TABLE IF NOT EXISTS "session" (
 				"sid" VARCHAR NOT NULL,
 				"sess" JSON NOT NULL,
-				"expire" TIMESTAMP(6) NOT NULL,
+				"expire" TIMESTAMPTZ(6) NOT NULL,
 				CONSTRAINT "session_pkey" PRIMARY KEY ("sid")
 			);
 			CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire")`)
 		return err
+	})
+}
+
+// ensureSessionExpireTimestamptz converts "session".expire from TIMESTAMP
+// (without time zone) to TIMESTAMPTZ on databases created before it was one.
+//
+// As a bare TIMESTAMP the column held a wall-clock time with no zone, and both
+// ends read it in their own: pgx wrote the process's local time, and the prune
+// compared it with NOW() rendered in the DB session's TimeZone. Under a
+// non-UTC TZ on either side, a fresh 15-minute session read as expired or was
+// pruned at the next tick. A TIMESTAMPTZ is an instant, so both sides agree.
+//
+// Existing rows were written by a UTC process (the image sets no TZ), so their
+// wall-clock values are read AS UTC: "expire AT TIME ZONE 'UTC'" does that
+// regardless of the migrating session's TimeZone. Only a column that is still
+// a plain TIMESTAMP is altered (the rewrite takes ACCESS EXCLUSIVE), so every
+// later boot costs one catalog lookup.
+func ensureSessionExpireTimestamptz(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		return execIf(ctx, tx, `
+			SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'session'
+					AND column_name = 'expire' AND data_type = 'timestamp without time zone'
+			)`, `
+			ALTER TABLE "session"
+				ALTER COLUMN "expire" TYPE TIMESTAMPTZ(6) USING "expire" AT TIME ZONE 'UTC'`)
 	})
 }
 
@@ -153,7 +180,11 @@ func ensureCalorieEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date)`); err != nil {
 			return err
 		}
-		return addConstraint(ctx, tx, "calorie_entries", "calorie_entries_amount_range",
+		amount := struct{ name, col string }{"calorie_entries_amount_range", "amount"}
+		if err := clampBeforeConstraint(ctx, tx, "calorie_entries", amount.name, amount.col, -9999, 9999); err != nil {
+			return err
+		}
+		return addConstraint(ctx, tx, "calorie_entries", amount.name,
 			"CHECK (amount >= -9999 AND amount <= 9999)")
 	})
 }
@@ -345,6 +376,9 @@ func ensureMacroSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			{"calorie_entries_sugar_g_range", "sugar_g"},
 		}
 		for _, c := range macroChecks {
+			if err := clampBeforeConstraint(ctx, tx, "calorie_entries", c.name, c.col, 0, 999); err != nil {
+				return err
+			}
 			if err := addConstraint(ctx, tx, "calorie_entries", c.name,
 				fmt.Sprintf("CHECK (%s >= 0 AND %s <= 999)", c.col, c.col)); err != nil {
 				return err
@@ -1099,6 +1133,7 @@ type migrationStep struct {
 func migrationSteps() []migrationStep {
 	return []migrationStep{
 		{"base", ensureBaseSchema},
+		{"session_expire_tz", ensureSessionExpireTimestamptz},
 		{"account_links", ensureAccountLinksSchema},
 		{"weight_entries", ensureWeightEntriesSchema},
 		{"user_prefs", ensureUserPrefsSchema},

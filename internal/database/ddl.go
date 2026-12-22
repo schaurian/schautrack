@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -76,6 +77,41 @@ func addConstraint(ctx context.Context, tx pgx.Tx, table, name, def string) erro
 	}
 	_, err := tx.Exec(ctx, fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s %s", table, name, def))
 	return err
+}
+
+// clampBeforeConstraint clamps table.col into [lo, hi] on every row outside
+// it, but only while the range constraint name does not exist yet — call it
+// right before the addConstraint that adds that CHECK.
+//
+// Adding a CHECK validates every existing row. A database holding one row out
+// of range (the Node backend's auto-calc had no cap: 300 g protein + 999 g fat
+// stored 10191 kcal) failed that with SQLSTATE 23514, the startup migration
+// failed, and the pod crash-looped. Once the constraint exists no row can be
+// out of range, so later boots skip the scan.
+func clampBeforeConstraint(ctx context.Context, tx pgx.Tx, table, name, col string, lo, hi int) error {
+	var exists bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conname = $1 AND conrelid = to_regclass($2)
+		)`, name, table).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	// table, col, lo and hi are compile-time values from migrations.go.
+	tag, err := tx.Exec(ctx, fmt.Sprintf(
+		`UPDATE %[1]s SET %[2]s = LEAST(GREATEST(%[2]s, %[3]d), %[4]d) WHERE %[2]s < %[3]d OR %[2]s > %[4]d`,
+		table, col, lo, hi))
+	if err != nil {
+		return err
+	}
+	if n := tag.RowsAffected(); n > 0 {
+		slog.Warn("clamped out-of-range values before adding their CHECK",
+			"table", table, "constraint", name, "rows", n, "min", lo, "max", hi)
+	}
+	return nil
 }
 
 // execIf runs stmt only when the boolean query cond answers true.
