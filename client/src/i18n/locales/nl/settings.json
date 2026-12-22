@@ -166,7 +166,8 @@
       "oidc_already_linked": "Dat account van de inlogprovider is al gekoppeld aan een andere gebruiker.",
       "oidc_email_unverified": "Je inlogprovider heeft je e-mailadres niet bevestigd. Verifieer het daar en probeer het opnieuw.",
       "oidc_link_failed": "Je inlogprovider kon niet worden gekoppeld. Probeer het opnieuw.",
-      "oidc_step_up_mismatch": "Dat inlogaccount is niet gekoppeld aan jouw gebruiker. Log in met het gekoppelde account om te bevestigen."
+      "oidc_step_up_mismatch": "Dat inlogaccount is niet gekoppeld aan jouw gebruiker. Log in met het gekoppelde account om te bevestigen.",
+      "oidc_reauth_required": "Je inlogprovider heeft geen nieuwe aanmelding bevestigd. Probeer het opnieuw."
     },
     "success": {
       "oidc_linked": "Inlogprovider gekoppeld aan je account.",

@@ -125,7 +125,9 @@ func (p *provider) token(w http.ResponseWriter, r *http.Request) {
 		"id_token": p.sign(map[string]any{
 			"iss": p.issuer, "aud": p.clientID, "sub": g.who.Sub, "nonce": g.nonce,
 			"email": g.who.Email, "email_verified": g.who.EmailVerified,
-			"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+			// It approves at once, so every sign-in is a fresh one: auth_time
+			// is now, which satisfies the server's step-up check.
+			"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(), "auth_time": now.Unix(),
 		}),
 	})
 }

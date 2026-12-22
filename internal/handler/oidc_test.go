@@ -328,7 +328,7 @@ func TestOIDCHandleStepUp_NoUserRedirectsToLogin(t *testing.T) {
 	r := reqWith(http.MethodGet, "/auth/oidc/callback", sess, nil) // not logged in
 	w := httptest.NewRecorder()
 
-	h.handleStepUp(w, r, sess, "google", "sub-123")
+	h.handleStepUp(w, r, sess, "google", "sub-123", 0, 0)
 
 	if w.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusFound)

@@ -299,6 +299,7 @@
       "oidc_already_linked": "That sign-in provider account is already linked to another user.",
       "oidc_email_unverified": "Your sign-in provider did not confirm your email. Verify it there, then try again.",
       "oidc_link_failed": "Could not link your sign-in provider. Please try again.",
+      "oidc_reauth_required": "Your sign-in provider did not confirm a fresh sign-in. Please try again.",
       "oidc_step_up_mismatch": "That sign-in account is not linked to your user. Sign in with the linked account to confirm."
     },
     "genericError": "Something went wrong.",

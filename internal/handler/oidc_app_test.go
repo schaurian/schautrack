@@ -180,6 +180,11 @@ type fakeIdP struct {
 	// codes maps an authorization code to the nonce and PKCE challenge it
 	// was issued for.
 	codes map[string]fakeIdPCode
+	// authTime is the auth_time claim: 0 means "now" (a fresh sign-in, as
+	// an IdP that approves at once would report), -1 leaves it out.
+	authTime int64
+	// lastAuthorize is the query of the most recent /authorize request.
+	lastAuthorize url.Values
 }
 
 type fakeIdPCode struct{ nonce, challenge string }
@@ -213,6 +218,7 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 		code, _ := generateRandomString(16)
 		f.mu.Lock()
 		f.codes[code] = fakeIdPCode{nonce: q.Get("nonce"), challenge: q.Get("code_challenge")}
+		f.lastAuthorize = q
 		f.mu.Unlock()
 		http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusFound)
 	})
@@ -222,18 +228,26 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 		issued, ok := f.codes[r.Form.Get("code")]
 		delete(f.codes, r.Form.Get("code"))
 		id := f.next
+		authTime := f.authTime
 		f.mu.Unlock()
 		if !ok || !service.VerifyPKCES256(r.Form.Get("code_verifier"), issued.challenge) {
 			JSON(w, 400, map[string]any{"error": "invalid_grant"})
 			return
 		}
+		claims := map[string]any{
+			"iss": f.srv.URL, "aud": "test-client", "sub": id.sub, "nonce": issued.nonce,
+			"email": id.email, "email_verified": id.verified,
+			"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
+		}
+		switch {
+		case authTime == 0:
+			claims["auth_time"] = time.Now().Unix()
+		case authTime > 0:
+			claims["auth_time"] = authTime
+		}
 		JSON(w, 200, map[string]any{
 			"access_token": "at", "token_type": "Bearer", "expires_in": 300,
-			"id_token": f.sign(map[string]any{
-				"iss": f.srv.URL, "aud": "test-client", "sub": id.sub, "nonce": issued.nonce,
-				"email": id.email, "email_verified": id.verified,
-				"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
-			}),
+			"id_token": f.sign(claims),
 		})
 	})
 	mux.HandleFunc("/jwks", func(w http.ResponseWriter, r *http.Request) {

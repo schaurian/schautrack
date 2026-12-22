@@ -166,7 +166,8 @@
       "oidc_already_linked": "Quell'account del provider di accesso è già collegato a un altro utente.",
       "oidc_email_unverified": "Il tuo provider di accesso non ha confermato la tua email. Verificala lì, poi riprova.",
       "oidc_link_failed": "Impossibile collegare il tuo provider di accesso. Riprova.",
-      "oidc_step_up_mismatch": "Quell'account di accesso non è collegato al tuo utente. Accedi con l'account collegato per confermare."
+      "oidc_step_up_mismatch": "Quell'account di accesso non è collegato al tuo utente. Accedi con l'account collegato per confermare.",
+      "oidc_reauth_required": "Il tuo provider di accesso non ha confermato un nuovo accesso. Riprova."
     },
     "success": {
       "oidc_linked": "Provider di accesso collegato al tuo account.",

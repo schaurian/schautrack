@@ -166,7 +166,8 @@
       "oidc_already_linked": "Essa conta do fornecedor de início de sessão já está associada a outro utilizador.",
       "oidc_email_unverified": "O seu fornecedor de início de sessão não confirmou o seu email. Verifique-o lá e tente novamente.",
       "oidc_link_failed": "Não foi possível associar o seu fornecedor de início de sessão. Tente novamente.",
-      "oidc_step_up_mismatch": "Essa conta de início de sessão não está associada ao seu utilizador. Inicie sessão com a conta associada para confirmar."
+      "oidc_step_up_mismatch": "Essa conta de início de sessão não está associada ao seu utilizador. Inicie sessão com a conta associada para confirmar.",
+      "oidc_reauth_required": "O seu fornecedor de início de sessão não confirmou um novo início de sessão. Tente novamente."
     },
     "success": {
       "oidc_linked": "Fornecedor de início de sessão associado à sua conta.",

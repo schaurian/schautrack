@@ -166,7 +166,8 @@
       "oidc_already_linked": "Ce compte de fournisseur de connexion est déjà lié à un autre utilisateur.",
       "oidc_email_unverified": "Votre fournisseur de connexion n'a pas confirmé votre e-mail. Vérifiez-le là-bas, puis réessayez.",
       "oidc_link_failed": "Impossible de lier votre fournisseur de connexion. Veuillez réessayer.",
-      "oidc_step_up_mismatch": "Ce compte de connexion n'est pas lié à votre utilisateur. Connectez-vous avec le compte lié pour confirmer."
+      "oidc_step_up_mismatch": "Ce compte de connexion n'est pas lié à votre utilisateur. Connectez-vous avec le compte lié pour confirmer.",
+      "oidc_reauth_required": "Votre fournisseur de connexion n’a pas confirmé une nouvelle connexion. Veuillez réessayer."
     },
     "success": {
       "oidc_linked": "Fournisseur de connexion lié à votre compte.",

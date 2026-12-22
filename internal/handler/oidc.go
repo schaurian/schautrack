@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5"
@@ -147,6 +148,38 @@ func (h *OIDCHandler) LinkInit(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "url": h.idpAuthURL(sess, state, nonce)})
 }
 
+// oidcReauthSkew tolerates clock drift between the IdP and this server when
+// comparing auth_time with the moment the re-authentication started.
+const oidcReauthSkew = 30 * time.Second
+
+// reauthAuthCodeURL is the IdP URL for a step-up: it demands a fresh
+// credential (max_age=0, and prompt=login where the provider supports it) and
+// asks for the auth_time claim, which the callback checks (freshReauth).
+func (h *OIDCHandler) reauthAuthCodeURL(sess *session.Session, state, nonce string) string {
+	opts := []oauth2.AuthCodeOption{
+		oauth2.SetAuthURLParam("max_age", "0"),
+		// Google requires the claim to be requested explicitly; for other
+		// providers max_age alone makes it mandatory (OIDC Core 3.1.2.1).
+		oauth2.SetAuthURLParam("claims", `{"id_token":{"auth_time":{"essential":true}}}`),
+	}
+	// Google rejects prompt=login (it accepts only none, consent and
+	// select_account); max_age=0 asks it for the same fresh sign-in.
+	if h.providerSlug != "google" {
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"))
+	}
+	return h.idpAuthURL(sess, state, nonce, opts...)
+}
+
+// freshReauth reports whether the IdP says the user authenticated after the
+// step-up started. A missing auth_time fails closed: max_age was sent, so a
+// conforming provider must include it.
+func freshReauth(authTime int64, startedAt int) bool {
+	if authTime <= 0 || startedAt <= 0 {
+		return false
+	}
+	return !time.Unix(authTime, 0).Add(oidcReauthSkew).Before(time.Unix(int64(startedAt), 0))
+}
+
 // safeNextPath returns next if it is a safe same-origin path to redirect the
 // user back to, otherwise fallback. It defends against open redirects: values
 // browsers normalise into a different origin — protocol-relative ("//host"),
@@ -206,10 +239,11 @@ func (h *OIDCHandler) StepUpInit(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	sess.Set("oidc_intent", "step_up")
 	sess.Set("oidc_step_up_next", next)
+	sess.Set("oidc_reauth_at", int(time.Now().Unix()))
 	sess.Delete("oidc_link_user")
 	clearOIDCAppState(sess)
 
-	http.Redirect(w, r, h.idpAuthURL(sess, state, nonce), http.StatusFound)
+	http.Redirect(w, r, h.reauthAuthCodeURL(sess, state, nonce), http.StatusFound)
 }
 
 // oidcPKCEKey is the session key of the PKCE code_verifier (RFC 7636) for the
@@ -234,6 +268,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	savedNonce := sess.GetString("oidc_nonce")
 	intent := sess.GetString("oidc_intent")
 	app := loadOIDCAppState(sess)
+	reauthAt, _ := sess.GetInt("oidc_reauth_at")
 	linkUser, _ := sess.GetInt("oidc_link_user")
 	linkNext := safeNextPath(sess.GetString("oidc_link_next"), "/settings")
 	verifier := sess.GetString(oidcPKCEKey)
@@ -243,6 +278,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_state")
 	sess.Delete("oidc_nonce")
 	sess.Delete("oidc_intent")
+	sess.Delete("oidc_reauth_at")
 	sess.Delete("oidc_link_user")
 	sess.Delete("oidc_link_next")
 	clearOIDCAppState(sess)
@@ -290,17 +326,26 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var claims struct {
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
-		Sub           string `json:"sub"`
+		Email         string  `json:"email"`
+		EmailVerified bool    `json:"email_verified"`
+		Sub           string  `json:"sub"`
+		AuthTime      float64 `json:"auth_time"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		fail("invalid_claims")
 		return
 	}
 	claims.Email = strings.ToLower(strings.TrimSpace(claims.Email))
+	authTime := int64(claims.AuthTime)
 
 	if app != nil {
+		// An app step-up code elevates a session, so it needs the same
+		// proof of a fresh sign-in as the web step-up.
+		if app.Purpose == service.OIDCAppPurposeStepUp && !freshReauth(authTime, reauthAt) {
+			slog.Warn("OIDC app step-up rejected: no fresh authentication at the IdP", "subject", claims.Sub)
+			h.appRedirect(w, r, app, url.Values{"error": {"oidc_reauth_required"}})
+			return
+		}
 		h.appCallbackConfirm(w, r, sess, app, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
 		return
 	}
@@ -310,7 +355,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if intent == "step_up" {
-		h.handleStepUp(w, r, sess, h.providerSlug, claims.Sub)
+		h.handleStepUp(w, r, sess, h.providerSlug, claims.Sub, authTime, reauthAt)
 		return
 	}
 
@@ -323,7 +368,11 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 // the user's linked OIDC accounts. The latter prevents an attacker who
 // has session access from "stepping up" by signing in as a different
 // Google account they control.
-func (h *OIDCHandler) handleStepUp(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject string) {
+//
+// It also requires (c) proof that the IdP authenticated the user after the
+// step-up began (auth_time, requested with max_age=0). Otherwise a live IdP
+// session answers silently and step-up passes with no credential entered.
+func (h *OIDCHandler) handleStepUp(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject string, authTime int64, reauthAt int) {
 	user := middleware.GetCurrentUser(r)
 	if user == nil {
 		http.Redirect(w, r, "/login", http.StatusFound)
@@ -347,6 +396,15 @@ func (h *OIDCHandler) handleStepUp(w http.ResponseWriter, r *http.Request, sess 
 		// began reporting these two redirects once the OIDC app handoff
 		// stored request-derived values (the PKCE challenge) in the session.
 		http.Redirect(w, r, next+"?error=oidc_step_up_mismatch", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
+		return
+	}
+
+	if !freshReauth(authTime, reauthAt) {
+		slog.Warn("OIDC step-up rejected: no fresh authentication at the IdP",
+			"user_id", user.ID, "provider", provider, "auth_time", authTime)
+		service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditStepUpFailed, r,
+			map[string]any{"reason": "oidc_not_fresh", "method": "oidc"})
+		http.Redirect(w, r, next+"?error=oidc_reauth_required", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 

@@ -166,7 +166,8 @@
       "oidc_already_linked": "Dieses Konto des Anmelde-Providers ist bereits mit einem anderen Nutzer verknüpft.",
       "oidc_email_unverified": "Dein Anmelde-Provider hat deine E-Mail nicht bestätigt. Bestätige sie dort und versuche es erneut.",
       "oidc_link_failed": "Dein Anmelde-Provider konnte nicht verknüpft werden. Bitte versuche es erneut.",
-      "oidc_step_up_mismatch": "Dieses Anmeldekonto ist nicht mit deinem Nutzer verknüpft. Melde dich zur Bestätigung mit dem verknüpften Konto an."
+      "oidc_step_up_mismatch": "Dieses Anmeldekonto ist nicht mit deinem Nutzer verknüpft. Melde dich zur Bestätigung mit dem verknüpften Konto an.",
+      "oidc_reauth_required": "Dein Anmelde-Provider hat keine neue Anmeldung bestätigt. Bitte versuche es erneut."
     },
     "success": {
       "oidc_linked": "Anmelde-Provider mit deinem Konto verknüpft.",

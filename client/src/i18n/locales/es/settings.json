@@ -166,7 +166,8 @@
       "oidc_already_linked": "Esa cuenta del proveedor de inicio de sesión ya está vinculada a otro usuario.",
       "oidc_email_unverified": "Tu proveedor de inicio de sesión no confirmó tu correo electrónico. Verifícalo allí y vuelve a intentarlo.",
       "oidc_link_failed": "No se pudo vincular tu proveedor de inicio de sesión. Inténtalo de nuevo.",
-      "oidc_step_up_mismatch": "Esa cuenta de inicio de sesión no está vinculada a tu usuario. Inicia sesión con la cuenta vinculada para confirmar."
+      "oidc_step_up_mismatch": "Esa cuenta de inicio de sesión no está vinculada a tu usuario. Inicia sesión con la cuenta vinculada para confirmar.",
+      "oidc_reauth_required": "Tu proveedor de inicio de sesión no confirmó un inicio de sesión reciente. Inténtalo de nuevo."
     },
     "success": {
       "oidc_linked": "Proveedor de inicio de sesión vinculado a tu cuenta.",

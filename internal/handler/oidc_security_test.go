@@ -175,6 +175,69 @@ func TestOIDCWebLinkRequiresStepUp(t *testing.T) {
 	})
 }
 
+// TestOIDCStepUpRequiresFreshAuthentication covers AUTH-8: an OIDC step-up
+// must make the IdP authenticate again (max_age=0, prompt=login) and must
+// prove it did (auth_time after the step-up began). A live IdP session that
+// answers silently must not elevate.
+func TestOIDCStepUpRequiresFreshAuthentication(t *testing.T) {
+	e := newOIDCSecurityEnv(t)
+	uid := seedOIDCSecUser(t, e, "stepper@oidc-sec.test")
+	if _, err := e.pool.Exec(e.ctx, `INSERT INTO user_oidc_accounts (user_id, provider, subject, email) VALUES ($1, 'testidp', 'sub-stepper', 'stepper@oidc-sec.test')`, uid); err != nil {
+		t.Fatal(err)
+	}
+	e.idp.as(idpIdentity{"sub-stepper", "stepper@oidc-sec.test", true})
+
+	cases := []struct {
+		name     string
+		authTime int64
+		wantURL  string
+		wantUp   bool
+	}{
+		{"auth_time before the step-up began", time.Now().Add(-time.Hour).Unix(), "/settings?error=oidc_reauth_required", false},
+		{"no auth_time", -1, "/settings?error=oidc_reauth_required", false},
+		{"fresh auth_time", 0, "/settings?success=stepped_up", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e.t = t
+			e.idp.mu.Lock()
+			e.idp.authTime = tc.authTime
+			e.idp.mu.Unlock()
+			a := e.app()
+			a.passwordSession(uid, false)
+			if got := a.follow(e.srv.URL + "/auth/oidc/step-up?next=/settings"); got != tc.wantURL {
+				t.Fatalf("step-up landed on %q, want %q", got, tc.wantURL)
+			}
+			e.idp.mu.Lock()
+			q := e.idp.lastAuthorize
+			e.idp.mu.Unlock()
+			if q.Get("max_age") != "0" || q.Get("prompt") != "login" || !strings.Contains(q.Get("claims"), "auth_time") {
+				t.Errorf("authorize query = %v, want max_age=0, prompt=login and an auth_time claims request", q)
+			}
+			st, _ := a.get("/probe/step-up")
+			if up := st == http.StatusOK; up != tc.wantUp {
+				t.Fatalf("stepped up = %v, want %v", up, tc.wantUp)
+			}
+		})
+	}
+
+	t.Run("app step-up with a stale auth_time mints nothing", func(t *testing.T) {
+		e.t = t
+		e.idp.mu.Lock()
+		e.idp.authTime = time.Now().Add(-time.Hour).Unix()
+		e.idp.mu.Unlock()
+		t.Cleanup(func() { e.idp.mu.Lock(); e.idp.authTime = 0; e.idp.mu.Unlock() })
+		before := e.codeCount()
+		loc := e.start(idpIdentity{"sub-stepper", "stepper@oidc-sec.test", true}, "step-up", testAppPkg, rfcChallenge)
+		if want := errorRedirect("oidc_reauth_required"); loc != want {
+			t.Fatalf("Location = %q, want %q", loc, want)
+		}
+		if e.codeCount() != before {
+			t.Fatal("a step-up code was minted without a fresh sign-in")
+		}
+	})
+}
+
 // TestOIDCAppLinkRequiresStepUp covers AUTH-1 for the app handoff: a link
 // code redeemed on a session past its step-up window asks for step-up and is
 // not spent, so the app can step up and retry with it.

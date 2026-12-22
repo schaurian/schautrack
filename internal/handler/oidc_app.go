@@ -169,6 +169,13 @@ func (h *OIDCHandler) appLogin(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_link_user")
 	sess.Set(oidcAppSessionKey, string(stJSON))
 
+	// A step-up must show a fresh sign-in at the IdP, as on the web.
+	if purpose == service.OIDCAppPurposeStepUp {
+		sess.Set("oidc_reauth_at", int(time.Now().Unix()))
+		http.Redirect(w, r, h.reauthAuthCodeURL(sess, state, nonce), http.StatusFound)
+		return
+	}
+	sess.Delete("oidc_reauth_at")
 	http.Redirect(w, r, h.idpAuthURL(sess, state, nonce), http.StatusFound)
 }
 

@@ -170,7 +170,8 @@
       "oidc_already_linked": "To konto dostawcy logowania jest już połączone z innym użytkownikiem.",
       "oidc_email_unverified": "Twój dostawca logowania nie potwierdził Twojego adresu e-mail. Zweryfikuj go tam, a następnie spróbuj ponownie.",
       "oidc_link_failed": "Nie udało się połączyć dostawcy logowania. Spróbuj ponownie.",
-      "oidc_step_up_mismatch": "To konto logowania nie jest połączone z Twoim użytkownikiem. Zaloguj się połączonym kontem, aby potwierdzić."
+      "oidc_step_up_mismatch": "To konto logowania nie jest połączone z Twoim użytkownikiem. Zaloguj się połączonym kontem, aby potwierdzić.",
+      "oidc_reauth_required": "Twój dostawca logowania nie potwierdził ponownego zalogowania. Spróbuj ponownie."
     },
     "success": {
       "oidc_linked": "Dostawca logowania połączony z Twoim kontem.",
