@@ -60,7 +60,11 @@ export default function DayRing({ date, stat, specs, isToday, isFuture, isSelect
     ? t('timeline.future')
     : reason?.direction === 'under'
       ? t('dayDot.status.missedTarget')
-      : statusLabels[status] || t('dayDot.status.none');
+      // No goal means no verdict ('none'), but a day with food on it is not
+      // "no entries": say it was logged.
+      : status === 'none' && logged
+        ? t('dayDot.status.logged')
+        : statusLabels[status] || t('dayDot.status.none');
   const dateLabel = formatDay(date, 'short');
   const todayText = isToday ? `${t('dashboard.todayLabel')}, ` : '';
 

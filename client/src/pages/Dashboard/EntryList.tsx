@@ -352,14 +352,17 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     <div ref={rowRef} data-entry-row="" className="py-2.5">
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
         {/* Typography lives on the wrapper so the edit input inherits it and the text doesn't jump. */}
-        <span className="-ml-2 min-w-0 flex-1 truncate text-base font-medium">
+        <span className="-ml-2 min-w-0 flex-1 text-base font-medium">
           {editing === 'name' ? (
             <InlineEditInput className="w-full px-2 py-0.5" value={editValue} onChange={(e) => setEditValue(e.target.value)} onBlur={handleSave} onKeyDown={handleKeyDown} aria-label={editAriaLabel('name')} autoFocus />
           ) : (
             <button
               type="button"
               className={cn(
-                'w-full truncate rounded-md border border-transparent px-2 py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                // 30px tall, the same box as the inline editor; the ::after
+                // takes the hit area to 44px below lg. Truncation sits on the
+                // inner span: overflow on the button would clip the ::after.
+                'relative flex w-full min-w-0 rounded-md border border-transparent px-2 py-0.5 text-left outline-none after:absolute after:inset-x-0 after:-inset-y-2 focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:after:hidden',
                 canEdit ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
                 !entry.name && 'text-muted-foreground',
               )}
@@ -368,7 +371,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
               disabled={!canEdit}
               data-edit-field="name"
             >
-              {entry.name || t('entryRow.untitled')}
+              <span className="truncate">{entry.name || t('entryRow.untitled')}</span>
             </button>
           )}
         </span>
@@ -417,7 +420,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
               onClick={() => kcalEditable && handleEdit('amount', entry.amount)}
               onKeyDown={blockRepeat}
               className={cn(
-                'inline-flex shrink-0 items-baseline rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'relative inline-flex shrink-0 items-baseline rounded-md border border-transparent px-1.5 py-0.5 text-base font-semibold tabular-nums outline-none after:absolute after:inset-x-0 after:-inset-y-2 focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:after:hidden',
                 kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
               )}
             >

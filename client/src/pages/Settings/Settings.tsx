@@ -218,6 +218,7 @@ function SectionNav({ variant, pending }: { variant: 'chips' | 'list'; pending: 
                 buttonVariants({ variant: 'ghost', size: 'sm' }),
                 'text-muted-foreground aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground',
                 variant === 'list' && 'w-full justify-start',
+                variant === 'chips' && 'min-w-11',
               )}
             >
               {labels[id]}

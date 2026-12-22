@@ -233,3 +233,23 @@ describe.each([
     ]);
   });
 });
+
+// WEB-11: the Import dialog opens with a display:none file input before its
+// visible "Choose file" button. Focusing the hidden input does nothing, so
+// focus stayed behind the modal on desktop.
+describe('ResponsiveDialog initial focus skips what is not rendered', () => {
+  function HiddenFirst() {
+    return (
+      <ResponsiveDialog open onOpenChange={() => {}} title="Import">
+        <input type="file" aria-label="File" style={{ display: 'none' }} />
+        <button type="button">Choose file</button>
+      </ResponsiveDialog>
+    );
+  }
+
+  it('focuses the first visible control on a fine pointer', async () => {
+    stubMedia({ desktop: true, coarse: false });
+    render(<HiddenFirst />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Choose file' })).toHaveFocus());
+  });
+});

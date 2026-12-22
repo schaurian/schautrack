@@ -208,7 +208,9 @@ export default function TodoList({ date, userId, canEdit, timezone }: Props) {
             const missedLabel = getMissedLabel(todo.missed_since, date, t);
             return (
               <li key={todo.id} className="flex min-h-11 items-center gap-3 py-1" data-state={state}>
-                <div className="min-w-0 flex-1">
+                {/* overflow-wrap:anywhere: a pasted URL is one unbroken word and
+                    used to run over the time and the checkbox. */}
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span
                     className={cn(
                       'text-base',
