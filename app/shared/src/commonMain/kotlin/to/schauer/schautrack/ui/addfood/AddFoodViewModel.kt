@@ -154,16 +154,16 @@ class AddFoodViewModel(
      * by day), so settings changed since it was made (a macro, auto-calc, AI) arrive through
      * [setMe]; snapshot state, so the sheet recomposes where it reads them.
      */
-    private var me: Me by mutableStateOf(initialMe)
+    private var account: Me by mutableStateOf(initialMe)
 
     fun setMe(me: Me) {
-        if (me == this.me) return
-        this.me = me
+        if (me == account) return
+        account = me
         _state.update { it.copy(ai = me.user.ai) }
     }
 
     /** The server's today: the latest day the date field offers. */
-    val today: LocalDate get() = runCatching { LocalDate.parse(me.server.today) }.getOrDefault(viewedDate).let { maxOf(it, viewedDate) }
+    val today: LocalDate get() = runCatching { LocalDate.parse(account.server.today) }.getOrDefault(viewedDate).let { maxOf(it, viewedDate) }
 
     private val _date = MutableStateFlow(viewedDate)
 
@@ -177,17 +177,17 @@ class AddFoodViewModel(
         _date.value = if (d.isAfter(today)) today else d
     }
 
-    val caloriesEnabled: Boolean get() = me.user.enabled.calories
-    val enabledMacros: List<Metric> get() = Metric.macros.filter { me.user.enabled[it] }
-    val autoCalc: Boolean get() = me.features.autoCalcCalories
+    val caloriesEnabled: Boolean get() = account.user.enabled.calories
+    val enabledMacros: List<Metric> get() = Metric.macros.filter { account.user.enabled[it] }
+    val autoCalc: Boolean get() = account.features.autoCalcCalories
     /**
      * The Photo method shows with the feature and the scope, and when the
      * account has a key to estimate with: the server reports a cap of 0 for an
      * account without one (the web hides its AI button then too). A spent
      * positive cap still shows Photo, disabled with the limit text.
      */
-    val aiAvailable: Boolean get() = me.server.features.aiEstimate && AI_SCOPE in me.token.scopes && me.user.ai.dailyLimit != 0
-    val barcodeAvailable: Boolean get() = me.server.features.barcode
+    val aiAvailable: Boolean get() = account.server.features.aiEstimate && AI_SCOPE in account.token.scopes && account.user.ai.dailyLimit != 0
+    val barcodeAvailable: Boolean get() = account.server.features.barcode
 
     private val _state = MutableStateFlow(AddFoodState(ai = initialMe.user.ai))
     val state: StateFlow<AddFoodState> = _state.asStateFlow()
