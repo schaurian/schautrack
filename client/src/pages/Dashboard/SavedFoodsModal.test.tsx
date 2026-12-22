@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedFood, User as AppUser } from '@/types';
 import { Toaster } from '@/components/ui/sonner';
 import { useToastStore } from '@/stores/toastStore';
@@ -42,6 +42,12 @@ const food = (id: number): SavedFood => ({
 });
 
 describe('SavedFoodsModal delete toast', () => {
+  // Let a toast that is mid-exit finish on the fake clock before going back to
+  // real timers: a timer scheduled on the fake clock never fires afterwards.
+  afterEach(async () => {
+    if (vi.isFakeTimers()) await act(() => vi.runOnlyPendingTimersAsync());
+    vi.useRealTimers();
+  });
   beforeEach(() => {
     for (const t of useToastStore.getState().toasts) useToastStore.getState().removeToast(t.id);
     vi.mocked(listSavedFoods).mockResolvedValue({ ok: true, savedFoods: [food(1), food(2), food(3)] } as never);
@@ -52,7 +58,10 @@ describe('SavedFoodsModal delete toast', () => {
   it('shows one toast for rapid deletes and undoes only the latest', async () => {
     // The open Radix dialog sets pointer-events: none on <body>. This test is
     // about which toast is shown and what its Undo restores, so skip that check.
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    // Fake timers skip sonner's replace/exit animations instead of waiting them
+    // out: in real time this test sat near the 5 s limit under load (WEB-26).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ pointerEventsCheck: 0, advanceTimers: vi.advanceTimersByTime });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -65,6 +74,7 @@ describe('SavedFoodsModal delete toast', () => {
     await waitFor(() => expect(screen.getByText('Deleted Food 1')).toBeInTheDocument());
     await deleteRow(user, 1);
     await waitFor(() => expect(deleteSavedFood).toHaveBeenCalledTimes(2));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
 
     await waitFor(() => expect(screen.getByText('Deleted Food 2')).toBeInTheDocument());
     expect(screen.queryByText('Deleted Food 1')).toBeNull();
@@ -82,7 +92,10 @@ describe('SavedFoodsModal delete toast', () => {
   it('undo restores the food with its use count and last-used time', async () => {
     const used = { ...food(1), use_count: 7, last_used_at: '2026-10-30T08:15:00Z' };
     vi.mocked(listSavedFoods).mockResolvedValue({ ok: true, savedFoods: [used] } as never);
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    // Fake timers skip sonner's replace/exit animations instead of waiting them
+    // out: in real time this test sat near the 5 s limit under load (WEB-26).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ pointerEventsCheck: 0, advanceTimers: vi.advanceTimersByTime });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
