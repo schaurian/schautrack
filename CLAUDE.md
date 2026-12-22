@@ -259,9 +259,11 @@ unversioned and changes freely; this one is a contract.
 5. **Tokens cannot mint tokens.** Token management (`/api/tokens`) lives on the
    session surface and is step-up gated. If a token could create another token, one
    leaked read-only token would escalate to a permanent full-scope one.
-6. **Non-idempotent creates must honour `Idempotency-Key`.** `POST /entries`,
-   `POST /todos`, `POST /saved-foods`, and `POST /saved-foods/{id}/track` are wrapped
-   in `withIdempotency`. If you add another endpoint that creates something, wrap it
+6. **Non-idempotent creates must honour `Idempotency-Key`.** Every v1 `POST` is
+   wrapped in `withIdempotency` — `POST /entries`, `/entries/{id}/save-as-food`,
+   `/todos`, `/saved-foods`, `/saved-foods/{id}/track`, `/link-requests`,
+   `/link-requests/{id}/accept`, `/plan/goal/apply-budget`, and `/ai/estimate`
+   (via `withIdempotencyLimit`, which buffers up to 10 MB for the photo). If you add another endpoint that creates something, wrap it
    too — a client whose request times out otherwise has to choose between
    double-logging and losing data. The key is claimed with
    `INSERT ... ON CONFLICT DO NOTHING` *before* the handler runs, which is what makes
@@ -272,7 +274,8 @@ unversioned and changes freely; this one is a contract.
    the caller gets a 201 that looks like retry-safety it does not have.
    `TestEveryV1PostDecidesOnIdempotencyKey` fails the build if a new POST skips the
    choice, and the spec's parameter list is the client-visible half of the same fact.
-   Currently only `POST /ai/estimate` rejects.
+   Since #852 no route rejects: `idempotencyRejectingPosts` in
+   `v1_idempotency_test.go` is empty, and `POST /ai/estimate` honours the key too.
 7. **PATCH bodies use `handler.Optional[T]`, never `**T`.** `encoding/json` unmarshals
    an explicit `null` into a pointer as nil — identical to an absent key — so `**T`
    silently turns "clear this field" into "change nothing". `Optional` implements
