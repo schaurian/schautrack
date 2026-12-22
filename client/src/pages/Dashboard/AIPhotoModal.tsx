@@ -150,8 +150,14 @@ export function AIPhotoPanel({ onResult, onBack, providerName, consented = false
   // Whatever happens to the dialog, the camera goes off with the panel.
   useEffect(() => stopCamera, [stopCamera]);
 
+  // Bumped whenever the panel is left, so an estimate that answers after Back
+  // (the user typed the food by hand meanwhile) is dropped instead of
+  // overwriting the form (sweep WEB-19).
+  const estimateSessionRef = useRef(0);
+
   useEffect(() => {
     if (!isOpen) {
+      estimateSessionRef.current++;
       stopCamera();
       setMode('camera');
       setPhase('capture');
@@ -199,8 +205,10 @@ export function AIPhotoPanel({ onResult, onBack, providerName, consented = false
     if (!imageData || needsConsent) return;
     setPhase('loading');
     setErrorMsg('');
+    const session = estimateSessionRef.current;
     try {
       const res = await estimateCalories({ image: imageData, context: context || undefined });
+      if (session !== estimateSessionRef.current) return;
       if (res.ok && res.calories != null) {
         // Auto-fill the entry form and close
         onResult({
@@ -214,6 +222,7 @@ export function AIPhotoPanel({ onResult, onBack, providerName, consented = false
         setPhase('error');
       }
     } catch (err) {
+      if (session !== estimateSessionRef.current) return;
       setErrorMsg(err instanceof ApiError ? err.message : t('aiPhoto.errorEstimationFailedRetry'));
       setPhase('error');
     }
