@@ -75,7 +75,8 @@
       "overThreshold": "deutlich über Ziel",
       "pending": "läuft noch",
       "under": "unter Ziel",
-      "zero": "keine Einträge"
+      "zero": "keine Einträge",
+      "logged": "erfasst"
     },
     "reason": {
       "over": "{{metric}} {{pct}} % über",

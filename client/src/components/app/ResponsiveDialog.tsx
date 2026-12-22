@@ -79,9 +79,17 @@ function focusInitial(e: Event) {
     ? content.querySelector<HTMLElement>('[data-sheet-title]')
     : content.querySelector<HTMLElement>('[data-autofocus]') ??
       Array.from(content.querySelectorAll<HTMLElement>(TABBABLE)).find(
-        (el) => el.tabIndex >= 0 && !el.closest('[data-dialog-close]'),
+        (el) => el.tabIndex >= 0 && !el.closest('[data-dialog-close]') && isRendered(el),
       );
   (target ?? content).focus();
+}
+
+// A tabbable that is not rendered cannot take focus: .focus() on it does
+// nothing, and focus stayed on the page behind the modal (the Import dialog's
+// display:none file input sits before its "Choose file" button).
+function isRendered(el: HTMLElement): boolean {
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility();
+  return !el.closest('[hidden]') && getComputedStyle(el).display !== 'none';
 }
 
 /**

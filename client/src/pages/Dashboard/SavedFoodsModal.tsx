@@ -501,10 +501,13 @@ function SavedFoodRow({
             data-testid="saved-food-summary"
             aria-expanded={false}
             aria-label={t('savedFoods.editValuesAriaLabel', { name: food.name })}
-            className="-mt-1 w-full cursor-pointer truncate rounded-md px-2 pb-0.5 text-left text-xs tabular-nums text-muted-foreground hover:text-foreground"
+            // The only way into a food's values: 44px tall below lg. The text
+            // stays right under the name (items-start); the target grows
+            // downward, since an overlay reaching up would cover the name.
+            className="-mt-1 flex min-h-11 w-full min-w-0 cursor-pointer items-start rounded-md px-2 pb-0.5 text-left text-xs tabular-nums text-muted-foreground hover:text-foreground lg:min-h-0"
             onClick={() => setExpanded(true)}
           >
-            {summary || '—'}
+            <span className="truncate">{summary || '—'}</span>
           </button>
         )}
         </span>

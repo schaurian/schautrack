@@ -75,7 +75,8 @@
       "overThreshold": "ruim boven doel",
       "pending": "bezig",
       "under": "onder doel",
-      "zero": "geen items"
+      "zero": "geen items",
+      "logged": "vastgelegd"
     },
     "reason": {
       "over": "{{metric}} {{pct}}% te veel",
