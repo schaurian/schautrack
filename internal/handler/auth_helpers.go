@@ -330,6 +330,18 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// A new code replaces the account's older unused ones and starts a
+		// fresh attempt counter (service/code_attempts.go), so re-requesting
+		// does not add guesses against a growing set of live codes.
+		if _, err := h.Pool.Exec(r.Context(),
+			"DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE", userID); err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Could not send reset code.")
+			return
+		}
+		if err := service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeReset); err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Could not send reset code.")
+			return
+		}
 		code := service.GenerateResetCode()
 		if _, err := h.Pool.Exec(r.Context(),
 			"INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
@@ -346,7 +358,6 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		sess.Set("reset2faUserId", userID)
-		sess.Set("reset2faAttempts", 0)
 		OkJSON(w)
 
 	case "verify":
@@ -356,24 +367,28 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		attempts, _ := sess.GetInt("reset2faAttempts")
-		if attempts >= 5 {
-			sess.Delete("reset2faUserId")
-			sess.Delete("reset2faAttempts")
-			ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts. Please start over.")
-			return
-		}
-		sess.Set("reset2faAttempts", attempts+1)
-
 		code := strings.TrimSpace(body.Code)
 		if code == "" {
 			ErrorJSON(w, http.StatusBadRequest, "Code is required.")
 			return
 		}
 
+		// Database-held attempt cap, claimed before the code is compared.
+		allowed, err := service.ClaimCodeAttempt(r.Context(), h.Pool, userID, service.CodePurposeReset)
+		if err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
+			return
+		}
+		if !allowed {
+			sess.Delete("reset2faUserId")
+			sess.Delete("reset2faAttempts")
+			ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts. Please start over.")
+			return
+		}
+
 		var tokenID int
 		var expiresAt time.Time
-		err := h.Pool.QueryRow(r.Context(), `
+		err = h.Pool.QueryRow(r.Context(), `
 			SELECT id, expires_at FROM password_reset_tokens
 			WHERE user_id = $1 AND token = $2 AND used = FALSE
 			ORDER BY created_at DESC LIMIT 1`,
@@ -383,38 +398,13 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Disable 2FA in a transaction
-		tx, txErr := h.Pool.Begin(r.Context())
-		if txErr != nil {
+		// Disable 2FA in a transaction that is closed before any reply is
+		// written (the reply saves the session on a second pool connection).
+		if err := h.disable2FAWithResetCode(r.Context(), userID, tokenID); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
 			return
 		}
-		defer tx.Rollback(r.Context())
-
-		if _, txErr = tx.Exec(r.Context(), "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE WHERE id = $1", userID); txErr != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
-			return
-		}
-		if _, txErr = tx.Exec(r.Context(), "DELETE FROM totp_backup_codes WHERE user_id = $1", userID); txErr != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
-			return
-		}
-		if _, txErr = tx.Exec(r.Context(), "UPDATE password_reset_tokens SET used = TRUE WHERE id = $1", tokenID); txErr != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
-			return
-		}
-		// Removing 2FA is a credential change: kill every existing session
-		// for the account so a stolen cookie doesn't survive the reset. The
-		// caller is on an anonymous session (login page), which has no
-		// userId and is therefore unaffected.
-		if txErr = invalidateUserSessions(r.Context(), tx, userID, ""); txErr != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
-			return
-		}
-		if txErr = tx.Commit(r.Context()); txErr != nil {
-			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
-			return
-		}
+		_ = service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeReset)
 
 		sess.Delete("reset2faUserId")
 		sess.Delete("reset2faAttempts")
@@ -424,6 +414,34 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 	default:
 		ErrorJSON(w, http.StatusBadRequest, "Invalid step.")
 	}
+}
+
+// disable2FAWithResetCode removes 2FA, spends the reset code and signs out
+// every session of the account, atomically.
+func (h *AuthHandler) disable2FAWithResetCode(ctx context.Context, userID, tokenID int) error {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE WHERE id = $1", userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM totp_backup_codes WHERE user_id = $1", userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE password_reset_tokens SET used = TRUE WHERE id = $1", tokenID); err != nil {
+		return err
+	}
+	// Removing 2FA is a credential change: kill every existing session for
+	// the account so a stolen cookie doesn't survive the reset. The caller is
+	// on an anonymous session (login page), which has no userId and is
+	// therefore unaffected.
+	if err := invalidateUserSessions(ctx, tx, userID, ""); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Captcha handles GET /api/auth/captcha: a fresh challenge for the

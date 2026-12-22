@@ -72,6 +72,12 @@ func main() {
 	authLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
 	strictLimiter := middleware.NewRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy)
 	barcodeLimiter := middleware.NewRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy)
+	// codeLimiter throttles the emailed-code endpoints that had no limiter
+	// (verify-email, its resend, email-change verify). Its own instance, so
+	// typing codes does not spend the login or password-reset budget. The
+	// per-account attempt cap in the database (service/code_attempts.go)
+	// still bounds guesses per code; this bounds requests per client.
+	codeLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
 
 	// SSE broker. Events are fanned out through Postgres LISTEN/NOTIFY so they
 	// reach subscribers held by *other* instances: with more than one replica
@@ -176,8 +182,8 @@ func main() {
 		r.With(middleware.RequireLogin, session.CsrfProtection).Post("/auth/logout", authHandler.Logout)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/forgot-password", authHandler.ForgotPassword)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-password", authHandler.ResetPassword)
-		r.With(session.CsrfProtection).Post("/auth/verify-email", authHandler.VerifyEmail)
-		r.With(session.CsrfProtection).Post("/auth/verify-email/resend", authHandler.VerifyEmailResend)
+		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email", authHandler.VerifyEmail)
+		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email/resend", authHandler.VerifyEmailResend)
 		r.Get("/auth/captcha", authHandler.Captcha)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-2fa", authHandler.Reset2FA)
 		r.Get("/auth/info", handler.AuthInfo(cfg))
@@ -247,7 +253,7 @@ func main() {
 
 	// Email change routes
 	r.With(strictLimiter.Middleware, middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/settings/email/request", authHandler.EmailChangeRequest)
-	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/verify", authHandler.EmailChangeVerify)
+	r.With(codeLimiter.Middleware, middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/verify", authHandler.EmailChangeVerify)
 	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/cancel", authHandler.EmailChangeCancel)
 
 	// Entry routes
