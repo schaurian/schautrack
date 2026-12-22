@@ -280,7 +280,19 @@ func ensureAdminSettingsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureAIKeysSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		err := addColumns(ctx, tx, "users",
+		// Whether ai_key predates this run. The column and the backfill below
+		// have always been added together, so an existing column means the
+		// backfill already ran on the boot that created it.
+		var aiKeyExisted bool
+		err := tx.QueryRow(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'ai_key'
+			)`).Scan(&aiKeyExisted)
+		if err != nil {
+			return err
+		}
+		err = addColumns(ctx, tx, "users",
 			"openai_api_key TEXT",
 			"claude_api_key TEXT",
 			"preferred_ai_provider TEXT DEFAULT 'openai'",
@@ -291,6 +303,16 @@ func ensureAIKeysSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			"ai_key_last4 TEXT")
 		if err != nil {
 			return err
+		}
+		// One-time DATA backfill of the pre-2026-02 per-provider keys into
+		// ai_key, run only by the boot that creates the column (the pattern
+		// ensureOnboardingSchema uses). It used to run on every boot, so a key
+		// the user had removed (ai_key = NULL) was copied back from the legacy
+		// column at the next restart: still used and billed, but invisible in
+		// Settings because ai_key_last4 stays NULL. The legacy columns are
+		// kept; nothing reads or writes them any more.
+		if aiKeyExisted {
+			return nil
 		}
 		_, err = tx.Exec(ctx, `
 			UPDATE users

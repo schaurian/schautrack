@@ -73,6 +73,8 @@ func main() {
 	// (the admin_settings table), before the first limiter or handler.
 	cfg = applyAdminSettings(ctx, pool, cfg)
 
+	secureStoredAIKeys(ctx, pool, cfg.AIKeyEncryptSecret)
+
 	// Services
 	settingsCache := database.NewSettingsCache(pool)
 	sessionStore := session.NewStore(pool)
@@ -584,6 +586,27 @@ func applyAdminSettings(ctx context.Context, pool *pgxpool.Pool, cfg *config.Con
 	}
 	slog.Info("admin settings applied from the database", "keys", applied)
 	return reloaded
+}
+
+// secureStoredAIKeys encrypts personal AI keys an older version stored in
+// plaintext (it did so whenever AI_KEY_ENCRYPTION_SECRET was unset), and
+// warns when the secret is missing or malformed: without it personal keys
+// cannot be saved at all. A failure here is logged, never fatal.
+func secureStoredAIKeys(ctx context.Context, pool *pgxpool.Pool, secret string) {
+	if secret != "" && !service.ValidAIKeySecret(secret) {
+		slog.Warn("AI_KEY_ENCRYPTION_SECRET is not 64 hex characters (generate one with `openssl rand -hex 32`); personal AI keys cannot be saved")
+	}
+	encrypted, remaining, err := service.EncryptPlaintextAIKeys(ctx, pool, secret)
+	if err != nil {
+		slog.Error("encrypting plaintext personal AI keys failed", "error", err)
+		return
+	}
+	if encrypted > 0 {
+		slog.Info("encrypted personal AI keys that were stored in plaintext", "count", encrypted)
+	}
+	if remaining > 0 {
+		slog.Warn("personal AI keys are stored in plaintext and unusable until AI_KEY_ENCRYPTION_SECRET is set; they are encrypted on the next start with a valid secret", "count", remaining)
+	}
 }
 
 // spaFallback serves static files from the client dist directory and public directory,

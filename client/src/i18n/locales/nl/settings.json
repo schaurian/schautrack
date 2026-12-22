@@ -62,6 +62,7 @@
     "consentWithdrawn": "Toestemming ingetrokken. Schautrack vraagt het opnieuw voor de volgende foto-schatting.",
     "heading": "AI-instellingen",
     "keySavedHint": "Je API-sleutel die eindigt op {{last4}} is opgeslagen.",
+    "keyStorageUnavailable": "Deze server kan geen persoonlijke API-sleutels opslaan: de beheerder heeft AI_KEY_ENCRYPTION_SECRET niet ingesteld.",
     "provider": "Provider",
     "providerDefault": "Standaard",
     "modelLabel": "Model (optioneel)",

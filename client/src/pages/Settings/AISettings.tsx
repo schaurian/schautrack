@@ -20,6 +20,8 @@ interface Props {
 }
 
 export default function AISettings({ user, onSave }: Props) {
+  // The server refuses a personal key it cannot encrypt; say so up front instead of failing on save.
+  const keyStorageOff = user.aiKeyStorageAvailable === false;
   const { t } = useTranslation('settings');
   const [provider, setProvider] = useState(user.preferredAiProvider || '');
   const [apiKey, setApiKey] = useState('');
@@ -115,10 +117,13 @@ export default function AISettings({ user, onSave }: Props) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             onBlur={handleKeyBlur}
-            disabled={keySaving}
+            disabled={keySaving || keyStorageOff}
             placeholder={user.hasAiKey ? t('ai.apiKeyMaskedPlaceholder', { last4: user.aiKeyLast4 }) : t('ai.apiKeyPlaceholder')}
-            aria-describedby={!user.hasAiKey && user.hasGlobalAiKey ? 'ai-key-global' : undefined}
+            aria-describedby={keyStorageOff ? 'ai-key-storage-off' : !user.hasAiKey && user.hasGlobalAiKey ? 'ai-key-global' : undefined}
           />
+          {keyStorageOff && (
+            <p id="ai-key-storage-off" data-testid="ai-key-storage-off" className="text-sm text-muted-foreground">{t('ai.keyStorageUnavailable')}</p>
+          )}
           {user.hasAiKey && (
             <p data-testid="ai-key-saved" className="text-sm text-muted-foreground">{t('ai.keySavedHint', { last4: user.aiKeyLast4 })}</p>
           )}

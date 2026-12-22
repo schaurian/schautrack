@@ -191,6 +191,10 @@ func Settings(pool *pgxpool.Pool, adminEmail string, settingsCache *database.Set
 			"goalThreshold":       user.GoalThreshold,
 			"preferredAiProvider": user.PreferredAIProvider,
 			"hasAiKey":            hasAiKey,
+			// False when the server has no usable AI_KEY_ENCRYPTION_SECRET:
+			// POST /settings/ai then refuses a personal key, so Settings
+			// disables the field and says why instead of failing on save.
+			"aiKeyStorageAvailable": service.ValidAIKeySecret(cfg.AIKeyEncryptSecret),
 			// Who photos go to with consent on file ("OpenAI"), or null: Settings offers to withdraw it.
 			"aiPhotoConsentProvider": aiPhotoConsentName(user, effectiveAIProvider(r, settingsCache, user)),
 			"aiKeyLast4":             aiKeyLast4,

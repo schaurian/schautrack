@@ -62,6 +62,7 @@
     "consentWithdrawn": "Consenso revocato. Schautrack lo chiederà di nuovo prima della prossima stima da foto.",
     "heading": "Impostazioni AI",
     "keySavedHint": "La tua chiave API che termina con {{last4}} è salvata.",
+    "keyStorageUnavailable": "Questo server non può salvare chiavi API personali: l'amministratore non ha impostato AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Provider",
     "providerDefault": "Predefinito",
     "modelLabel": "Modello (facoltativo)",

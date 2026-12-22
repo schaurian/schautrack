@@ -62,6 +62,7 @@
     "consentWithdrawn": "Consentimento retirado. O Schautrack perguntará de novo antes da próxima estimativa por foto.",
     "heading": "Definições de IA",
     "keySavedHint": "Sua chave de API terminada em {{last4}} está salva.",
+    "keyStorageUnavailable": "Este servidor não pode guardar chaves da API pessoais: o administrador não definiu AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Fornecedor",
     "providerDefault": "Predefinido",
     "modelLabel": "Modelo (opcional)",

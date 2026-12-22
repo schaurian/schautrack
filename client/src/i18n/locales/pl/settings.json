@@ -64,6 +64,7 @@
     "consentWithdrawn": "Zgoda wycofana. Schautrack zapyta ponownie przed następnym oszacowaniem ze zdjęcia.",
     "heading": "Ustawienia AI",
     "keySavedHint": "Twój klucz API kończący się na {{last4}} jest zapisany.",
+    "keyStorageUnavailable": "Ten serwer nie może zapisywać osobistych kluczy API: administrator nie ustawił AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Dostawca",
     "providerDefault": "Domyślny",
     "modelLabel": "Model (opcjonalnie)",
