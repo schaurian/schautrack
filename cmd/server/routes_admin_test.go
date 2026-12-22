@@ -40,6 +40,13 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 			t.Errorf("main.go:%d: %s %s is registered without middleware.RequireLogin + middleware.RequireAdmin(cfg.AdminEmail)",
 				i+1, strings.ToUpper(m[1]), m[2])
 		}
+		// Admin writes (settings, deleting a user, invites) also need a fresh
+		// step-up, like a user's own account deletion and token minting: a
+		// hijacked or unattended admin session must not delete any account or
+		// rewrite settings without re-authenticating.
+		if m[1] != "Get" && !strings.Contains(line, "stepUp") {
+			t.Errorf("main.go:%d: %s %s is an admin write without stepUp", i+1, strings.ToUpper(m[1]), m[2])
+		}
 	}
 	// GET /admin (AdminData) plus the five adminHandler routes. Fewer means
 	// the scan stopped matching how routes are registered.

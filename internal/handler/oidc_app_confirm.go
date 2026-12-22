@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"html/template"
@@ -144,6 +146,24 @@ func renderOIDCAppConfirm(w http.ResponseWriter, status int, v oidcAppConfirmVie
 	}
 }
 
+// claimAppConfirm records the confirm token as used and reports whether this
+// call was the first to do so. INSERT ... ON CONFLICT DO NOTHING is the
+// atomic test-and-set: of any number of concurrent claims exactly one inserts
+// the row. Rows past their flow's expiry are swept on the way.
+func (h *OIDCHandler) claimAppConfirm(ctx context.Context, token string, expires int64) (bool, error) {
+	if _, err := h.Pool.Exec(ctx, `DELETE FROM oidc_app_confirms WHERE expires_at < NOW()`); err != nil {
+		return false, err
+	}
+	sum := sha256.Sum256([]byte(token))
+	tag, err := h.Pool.Exec(ctx,
+		`INSERT INTO oidc_app_confirms (token_hash, expires_at) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+		sum[:], time.Unix(expires, 0))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
 // AppConfirmPage handles GET /auth/oidc/app-confirm.
 func (h *OIDCHandler) AppConfirmPage(w http.ResponseWriter, r *http.Request) {
 	p := loadOIDCAppPending(session.GetSession(r))
@@ -175,6 +195,16 @@ func (h *OIDCHandler) AppConfirm(w http.ResponseWriter, r *http.Request) {
 	token := r.PostForm.Get("token")
 	if len(token) != len(p.Token) || subtle.ConstantTimeCompare([]byte(token), []byte(p.Token)) != 1 {
 		renderOIDCAppConfirm(w, http.StatusForbidden, oidcAppConfirmView{Expired: true})
+		return
+	}
+	// Spend the token in the database. The session copy is not enough:
+	// parallel POSTs on one browser session each loaded the pending flow
+	// before any saved its deletion, and each minted a code.
+	if claimed, err := h.claimAppConfirm(r.Context(), p.Token, p.Expires); err != nil || !claimed {
+		if err != nil {
+			slog.Error("OIDC app confirm claim failed", "error", err)
+		}
+		renderOIDCAppConfirm(w, http.StatusBadRequest, oidcAppConfirmView{Expired: true})
 		return
 	}
 	if r.PostForm.Get("action") != "continue" {

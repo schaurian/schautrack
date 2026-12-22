@@ -1012,6 +1012,24 @@ func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureOIDCAppConfirmsSchema creates oidc_app_confirms: the confirm tokens
+// of the app sign-in handoff that have been used (handler.claimAppConfirm).
+// The pending flow lives in the browser session, and parallel POSTs on one
+// session each load it before any of them saves its deletion, so the session
+// alone cannot make the Continue button single-use. One row per used token
+// (its SHA-256), kept until the flow would have expired anyway. New table
+// only, so a rolling deploy is safe.
+func ensureOIDCAppConfirmsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS oidc_app_confirms (
+				token_hash BYTEA PRIMARY KEY,
+				expires_at TIMESTAMPTZ NOT NULL
+			)`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1066,6 +1084,7 @@ func migrationSteps() []migrationStep {
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
+		{"oidc_app_confirms", ensureOIDCAppConfirmsSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},

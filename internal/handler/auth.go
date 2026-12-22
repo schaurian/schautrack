@@ -359,7 +359,7 @@ func (h *AuthHandler) registerCaptcha(w http.ResponseWriter, r *http.Request, se
 	emailClean, _ := pending["email"].(string)
 	hash, _ := pending["hash"].(string)
 	timezone, _ := pending["timezone"].(string)
-	createdAt, _ := pending["createdAt"].(float64)
+	createdAt, _ := session.NumberInt64(pending["createdAt"])
 
 	if emailClean == "" || hash == "" || (createdAt > 0 && time.Since(time.Unix(int64(createdAt), 0)) > 30*time.Minute) {
 		sess.Delete("pendingRegistration")

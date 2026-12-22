@@ -117,7 +117,7 @@ func (h *AuthHandler) VerifyEmailResend(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if resendAttempts > 0 {
-		lastResendAt, _ := sess.Data["lastResendAt"].(float64)
+		lastResendAt, _ := sess.GetInt64("lastResendAt")
 		elapsed := time.Since(time.Unix(int64(lastResendAt), 0))
 		if elapsed < 5*time.Minute {
 			remaining := int((5*time.Minute - elapsed).Seconds())
@@ -248,7 +248,7 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 	user := middleware.GetCurrentUser(r)
 	pendingEmail := sess.GetString("pendingEmailChange")
 
-	createdAt, _ := sess.Data["pendingEmailChangeCreatedAt"].(float64)
+	createdAt, _ := sess.GetInt64("pendingEmailChangeCreatedAt")
 	if pendingEmail == "" || (createdAt > 0 && time.Since(time.Unix(int64(createdAt), 0)) > 30*time.Minute) {
 		sess.Delete("pendingEmailChange")
 		sess.Delete("pendingEmailChangeCreatedAt")
