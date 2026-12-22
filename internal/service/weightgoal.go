@@ -136,11 +136,12 @@ func ClearBodyMetrics(ctx context.Context, pool *pgxpool.Pool, userID int) error
 	return err
 }
 
-// GetWeightSeries returns the user's logged weight entries on or after sinceDate, ordered ascending.
-func GetWeightSeries(ctx context.Context, pool *pgxpool.Pool, userID int, sinceDate string) ([]WeightPoint, error) {
+// GetWeightSeries returns the user's logged weight entries from sinceDate to
+// untilDate inclusive, ordered ascending.
+func GetWeightSeries(ctx context.Context, pool *pgxpool.Pool, userID int, sinceDate, untilDate string) ([]WeightPoint, error) {
 	rows, err := pool.Query(ctx,
-		"SELECT entry_date, weight, body_fat FROM weight_entries WHERE user_id = $1 AND entry_date >= $2 ORDER BY entry_date",
-		userID, sinceDate)
+		"SELECT entry_date, weight, body_fat FROM weight_entries WHERE user_id = $1 AND entry_date BETWEEN $2 AND $3 ORDER BY entry_date",
+		userID, sinceDate, untilDate)
 	if err != nil {
 		return nil, err
 	}

@@ -160,6 +160,10 @@ func (h *V1Handler) ApplyPlanBudgetV1(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, errNoBudget):
 		apierr.Write(w, r, apierr.New(http.StatusConflict, "no-budget", "No budget",
 			"The plan has no budget to apply: set a weight goal and all four body metrics first."))
+	case errors.Is(err, errBudgetOutOfRange):
+		apierr.Write(w, r, apierr.New(http.StatusConflict, "budget-out-of-range", "Budget out of range",
+			fmt.Sprintf("The plan's budget of %d kcal is outside the 1-%d kcal a calorie goal allows. Choose a later target date or a slower pace.",
+				budget, MaxEntryCalories)))
 	default:
 		apierr.Write(w, r, dbFail("apply budget", err))
 	}

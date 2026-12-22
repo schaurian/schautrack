@@ -485,6 +485,12 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
+	hadEnergyMacros, err := lockEntryEnergyMacros(r.Context(), tx, id, user.ID)
+	if err != nil {
+		apierr.Write(w, r, dbFail("lock entry", err))
+		return
+	}
+
 	args = append(args, id, user.ID)
 	q := fmt.Sprintf("UPDATE calorie_entries SET %s WHERE id = $%d AND user_id = $%d RETURNING %s",
 		strings.Join(sets, ", "), len(args)-1, len(args), entrySelect)
@@ -501,9 +507,8 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if autoCalc {
-		if computed := service.ComputeCaloriesFromMacros(
-			intOrZero(e.Macros.ProteinG), intOrZero(e.Macros.CarbsG), intOrZero(e.Macros.FatG)); computed != nil {
-			if !entryCaloriesInRange(*computed) {
+		if computed, write := autoCalcAmount(hadEnergyMacros, e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG); write {
+			if !entryCaloriesInRange(computed) {
 				apierr.Write(w, r, apierr.Unprocessable(
 					fmt.Sprintf("Calories computed from these macros exceed the maximum of %d.", MaxEntryCalories),
 					apierr.InvalidParam{Name: "calories", Reason: "computed value out of range"}))
@@ -511,11 +516,11 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 			}
 			if _, err := tx.Exec(r.Context(),
 				"UPDATE calorie_entries SET amount = $1 WHERE id = $2 AND user_id = $3",
-				*computed, id, user.ID); err != nil {
+				computed, id, user.ID); err != nil {
 				apierr.Write(w, r, dbFail("auto-calc entry", err))
 				return
 			}
-			e.Calories = *computed
+			e.Calories = computed
 		}
 	}
 

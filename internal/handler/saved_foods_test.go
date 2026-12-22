@@ -120,7 +120,7 @@ func TestBuildTrackedEntry(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, gotQty, ok := buildTrackedEntry(tt.food, tt.emoji, tt.amount,
-				tt.protein, tt.carbs, tt.fat, tt.fiber, tt.sugar, tt.qty)
+				tt.protein, tt.carbs, tt.fat, tt.fiber, tt.sugar, tt.qty, false)
 			if ok != tt.wantOk {
 				t.Fatalf("ok = %v, want %v", ok, tt.wantOk)
 			}

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -11,9 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 )
 
@@ -573,6 +576,44 @@ func nilInt(n int) any {
 
 func intAbs(x int) int {
 	return int(math.Abs(float64(x)))
+}
+
+// lockEntryEnergyMacros locks the caller's entry row for the rest of tx and
+// reports whether it currently carries protein, carbs or fat — the macros
+// auto-calc derives calories from. A missing row reads as false; the UPDATE
+// that follows answers the 404.
+func lockEntryEnergyMacros(ctx context.Context, tx pgx.Tx, id, userID int) (bool, error) {
+	var has bool
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(protein_g, 0) + COALESCE(carbs_g, 0) + COALESCE(fat_g, 0) > 0
+		FROM calorie_entries WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&has)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return has, err
+}
+
+// autoCalcAmount is the calorie value an auto-calc account's entry must hold
+// after an edit, and whether it must be written. Calories follow protein,
+// carbs and fat while any of them is set. When an edit clears the last of
+// them the derived calories go with them (0): keeping the old value would
+// leave a number nothing on the entry explains, and the account cannot edit
+// calories by hand. An entry that never had them (logged as calories only)
+// keeps its calories.
+func autoCalcAmount(hadEnergyMacros bool, protein, carbs, fat *int) (int, bool) {
+	if computed := service.ComputeCaloriesFromMacros(intOrZero(protein), intOrZero(carbs), intOrZero(fat)); computed != nil {
+		return *computed, true
+	}
+	if hadEnergyMacros {
+		return 0, true
+	}
+	return 0, false
+}
+
+// userAutoCalc reports whether the account computes entry calories from
+// protein, carbs and fat.
+func userAutoCalc(user *model.User) bool {
+	return service.IsAutoCalcCalories(service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold))
 }
 
 func intOrZero(p *int) int {

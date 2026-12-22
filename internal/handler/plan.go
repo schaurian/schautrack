@@ -141,7 +141,22 @@ func (h *PlanHandler) buildPlanInputs(r *http.Request, user *model.User) (servic
 	ctx := r.Context()
 	unit := user.WeightUnit
 
-	lastWeight, err := service.GetLastWeightEntry(ctx, h.Pool, user.ID, "")
+	// One clock read, expressed in the user's zone: the series window, the
+	// trend cutoff, the ETA/projected dates and the body-fat reading's age are
+	// all calendar arithmetic on *the user's* today. Passing the server's
+	// time.Now() (UTC in the container) made every one of those a day early
+	// for a user east of UTC in their morning, and a day late west of UTC in
+	// their evening.
+	//
+	// Every weight read below stops at that today. A reading dated later (a
+	// mistyped year: dates up to 2200 are valid) is not the current weight:
+	// read as one, it replaced today's weight and could mark the goal
+	// achieved for good.
+	tz := getUserTimezone(r, user)
+	now := service.NowInTz(planClock(), tz)
+	today := now.Format("2006-01-02")
+
+	lastWeight, err := service.GetLastWeightEntry(ctx, h.Pool, user.ID, today)
 	if err != nil {
 		return service.PlanInputs{}, nil, unit, err
 	}
@@ -155,14 +170,15 @@ func (h *PlanHandler) buildPlanInputs(r *http.Request, user *model.User) (servic
 	// composition is typically measured less often), so it is looked up
 	// separately and carries the weight it was taken with.
 	//
-	// The lookup is deliberately unbounded: the most recent reading is always
-	// worth *showing*, however old. Whether it is recent enough to pick the BMR
+	// The lookup is deliberately unbounded into the past (it stops at today
+	// like the others): the most recent reading is always worth *showing*,
+	// however old. Whether it is recent enough to pick the BMR
 	// formula is a separate question, decided in AssemblePlan against
 	// service.BodyFatRecencyDays — bounding the query instead would hide the
 	// reading and its date, leaving the user no way to see why the plan
 	// silently went back to Mifflin-St Jeor.
 	var bodyFat *service.BodyFatReading
-	lastBodyFat, err := service.GetLastBodyFatEntry(ctx, h.Pool, user.ID, "")
+	lastBodyFat, err := service.GetLastBodyFatEntry(ctx, h.Pool, user.ID, today)
 	if err != nil {
 		return service.PlanInputs{}, nil, unit, err
 	}
@@ -174,16 +190,8 @@ func (h *PlanHandler) buildPlanInputs(r *http.Request, user *model.User) (servic
 		}
 	}
 
-	// One clock read, expressed in the user's zone: the series window, the
-	// trend cutoff, the ETA/projected dates and the body-fat reading's age are
-	// all calendar arithmetic on *the user's* today. Passing the server's
-	// time.Now() (UTC in the container) made every one of those a day early
-	// for a user east of UTC in their morning, and a day late west of UTC in
-	// their evening.
-	tz := getUserTimezone(r, user)
-	now := service.NowInTz(planClock(), tz)
-	since := service.SubtractDaysUTC(now.Format("2006-01-02"), 179)
-	series, err := service.GetWeightSeries(ctx, h.Pool, user.ID, since)
+	since := service.SubtractDaysUTC(today, 179)
+	series, err := service.GetWeightSeries(ctx, h.Pool, user.ID, since, today)
 	if err != nil {
 		return service.PlanInputs{}, nil, unit, err
 	}
@@ -317,6 +325,10 @@ var (
 	errInvalidGoal     = errors.New("invalid goal")
 	errNoCurrentWeight = errors.New("no weight logged")
 	errNoBudget        = errors.New("no active goal or incomplete body metrics")
+	// errBudgetOutOfRange: the plan computed a budget outside the 1..9999
+	// kcal every calorie goal is held to (a date-mode goal can demand an
+	// absurd pace — 120 kg in a week is a six-figure budget).
+	errBudgetOutOfRange = errors.New("budget outside the calorie goal range")
 )
 
 // planGoalInput is a weight goal as both surfaces receive it. Weights are in
@@ -358,7 +370,9 @@ func (h *PlanHandler) saveGoal(ctx context.Context, user *model.User, tz string,
 		return nil, errInvalidGoal
 	}
 
-	lastWeight, err := service.GetLastWeightEntry(ctx, h.Pool, user.ID, "")
+	// The goal starts from the latest reading on or before its start date; a
+	// future-dated one is not where the user stands today.
+	lastWeight, err := service.GetLastWeightEntry(ctx, h.Pool, user.ID, startDate)
 	if err != nil {
 		return nil, fmt.Errorf("load current weight: %w", err)
 	}
@@ -439,25 +453,20 @@ func (h *PlanHandler) applyBudget(r *http.Request, user *model.User) (int, error
 		return 0, errNoBudget
 	}
 	budget := resp.Computed.BudgetKcal
-
-	// Mirrors internal/handler/settings.go's Macros update: read-modify-write
-	// the macro_goals JSONB, only touching the calories key.
-	var macroGoals map[string]any
-	// Decoding a json/jsonb column this process wrote. A NULL or empty column
-	// yields an error and leaves the destination at its zero value, which is
-	// exactly the intended fallback (an unset setting reads as empty), so the
-	// error is discarded deliberately rather than by omission.
-	_ = json.Unmarshal(user.MacroGoals, &macroGoals)
-	if macroGoals == nil {
-		macroGoals = map[string]any{}
-	}
-	macroGoals["calories"] = budget
-	goalsJSON, err := json.Marshal(macroGoals)
-	if err != nil {
-		return 0, err
+	if budget < 1 || budget > MaxEntryCalories {
+		return budget, errBudgetOutOfRange
 	}
 
-	if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET macro_goals = $1 WHERE id = $2", goalsJSON, user.ID); err != nil {
+	// Only the calories key changes, and it is changed in SQL on the row as
+	// committed, not by writing back the macro_goals loaded with the session's
+	// user: that copy is as old as the request, and writing it whole reverted
+	// any goal saved meanwhile (Settings, PATCH /me). NULLIF turns a JSON null
+	// (not SQL NULL, so COALESCE alone misses it) into {} so jsonb_set has an
+	// object to write into.
+	if _, err := h.Pool.Exec(r.Context(), `
+		UPDATE users
+		SET macro_goals = jsonb_set(COALESCE(NULLIF(macro_goals, 'null'::jsonb), '{}'::jsonb), '{calories}', to_jsonb($1::int))
+		WHERE id = $2`, budget, user.ID); err != nil {
 		return 0, err
 	}
 	if h.Broker != nil {
@@ -476,6 +485,10 @@ func (h *PlanHandler) ApplyBudget(w http.ResponseWriter, r *http.Request) {
 		JSON(w, http.StatusOK, map[string]any{"ok": true, "budget": budget})
 	case errors.Is(err, errNoBudget):
 		ErrorJSON(w, http.StatusBadRequest, "No active goal or incomplete body metrics.")
+	case errors.Is(err, errBudgetOutOfRange):
+		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf(
+			"The plan's budget of %d kcal is outside the 1–%d kcal a calorie goal allows. Choose a later target date or a slower pace.",
+			budget, MaxEntryCalories))
 	default:
 		slog.Error("failed to apply plan budget", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Could not apply budget.")
