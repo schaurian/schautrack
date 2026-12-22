@@ -100,3 +100,17 @@ func TestNonIdempotentOperationsOmitTheReplayHeader(t *testing.T) {
 		}
 	}
 }
+
+// TestIdempotentOperationsDeclareA409 — any operation that honours
+// Idempotency-Key can answer 409 (a reused key, or a retry racing its
+// original). POST /ai/estimate, the one with no domain 409, left it out.
+func TestIdempotentOperationsDeclareA409(t *testing.T) {
+	doc := Build("", "")
+	for path, item := range doc.Paths {
+		for method, op := range item.Operations() {
+			if acceptsIdempotencyKey(op) && op.Responses["409"] == nil {
+				t.Errorf("%s %s accepts Idempotency-Key but declares no 409", method, path)
+			}
+		}
+	}
+}
