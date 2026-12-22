@@ -186,6 +186,21 @@ func (h *OIDCHandler) appRedirect(w http.ResponseWriter, _ *http.Request, app *o
 // handleAppCallback finishes the IdP round-trip of an app flow: it resolves
 // what the code will grant, mints it, and hands it to the app. The browser
 // session is never signed in.
+// appIdentityMayBeAccount reports, without writing anything, whether an IdP
+// identity could sign in as the account with expectEmail: it is linked to
+// that account already, or it is not linked yet and carries that address.
+func (h *OIDCHandler) appIdentityMayBeAccount(ctx context.Context, provider, subject, email, expectEmail string) bool {
+	account, err := service.FindOIDCAccount(ctx, h.Pool, provider, subject)
+	if err == nil && account != nil {
+		var accountEmail string
+		if err := h.Pool.QueryRow(ctx, `SELECT LOWER(email) FROM users WHERE id = $1`, account.UserID).Scan(&accountEmail); err != nil {
+			return false
+		}
+		return accountEmail == expectEmail
+	}
+	return strings.EqualFold(strings.TrimSpace(email), expectEmail)
+}
+
 func (h *OIDCHandler) handleAppCallback(w http.ResponseWriter, r *http.Request, app *oidcAppState, provider, subject, email string, emailVerified bool) {
 	ctx := r.Context()
 	var userID *int
@@ -196,6 +211,17 @@ func (h *OIDCHandler) handleAppCallback(w http.ResponseWriter, r *http.Request, 
 		// Exactly the web's account rules: auto-link on a verified email,
 		// auto-create only under open registration, never under
 		// OIDC_REQUIRE_INVITE.
+		// A re-auth bound to one account is refused BEFORE the account
+		// rules run: resolveLoginUser may create an account or link this
+		// identity to another one, and a refused re-auth must leave nothing
+		// behind. The identity can only resolve to the expected account if
+		// it is already linked to it, or if its email is that account's (the
+		// auto-link case).
+		if app.ExpectEmail != "" && !h.appIdentityMayBeAccount(ctx, provider, subject, email, app.ExpectEmail) {
+			slog.Warn("OIDC app re-auth rejected: identity belongs to another account", "provider", provider, "subject", subject)
+			h.appRedirect(w, r, app, url.Values{"error": {"oidc_account_mismatch"}})
+			return
+		}
 		id, errCode := h.resolveLoginUser(r, provider, subject, email, emailVerified)
 		if errCode != "" {
 			h.appRedirect(w, r, app, url.Values{"error": {errCode}})

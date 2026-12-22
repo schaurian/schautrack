@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
+	"schautrack/internal/clientip"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
 )
@@ -295,6 +296,17 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// The login's failure counters (per address and per client) gate
+		// this step too: once they would demand a captcha at login, this
+		// step refuses without checking the password. It has no captcha of
+		// its own, and is reached from the login's 2FA prompt, after the
+		// captcha there.
+		clientAddr := clientip.FromRequest(r, h.trustProxy())
+		if loginCaptchaRequired(sess, emailClean, clientAddr) {
+			ErrorJSON(w, http.StatusTooManyRequests, "Too many failed attempts. Please try again later.")
+			return
+		}
+
 		var userID int
 		var passwordHash string
 		var totpEnabled bool
@@ -315,18 +327,25 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			// Login already equalizes its own unknown-email path this way; this
 			// endpoint takes the same email and password and simply forgot to.
 			equalizeLoginTiming(body.Password)
+			recordServerLoginFailure(emailClean, clientAddr)
 			ErrorJSON(w, http.StatusUnauthorized, "Invalid credentials.")
 			return
 		}
 
 		valid, _ := verifyPassword(passwordHash, body.Password)
 		if !valid {
+			// A wrong password here counts like a failed login, so this
+			// step cannot be used to guess passwords below the login
+			// captcha's radar.
+			recordServerLoginFailure(emailClean, clientAddr)
 			ErrorJSON(w, http.StatusUnauthorized, "Invalid credentials.")
 			return
 		}
 
+		// The same answer as a wrong password: a distinct one confirmed the
+		// password of an account without 2FA.
 		if !totpEnabled {
-			ErrorJSON(w, http.StatusBadRequest, "2FA is not enabled on this account.")
+			ErrorJSON(w, http.StatusUnauthorized, "Invalid credentials.")
 			return
 		}
 
@@ -334,18 +353,18 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 		// fresh attempt counter (service/code_attempts.go), so re-requesting
 		// does not add guesses against a growing set of live codes.
 		if _, err := h.Pool.Exec(r.Context(),
-			"DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE", userID); err != nil {
+			"DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE AND purpose = $2", userID, service.ResetTokenTOTP); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not send reset code.")
 			return
 		}
-		if err := service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeReset); err != nil {
+		if err := service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeTOTPReset); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not send reset code.")
 			return
 		}
 		code := service.GenerateResetCode()
 		if _, err := h.Pool.Exec(r.Context(),
-			"INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
-			userID, code, time.Now().Add(15*time.Minute)); err != nil {
+			"INSERT INTO password_reset_tokens (user_id, token, expires_at, purpose) VALUES ($1, $2, $3, $4)",
+			userID, code, time.Now().Add(15*time.Minute), service.ResetTokenTOTP); err != nil {
 			slog.Error("failed to insert 2FA reset token", "error", err)
 			ErrorJSON(w, http.StatusInternalServerError, "Could not send reset code.")
 			return
@@ -374,7 +393,7 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Database-held attempt cap, claimed before the code is compared.
-		allowed, err := service.ClaimCodeAttempt(r.Context(), h.Pool, userID, service.CodePurposeReset)
+		allowed, err := service.ClaimCodeAttempt(r.Context(), h.Pool, userID, service.CodePurposeTOTPReset)
 		if err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
 			return
@@ -390,9 +409,9 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 		var expiresAt time.Time
 		err = h.Pool.QueryRow(r.Context(), `
 			SELECT id, expires_at FROM password_reset_tokens
-			WHERE user_id = $1 AND token = $2 AND used = FALSE
+			WHERE user_id = $1 AND token = $2 AND used = FALSE AND purpose = $3
 			ORDER BY created_at DESC LIMIT 1`,
-			userID, code).Scan(&tokenID, &expiresAt)
+			userID, code, service.ResetTokenTOTP).Scan(&tokenID, &expiresAt)
 		if err != nil || time.Now().After(expiresAt) {
 			ErrorJSON(w, http.StatusBadRequest, "Invalid or expired code.")
 			return
@@ -404,7 +423,7 @@ func (h *AuthHandler) Reset2FA(w http.ResponseWriter, r *http.Request) {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not reset 2FA.")
 			return
 		}
-		_ = service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeReset)
+		_ = service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeTOTPReset)
 
 		sess.Delete("reset2faUserId")
 		sess.Delete("reset2faAttempts")

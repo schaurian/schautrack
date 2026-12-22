@@ -394,6 +394,12 @@ func (h *PasskeyHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to delete passkey.")
 		return
 	}
+	// A session opened with the removed passkey must not outlive it. Which
+	// session a passkey opened is not recorded, so every other session of
+	// the account ends; the one the user is acting from stays.
+	if err := invalidateUserSessions(r.Context(), h.Pool, user.ID, session.GetSession(r).ID); err != nil {
+		slog.Error("failed to sign out other sessions after passkey removal", "error", err, "user_id", user.ID)
+	}
 
 	service.WriteAudit(r.Context(), h.Pool, h.TrustProxy, &user.ID, service.AuditPasskeyDeleted, r,
 		map[string]any{"passkey_id": body.ID})

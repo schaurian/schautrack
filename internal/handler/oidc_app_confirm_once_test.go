@@ -26,8 +26,13 @@ func TestOIDCAppConfirmIsSingleUseUnderConcurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	// Closed by t.Cleanup, registered first so it runs after the row cleanup
+	// below (a deferred Close ran before it and the cleanup silently failed).
+	t.Cleanup(pool.Close)
 	if err := database.InitSchemaWithRetry(ctx, pool, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE email = 'confirm-once@oidc-app.test'`); err != nil {
 		t.Fatal(err)
 	}
 	var uid int

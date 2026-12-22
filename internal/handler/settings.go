@@ -401,6 +401,12 @@ func (h *SettingsHandler) Password(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
 		return
 	}
+	// A reset code mailed before the change, or a reset already verified in
+	// another browser, must not set a password over the one just chosen.
+	if _, err = tx.Exec(r.Context(), "DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE", user.ID); err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
+		return
+	}
 	if err = invalidateUserSessions(r.Context(), tx, user.ID, sess.ID); err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
 		return
