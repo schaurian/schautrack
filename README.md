@@ -1,1 +1,0 @@
-# Schautrack Helm Charts
