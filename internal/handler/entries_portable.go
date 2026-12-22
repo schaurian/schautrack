@@ -46,11 +46,10 @@ const (
 	// form has no upper bound, so this is deliberately loose; it only keeps
 	// nonsense (1e15 kcal) out of the account (DATA-30).
 	maxImportGoal = 99999
-
-	// maxTodoName matches the todo create handlers; note length reuses
-	// maxNoteLen from the v1 notes handler.
-	maxTodoName = 100
 )
+
+// Todo names reuse maxTodoName from v1_todos.go and note length maxNoteLen
+// from the v1 notes handler.
 
 // importOpt is a setting the file may or may not carry. set=false leaves the
 // account's value alone; set=true with v=nil clears it.
@@ -325,7 +324,7 @@ func parseImportTodos(d *importData, list []any) []importTodo {
 			continue
 		}
 		nameRaw, _ := m["name"].(string)
-		name := truncateUTF8(strings.TrimSpace(nameRaw), maxTodoName)
+		name := truncateRunes(strings.TrimSpace(nameRaw), maxTodoName)
 		if name == "" {
 			d.skipOther("todo", i, "", "invalid_name")
 			continue
@@ -374,7 +373,7 @@ func parseImportNotes(d *importData, list []any) []importNote {
 			continue
 		}
 		content, _ := m["content"].(string)
-		content = truncateUTF8(strings.TrimSpace(content), maxNoteLen)
+		content = truncateRunes(strings.TrimSpace(content), maxNoteLen)
 		if content == "" {
 			d.skipOther("note", i, date, "invalid_content")
 			continue
