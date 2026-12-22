@@ -147,7 +147,7 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 |----------|---------|-------------|
 | `PORT` | `3000` | Port to listen on |
 | `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page |
-| `SUPPORT_EMAIL` | *(empty)* | Contact email shown on support/error pages |
+| `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `noreply@schautrack.app`). Not shown to users. |
 | `BASE_URL` | *(auto-detect)* | Base URL for SEO meta tags (e.g., `https://schautrack.example.com`). Auto-detects from request if not set. |
 
 ### AI Features
