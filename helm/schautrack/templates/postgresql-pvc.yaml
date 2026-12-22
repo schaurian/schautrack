@@ -8,19 +8,42 @@ metadata:
     {{- with .Values.postgresql.persistence.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-  {{- with .Values.postgresql.persistence.annotations }}
+  {{- /*
+    helm.sh/resource-policy: keep makes `helm uninstall` leave the PVC (and the
+    database) behind, as the README promises. A reinstall under the same
+    release name adopts it again. Merged with the user's annotations so there
+    is a single annotations key.
+  */}}
+  {{- $annotations := deepCopy (.Values.postgresql.persistence.annotations | default dict) }}
+  {{- with .Values.postgresql.persistence.resourcePolicy }}
+  {{- $_ := set $annotations "helm.sh/resource-policy" . }}
+  {{- end }}
+  {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
   accessModes:
     - {{ .Values.postgresql.persistence.accessMode }}
-  {{- if .Values.postgresql.persistence.storageClass }}
-  {{- if eq .Values.postgresql.persistence.storageClass "-" }}
-  storageClassName: ""
-  {{- else }}
-  storageClassName: {{ .Values.postgresql.persistence.storageClass | quote }}
+  {{- /*
+    storageClassName is immutable once the PVC exists. The default moved from
+    "-" (storageClassName: "", which never provisions dynamically and left a
+    bare install Pending forever) to "" (omit the field: the cluster default
+    StorageClass). An existing PVC keeps exactly what it was created with, read
+    back via lookup, so `helm upgrade` never asks the API server to change it.
+    lookup is empty under `helm template`/ArgoCD; such releases created with
+    the old default must set persistence.storageClass: "-" (see README).
+  */}}
+  {{- $live := lookup "v1" "PersistentVolumeClaim" .Release.Namespace (include "schautrack.postgresql.fullname" .) }}
+  {{- $sc := .Values.postgresql.persistence.storageClass }}
+  {{- if $live }}
+  {{- if hasKey $live.spec "storageClassName" }}
+  storageClassName: {{ $live.spec.storageClassName | quote }}
   {{- end }}
+  {{- else if eq $sc "-" }}
+  storageClassName: ""
+  {{- else if $sc }}
+  storageClassName: {{ $sc | quote }}
   {{- end }}
   resources:
     requests:

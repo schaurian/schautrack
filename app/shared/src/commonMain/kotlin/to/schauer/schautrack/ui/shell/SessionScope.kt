@@ -35,6 +35,21 @@ class SessionScope(
      */
     val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 64)
 
+    private var expiredHandler: () -> Unit = {}
+
+    /** The current shell's re-auth start; the shell sets it on every composition. */
+    fun setSessionExpiredHandler(handler: () -> Unit) {
+        expiredHandler = handler
+    }
+
+    /**
+     * What screens get as `onSessionExpired`. Session ViewModels keep the lambda they were
+     * made with, and they outlive an activity recreation (language, dark mode, font size);
+     * a lambda of the old composition then wrote to dead state and re-auth never showed.
+     * This one is stable and always calls the current shell's handler.
+     */
+    val onSessionExpired: () -> Unit = { expiredHandler() }
+
     /** Whether the shell has started once in this session (screens load from their init then). */
     private var started = false
 

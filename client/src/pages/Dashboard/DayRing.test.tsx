@@ -122,3 +122,17 @@ describe('DayRing', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
+
+// WEB-12: with no calorie goal the server's verdict is 'none', which used to be
+// read out as "no entries" on a day that has entries.
+describe('DayRing without a goal', () => {
+  it('says a day with entries was logged, not "no entries"', () => {
+    const { button } = ring({ specs: [], stat: stat('none', 11817) });
+    expect(button.getAttribute('aria-label')).toBe('2026-10-27: logged, 11,817 kcal, Tue, Oct 27');
+  });
+
+  it('still says "no entries" on an empty day', () => {
+    const { button } = ring({ specs: [], stat: stat('none', 0) });
+    expect(button.getAttribute('aria-label')).toMatch(/^2026-10-27: no entries, /);
+  });
+});

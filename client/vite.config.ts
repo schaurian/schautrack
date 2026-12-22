@@ -3,9 +3,31 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
+import type { Plugin } from 'vite';
+
+/**
+ * Bundled UMD builds (quagga2's dist, decimal.js-light) find the global object
+ * with `Function("return this")()`. Under the app's CSP (no 'unsafe-eval') that
+ * is a `script-src` violation in the console every time the barcode scanner
+ * loads — caught and harmless, but noise that buries real CSP reports. Every
+ * browser the app supports has `globalThis`, so the probe becomes that.
+ */
+export const GLOBAL_THIS_PROBE = /(?:new\s+)?Function\(\s*(["'`])return this\1\s*\)\(\)/g;
+export function noEvalGlobalProbe(): Plugin {
+  return {
+    name: 'no-eval-global-probe',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('node_modules') || !code.includes('return this')) return null;
+      GLOBAL_THIS_PROBE.lastIndex = 0;
+      if (!GLOBAL_THIS_PROBE.test(code)) return null;
+      return { code: code.replace(GLOBAL_THIS_PROBE, 'globalThis'), map: null };
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), noEvalGlobalProbe()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

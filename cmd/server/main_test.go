@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 )
 
@@ -201,46 +202,54 @@ func TestMissingAssetReturns404NotIndexHTML(t *testing.T) {
 	})
 }
 
-// HEAD is a GET without the body: uptime monitors, `curl -I` and link
-// previews send it. The SPA fallback answered every non-GET with 404, so HEAD /
-// failed while GET / was 200.
-func TestSPAFallbackAnswersHEADLikeGET(t *testing.T) {
+// HEAD must answer like GET without a body. Uptime monitors, link checkers and
+// CDNs probe with HEAD; before this every page and static file answered 404
+// (spaFallback was GET-only) and every r.Get route answered 405. The router is
+// built with newRouter, the constructor main uses, with the same mount shape as
+// main: an r.Get route, an /api sub-route and the SPA catch-all.
+func TestHeadAnswersLikeGet(t *testing.T) {
 	clientDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(clientDir, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(clientDir, "index.html"), []byte("<!doctype html><title>app</title>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	handler := spaFallback(clientDir, filepath.Join(clientDir, "no-such-public"))
-	for _, path := range []string{"/", "/settings"} {
-		get := httptest.NewRecorder()
-		handler.ServeHTTP(get, httptest.NewRequest(http.MethodGet, path, nil))
-		head := httptest.NewRecorder()
-		handler.ServeHTTP(head, httptest.NewRequest(http.MethodHead, path, nil))
-		if get.Code != http.StatusOK || head.Code != get.Code {
-			t.Errorf("%s: GET %d, HEAD %d; want 200 for both", path, get.Code, head.Code)
-		}
-		if head.Body.Len() != 0 {
-			t.Errorf("%s: HEAD returned a %d-byte body", path, head.Body.Len())
-		}
-	}
-	post := httptest.NewRecorder()
-	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/", nil))
-	if post.Code != http.StatusNotFound {
-		t.Errorf("POST /: %d, want 404 (only GET and HEAD are served)", post.Code)
-	}
-}
-
-// The probes answer HEAD as well as GET: a monitor or load balancer probing
-// with HEAD got 405 from a GET-only route while the service was healthy. The
-// router is assembled inside main(), so like the CSRF and rate-limit guards
-// this reads the source.
-func TestProbeRoutesAcceptHEAD(t *testing.T) {
-	src, err := os.ReadFile("main.go")
-	if err != nil {
+	if err := os.WriteFile(filepath.Join(clientDir, "assets", "index-abc123.js"), []byte("console.log(1)"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, route := range []string{`Head("/livez", handler.Livez)`, `Head("/health", handler.Health(`} {
-		if !strings.Contains(string(src), route) {
-			t.Errorf("main.go does not register %s; HEAD on the probe answers 405", route)
+
+	r := newRouter()
+	r.Get("/robots.txt", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "User-agent: *\n") })
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/livez", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
+	})
+	r.Handle("/*", chimw.Compress(5)(spaFallback(clientDir, filepath.Join("..", "..", "public"))))
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	for _, path := range []string{"/", "/settings", "/assets/index-abc123.js", "/logo.png", "/robots.txt", "/api/livez"} {
+		req, _ := http.NewRequest(http.MethodHead, srv.URL+path, nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("HEAD %s = %d, want 200", path, resp.StatusCode)
+		}
+	}
+
+	// A missing asset still 404s, and a non-safe method still does not serve the shell.
+	for _, tc := range []struct{ method, path string }{{http.MethodHead, "/assets/gone-123.js"}, {http.MethodPost, "/"}} {
+		req, _ := http.NewRequest(tc.method, srv.URL+tc.path, nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			t.Errorf("%s %s = 200, want an error status", tc.method, tc.path)
 		}
 	}
 }

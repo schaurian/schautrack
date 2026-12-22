@@ -122,7 +122,7 @@ func TestTodoMatchesSchema(t *testing.T) {
 	})
 	// An untimed todo.
 	checkSchema(t, "Todo", v1Todo{
-		ID: 2, Name: "Stretch", Schedule: json.RawMessage(`{"type":"weekly","days":[1,3,5]}`),
+		ID: 2, Name: "Stretch", Schedule: json.RawMessage(`{"type":"weekdays","days":[1,3,5]}`),
 		TimeOfDay: nil, SortOrder: 1, CreatedAt: fixedTime,
 	})
 }

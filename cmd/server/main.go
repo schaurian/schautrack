@@ -72,6 +72,12 @@ func main() {
 	authLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
 	strictLimiter := middleware.NewRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy)
 	barcodeLimiter := middleware.NewRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy)
+	// codeLimiter throttles the emailed-code endpoints that had no limiter
+	// (verify-email, its resend, email-change verify). Its own instance, so
+	// typing codes does not spend the login or password-reset budget. The
+	// per-account attempt cap in the database (service/code_attempts.go)
+	// still bounds guesses per code; this bounds requests per client.
+	codeLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
 
 	// SSE broker. Events are fanned out through Postgres LISTEN/NOTIFY so they
 	// reach subscribers held by *other* instances: with more than one replica
@@ -129,7 +135,7 @@ func main() {
 	}
 
 	// Router
-	r := chi.NewRouter()
+	r := newRouter()
 	// AccessLog is outermost so it observes the final committed status (including
 	// Recovery's 500s) and emits one structured request log — the only source of
 	// request rates, latencies and error counts this deployment has.
@@ -161,12 +167,8 @@ func main() {
 		// /livez is the liveness probe (process alive, no dependency check);
 		// /health is readiness (also pings the database). Keep them split —
 		// see handler.Livez for why a DB check must never gate liveness.
-		// HEAD too: monitors and load balancers probe with it, and a GET-only
-		// route answers them 405 while the service is perfectly healthy.
 		r.Get("/livez", handler.Livez)
-		r.Head("/livez", handler.Livez)
 		r.Get("/health", handler.Health(pool, cfg.BuildVersion))
-		r.Head("/health", handler.Health(pool, cfg.BuildVersion))
 		r.Get("/latest-version", handler.LatestVersion(updateProvider, cfg.UpdateCheckEnabled))
 		r.Get("/csrf", handler.CsrfToken)
 		r.Get("/me", handler.Me(pool, cfg.AdminEmail, settingsCache, cfg))
@@ -180,8 +182,8 @@ func main() {
 		r.With(middleware.RequireLogin, session.CsrfProtection).Post("/auth/logout", authHandler.Logout)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/forgot-password", authHandler.ForgotPassword)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-password", authHandler.ResetPassword)
-		r.With(session.CsrfProtection).Post("/auth/verify-email", authHandler.VerifyEmail)
-		r.With(session.CsrfProtection).Post("/auth/verify-email/resend", authHandler.VerifyEmailResend)
+		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email", authHandler.VerifyEmail)
+		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email/resend", authHandler.VerifyEmailResend)
 		r.Get("/auth/captcha", authHandler.Captcha)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-2fa", authHandler.Reset2FA)
 		r.Get("/auth/info", handler.AuthInfo(cfg))
@@ -251,7 +253,7 @@ func main() {
 
 	// Email change routes
 	r.With(strictLimiter.Middleware, middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/settings/email/request", authHandler.EmailChangeRequest)
-	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/verify", authHandler.EmailChangeVerify)
+	r.With(codeLimiter.Middleware, middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/verify", authHandler.EmailChangeVerify)
 	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/settings/email/cancel", authHandler.EmailChangeCancel)
 
 	// Entry routes
@@ -493,6 +495,33 @@ func main() {
 	slog.Info("shutdown complete")
 }
 
+// newRouter returns the root router with headAsGet installed first, so every
+// GET route also answers HEAD. It must be registered before any route, which is
+// why it lives here and not among the r.Use calls in main.
+func newRouter() *chi.Mux {
+	r := chi.NewRouter()
+	r.Use(headAsGet)
+	return r
+}
+
+// headAsGet routes a HEAD request through the GET route table. net/http drops
+// the body of a HEAD response, so every GET handler already answers HEAD
+// correctly once it is reached. chi's own GetHead middleware is not enough
+// here: it only switches when no route matches HEAD, and the SPA catch-all
+// r.Handle("/*") matches every method, so HEAD /robots.txt would land in the
+// SPA fallback and 404. The request's own Method stays HEAD, so handlers (and
+// spaFallback) still see it.
+func headAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			if rctx := chi.RouteContext(r.Context()); rctx != nil {
+				rctx.RouteMethod = http.MethodGet
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // warnUncappedAIKey logs once at startup when the operator has supplied a
 // global AI key but no daily limit.
 //
@@ -536,9 +565,9 @@ func spaFallback(clientDir, publicDir string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		// HEAD is a GET without the body (uptime checks, `curl -I`, link
-		// previews); http.ServeFile already answers it correctly. Same rule
-		// as middleware.IsStaticAsset.
+		// HEAD is GET without a body: uptime monitors, link checkers and CDNs
+		// probe with it, and http.ServeFile / http.FileServer already answer it
+		// correctly. Anything else (POST, PUT, ...) has no static meaning here.
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.NotFound(w, r)
 			return

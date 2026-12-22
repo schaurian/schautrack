@@ -79,3 +79,16 @@ describe('QuantityStepper', () => {
     expect(inc()).toBeInTheDocument();
   });
 });
+
+// WEB-18: the − / + buttons were 33x42 at phone width. Below lg each is a 44px
+// square (the lg: variants shrink them back for pointer devices).
+describe('QuantityStepper touch targets', () => {
+  it('makes each control at least 44x44 below lg', () => {
+    render(<QuantityStepper value={2} onChange={() => {}} />);
+    const group = screen.getByRole('button', { name: /Increase/ }).parentElement!;
+    expect(group.className.split(/\s+/)).toContain('h-11');
+    for (const name of [/Decrease/, /Increase/]) {
+      expect(screen.getByRole('button', { name }).className.split(/\s+/)).toContain('min-w-11');
+    }
+  });
+});

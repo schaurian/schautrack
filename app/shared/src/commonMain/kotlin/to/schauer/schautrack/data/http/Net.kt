@@ -7,6 +7,7 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.io.IOException
+import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The small slice of an HTTP stack the clients use, in common code. It keeps
@@ -135,12 +136,29 @@ class MultipartForm {
     }
 }
 
-/** One request as the transport sends it. Redirects are never followed. */
+/**
+ * How long a call may wait for the server between bytes. A hung server used to hold every call
+ * for 90 s (and a keyed save, retried once, for 180 s) because the AI estimate needs that long;
+ * now only the calls that really take long ask for it.
+ */
+object Timeouts {
+    /** Every call unless it asks for more. */
+    const val DEFAULT_READ_MS: Long = 20_000
+
+    /** The AI photo estimate, and the export / import of a whole account. */
+    const val LONG_READ_MS: Long = 90_000
+}
+
+/**
+ * One request as the transport sends it. Redirects are never followed. [readTimeoutMs] is the
+ * longest silence from the server before the call fails ([Timeouts.DEFAULT_READ_MS] when null).
+ */
 class HttpCall(
     val method: String,
     val url: HttpUrl,
     val headers: List<Pair<String, String>> = emptyList(),
     val body: RequestBody? = null,
+    val readTimeoutMs: Long? = null,
 )
 
 /** A complete response. Header names compare case-insensitively. */
@@ -172,3 +190,11 @@ interface HttpTransport {
 
 /** The app's one transport (Android: OkHttp with the parity timeouts; iOS: NSURLSession). */
 expect fun platformTransport(): HttpTransport
+
+/**
+ * A client's base: the server address [raw] (trailing slashes dropped) plus [path], or null
+ * when that is no http(s) URL. An empty address must never reach `toHttpUrl()`: building
+ * `"/api/v1/"` threw while the signed-in shell composed, and the app died on every launch.
+ */
+fun serverBase(raw: String, path: String = ""): HttpUrl? =
+    if (raw.isBlank()) null else (raw.trimEnd('/') + if (path.isEmpty()) "" else "/$path").toHttpUrlOrNull()

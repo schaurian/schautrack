@@ -100,13 +100,15 @@ class StepUpRunner(
     private val scope: CoroutineScope,
     private val requestStepUp: (StepUpRequired, retry: () -> Unit) -> Unit,
 ) {
+    /** [onResumed] runs when the confirmed step-up retries [op]: the caller shows its spinner again. */
     fun run(
         op: suspend () -> Unit,
         onError: (Throwable) -> Unit,
         onPaused: () -> Unit = {},
-    ) = attempt(op, onError, onPaused, retried = false)
+        onResumed: () -> Unit = {},
+    ) = attempt(op, onError, onPaused, onResumed, retried = false)
 
-    private fun attempt(op: suspend () -> Unit, onError: (Throwable) -> Unit, onPaused: () -> Unit, retried: Boolean) {
+    private fun attempt(op: suspend () -> Unit, onError: (Throwable) -> Unit, onPaused: () -> Unit, onResumed: () -> Unit, retried: Boolean) {
         scope.launch {
             try {
                 op()
@@ -117,7 +119,10 @@ class StepUpRunner(
                     onError(e)
                 } else {
                     onPaused()
-                    requestStepUp(e) { attempt(op, onError, onPaused, retried = true) }
+                    requestStepUp(e) {
+                        onResumed()
+                        attempt(op, onError, onPaused, onResumed, retried = true)
+                    }
                 }
             } catch (e: Throwable) {
                 onError(e)

@@ -61,6 +61,7 @@ fun StepUpSheet(
     nav: NavState,
     required: StepUpRequired,
     oidc: OidcRedirectBus,
+    onSessionExpired: () -> Unit = {},
     onDone: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -71,6 +72,12 @@ fun StepUpSheet(
     var totp by remember(required) { mutableStateOf("") }
 
     LaunchedEffect(s.done) { if (s.done) onDone(true) }
+    LaunchedEffect(s.sessionExpired) {
+        if (s.sessionExpired) {
+            onDone(false)
+            onSessionExpired()
+        }
+    }
     // The SSO handoff returns through MainActivity → the bus.
     LaunchedEffect(model) {
         oidc.redirect.collect { r -> if (r != null && model.awaitingOidc) oidc.consume()?.let(model::oidcRedirect) }

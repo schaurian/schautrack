@@ -78,6 +78,10 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		if _, err := h.Pool.Exec(r.Context(), "DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE", userID); err != nil {
 			slog.Error("failed to delete old password reset tokens", "error", err)
 		}
+		// The old codes are gone, so the new one starts a fresh counter.
+		if err := service.ResetCodeAttempts(r.Context(), h.Pool, userID, service.CodePurposeReset); err != nil {
+			slog.Error("failed to reset the reset-code attempt counter", "error", err)
+		}
 		code := service.GenerateResetCode()
 		if _, err := h.Pool.Exec(r.Context(),
 			"INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
@@ -94,11 +98,6 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	sess.Delete(resetCaptchaKey)
 	sess.Set("resetEmail", email)
 	sess.Set("resetCodeVerified", false)
-	// A new request is a new code (the old unused ones were deleted above),
-	// so it gets its own five attempts; without this, five typos before
-	// asking for a new email locked the new code out too. Each request costs
-	// a solved captcha, so this adds no guessing speed.
-	sess.Delete("resetAttempts")
 	OkJSON(w)
 }
 
@@ -127,32 +126,43 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !codeVerified {
-		attempts, _ := sess.GetInt("resetAttempts")
-		if attempts >= 5 {
-			ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts.")
-			return
-		}
 		if body.Code == "" {
 			ErrorJSON(w, http.StatusBadRequest, "Code is required.")
+			return
+		}
+		// Database-held attempt cap, claimed before the code is compared
+		// (service/code_attempts.go). An address with no account has no code
+		// and gets the same answer as a wrong one.
+		ctx := r.Context()
+		var acctID int
+		if err := h.Pool.QueryRow(ctx, "SELECT id FROM users WHERE email = $1", email).Scan(&acctID); err != nil {
+			ErrorJSON(w, http.StatusBadRequest, "Invalid or expired code.")
+			return
+		}
+		allowed, err := service.ClaimCodeAttempt(ctx, h.Pool, acctID, service.CodePurposeReset)
+		if err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
+			return
+		}
+		if !allowed {
+			ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts.")
 			return
 		}
 		// Verify code
 		var tokenID, userID int
 		var expiresAt time.Time
-		err := h.Pool.QueryRow(r.Context(), `
-			SELECT prt.id, prt.user_id, prt.expires_at
-			FROM password_reset_tokens prt
-			JOIN users u ON u.id = prt.user_id
-			WHERE u.email = $1 AND prt.token = $2 AND prt.used = FALSE
-			ORDER BY prt.created_at DESC LIMIT 1`,
-			email, body.Code).Scan(&tokenID, &userID, &expiresAt)
+		err = h.Pool.QueryRow(ctx, `
+			SELECT id, user_id, expires_at
+			FROM password_reset_tokens
+			WHERE user_id = $1 AND token = $2 AND used = FALSE
+			ORDER BY created_at DESC LIMIT 1`,
+			acctID, body.Code).Scan(&tokenID, &userID, &expiresAt)
 		if err != nil || time.Now().After(expiresAt) {
-			sess.Set("resetAttempts", attempts+1)
 			ErrorJSON(w, http.StatusBadRequest, "Invalid or expired code.")
 			return
 		}
+		_ = service.ResetCodeAttempts(ctx, h.Pool, acctID, service.CodePurposeReset)
 		sess.Set("resetCodeVerified", true)
-		sess.Delete("resetAttempts")
 		sess.Set("resetTokenId", tokenID)
 		sess.Set("resetUserId", userID)
 		JSON(w, http.StatusOK, map[string]any{"ok": true, "codeVerified": true})
@@ -196,8 +206,11 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
 		return
 	}
+	// Error branches roll back BEFORE replying: the reply saves the session
+	// on a second pool connection (see VerifyEmail).
 	defer tx.Rollback(r.Context())
 	if err := consumePasswordResetToken(r.Context(), tx, tokenID, userID); err != nil {
+		_ = tx.Rollback(r.Context())
 		if errors.Is(err, errResetTokenNoLongerValid) {
 			sess.Delete("resetEmail")
 			sess.Delete("resetCodeVerified")
@@ -210,10 +223,12 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := tx.Exec(r.Context(), "UPDATE users SET password_hash = $1 WHERE id = $2", hash, userID); err != nil {
+		_ = tx.Rollback(r.Context())
 		ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
 		return
 	}
 	if err := invalidateUserSessions(r.Context(), tx, userID, ""); err != nil {
+		_ = tx.Rollback(r.Context())
 		ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
 		return
 	}
@@ -226,6 +241,5 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("resetCodeVerified")
 	sess.Delete("resetTokenId")
 	sess.Delete("resetUserId")
-	sess.Delete("resetAttempts")
 	OkJSON(w)
 }

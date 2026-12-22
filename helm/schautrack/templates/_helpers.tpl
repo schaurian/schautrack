@@ -115,7 +115,7 @@ under a running release for no benefit.
 */}}
 {{- define "schautrack.databaseUrl" -}}
 {{- if include "schautrack.postgresql.isBundled" . }}
-{{- printf "postgres://%s:%s@%s:5432/%s" (.Values.postgresql.auth.username | urlquery) (.Values.postgresql.auth.password | urlquery) (include "schautrack.postgresql.fullname" .) .Values.postgresql.auth.database }}
+{{- printf "postgres://%s:%s@%s:5432/%s" (.Values.postgresql.auth.username | urlquery) (.Values.postgresql.auth.password | urlquery | replace "+" "%20") (include "schautrack.postgresql.fullname" .) .Values.postgresql.auth.database }}
 {{- else }}
 {{- .Values.externalDatabase.url }}
 {{- end }}
@@ -153,7 +153,8 @@ the wrong tool.
 The default is therefore `bundled` — the boring answer that changes nothing for
 anyone — and CloudNativePG is opted into explicitly. Every example in the docs
 sets it, so new installs following the documentation get CNPG; a bare
-`helm install` with no values keeps the deprecated engine and says so in NOTES.
+`helm install` with no values selects the deprecated engine and fails at render
+time asking for postgresql.auth.password (secret.yaml).
 The default flips in a future major, once CNPG is the well-trodden path.
 */}}
 {{- define "schautrack.postgresql.mode" -}}

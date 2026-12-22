@@ -1,6 +1,5 @@
 package to.schauer.schautrack.data.api
 
-import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.Days
 import kotlinx.datetime.LocalDate
@@ -12,6 +11,6 @@ class DaysClient(private val http: V1Http) : DaysApi {
             addQueryParameter("to", to.toString())
             user?.let { addQueryParameter("user", it.toString()) }
         }
-        return ApiJson.decodeFromString(http.get(u))
+        return http.decode(http.get(u))
     }
 }

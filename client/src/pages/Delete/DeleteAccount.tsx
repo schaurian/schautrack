@@ -74,10 +74,11 @@ export default function DeleteAccount() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <div className="flex items-start gap-3">
+          {/* The label wraps the box so the whole 44px row is the target, not the 16px square. */}
+          <Label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 leading-snug font-normal">
             <Checkbox id={checkboxId} className="mt-0.5" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
-            <Label htmlFor={checkboxId} className="cursor-pointer leading-snug font-normal">{t('deleteAccount.confirmCheckboxLabel')}</Label>
-          </div>
+            {t('deleteAccount.confirmCheckboxLabel')}
+          </Label>
         </CardContent>
         <CardFooter className="flex flex-col items-stretch gap-2">
           <LoadingButton

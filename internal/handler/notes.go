@@ -87,7 +87,7 @@ func (h *NotesHandler) Save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := middleware.GetCurrentUser(r)
-	content := truncateUTF8(strings.TrimSpace(body.Content), 10000)
+	content := truncateRunes(strings.TrimSpace(body.Content), 10000)
 
 	if content == "" {
 		// Delete the note

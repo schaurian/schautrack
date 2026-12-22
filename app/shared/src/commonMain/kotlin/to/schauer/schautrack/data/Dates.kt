@@ -41,6 +41,13 @@ expect fun formatDateMedium(date: LocalDate): String
  */
 expect fun formatDateSkeleton(date: LocalDate, skeleton: String, localeTag: String): String
 
+/**
+ * The range [first]..[last] (both days included) through a CLDR skeleton in [localeTag], as the
+ * locale writes a range (the web's `Intl.DateTimeFormat.formatRange`): "Dec 19 – 25",
+ * "19.–25. Dez.", "Nov 30 – Dec 6". Android's ICU DateIntervalFormat, iOS's NSDateIntervalFormatter.
+ */
+expect fun formatDateRange(first: LocalDate, last: LocalDate, skeleton: String, localeTag: String): String
+
 /** [value] with exactly [fractionDigits] decimals in the device locale (NumberFormat / NSNumberFormatter). */
 expect fun formatDecimalFixed(value: Double, fractionDigits: Int): String
 

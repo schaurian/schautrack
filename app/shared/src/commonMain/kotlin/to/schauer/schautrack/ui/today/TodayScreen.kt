@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.today
 
+import kotlinx.datetime.LocalDate
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,9 @@ import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.todos.TodosCard
 
+/** [NavState.keep] key of the day Today shows (absent = today). */
+const val VIEWED_DAY_KEY = "today.day"
+
 /**
  * The Today tab (L1), laid out as the redesigned web Today on a phone: header
  * with the `‹ date ›` control and the view switcher, goal prompt, summary,
@@ -88,7 +92,9 @@ fun TodayScreen(
     onMeChanged: (Me) -> Unit,
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: TodayViewModel = viewModel(key = "today-${me.user.id}") { TodayViewModel(apis, me) },
+    viewModel: TodayViewModel = viewModel(key = "today-${me.user.id}") {
+        TodayViewModel(apis, me, initialDay = nav.kept(VIEWED_DAY_KEY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
+    },
 ) {
     val vm = viewModel
     SideEffect { vm.onMeChanged = onMeChanged }
@@ -110,6 +116,8 @@ fun TodayScreen(
     }
 
     val s by vm.state.collectAsStateWithLifecycle()
+    // The viewed day survives process death; today is not kept, so a restore after midnight opens the new today.
+    LaunchedEffect(s.selected, s.today) { nav.keep(VIEWED_DAY_KEY, s.selected.takeIf { it != s.today }?.toString()) }
     val scope = rememberCoroutineScope()
     val saveAsFood = rememberSaveEntryAsFood(apis) { nav.select(Tab.Settings) }
 
@@ -127,7 +135,7 @@ fun TodayScreen(
                 return@Column
             }
             // The web's Dashboard (`isError && !dashboard`): a day that failed to load and has nothing to show is the error state.
-            if (s.error != null && s.entries.isEmpty()) {
+            if (s.showsDayError) {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.TopCenter) {
                     ErrorState(onRetry = vm::retryDay, detail = s.error, retrying = !s.entriesLoaded)
                 }
@@ -165,7 +173,7 @@ fun TodayScreen(
                     }
                     // A day ring already picks the day; Open day brings its summary and entries back into view.
                     Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
-                    if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
+                    if (s.canEdit) PlanCard(apis, s.me, nav, s.planVersion, onOpenPlan = { nav.select(Tab.Plan) })
                 }
             }
         }
@@ -205,6 +213,9 @@ private fun NoticeToasts(s: TodayState, vm: TodayViewModel) {
             TodayNotice.WeightDeleteFailed -> stringResource(Res.string.dashboard__weight_toastdeletefailed)
         }
     }
+    // A refresh that failed under a day already on screen keeps the day and says so here.
+    val staleError = s.error?.takeIf { s.dayShown }
+    LaunchedEffect(staleError) { staleError?.let { toasts.show(it) } }
     val undo = stringResource(Res.string.dashboard__entries_undolabel)
     LaunchedEffect(s.noticeSeq) {
         val n = s.notice ?: return@LaunchedEffect

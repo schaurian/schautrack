@@ -231,7 +231,7 @@ func TestV1TodoValidation(t *testing.T) {
 		{"no schedule", `{"name":"Walk"}`, "schedule"},
 		{"unknown schedule type", `{"name":"Walk","schedule":{"type":"hourly"}}`, "schedule"},
 		{"weekdays with no days", `{"name":"Walk","schedule":{"type":"weekdays","days":[]}}`, "schedule"},
-		{"weekdays out of range", `{"name":"Walk","schedule":{"type":"weekdays","days":[0,9]}}`, "schedule"},
+		{"weekdays out of range", `{"name":"Walk","schedule":{"type":"weekdays","days":[0,9]}}`, "schedule.days"},
 		{"bad time of day", `{"name":"Walk","schedule":{"type":"daily"},"time_of_day":"25:99"}`, "time_of_day"},
 	}
 

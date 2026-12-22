@@ -11,9 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"schautrack/internal/config"
 	"schautrack/internal/service"
-
 	"schautrack/internal/session"
 )
 
@@ -78,18 +76,28 @@ func newRequestWithSessionData(url, body string, data map[string]any) (*http.Req
 	return r.WithContext(ctx), sess
 }
 
-// TestResetPassword_LockoutRejectsValidCode proves the per-session attempt
-// counter locks the reset flow after 5 failed attempts: once resetAttempts is
-// at the cap, even a would-be-valid code is rejected with 429 *before* any DB
-// lookup (a nil pool would panic if the guard did not short-circuit first).
+// TestResetPassword_LockoutRejectsValidCode proves the account's attempt
+// counter locks the reset flow after MaxCodeAttempts failed guesses: at the
+// cap even the right code is refused with 429. The counter is in the
+// database, so it is the same for every session (code_attempts_test.go
+// covers concurrency).
 func TestResetPassword_LockoutRejectsValidCode(t *testing.T) {
-	h := &AuthHandler{Pool: nil} // nil pool: any DB access after the guard would panic
+	ctx, pool := inviteTestPool(t)
+	uid := seedCodeUser(t, ctx, pool, "reset-lockout@example.org", true)
+	if _, err := pool.Exec(ctx, `INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, '123457', NOW() + interval '30 min')`, uid); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < service.MaxCodeAttempts; i++ {
+		if _, err := service.ClaimCodeAttempt(ctx, pool, uid, service.CodePurposeReset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := &AuthHandler{Pool: pool}
 
-	body := `{"code":"123456","password":"","confirm_password":""}`
+	body := `{"code":"123457","password":"","confirm_password":""}`
 	r, sess := newRequestWithSessionData("/api/auth/reset-password", body, map[string]any{
-		"resetEmail":        "victim@example.com",
+		"resetEmail":        "reset-lockout@example.org",
 		"resetCodeVerified": false,
-		"resetAttempts":     5,
 	})
 	w := httptest.NewRecorder()
 
@@ -103,15 +111,13 @@ func TestResetPassword_LockoutRejectsValidCode(t *testing.T) {
 	if msg, _ := resp["error"].(string); !strings.Contains(msg, "Too many attempts") {
 		t.Errorf("error = %q, want message about too many attempts", msg)
 	}
-	// The guard returns before incrementing, so the counter stays at the cap.
-	if attempts, _ := sess.GetInt("resetAttempts"); attempts != 5 {
-		t.Errorf("resetAttempts = %d, want 5", attempts)
+	if v, _ := sess.Data["resetCodeVerified"].(bool); v {
+		t.Error("the session was marked code-verified despite the lockout")
 	}
 }
 
-// TestResetPassword_UnderLimitNotLocked proves the threshold is exactly 5:
-// at 4 recorded attempts the flow is NOT locked and proceeds past the guard to
-// normal validation (here, an empty code -> 400 "Code is required.").
+// TestResetPassword_UnderLimitNotLocked: an empty code is answered with 400
+// "Code is required." before any lookup.
 func TestResetPassword_UnderLimitNotLocked(t *testing.T) {
 	h := &AuthHandler{Pool: nil}
 
@@ -119,7 +125,6 @@ func TestResetPassword_UnderLimitNotLocked(t *testing.T) {
 	r, _ := newRequestWithSessionData("/api/auth/reset-password", body, map[string]any{
 		"resetEmail":        "user@example.com",
 		"resetCodeVerified": false,
-		"resetAttempts":     4,
 	})
 	w := httptest.NewRecorder()
 
@@ -152,30 +157,5 @@ func TestResetPassword_NoSession(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &resp)
 	if msg, _ := resp["error"].(string); !strings.Contains(msg, "No reset session") {
 		t.Errorf("error = %q, want message about no reset session", msg)
-	}
-}
-
-// A new reset email is a new code (ForgotPassword deletes the old unused
-// ones), so it starts a fresh count of attempts. The counter used to survive
-// the request: someone who mistyped five times and asked for a new email got
-// "Too many attempts" for the code they had just been sent.
-func TestForgotPasswordRestartsTheAttemptCount(t *testing.T) {
-	e := newV1Env(t)
-	h := &AuthHandler{Pool: e.Pool, Email: service.NewEmailService(&config.Config{SMTPHost: "smtp.invalid", SMTPFrom: "x@example.test"})}
-
-	r, sess := newRequestWithSessionData("/api/auth/forgot-password",
-		`{"email":"nobody@reset.test","captcha":"42"}`, map[string]any{
-			resetCaptchaKey:     "42",
-			"resetEmail":        "nobody@reset.test",
-			"resetCodeVerified": false,
-			"resetAttempts":     5,
-		})
-	w := httptest.NewRecorder()
-	h.ForgotPassword(w, r.WithContext(session.WithTestSession(e.Ctx, sess)))
-	if w.Code != http.StatusOK {
-		t.Fatalf("forgot-password: status %d, body %s", w.Code, w.Body.String())
-	}
-	if attempts, _ := sess.GetInt("resetAttempts"); attempts != 0 {
-		t.Errorf("resetAttempts = %d after a new reset email, want 0 (a new code, a new count)", attempts)
 	}
 }

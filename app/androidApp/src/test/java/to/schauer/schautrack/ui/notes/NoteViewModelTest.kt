@@ -116,6 +116,20 @@ class NoteViewModelTest {
         assertEquals("half a thought", notes.notes[day.toString()])
     }
 
+    // Sweep APP-5: iOS needs the save's job to hold background time until the PUT has landed.
+    @Test
+    fun `the leave hands back the save's job, which ends when the note has landed`() = runTest {
+        val notes = FakeNotesApi()
+        val vm = note(notes)
+        advanceUntilIdle()
+        assertEquals(null, vm.flush())
+        vm.onTextChange("before the swipe")
+        val job = vm.flush()!!
+        advanceUntilIdle()
+        assertTrue(job.isCompleted)
+        assertEquals(listOf("before the swipe"), notes.puts())
+    }
+
     @Test
     fun `leaving with nothing typed writes nothing`() = runTest {
         val notes = FakeNotesApi().apply { this.notes[day.toString()] = "kept" }

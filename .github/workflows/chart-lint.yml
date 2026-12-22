@@ -15,6 +15,7 @@ on:
       - main
     paths:
       - 'helm/**'
+      - 'scripts/chart-render-test.sh'
       - 'Dockerfile'
       # The workflow file itself, for the reason build.yml lists its own: an
       # edit here that breaks one of these jobs would otherwise trigger no run
@@ -26,6 +27,7 @@ on:
       - main
     paths:
       - 'helm/**'
+      - 'scripts/chart-render-test.sh'
       - 'Dockerfile'
       - '.github/workflows/chart-lint.yml'
 
@@ -82,8 +84,17 @@ jobs:
       - name: Lint chart
         run: helm lint helm/schautrack
 
-      # The chart's defaults render standalone — no --set required — so this
-      # validates exactly what a bare `helm install` would produce. -strict
+      # Render-assert tests: one value combination per check, asserted on the
+      # manifest text (liveness on /api/livez, `false` reaching the ConfigMap,
+      # no empty storageClassName, the PVC keep policy, a bare install failing
+      # loudly, no duplicate keys in values.yaml). The script lives outside
+      # helm/ so `helm package` never ships it.
+      - name: Chart render tests
+        run: scripts/chart-render-test.sh helm/schautrack
+
+      # The chart's defaults plus the one value a bare `helm install` must be
+      # given (postgresql.auth.password — without it rendering fails on
+      # purpose, which chart-render-test.sh asserts). -strict
       # rejects fields the schema does not know, i.e. the typo'd or misplaced
       # key that helm itself happily templates into a manifest the API server
       # would reject.

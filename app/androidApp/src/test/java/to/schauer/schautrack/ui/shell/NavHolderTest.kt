@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.shell
 
+import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -63,5 +64,32 @@ class NavHolderTest {
         assertEquals(Route.Root, nav!!.route)
         Snapshot.sendApplyNotifications()
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /**
+     * Sweep finding: the tab, the open sheet and the viewed day lived only in memory, so Android
+     * killing the app in the background (`adb shell am kill`) opened it on Today with nothing
+     * open. A new activity from the saved Bundle (new ViewModelStore, as after process death)
+     * must come back to them. `recreate()` above keeps the ViewModel and cannot show this.
+     */
+    @Test
+    fun `navigation and kept values survive process death`() {
+        val first = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        var before: NavState? = null
+        first.get().setContent { before = rememberNavState() }
+        shadowOf(Looper.getMainLooper()).idle()
+        before!!.select(Tab.Settings)
+        before!!.open(AddFoodOverlay("2026-12-06"))
+        before!!.keep("today.day", "2026-12-05")
+        val bundle = Bundle()
+        first.saveInstanceState(bundle).pause().stop().destroy()
+
+        val second = Robolectric.buildActivity(ComponentActivity::class.java).setup(bundle)
+        var after: NavState? = null
+        second.get().setContent { after = rememberNavState() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(Tab.Settings, after!!.tab)
+        assertEquals(AddFoodOverlay("2026-12-06"), after!!.overlay)
+        assertEquals("2026-12-05", after!!.kept("today.day"))
     }
 }

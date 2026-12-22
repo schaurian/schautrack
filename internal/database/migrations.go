@@ -1017,6 +1017,26 @@ func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureAuthCodeAttemptsSchema creates auth_code_attempts: the per-account,
+// per-purpose counter of wrong one-time-code guesses (email verification,
+// email change, password and 2FA reset, login 2FA). It lives in the database,
+// not the session, so parallel requests on one cookie, or many fresh cookies,
+// cannot each start from zero (service/code_attempts.go). New table only, so a
+// rolling deploy is safe: old pods simply never touch it.
+func ensureAuthCodeAttemptsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS auth_code_attempts (
+				user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+				purpose TEXT NOT NULL,
+				attempts INTEGER NOT NULL DEFAULT 0,
+				window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+				PRIMARY KEY (user_id, purpose)
+			)`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1071,6 +1091,7 @@ func migrationSteps() []migrationStep {
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
+		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

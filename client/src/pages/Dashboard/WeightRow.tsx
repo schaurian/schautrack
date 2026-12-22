@@ -5,6 +5,7 @@ import { Pencil, Plus } from 'lucide-react';
 import type { WeightEntry } from '@/types';
 import { upsertWeight, deleteWeight } from '@/api/weight';
 import { MAX_BODY_FAT_PCT, parseBodyFatInput } from '@/lib/bodyFat';
+import { parseDecimalInput } from '@/lib/decimal';
 import { useToastStore } from '@/stores/toastStore';
 import { formatDay, formatDecimal } from '@/lib/format';
 import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
@@ -127,8 +128,9 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
   }
   if (!open && openedFor !== null) setOpenedFor(null);
 
-  const weightNum = parseFloat(weight.trim());
-  const weightValid = !!weightNum && weightNum > 0;
+  // "80,5" is 80.5 (parseFloat stopped at the comma and saved 80).
+  const weightNum = parseDecimalInput(weight);
+  const weightValid = weightNum !== null && weightNum > 0;
   // A body-fat reading belongs to a weight: nothing to attach it to until the
   // day has one, stored or typed.
   const bodyFatUsable = !!weightEntry || weightValid;
@@ -139,7 +141,7 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
     // would revert a newer one logged elsewhere, and the server keeps whatever
     // the day already has for a field left out.
     if (weight.trim() !== initialWeight) {
-      if (!weightValid) return;
+      if (weightNum === null || !weightValid) return;
       body.weight = weightNum;
     }
     let bodyFatValue: number | null | undefined;
@@ -162,6 +164,8 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
     try {
       await upsertWeight(body);
       queryClient.invalidateQueries({ queryKey: ['weight'] });
+      // The dashboard's plan card reads the current weight from the plan.
+      queryClient.invalidateQueries({ queryKey: ['plan'] });
       if (body.weight !== undefined) addToast('success', t('weight.toastTracked'));
       else addToast('success', bodyFatValue === null ? t('weight.toastBodyFatCleared') : t('weight.toastBodyFatTracked'));
       onOpenChange(false);
@@ -177,6 +181,7 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
     try {
       await deleteWeight(weightEntry.id);
       queryClient.invalidateQueries({ queryKey: ['weight'] });
+      queryClient.invalidateQueries({ queryKey: ['plan'] });
       onOpenChange(false);
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('weight.toastDeleteFailed'));

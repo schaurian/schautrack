@@ -22,6 +22,8 @@ export interface AddFoodDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedDate: string;
+  /** The account's today: the form's Date field offers nothing later. */
+  maxDate?: string;
   config: Pick<
     DashboardData,
     'caloriesEnabled' | 'autoCalcCalories' | 'enabledMacros' | 'hasAiEnabled' | 'aiUsage' | 'aiProviderName' | 'aiPhotoConsent' | 'barcodeEnabled'
@@ -44,9 +46,12 @@ const LAYER: Record<Exclude<AddFoodView, 'log'>, string> = {
  * foods replace that body (the form stays mounted, hidden, so typed values
  * survive) and come back to it with the header's Back, Escape or phone Back.
  */
-export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config, onTracked }: AddFoodDrawerProps) {
+export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDate, config, onTracked }: AddFoodDrawerProps) {
   const { t } = useTranslation('dashboard');
   const [view, setView] = useState<AddFoodView>('log');
+  // The form's Date field, which the user can move off the dashboard's day: a
+  // saved-food chip logs to the same day the form would.
+  const [formDate, setFormDate] = useState(selectedDate);
   const [aiUsage, setAiUsage] = useState<AIUsage | null>(config.aiUsage);
   const formRef = useRef<EntryFormHandle>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -168,11 +173,13 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, config
           </p>
         )}
 
-        <SavedFoodsRow selectedDate={selectedDate} onTracked={() => onOpenChange(false)} onManage={() => go('manage')} />
+        <SavedFoodsRow selectedDate={formDate} onTracked={() => onOpenChange(false)} onManage={() => go('manage')} />
 
         <EntryForm
           ref={formRef}
           selectedDate={selectedDate}
+          maxDate={maxDate}
+          onDateChange={setFormDate}
           caloriesEnabled={config.caloriesEnabled}
           autoCalcCalories={config.autoCalcCalories}
           enabledMacros={config.enabledMacros}

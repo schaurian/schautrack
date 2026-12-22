@@ -77,7 +77,8 @@
       "overThreshold": "znacznie powyżej celu",
       "pending": "w toku",
       "under": "poniżej celu",
-      "zero": "brak wpisów"
+      "zero": "brak wpisów",
+      "logged": "zapisano"
     },
     "reason": {
       "over": "{{metric}} {{pct}}% ponad",
@@ -429,7 +430,7 @@
     "photo": "Zdjęcie",
     "saved": "Zapisane produkty",
     "backToForm": "Wróć do formularza",
-    "trackHint": "Wpisz nazwę lub kalorie, aby zapisać.",
+    "trackHint": "Wpisz kalorie lub makroskładniki, aby zapisać.",
     "date": "Data"
   },
   "emptyDay": {

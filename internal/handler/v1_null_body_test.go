@@ -202,20 +202,19 @@ func TestPutNoteV1RejectsNullBody(t *testing.T) {
 		}
 	})
 
-	t.Run("an empty object still deletes", func(t *testing.T) {
-		// The deliberate line from #347, pinned here as well as in
-		// TestDecodeV1EmptyObjectIsNotRejected: `{}` is an object and keeps its
-		// pre-fix meaning on this whole-content-replace PUT. Only `null` — not
-		// an object, and carrying no statement about the note — changed. If
-		// this endpoint should instead require the `content` key, that is a
-		// v1NoteInput change and its own reviewed decision.
+	t.Run("an empty object is refused and keeps the note", func(t *testing.T) {
+		// #347 left `{}` meaning "delete" and called requiring the key its own
+		// decision. The API sweep (API-12) made it: v1NoteInput.Content is
+		// required, so a body that says nothing about the note is a 422 and
+		// only an explicit "" deletes. decodeV1 itself still accepts `{}`
+		// (TestDecodeV1EmptyObjectIsNotRejected); the handler refuses it.
 		seed()
 		rec := put(`{}`)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422 (body %s)", rec.Code, rec.Body.String())
 		}
-		if got, ok := read(); ok {
-			t.Errorf("note still present with content %q; `{}` behaviour changed as a side effect", got)
+		if _, ok := read(); !ok {
+			t.Errorf("note deleted by a body without content")
 		}
 	})
 }
