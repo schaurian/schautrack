@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.shell
 
+import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.resources.StringResource
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.background
@@ -96,6 +97,8 @@ fun BottomNav(selected: Tab, pendingIncoming: Int, onSelect: (Tab) -> Unit, modi
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                             color = fg,
+                            // Large font on a narrow screen split "Settings" over two lines.
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (t == Tab.Settings && pendingIncoming > 0) {
