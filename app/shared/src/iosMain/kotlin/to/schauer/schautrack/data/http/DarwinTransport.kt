@@ -14,11 +14,13 @@ fun configureDarwinSession(c: NSURLSessionConfiguration) {
     c.HTTPShouldSetCookies = false
     c.HTTPCookieAcceptPolicy = NSHTTPCookieAcceptPolicy.NSHTTPCookieAcceptPolicyNever
     c.URLCache = null
-    c.timeoutIntervalForRequest = 90.0 // AI estimates can take a while (Android: readTimeout 90 s)
+    // The fallback only: KtorTransport sets each call's own (Timeouts; 90 s only for the AI estimate, export, import).
+    c.timeoutIntervalForRequest = Timeouts.DEFAULT_READ_MS / 1000.0
 }
 
 actual fun platformTransport(): HttpTransport = KtorTransport(
     Darwin.create {
         configureSession { configureDarwinSession(this) }
     },
+    Timeouts.DEFAULT_READ_MS,
 )

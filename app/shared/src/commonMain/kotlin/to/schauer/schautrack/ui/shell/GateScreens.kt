@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.design.Logo
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.StButton
@@ -40,6 +41,26 @@ private fun GateCard(title: String, body: String, tag: String, actions: @Composa
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
             }
         }
+    }
+}
+
+/**
+ * `/me` failed at start (the server is unreachable, or broken): Try again, and Sign out, as the
+ * "server too old" screen offers. Signing out lands on Login, whose server field is how the
+ * server is changed; without it a server that is gone for good left the app stuck here.
+ */
+@Composable
+fun GateFailedScreen(detail: String?, signingOut: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).testTag("gate-failed"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ErrorState(onRetry = onRetry, detail = detail)
+        StButton(
+            stringResource(Res.string.settings__account_logout), onSignOut,
+            Modifier.widthIn(max = 448.dp).fillMaxWidth().testTag("gate-failed-sign-out"),
+            variant = StButtonVariant.Outline, loading = signingOut,
+        )
     }
 }
 

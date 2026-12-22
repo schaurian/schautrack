@@ -135,12 +135,29 @@ class MultipartForm {
     }
 }
 
-/** One request as the transport sends it. Redirects are never followed. */
+/**
+ * How long a call may wait for the server between bytes. A hung server used to hold every call
+ * for 90 s (and a keyed save, retried once, for 180 s) because the AI estimate needs that long;
+ * now only the calls that really take long ask for it.
+ */
+object Timeouts {
+    /** Every call unless it asks for more. */
+    const val DEFAULT_READ_MS: Long = 20_000
+
+    /** The AI photo estimate, and the export / import of a whole account. */
+    const val LONG_READ_MS: Long = 90_000
+}
+
+/**
+ * One request as the transport sends it. Redirects are never followed. [readTimeoutMs] is the
+ * longest silence from the server before the call fails ([Timeouts.DEFAULT_READ_MS] when null).
+ */
 class HttpCall(
     val method: String,
     val url: HttpUrl,
     val headers: List<Pair<String, String>> = emptyList(),
     val body: RequestBody? = null,
+    val readTimeoutMs: Long? = null,
 )
 
 /** A complete response. Header names compare case-insensitively. */

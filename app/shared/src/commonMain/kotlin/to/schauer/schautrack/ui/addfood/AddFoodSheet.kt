@@ -1,5 +1,7 @@
 package to.schauer.schautrack.ui.addfood
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import to.schauer.schautrack.data.formatDateMedium
 import to.schauer.schautrack.platform.Strings
 import org.jetbrains.compose.resources.StringResource
@@ -121,7 +123,14 @@ fun AddFoodSheet(
     onSessionExpired: () -> Unit,
 ) {
     val day = remember(date) { runCatching { LocalDate.parse(date) }.getOrElse { LocalDate.parse(me.server.today) } }
-    val vm: AddFoodViewModel = viewModel(key = "add-food-$date") { AddFoodViewModel(apis, me, day) }
+    val draftKey = "addfood.draft.$date"
+    val vm: AddFoodViewModel = viewModel(key = "add-food-$date") {
+        AddFoodViewModel(apis, me, day).also { v -> nav.kept(draftKey)?.let(v::restoreDraft) }
+    }
+    // The draft survives process death with the open sheet (NavState keeps both); Track clears it.
+    LaunchedEffect(vm) {
+        combine(vm.state, vm.date) { st, d -> st.form to d }.distinctUntilChanged().collect { nav.keep(draftKey, vm.draft()) }
+    }
     val s by vm.state.collectAsStateWithLifecycle()
     val toasts = LocalStToastState.current
     val res = Strings

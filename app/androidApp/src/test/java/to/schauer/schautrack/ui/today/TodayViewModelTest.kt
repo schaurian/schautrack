@@ -456,6 +456,19 @@ class TodayViewModelTest {
         assertEquals("the row is back where it was", shown, vm.state.value.entries.map { it.id })
         assertEquals(TodayNotice.DeleteFailed, vm.state.value.notice)
     }
+
+    // Sweep finding: after process death Today reopened on today, not the day being viewed.
+    @Test
+    fun `a restored day is shown again, and a day past today falls back to today`() {
+        val back = TodayViewModel(fake.apis, me(), fixedClock("2026-12-06T10:00:00Z"), rollover = false, initialDay = LocalDate.parse("2026-11-29"))
+        settle()
+        assertEquals(LocalDate.parse("2026-11-29"), back.state.value.selected)
+        assertEquals("the timeline follows it to its week", -1, back.state.value.weekOffset)
+        assertTrue(fake.entries.calls("list").any { it.args[0] == LocalDate.parse("2026-11-29") })
+
+        val future = TodayViewModel(fake.apis, me(), fixedClock("2026-12-06T10:00:00Z"), rollover = false, initialDay = LocalDate.parse("2026-12-09"))
+        assertEquals(LocalDate.parse("2026-12-06"), future.state.value.selected)
+    }
 }
 
 private fun fixedClock(iso: String): kotlin.time.Clock = object : kotlin.time.Clock {

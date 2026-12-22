@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.AiUsage
 import to.schauer.schautrack.data.model.MePatch
@@ -49,6 +51,16 @@ data class ManualForm(
 ) {
     val qty: Int get() = quantity.toIntOrNull()?.coerceIn(1, MAX_QUANTITY) ?: 1
 }
+
+/** [ManualForm] and the picked date as saved; see [AddFoodViewModel.draft]. */
+@Serializable
+private data class AddFoodDraft(
+    val name: String = "",
+    val calories: String = "",
+    val macros: Map<String, String> = emptyMap(),
+    val quantity: String = "1",
+    val date: String = "",
+)
 
 /** Saved foods of one owner: null [ownerId] = mine. */
 data class SavedGroup(val ownerId: Long?, val ownerName: String?, val foods: List<SavedFood>)
@@ -127,7 +139,7 @@ enum class FailKind { Track, SaveFood, TrackSaved }
 class AddFoodViewModel(
     private val apis: Apis,
     me: Me,
-    viewedDate: LocalDate,
+    private val viewedDate: LocalDate,
     private val decimalComma: Boolean = AmountExpression.localeUsesDecimalComma(),
     private val newKey: () -> String = { kotlin.uuid.Uuid.random().toString() },
 ) : ViewModel() {
@@ -219,6 +231,27 @@ class AddFoodViewModel(
         }
         _state.update { it.copy(view = AddFoodView.Manual) }
         return true
+    }
+
+    // ---- draft: kept across process death by the sheet (AddFoodSheet, NavState.keep) ----
+
+    /** The typed form and the picked date as text; null while nothing is typed (Track empties the form). */
+    fun draft(): String? {
+        val f = _state.value.form
+        val d = _date.value
+        if (f == ManualForm()) return null
+        return ApiJson.encodeToString(
+            AddFoodDraft.serializer(),
+            AddFoodDraft(f.name, f.calories, f.macros.mapKeys { it.key.key }, f.quantity, d.toString()),
+        )
+    }
+
+    /** Puts a [draft] back (the sheet reopened after the process was killed). Unreadable text is ignored. */
+    fun restoreDraft(text: String) {
+        val d = runCatching { ApiJson.decodeFromString(AddFoodDraft.serializer(), text) }.getOrNull() ?: return
+        val macros = d.macros.mapNotNull { (k, v) -> Metric.entries.firstOrNull { it.key == k }?.let { it to v } }.toMap()
+        onForm(ManualForm(d.name, d.calories, macros, d.quantity))
+        runCatching { LocalDate.parse(d.date) }.getOrNull()?.let(::setDate)
     }
 
     // ---- manual ----

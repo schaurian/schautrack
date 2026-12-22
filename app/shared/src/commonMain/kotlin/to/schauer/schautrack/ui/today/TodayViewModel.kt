@@ -139,7 +139,8 @@ data class TodayState(
  * the weight row, Undo for deleted entries, live updates and the first-run tour.
  *
  * [clock] is used only to wait for the user's midnight; which day is "today"
- * always comes from the server. [newKey] makes Idempotency-Keys.
+ * always comes from the server. [newKey] makes Idempotency-Keys. [initialDay] is
+ * the day shown before the process was killed (never later than today).
  */
 class TodayViewModel(
     private val apis: Apis,
@@ -147,9 +148,14 @@ class TodayViewModel(
     private val clock: kotlin.time.Clock = kotlin.time.Clock.System,
     private val newKey: () -> String = { kotlin.uuid.Uuid.random().toString() },
     private val rollover: Boolean = true,
+    initialDay: LocalDate? = null,
 ) : ViewModel() {
     private val serverToday = LocalDate.parse(me.server.today)
-    private val _state = MutableStateFlow(TodayState(me = me, today = serverToday, selected = serverToday))
+    private val _state = MutableStateFlow(
+        (initialDay?.takeIf { !it.isAfter(serverToday) } ?: serverToday).let { day ->
+            TodayState(me = me, today = serverToday, selected = day, weekOffset = weekOffsetOf(day, serverToday, DayOfWeek.MONDAY))
+        },
+    )
     val state: StateFlow<TodayState> = _state.asStateFlow()
 
     /** Called with a fresh `/me` (settings changed elsewhere, onboarding finished, day rolled over). */

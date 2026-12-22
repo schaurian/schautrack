@@ -3,6 +3,7 @@ package to.schauer.schautrack.data
 import kotlinx.datetime.LocalDate
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSDateIntervalFormatter
 import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSLocale
@@ -37,6 +38,13 @@ actual fun formatDateSkeleton(date: LocalDate, skeleton: String, localeTag: Stri
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
     }.stringFromDate(date.utcNSDate())
 }
+
+actual fun formatDateRange(first: LocalDate, last: LocalDate, skeleton: String, localeTag: String): String =
+    NSDateIntervalFormatter().apply {
+        locale = NSLocale(localeIdentifier = formatLanguage(localeTag))
+        timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
+        dateTemplate = skeleton
+    }.stringFromDate(first.utcNSDate(), toDate = last.utcNSDate()) ?: "${formatDateSkeleton(first, skeleton, localeTag)} – ${formatDateSkeleton(last, skeleton, localeTag)}"
 
 actual fun formatDecimalFixed(value: Double, fractionDigits: Int): String =
     NSNumberFormatter().apply {

@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -73,7 +74,9 @@ actual fun rememberPhotoCapture(onResult: (String?) -> Unit, onError: () -> Unit
     val scope = rememberCoroutineScope()
     val result by rememberUpdatedState(onResult)
     val error by rememberUpdatedState(onError)
-    var pending by remember { mutableStateOf<Uri?>(null) }
+    // Saved with the activity: the camera app is in front, so ours may be destroyed and recreated
+    // (or its process killed) before the result arrives; a plain remember lost the photo then.
+    var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
     val take = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = pending?.takeIf { ok } ?: return@rememberLauncherForActivityResult
         scope.launch { result(withContext(Dispatchers.Default) { runCatching { ImageEncoder.toDataUri(context, uri) }.getOrNull() }) }

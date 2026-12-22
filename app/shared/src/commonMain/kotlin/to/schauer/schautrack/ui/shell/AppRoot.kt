@@ -4,7 +4,6 @@ import to.schauer.schautrack.resources.*
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,10 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,7 +39,6 @@ import to.schauer.schautrack.data.api.createAuthApi
 import to.schauer.schautrack.data.persistSessionCookie
 import to.schauer.schautrack.tokenName
 import to.schauer.schautrack.ui.auth.AuthScreens
-import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.design.PageSkeleton
 import to.schauer.schautrack.ui.design.PageSkeletonVariant
 import to.schauer.schautrack.ui.login.LoginScreen
@@ -194,9 +190,7 @@ private fun SignedInShell(
     val deletedNote = stringResource(Res.string.auth__deleteaccount_accountdeletedsuccess)
     when (val gate = hs.gate) {
         Gate.Loading -> Column(Modifier.fillMaxSize().safeDrawingPadding()) { PageSkeleton(PageSkeletonVariant.Dashboard) }
-        is Gate.Failed -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ErrorState(onRetry = home::load, detail = gate.message)
-        }
+        is Gate.Failed -> GateFailedScreen(gate.message, hs.signingOut, onRetry = home::load, onSignOut = home::signOut)
         is Gate.ServerTooOld -> ServerTooOldScreen(
             gate.found, gate.needed, hs.signingOut,
             onOpenInBrowser = { platform.openInBrowser(session.serverUrl) }, onSignOut = home::signOut,
