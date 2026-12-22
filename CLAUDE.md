@@ -146,11 +146,11 @@ schautrack/
 ### GitHub Actions
 - **Workflow:** `.github/workflows/build.yml`
 - **Registry:** GitHub Container Registry (ghcr.io)
-- **Architectures:** linux/amd64 everywhere; linux/arm64 **only for releases** (a dispatched release run or a `v*` tag). arm64 runs under QEMU and is the slowest job in the workflow (~5m40s vs ~1m20s for amd64), so PRs and main pushes build amd64 only. Released images are still multi-arch.
+- **Architectures:** linux/amd64 everywhere; linux/arm64 **only for releases** (a dispatched release run or a `v*` tag), built natively on GitHub's `ubuntu-24.04-arm` runner (the self-hosted pool has no binfmt_misc for QEMU). PRs and main pushes build amd64 only. Released images are still multi-arch.
 
 ### Automatic Versioning (Conventional Commits)
 The CI automatically computes semantic versions based on commit message prefixes:
-- `breaking:` or `major:` → **Major** bump (X.0.0)
+- `breaking:` or `major:`, a `!` before the colon (`feat!:`), or a `BREAKING CHANGE:` footer in the body → **Major** bump (X.0.0)
 - `feat:` or `feature:` or `minor:` → **Minor** bump (x.Y.0)
 - `fix:` or `patch:` or `chore:` or `docs:` or `refactor:` → **Patch** bump (x.y.Z)
 - No recognized prefix → defaults to **Patch** bump
@@ -161,7 +161,8 @@ The CI automatically computes semantic versions based on commit message prefixes
 Single trunk since 2026-12-06: `main` is the only integration branch; the `staging` branch is retired.
 - push to `main`: builds `ghcr.io/schaurian/schautrack:sha-<8>` (+ moving `main` tag) and publishes the chart `oci://ghcr.io/schaurian/charts/schautrack` as `0.0.<run>` (appVersion `sha-<8>`). ArgoCD `schautrack-staging` tracks `>=0.0.1 <1.0.0`, so https://staging.schautrack.com rolls to it by itself (registry poll, ~3 min). Docs-only pushes outside build.yml's `paths:` filter build nothing.
 - *Run workflow* on `main` (workflow_dispatch) = the release: next semver from the commits, multi-arch image + `latest`, chart `<version>`, git tag `vX.Y.Z`, GitHub Release. Production is pinned in the k8s repo and bumped by hand.
-- `v*` tag push: rebuilds that version's image and chart (no new tag or release)
+- `v*` tag push: rebuilds that version's image and chart (no new tag or release); `latest` moves only if that version is the newest release (`scripts/latest-tag-guard.sh`)
+- Re-running a release whose tag already exists re-derives the same version (`next-version.sh` returns the tag on HEAD), skips the tag push and updates the existing release; it never cuts a second release of the same commit
 - PRs: build and test with the commit SHA only, push nothing
 - Never put `[skip ci]` on a merge to `main`: it skips the staging deploy.
 

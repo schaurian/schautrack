@@ -37,6 +37,18 @@ on:
       # The contract suite lives here; same reasoning as the e2e paths above.
       - 'scripts/**'
       - 'api/openapi.json'
+      # Files `go test`, vitest, golangci-lint or the image build read, outside
+      # the directories above. A README-only change can break
+      # TestReadmeEnvTableHasNoPhantomVars and an edited docs/api-v1.md breaks
+      # TestGeneratedArtifactsAreCurrent; without these entries such a PR ran
+      # no CI, merged green and turned main red for the next author.
+      # internal/config/build_paths_test.go keeps this list and the
+      # pull_request one equal and complete.
+      - 'README.md'
+      - 'docs/api-v1.md'
+      - 'testdata/**'
+      - '.golangci.yml'
+      - '.dockerignore'
     tags:
       - 'v*'
   pull_request:
@@ -61,6 +73,11 @@ on:
       - 'package-lock.json'
       - 'scripts/**'
       - 'api/openapi.json'
+      - 'README.md'
+      - 'docs/api-v1.md'
+      - 'testdata/**'
+      - '.golangci.yml'
+      - '.dockerignore'
 
 # One concurrency group per COMMIT, not per ref.
 #
@@ -682,7 +699,20 @@ jobs:
           EXPECTED: ${{ needs.compute-version.outputs.version }}
 
       - name: Create and push tag
+        # A re-run of a release whose tag was already pushed (create-release
+        # failed, say) re-derives the same version, because next-version.sh
+        # returns the tag already on HEAD. The tag is then left as it is and
+        # create-release updates the existing release, instead of the old
+        # outcome: a second release of the same commit one patch higher.
         run: |
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            if [ "$(git rev-list -n 1 "v${VERSION}")" = "$(git rev-parse HEAD)" ]; then
+              echo "v${VERSION} already tags this commit; nothing to push."
+              exit 0
+            fi
+            echo "::error::v${VERSION} already exists on another commit."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag -a "v${VERSION}" -m "Release v${VERSION}"
@@ -786,6 +816,14 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Checkout the latest-tag guard
+        # Only scripts/latest-tag-guard.sh is needed (see the manifest step).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/latest-tag-guard.sh
+          sparse-checkout-cone-mode: false
+
       - name: Download digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -815,10 +853,24 @@ jobs:
           TAGS=()
           TAGS+=("${REGISTRY}/${IMAGE_NAME}:${VERSION}")
 
-          # 'latest' only for a release (dispatched release run or v* tag);
+          # 'latest' only for a release (dispatched release run or v* tag), and
+          # only when this version is not older than every published v* tag.
+          # A v* tag push rebuilds THAT version, and "Re-run" of an old release
+          # run rebuilds its old version; either used to repoint :latest
+          # backwards and downgrade every compose install on its next pull.
+          # The tag list comes from origin (this job has no checkout), and on a
+          # fresh release this version's tag does not exist yet, so it is
+          # compared alongside them. scripts/latest-tag-guard.sh holds the
+          # comparison; scripts/next_version_test.go exercises it.
           # 'main' for every main build, which is what staging runs.
           if [[ "$EVENT" == "workflow_dispatch" || "$GITHUB_REF" == refs/tags/v* ]]; then
-            TAGS+=("${REGISTRY}/${IMAGE_NAME}:latest")
+            if git ls-remote --tags --refs "https://github.com/${GITHUB_REPOSITORY}.git" \
+                | sed -n 's#.*refs/tags/##p' \
+                | sh "${GITHUB_WORKSPACE}/scripts/latest-tag-guard.sh" "v${VERSION}"; then
+              TAGS+=("${REGISTRY}/${IMAGE_NAME}:latest")
+            else
+              echo "::notice::v${VERSION} is older than the newest release tag; leaving :latest where it is."
+            fi
           elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             TAGS+=("${REGISTRY}/${IMAGE_NAME}:main")
           fi
