@@ -28,9 +28,18 @@ func TestRegistrationMode(t *testing.T) {
 		{"true is open", "true", regModeOpen},
 		{"invite is invite", "invite", regModeInvite},
 		{"false is closed", "false", regModeClosed},
-		{"unknown value falls back to open", "yes", regModeOpen},
+		{"yes is open", "yes", regModeOpen},
+		{"unknown value falls back to open", "garbage", regModeOpen},
 		{"uppercase invite is invite", "INVITE", regModeInvite},
 		{"padded false is closed", "  false  ", regModeClosed},
+		// DATA-33: the mode's own name and the usual off spellings close
+		// sign-up; they used to fall through to open registration.
+		{"closed is closed", "closed", regModeClosed},
+		{"uppercase closed is closed", "CLOSED", regModeClosed},
+		{"disabled is closed", "disabled", regModeClosed},
+		{"0 is closed", "0", regModeClosed},
+		{"no is closed", "no", regModeClosed},
+		{"off is closed", "Off", regModeClosed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -241,10 +241,11 @@ func AssemblePlan(in PlanInputs) PlanResponse {
 			comp := &BodyComposition{
 				Date:       r.Date,
 				BodyFatPct: r.Pct,
-				LeanMass:   round1(lean),
-				FatMass:    round1(FatMass(compWeight, r.Pct)),
-				AgeDays:    ageDays,
-				Stale:      !bodyFatFresh,
+				// Full precision; rounded once in the display unit.
+				LeanMass: lean,
+				FatMass:  FatMass(compWeight, r.Pct),
+				AgeDays:  ageDays,
+				Stale:    !bodyFatFresh,
 			}
 			if in.Sex != nil {
 				if cat := BodyFatCategory(Sex(*in.Sex), r.Pct); cat != "" {
@@ -261,7 +262,7 @@ func AssemblePlan(in PlanInputs) PlanResponse {
 		minKg, maxKg := HealthyWeightRange(*in.HeightCm)
 		out.BMI = &bmi
 		out.BMICategory = &cat
-		out.HealthyRange = &HealthyRange{Min: round1(minKg), Max: round1(maxKg)}
+		out.HealthyRange = &HealthyRange{Min: minKg, Max: maxKg} // rounded in the display unit
 	}
 
 	goal := in.Goal
@@ -299,7 +300,13 @@ func AssemblePlan(in PlanInputs) PlanResponse {
 	// boundary) or <=0 (goalRate's "cannot be determined" sentinel). Either
 	// way we can't safely derive BMR/TDEE/budget/ETA from it, so omit
 	// Computed rather than let a non-finite value reach encoding/json.
-	if !out.Metrics.Complete || math.IsInf(rate, 0) || math.IsNaN(rate) || rate <= 0 {
+	//
+	// A maintain goal (target == start) is the exception to <=0: a date-mode
+	// one derives rate 0 (no distance to cover), and its budget is the TDEE
+	// whatever the rate, as in rate mode. Without this the goal was accepted
+	// but never got a budget, and apply-budget answered "no budget".
+	maintain := dir == DirMaintain && !math.IsInf(rate, 0) && !math.IsNaN(rate)
+	if !out.Metrics.Complete || math.IsInf(rate, 0) || math.IsNaN(rate) || (rate <= 0 && !maintain) {
 		return out
 	}
 
@@ -333,6 +340,10 @@ func AssemblePlan(in PlanInputs) PlanResponse {
 	floor := CalorieFloor(sex)
 	budget, clamped := RecommendedBudget(tdee, rate, dir, floor)
 	etaWeeks := ETAWeeks(baseWeight, goal.TargetWeight, rate)
+	if maintain && rate <= 0 {
+		// Nothing to cover at no pace: ETAWeeks' +Inf would not encode.
+		etaWeeks = 0
+	}
 
 	var etaDate *string
 	if !math.IsInf(etaWeeks, 0) && !math.IsNaN(etaWeeks) {

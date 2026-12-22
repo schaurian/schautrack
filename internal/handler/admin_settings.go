@@ -106,11 +106,11 @@ var adminSettings = []AdminSetting{
 		Help:     "Enable barcode scanning via OpenFoodFacts.",
 		Validate: validBool},
 	{Key: "enable_registration", Env: "ENABLE_REGISTRATION", Section: "features", Tier: "hot",
-		Help: `"open" (or "true") allows public sign-up; "invite" requires a valid invite code; "false" fully disables sign-up.`,
-		// "true" is accepted as a synonym for "open". Anything unrecognised is
-		// treated as open registration (see registrationMode); only "invite"
-		// gates on a code and only "false" disables sign-up.
-		Validate: oneOf("open", "true", "false", "invite", "")},
+		Help: `"open" (or "true") allows public sign-up; "invite" requires a valid invite code; "closed" (or "false") fully disables sign-up.`,
+		// "true" is accepted as a synonym for "open" and "false" for "closed".
+		// The env var also takes the other spellings registrationMode knows
+		// (0/no/off/disabled close it); the panel offers the canonical ones.
+		Validate: oneOf("open", "true", "closed", "false", "invite", "")},
 
 	// =========================================================================
 	// SMTP

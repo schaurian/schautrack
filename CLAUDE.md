@@ -353,7 +353,7 @@ Features:
 - `ENABLE_BARCODE`: Enable barcode scanning via OpenFoodFacts (default: `true`, set `false` to disable)
 
 Registration:
-- `ENABLE_REGISTRATION`: `open` (default, anyone can register), `invite` (invite code required) or `false` (sign-up closed; invite codes do not work either). Can also be set via admin panel.
+- `ENABLE_REGISTRATION`: `open` (default, anyone can register), `invite` (invite code required) or `closed`/`false` (sign-up closed; invite codes do not work either; `0`/`no`/`off`/`disabled` also close it). Can also be set via admin panel.
 
 Security / rate limiting:
 - `TRUST_PROXY`: Trust `X-Forwarded-For`/`X-Real-Ip` headers for rate limiting (default: `true`, set `false` for direct-access deployments without a reverse proxy)

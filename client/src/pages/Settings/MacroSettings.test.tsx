@@ -72,3 +72,18 @@ describe('MacroSettings grid', () => {
     expect(screen.queryByRole('switch', { name: 'Auto-calculate calories' })).toBeNull();
   });
 });
+
+// WEB-5: the form was seeded once; when the server's goal changed under it
+// (Plan "Apply as my calorie goal", or a stale cache refetched) the next
+// autosave posted the old goal back. Untouched fields now follow the server,
+// and an edit in progress is kept.
+describe('MacroSettings follows server changes', () => {
+  it('takes a new calorie goal for an untouched field and keeps an edited one', async () => {
+    const { rerender } = render(<MacroSettings user={user} onSave={() => {}} />);
+    const protein = screen.getByRole('spinbutton', { name: /Protein/ });
+    await userEvent.setup().type(protein, '150');
+    rerender(<MacroSettings user={{ ...user, macroGoals: { ...user.macroGoals, calories: 1907 } } as User} onSave={() => {}} />);
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toHaveValue(1907);
+    expect(screen.getByRole('spinbutton', { name: /Protein/ })).toHaveValue(150);
+  });
+});

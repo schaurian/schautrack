@@ -36,6 +36,7 @@ vi.mock('@/api/savedFoods', () => ({
 
 import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
+import { getSettings } from '@/api/settings';
 
 // The entries header names the viewed user. For the self view that name has
 // to come from the catalog at render time, so switching language afterwards
@@ -364,5 +365,30 @@ describe('Dashboard week start', () => {
     expect(screen.getByTestId('week-header')).toHaveTextContent(new RegExp(`^${header}$`));
     const days = Array.from(screen.getAllByTestId('week-grid')[0].querySelectorAll('button')).map((b) => b.textContent);
     expect([days[0], days[6]]).toEqual([first, last]);
+  });
+});
+
+// WEB-9: a friend's day is drawn with THEIR macro set (from the link), not
+// the viewer's: no "Not shared" for a macro they simply do not track, and
+// their macros show even when the viewer does not track them.
+describe("Dashboard friend's macros", () => {
+  beforeEach(async () => {
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    vi.mocked(getSettings).mockResolvedValue({
+      acceptedLinks: [{ linkId: 9, userId: 2, email: 'anna@example.com', label: 'Anna', timezone: 'UTC',
+        macros_enabled: { calories: true, carbs: true }, shares: {} }],
+    } as never);
+    vi.mocked(getDayEntries).mockReset().mockResolvedValue({
+      entries: [{ id: 5, date: '2026-11-03', amount: 200, name: 'Toast', time: '08:00', macros: { carbs: 30 } }],
+    } as never);
+    await i18n.changeLanguage('en');
+  });
+
+  it('shows the macros the friend tracks, not the ones you do', async () => {
+    renderAt('/dashboard?user=2', { ...DASHBOARD, enabledMacros: ['protein'], sharedViews: [self, anna] });
+    await screen.findByText('Tue, Nov 3 — Anna');
+    expect(await screen.findByLabelText(/^Carbs: 30/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Protein:/)).toBeNull();
+    expect(screen.queryByText(/Not shared/)).toBeNull();
   });
 });

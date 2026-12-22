@@ -44,26 +44,63 @@ function UnitInput({ unit, className, ...props }: React.ComponentProps<typeof In
   );
 }
 
-export default function MacroSettings({ user, onSave }: Props) {
-  const { t } = useTranslation('settings');
+/** The form's values as the server last reported them. */
+function formFromUser(user: User) {
   const macrosEnabled = user.macrosEnabled || {};
   const macroGoals = user.macroGoals || {};
+  return {
+    enabled: {
+      calories: macrosEnabled.calories !== false,
+      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macrosEnabled[k] === true])),
+      auto_calc_calories: macrosEnabled.auto_calc_calories === true,
+    } as Record<string, boolean>,
+    goals: {
+      calories: macroGoals.calories != null ? String(macroGoals.calories) : '',
+      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[k] != null ? String(macroGoals[k]) : ''])),
+    } as Record<string, string>,
+    modes: {
+      calories: String(macroGoals.calories_mode || 'limit'),
+      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[`${k}_mode`] || ''])),
+    } as Record<string, string>,
+    threshold: String(user.goalThreshold ?? 10),
+  };
+}
+
+/**
+ * Takes a newer server value for every field the user has not changed here
+ * (its local value still equals the old server value), and keeps every edit.
+ */
+function rebaseFields<T>(local: Record<string, T>, oldBase: Record<string, T>, newBase: Record<string, T>): Record<string, T> {
+  const out = { ...local };
+  for (const k of Object.keys(newBase)) {
+    if (local[k] === oldBase[k]) out[k] = newBase[k];
+  }
+  return out;
+}
+
+export default function MacroSettings({ user, onSave }: Props) {
+  const { t } = useTranslation('settings');
   const idBase = useId();
 
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({
-    calories: macrosEnabled.calories !== false,
-    ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macrosEnabled[k] === true])),
-    auto_calc_calories: macrosEnabled.auto_calc_calories === true,
-  });
-  const [goals, setGoals] = useState<Record<string, string>>({
-    calories: macroGoals.calories != null ? String(macroGoals.calories) : '',
-    ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[k] != null ? String(macroGoals[k]) : ''])),
-  });
-  const [modes, setModes] = useState<Record<string, string>>({
-    calories: String(macroGoals.calories_mode || 'limit'),
-    ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[`${k}_mode`] || ''])),
-  });
-  const [threshold, setThreshold] = useState(String(user.goalThreshold ?? 10));
+  const serverForm = formFromUser(user);
+  const [enabled, setEnabled] = useState(serverForm.enabled);
+  const [goals, setGoals] = useState(serverForm.goals);
+  const [modes, setModes] = useState(serverForm.modes);
+  const [threshold, setThreshold] = useState(serverForm.threshold);
+
+  // The form is seeded once, but the server's values can change under it:
+  // the Plan's "Apply as my calorie goal", or Settings mounted from a stale
+  // cache that then refetches. The next autosave posts every field, so a
+  // seed kept forever wrote the old goal back over the new one. Untouched
+  // fields follow the server; edits in progress are kept.
+  const [base, setBase] = useState(serverForm);
+  if (JSON.stringify(base) !== JSON.stringify(serverForm)) {
+    setBase(serverForm);
+    setEnabled((prev) => rebaseFields(prev, base.enabled, serverForm.enabled));
+    setGoals((prev) => rebaseFields(prev, base.goals, serverForm.goals));
+    setModes((prev) => rebaseFields(prev, base.modes, serverForm.modes));
+    setThreshold((prev) => (prev === base.threshold ? serverForm.threshold : prev));
+  }
   // A number input reports text it cannot parse ("72,5" in an English UI, "1e")
   // as value '' plus validity.badInput, which would otherwise read as "cleared".
   const [badInput, setBadInput] = useState<Record<string, boolean>>({});

@@ -330,6 +330,25 @@ type planGoalInput struct {
 	TargetDate   *string
 }
 
+// paceRate and paceDate are the pace field the goal's mode uses, and nil for
+// the other one. Only the in-mode field is validated (a date-mode goal need
+// not carry a rate), so storing an out-of-mode value unchecked overflowed
+// NUMERIC(4,2) or failed the DATE cast: a 500 for rate_per_week 150 on a
+// date-mode goal. The goal never reads the other field, so it is dropped.
+func (in planGoalInput) paceRate() *float64 {
+	if in.PaceMode != "rate" {
+		return nil
+	}
+	return in.RatePerWeek
+}
+
+func (in planGoalInput) paceDate() *string {
+	if in.PaceMode != "date" {
+		return nil
+	}
+	return in.TargetDate
+}
+
 // goalInvalidFields names the fields of in that fail validation; today is the
 // account's calendar day, the goal's start date.
 func goalInvalidFields(in planGoalInput, today string) []string {
@@ -372,8 +391,8 @@ func (h *PlanHandler) saveGoal(ctx context.Context, user *model.User, tz string,
 		StartDate:     startDate,
 		TargetWeight:  in.TargetWeight,
 		PaceMode:      in.PaceMode,
-		RateKgPerWeek: in.RatePerWeek,
-		TargetDate:    in.TargetDate,
+		RateKgPerWeek: in.paceRate(),
+		TargetDate:    in.paceDate(),
 		ActivityLevel: user.ActivityLevel,
 	}
 	saved, err := service.UpsertActiveGoal(ctx, h.Pool, goal)

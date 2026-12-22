@@ -541,6 +541,21 @@ type trackedEntry struct {
 	protein, carbs, fat, fiber, sugar *int
 }
 
+// cleanSavedFoodEmoji trims an optional emoji and caps it at
+// MaxSavedFoodEmoji bytes, as every other saved-food write does; blank is nil.
+// The emoji is prefixed into every entry the food is tracked as, so an
+// uncapped one also bloated entry names.
+func cleanSavedFoodEmoji(emoji *string) *string {
+	if emoji == nil {
+		return nil
+	}
+	e := truncateUTF8(strings.TrimSpace(*emoji), MaxSavedFoodEmoji)
+	if e == "" {
+		return nil
+	}
+	return &e
+}
+
 // buildTrackedEntry computes the calorie_entries row for tracking a saved food
 // `qty` times. qty is clamped to 1..99. The entry name is the food's name,
 // prefixed with its emoji when set, then truncated to 120 bytes on a rune
@@ -610,7 +625,7 @@ func (h *SavedFoodsHandler) SaveFromEntry(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	f, err := saveEntryAsFood(r.Context(), h.Pool, user.ID, entryID, body.Emoji)
+	f, err := saveEntryAsFood(r.Context(), h.Pool, user.ID, entryID, cleanSavedFoodEmoji(body.Emoji))
 	switch {
 	case errors.Is(err, errSaveEntryNotFound):
 		ErrorJSON(w, http.StatusNotFound, "Entry not found")
