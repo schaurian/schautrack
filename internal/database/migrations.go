@@ -1067,8 +1067,10 @@ func ensureAuthCodeAttemptsSchema(ctx context.Context, pool *pgxpool.Pool) error
 // so a rolling deploy is safe.
 func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_proven BOOLEAN NOT NULL DEFAULT FALSE`)
-		return err
+		// addColumns, not a bare ADD COLUMN IF NOT EXISTS: that takes ACCESS
+		// EXCLUSIVE on users on every boot before finding the column there
+		// (see ddl.go; TestRerunMigrationsTakeNoExclusiveTableLock).
+		return addColumns(ctx, tx, "users", "email_proven BOOLEAN NOT NULL DEFAULT FALSE")
 	})
 }
 

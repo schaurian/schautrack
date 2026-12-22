@@ -194,23 +194,22 @@ func (h *V1Handler) CreateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := v1User(r)
-	var count int
-	if err := h.Pool.QueryRow(r.Context(),
-		"SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", user.ID).Scan(&count); err != nil {
-		apierr.Write(w, r, dbFail("count saved foods", err))
-		return
-	}
-	if count >= MaxSavedFoods {
+	var f *v1SavedFood
+	err := withUserCap(r.Context(), h.Pool, service.LockSavedFoods, user.ID, countSavedFoodsSQL, MaxSavedFoods,
+		func(tx pgx.Tx, _ int) error {
+			var err error
+			f, err = scanSavedFood(tx.QueryRow(r.Context(), `
+				INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+savedFoodSelect,
+				user.ID, name, emoji, in.Calories,
+				macros["protein"], macros["carbs"], macros["fat"], macros["fiber"], macros["sugar"]))
+			return err
+		})
+	if errors.Is(err, errAtCap) {
 		apierr.Write(w, r, apierr.Conflict(
 			fmt.Sprintf("You already have the maximum of %d saved foods.", MaxSavedFoods)))
 		return
 	}
-
-	f, err := scanSavedFood(h.Pool.QueryRow(r.Context(), `
-		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+savedFoodSelect,
-		user.ID, name, emoji, in.Calories,
-		macros["protein"], macros["carbs"], macros["fat"], macros["fiber"], macros["sugar"]))
 	if err != nil {
 		// saved_foods_user_name_idx is unique on (user_id, lower(name)) —
 		// surface that as a 409 rather than a 500.
