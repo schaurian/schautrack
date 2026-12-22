@@ -88,11 +88,17 @@ resources: {}
 # responding. Rendered as-is via toYaml, so any valid Pod probe (httpGet,
 # tcpSocket, exec) plus the usual timing fields (initialDelaySeconds,
 # periodSeconds, timeoutSeconds, failureThreshold, successThreshold) may be
-# substituted wholesale. These defaults match what the chart hardcoded before
-# probes became overridable.
+# substituted wholesale.
+#
+# /api/livez, NOT /api/health: livez is shallow and never touches the
+# database. A liveness check that pings Postgres fails on every replica at
+# once during a database blip, and kubelet then restarts them all together —
+# a recoverable outage turned into a cluster-wide crashloop. Readiness (below)
+# is the probe that should react to the database. /api/livez exists since app
+# v2.5.0; on an older image set this back to /api/health.
 livenessProbe:
   httpGet:
-    path: /api/health
+    path: /api/livez
     port: http
   initialDelaySeconds: 10
   periodSeconds: 30
@@ -124,10 +130,12 @@ config:
   adminEmail: ""
   # Support email shown on support pages
   supportEmail: ""
-  # Enable barcode scanning via OpenFoodFacts (default: true)
+  # Enable barcode scanning via OpenFoodFacts. Empty = app default (on);
+  # false (YAML bool or string) turns it off.
   enableBarcode: ""
-  # Registration mode: "open" (default) or "false"/"invite" (requires invite code)
-  # Also configurable via /admin settings page
+  # Registration mode: "open" (anyone can sign up), "invite" (an invite code
+  # is required) or false (sign-up closed; invite codes do NOT work either).
+  # Empty = the app default (open), which /admin can change.
   enableRegistration: ""
   # Release/update check. The app asks the release provider (GitHub by default)
   # for the newest published version so the footer can flag an outdated
@@ -308,11 +316,18 @@ postgresql:
   auth:
     database: schautrack
     username: schautrack
-    # CNPG generates and owns the password; there is no auth.password key.
+    # Under CNPG the operator generates and owns the password (auth.password
+    # below is ignored).
     # To bring your own, create a kubernetes.io/basic-auth Secret with
     # `username` and `password` keys and name it here. The chart then reads
     # DATABASE_URL from `<name>`; that Secret must also carry a `uri` key.
     existingSecret: ""
+    # mode: bundled only — the database password. REQUIRED in bundled mode
+    # unless the top-level existingSecret supplies POSTGRES_PASSWORD and
+    # DATABASE_URL; rendering fails without one rather than starting a
+    # postgres that refuses to initialise. Generate with: openssl rand -hex 16
+    # ⚠️  Never commit a real password to Git — prefer existingSecret.
+    password: ""
 
   storage:
     size: 10Gi
@@ -421,15 +436,8 @@ postgresql:
     capabilities:
       drop:
         - ALL
-  # Database credentials
-  # ⚠️  SECURITY WARNING: Database passwords are critical secrets!
-  # Use existingSecret in production - never commit passwords to Git
-  auth:
-    database: schautrack
-    username: schautrack
-    # Password (required) - generate with: openssl rand -hex 16
-    # DO NOT use default passwords in production
-    password: ""
+  # Database credentials: postgresql.auth above (database, username,
+  # password) — one block for both engines.
   # Liveness probe for the postgres container. The default command is a
   # literal string baked in at chart-author time — it embeds the *default*
   # auth.database/auth.username above (schautrack/schautrack), not whatever
@@ -462,21 +470,28 @@ postgresql:
     existingClaim: ""
     size: 5Gi
     # Storage class for dynamic provisioning
-    # - "-" (default): disable dynamic provisioning (use pre-bound PV)
-    # - "my-storage-class": use specific storage class
-    storageClass: "-"
+    # - "" (default): the cluster's default StorageClass
+    # - "-": storageClassName "" — no dynamic provisioning, binds a pre-made PV
+    # - "my-storage-class": that class
+    # storageClassName is immutable. On `helm upgrade` an existing PVC keeps
+    # the class it was created with (read back via lookup). Releases created
+    # by chart 2.11.1 or older (old default "-") and rendered WITHOUT lookup
+    # (ArgoCD, `helm template | kubectl apply`) must set "-" explicitly.
+    storageClass: ""
     accessMode: ReadWriteOnce
+    # `helm uninstall` keeps the PVC (annotation helm.sh/resource-policy:
+    # keep), so the database survives an uninstall/reinstall. Delete it by
+    # hand to drop the data. Set "" to let Helm delete it with the release.
+    # ArgoCD ignores this annotation: deleting the Application with pruning
+    # deletes the PVC.
+    resourcePolicy: keep
     # Annotations for the PVC (e.g., for backup tools like Velero)
     annotations: {}
     # Labels for the PVC
     labels: {}
-  resources: {}
-    # limits:
-    #   cpu: 500m
-    #   memory: 512Mi
-    # requests:
-    #   cpu: 100m
-    #   memory: 256Mi
+  # Resources for the postgres container: postgresql.resources above (one key
+  # for both engines). For bundled mode, e.g. limits 500m/512Mi, requests
+  # 100m/256Mi.
 
 # Backups.
 #
