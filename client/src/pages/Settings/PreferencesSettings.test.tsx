@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -42,15 +42,25 @@ describe('PreferencesSettings first day of the week', () => {
   });
 
   it('saves a picked day with the other preferences, and Automatic as ""', async () => {
-    const onSave = vi.fn();
-    render(<PreferencesSettings user={user()} timezones={['Europe/Berlin']} onSave={onSave} />);
-    await userEvent.click(trigger());
-    await userEvent.click(await screen.findByRole('option', { name: 'Monday' }));
-    await waitFor(() => expect(savePreferences).toHaveBeenCalledWith({ weight_unit: 'kg', timezone: 'Europe/Berlin', language: '', week_start: 'monday' }), { timeout: 3000 });
-    expect(onSave).toHaveBeenCalled();
+    // The autosave debounce runs on fake timers: waiting it out for real (twice)
+    // put this test near the 5 s limit under full-suite load (sweep WEB-26).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onSave = vi.fn();
+      render(<PreferencesSettings user={user()} timezones={['Europe/Berlin']} onSave={onSave} />);
+      await u.click(trigger());
+      await u.click(await screen.findByRole('option', { name: 'Monday' }));
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(savePreferences).toHaveBeenCalledWith({ weight_unit: 'kg', timezone: 'Europe/Berlin', language: '', week_start: 'monday' });
+      expect(onSave).toHaveBeenCalled();
 
-    await userEvent.click(trigger());
-    await userEvent.click(await screen.findByRole('option', { name: 'Automatic (Sunday)' }));
-    await waitFor(() => expect(savePreferences).toHaveBeenLastCalledWith(expect.objectContaining({ week_start: '' })), { timeout: 3000 });
+      await u.click(trigger());
+      await u.click(await screen.findByRole('option', { name: 'Automatic (Sunday)' }));
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(savePreferences).toHaveBeenLastCalledWith(expect.objectContaining({ week_start: '' }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
