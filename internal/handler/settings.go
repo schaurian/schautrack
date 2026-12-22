@@ -747,7 +747,8 @@ func (h *LinksHandler) LinkRemove(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// linkLabelMax is the longest label a link can carry, in bytes.
+// linkLabelMax is the longest label a link can carry, in characters (code
+// points) — the unit the spec's maxLength and the clients count.
 const linkLabelMax = 120
 
 // LinkLabel handles POST /links/:id/label
@@ -767,9 +768,7 @@ func (h *LinksHandler) LinkLabel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	label := strings.TrimSpace(body.Label)
-	if len(label) > linkLabelMax {
-		label = truncateUTF8(label, linkLabelMax)
-	}
+	label = truncateRunes(label, linkLabelMax)
 	var labelPtr *string
 	if label != "" {
 		labelPtr = &label

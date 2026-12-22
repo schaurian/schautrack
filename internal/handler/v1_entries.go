@@ -374,8 +374,8 @@ func (h *V1Handler) CreateEntryV1(w http.ResponseWriter, r *http.Request) {
 // macro. Optional is what makes those three cases distinguishable — see its
 // doc comment for why a plain **T does not.
 type v1EntryPatch struct {
-	Date     *string          `json:"date"`
-	Calories *int             `json:"calories"`
+	Date     *string          `json:"date" v1:"nonnull"`
+	Calories *int             `json:"calories" v1:"nonnull"`
 	Name     Optional[string] `json:"name"`
 	ProteinG Optional[int]    `json:"protein_g"`
 	CarbsG   Optional[int]    `json:"carbs_g"`

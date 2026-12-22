@@ -66,7 +66,11 @@ Besides the generic types each status carries (`validation-failed`,
 | `already-linked` | 409 | The accounts are linked already, or a request between them is pending. |
 | `no-such-account` | 404 | No account has that email. |
 | `self-link` | 422 | An account cannot link to itself. |
-| `not-implemented` | 501 | This server version documents the endpoint but does not serve it yet. |
+| `feature-disabled` | 404 | The operator turned this optional feature off (barcode lookup, AI estimates, events); see `server.features` on `GET /me`. |
+| `ai-daily-limit` | 429 | The account has used today's AI-estimate allowance on the server's key. |
+| `upstream-unavailable` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
+| `body-too-large` | 413 | The request body exceeds the size limit. |
+| `method-not-allowed` | 405 | The path exists but not for this method. The `Allow` header lists the methods it takes. |
 
 The `type` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same `https://schautrack.com/problems/…`
@@ -88,6 +92,13 @@ zone.
 `next_cursor` from a response back as `cursor` to fetch the next
 page; stop when `has_more` is false. Cursors are opaque — do not
 construct them.
+
+## Null and absent
+
+In a `PATCH` body, a key you leave out is left unchanged. `null` clears a
+field only where the schema allows `null`; on any other field (`timezone`,
+`features.notes`, an entry's `calories`, …) it is refused with `422`
+naming the field, never silently ignored.
 
 ## Retrying safely
 
@@ -755,6 +766,7 @@ Reading someone's saved food does not let you log it through this API: `POST /sa
 | Status | Response |
 | --- | --- |
 | `200` | [`SavedFoodList`](#savedfoodlist) — The saved foods. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -843,7 +855,7 @@ POST /api/v1/saved-foods/{id}/track
 
 **Scope:** `entries:write`
 
-Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry.
+Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. The body is optional: send none to log one unit today.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -1573,7 +1585,7 @@ Link settings to change. Omit a field to leave it alone.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `label` | `string` or `null` |  | Your name for this link. `null` clears it. |
+| `label` | `string` or `null` |  | Your name for this link, up to 120 characters. `null` clears it. |
 | `shares_to_them` | `object` |  | What you share with them. An absent category is left alone. |
 
 #### shares_to_them
@@ -1927,10 +1939,10 @@ A new saved food.
 | --- | --- | --- | --- |
 | `calories` | `integer` |  | Energy per unit, kilocalories. |
 | `carbs_g` | `integer` or `null` |  | Carbohydrates, grams. |
-| `emoji` | `string` |  | Optional emoji, up to 16 bytes. |
+| `emoji` | `string` |  | Optional emoji, up to 16 characters. |
 | `fat_g` | `integer` or `null` |  | Fat, grams. |
 | `fiber_g` | `integer` or `null` |  | Fibre, grams. |
-| `name` | `string` | yes | Food name, up to 80 bytes. Must be unique for the account. |
+| `name` | `string` | yes | Food name, up to 80 characters; a longer one is refused, not truncated. Must be unique for the account. |
 | `protein_g` | `integer` or `null` |  | Protein, grams. |
 | `sugar_g` | `integer` or `null` |  | Sugar, grams. |
 
@@ -1944,16 +1956,16 @@ Saved foods, most-used first. Never partial.
 
 ### SavedFoodPatch
 
-Fields to change. `null` clears a nullable field.
+Fields to change. `null` clears a nullable field; `null` on `name` is refused with 422.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `calories` | `integer` or `null` |  | Energy per unit. |
 | `carbs_g` | `integer` or `null` |  | Carbohydrates, grams. |
-| `emoji` | `string` or `null` |  | `null` clears the emoji. |
+| `emoji` | `string` or `null` |  | Up to 16 characters. `null` clears the emoji. |
 | `fat_g` | `integer` or `null` |  | Fat, grams. |
 | `fiber_g` | `integer` or `null` |  | Fibre, grams. |
-| `name` | `string` |  | Food name. |
+| `name` | `string` |  | Food name, up to 80 characters. |
 | `protein_g` | `integer` or `null` |  | Protein, grams. |
 | `sugar_g` | `integer` or `null` |  | Sugar, grams. |
 

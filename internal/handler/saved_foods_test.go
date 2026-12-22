@@ -410,28 +410,23 @@ func TestParseSavedFoodPayloadName(t *testing.T) {
 	}
 }
 
-// TestParseSavedFoodPayloadNameIsCapped keeps the UTF-8-safe truncation the
-// refactor moved from inside the coercion to after it.
+// TestParseSavedFoodPayloadNameIsCapped keeps the truncation the refactor
+// moved from inside the coercion to after it. The cap counts characters, the
+// unit the web and the app limit the field in: 80 "ä" are 160 bytes and are
+// kept whole, where a byte cap cut them to 40.
 func TestParseSavedFoodPayloadNameIsCapped(t *testing.T) {
-	// 78 ASCII bytes + a 4-byte avocado = 82 bytes, so an 80-byte cap lands
-	// two bytes inside the emoji and must walk back off it.
-	utf8Boundary := strings.Repeat("a", 78) + "🥑"
+	umlauts := strings.Repeat("ä", MaxSavedFoodName)
 	for _, tc := range []struct{ in, want string }{
 		{strings.Repeat("b", 130), strings.Repeat("b", MaxSavedFoodName)},
-		{utf8Boundary, strings.Repeat("a", 78)},
+		{umlauts + "ää", umlauts},
+		{strings.Repeat("a", 78) + "🥑", strings.Repeat("a", 78) + "🥑"},
 	} {
 		in, status, msg := parseSavedFoodPayload(map[string]any{"name": tc.in}, true)
 		if status != 0 {
 			t.Fatalf("rejected a long name: %d %q", status, msg)
 		}
 		if in.name != tc.want {
-			t.Errorf("name = %q (%d bytes), want %q (%d bytes)", in.name, len(in.name), tc.want, len(tc.want))
-		}
-		if len(in.name) > MaxSavedFoodName {
-			t.Errorf("name is %d bytes, over the %d-byte cap", len(in.name), MaxSavedFoodName)
-		}
-		if !utf8.ValidString(in.name) {
-			t.Errorf("name %q is not valid UTF-8; Postgres would reject it (22021)", in.name)
+			t.Errorf("name = %q (%d chars), want %q (%d chars)", in.name, utf8.RuneCountInString(in.name), tc.want, utf8.RuneCountInString(tc.want))
 		}
 	}
 }

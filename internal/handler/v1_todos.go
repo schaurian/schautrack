@@ -303,7 +303,7 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 }
 
 type v1TodoPatch struct {
-	Name     *string         `json:"name"`
+	Name     *string         `json:"name" v1:"nonnull"`
 	Schedule json.RawMessage `json:"schedule"`
 	// Optional so an explicit null can clear the time; see its doc comment.
 	TimeOfDay Optional[string] `json:"time_of_day"`

@@ -190,7 +190,10 @@ func decodeV1(w http.ResponseWriter, r *http.Request, dst any) *apierr.Problem {
 	err := dec.Decode(&trailing)
 	switch {
 	case errors.Is(err, io.EOF):
-		return nil // exactly one value, which is the contract
+		// Exactly one value, which is the contract. The decode cannot see an
+		// explicit null on a plain-pointer field (it reads as absent), so that
+		// is checked on the raw bytes last.
+		return rejectExplicitNulls(raw, reflect.TypeOf(dst), "")
 
 	case isMaxBytes(err):
 		// The only fault that gets its own answer. "Your request is too big"
@@ -274,10 +277,106 @@ func nameTypeErrorField(err error, raw json.RawMessage, dst any) error {
 			// and only the name was ever missing.
 			named := *typeErr
 			named.Field = key
+			// The bad value may sit inside a nested object of Optional
+			// leaves (`goals.protein`). Name the leaf, not the parent, the
+			// way a plain nested field (`features.todos`) is named.
+			if ft, ok := jsonFieldType(rv.Elem().Type(), key); ok && len(value) > 0 && value[0] == '{' {
+				var inner *json.UnmarshalTypeError
+				if errors.As(nameTypeErrorField(typeErr, value, reflect.New(ft).Interface()), &inner) && inner.Field != "" {
+					named.Field = key + "." + inner.Field
+				}
+			}
 			return &named
 		}
 	}
 	return err
+}
+
+// decodeV1Optional is decodeV1 for an endpoint whose request body the spec
+// marks optional: an empty body (no bytes, or only whitespace) leaves dst at
+// its zero value instead of failing as "not valid JSON". Any non-empty body is
+// held to every rule decodeV1 enforces.
+func decodeV1Optional(w http.ResponseWriter, r *http.Request, dst any) *apierr.Problem {
+	if r.Body == nil {
+		return nil
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxV1Body))
+	if err != nil {
+		return decodeV1Problem(err)
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return nil
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return decodeV1(w, r, dst)
+}
+
+// rejectExplicitNulls refuses `null` on a body field tagged `v1:"nonnull"`.
+//
+// A plain pointer field cannot tell `{"timezone": null}` from `{}`:
+// encoding/json leaves the pointer nil either way. For a field the spec types
+// as non-nullable that made an explicit null a silent no-op — the request
+// answered 200 and the caller believed something was cleared or switched off
+// (`features.notes: null` left notes on). Nullable PATCH fields use Optional
+// (invariant 7); a field that may be absent but never null carries the tag,
+// and a null for it is a 422 naming the field.
+//
+// Nested objects are walked so a tagged leaf inside, say, `features` is named
+// `features.notes`. Runs only on bodies that already decoded cleanly, so the
+// raw bytes are known to be one valid JSON object.
+func rejectExplicitNulls(raw json.RawMessage, t reflect.Type, prefix string) *apierr.Problem {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return nil
+	}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "" || name == "-" {
+			continue
+		}
+		val, ok := obj[name]
+		if !ok {
+			continue
+		}
+		if string(bytes.TrimSpace(val)) == "null" {
+			if f.Tag.Get("v1") == "nonnull" {
+				return apierr.Unprocessable("A field that cannot be null was null.",
+					apierr.InvalidParam{Name: prefix + name, Reason: "must not be null; omit the key to leave it unchanged"})
+			}
+			continue
+		}
+		if len(val) > 0 && val[0] == '{' {
+			if p := rejectExplicitNulls(val, f.Type, prefix+name+"."); p != nil {
+				return p
+			}
+		}
+	}
+	return nil
+}
+
+// jsonFieldType returns the struct type behind the field of t whose JSON name
+// is key, with pointers removed; ok is false when there is none or it is not a
+// struct.
+func jsonFieldType(t reflect.Type, key string) (reflect.Type, bool) {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != key {
+			continue
+		}
+		ft := f.Type
+		for ft.Kind() == reflect.Pointer {
+			ft = ft.Elem()
+		}
+		return ft, ft.Kind() == reflect.Struct
+	}
+	return nil, false
 }
 
 // isMaxBytes reports whether err is the size-limit failure raised by

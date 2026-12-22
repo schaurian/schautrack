@@ -69,9 +69,13 @@ func validatePaceMode(m string) bool {
 }
 
 func validateRateKgPerWeek(paceMode string, rate *float64) bool {
-	if paceMode != "rate" {
-		return true
+	if rate == nil {
+		return paceMode != "rate"
 	}
+	// Checked whenever a rate is sent, not only in rate mode: the field is
+	// stored in either mode, so a date-mode goal carrying rate 1000 overflowed
+	// the column (a 500) and a negative one was stored and echoed back.
+	//
 	// Upper bound keeps the value within the rate_kg_per_week NUMERIC(4,2)
 	// column (max 99.99); without it a rate >= 100 passes validation and then
 	// 500s on INSERT with a numeric overflow instead of a clean 400.
@@ -79,7 +83,7 @@ func validateRateKgPerWeek(paceMode string, rate *float64) bool {
 	// The lower bound is on the STORED value: the column keeps two decimals,
 	// so 0.004 passed "> 0", was stored as 0.00, and the plan then dropped its
 	// whole pace section for a rate of zero. Reject what would round to 0.
-	return rate != nil && *rate > 0 && math.Round(*rate*100) >= 1 && *rate <= 99
+	return *rate > 0 && math.Round(*rate*100) >= 1 && *rate <= 99
 }
 
 // validateTargetDate requires a well-formed, strictly-future YYYY-MM-DD date
@@ -89,9 +93,13 @@ func validateRateKgPerWeek(paceMode string, rate *float64) bool {
 // otherwise a target_date equal to the user's local "today" but after UTC
 // midnight would pass this check yet equal start_date, sending a zero-length
 // window into RateForDate.
+//
+// In rate mode a sent target_date is not the goal's deadline, but it is still
+// stored in a DATE column, so it must at least be a real date: "2026-02-30"
+// was a 500 from Postgres.
 func validateTargetDate(paceMode string, dateStr *string, todayStr string) bool {
 	if paceMode != "date" {
-		return true
+		return dateStr == nil || isValidDate(*dateStr)
 	}
 	if dateStr == nil || !isValidDate(*dateStr) {
 		return false
