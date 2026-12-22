@@ -190,6 +190,24 @@ func TestExportImportRoundTripsWholeAccount(t *testing.T) {
 	second := ieExport(t, e, other)
 
 	a, b := ieComparable(t, first), ieComparable(t, second)
+	// The source export carries everything seeded, so the comparison below
+	// cannot pass on two empty lists.
+	for key, want := range map[string]int{"entries": 5, "weights": 2, "todos": 2, "notes": 2, "saved_foods": 2, "weight_goals": 2} {
+		if list, _ := a[key].([]any); len(list) != want {
+			t.Errorf("source export has %d %s, want %d", len(list), key, want)
+		}
+	}
+	if todos, _ := a["todos"].([]any); len(todos) > 0 {
+		if c, _ := todos[0].(map[string]any)["completions"].([]any); len(c) != 2 {
+			t.Errorf("first todo exports %d completions, want 2", len(c))
+		}
+	}
+	for _, key := range []string{"goal_threshold", "timezone_manual", "language", "week_start", "todos_enabled",
+		"notes_enabled", "body_fat_enabled", "height_cm", "birth_year", "sex", "activity_level"} {
+		if u, _ := a["user"].(map[string]any); u == nil || u[key] == nil {
+			t.Errorf("source export has no user.%s", key)
+		}
+	}
 	for _, key := range []string{"format", "version", "user", "entries", "weights", "todos", "notes", "saved_foods", "weight_goals"} {
 		if _, ok := a[key]; !ok {
 			t.Errorf("export has no %q", key)
