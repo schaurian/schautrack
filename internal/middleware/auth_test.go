@@ -36,7 +36,7 @@ func decodeErrorBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]an
 // empty-ADMIN_EMAIL rows are the ones that would turn every logged-in user
 // into an administrator on a deployment that simply forgot the variable.
 func TestIsAdmin(t *testing.T) {
-	user := func(email string) *model.User { return &model.User{ID: 1, Email: email} }
+	user := func(email string) *model.User { return &model.User{ID: 1, Email: email, EmailVerified: true} }
 
 	tests := []struct {
 		name       string
@@ -80,6 +80,12 @@ func TestIsAdmin(t *testing.T) {
 		// Not a substring/prefix match.
 		{"prefix of the admin address", user("admin@example.co"), "admin@example.com", false, ""},
 		{"admin address as a substring", user("notadmin@example.com"), "admin@example.com", false, ""},
+
+		// AUTH-2: naming the address is not owning it. An SSO identity whose
+		// provider never verified the email, or a sign-up still waiting for
+		// its code, must not get the admin panel.
+		{"admin address, email not verified", &model.User{ID: 1, Email: "admin@example.com"}, "admin@example.com", false,
+			"an account whose email is unverified must not be admin"},
 	}
 
 	for _, tt := range tests {
@@ -98,8 +104,9 @@ func TestIsAdmin(t *testing.T) {
 // --- RequireAdmin ---------------------------------------------------------
 
 func TestRequireAdmin(t *testing.T) {
-	admin := &model.User{ID: 1, Email: "admin@example.com"}
-	other := &model.User{ID: 2, Email: "user@example.com"}
+	admin := &model.User{ID: 1, Email: "admin@example.com", EmailVerified: true}
+	other := &model.User{ID: 2, Email: "user@example.com", EmailVerified: true}
+	unverifiedAdmin := &model.User{ID: 3, Email: "admin@example.com"}
 
 	tests := []struct {
 		name       string
@@ -112,6 +119,7 @@ func TestRequireAdmin(t *testing.T) {
 		{"logged in but not the admin", other, "admin@example.com", http.StatusForbidden, false},
 		{"the admin", admin, "admin@example.com", http.StatusOK, true},
 		{"the admin, ADMIN_EMAIL cased differently", admin, "Admin@Example.com", http.StatusOK, true},
+		{"the admin address, email unverified", unverifiedAdmin, "admin@example.com", http.StatusForbidden, false},
 		{"ADMIN_EMAIL unset, ordinary user", other, "", http.StatusForbidden, false},
 		{"ADMIN_EMAIL unset, the would-be admin", admin, "", http.StatusForbidden, false},
 		{"ADMIN_EMAIL unset, no session", nil, "", http.StatusForbidden, false},

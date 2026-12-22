@@ -32,13 +32,21 @@ export default function OIDCSettings({ provider, linked, onUpdate }: Props) {
   const addToast = useToastStore((s) => s.addToast);
   const fetchUser = useAuthStore((s) => s.fetchUser);
 
-  const handleLink = () => {
-    // A full-page redirect to the provider, not an app route. Return to
-    // /account: without an explicit next the server falls back to /settings
-    // (internal/handler/oidc.go), which would land the ?error=/?success= toast
-    // on a page that does not show this row. safeNextPath accepts relative
-    // in-app paths.
-    window.location.href = '/auth/oidc/login?next=%2Faccount';
+  const handleLink = async () => {
+    // Linking adds a way to sign in, so the server gates it like any other
+    // credential change: a POST with the CSRF token behind step-up (api()
+    // opens the step-up modal on 403 and retries). It answers with the
+    // provider URL; the full-page redirect follows. Return to /account, the
+    // page that shows this row and its ?error=/?success= toast.
+    try {
+      const res = await api<{ url?: string }>('/auth/oidc/link', {
+        method: 'POST',
+        body: JSON.stringify({ next: '/account' }),
+      });
+      if (res.url) window.location.href = res.url;
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : t('oidc.genericError'));
+    }
   };
 
   const handleUnlink = async () => {
@@ -82,7 +90,7 @@ export default function OIDCSettings({ provider, linked, onUpdate }: Props) {
           {t('oidc.unlink')}
         </Button>
       ) : (
-        <Button size="sm" onClick={handleLink}>{t('oidc.link')}</Button>
+        <Button size="sm" onClick={() => { void handleLink(); }}>{t('oidc.link')}</Button>
       )}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

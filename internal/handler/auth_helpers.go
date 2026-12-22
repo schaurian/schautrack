@@ -425,7 +425,7 @@ func (h *AuthHandler) disable2FAWithResetCode(ctx context.Context, userID, token
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE WHERE id = $1", userID); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE, email_proven = TRUE WHERE id = $1", userID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "DELETE FROM totp_backup_codes WHERE user_id = $1", userID); err != nil {

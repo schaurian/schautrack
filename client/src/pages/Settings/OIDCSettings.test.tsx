@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OIDCSettings from './OIDCSettings';
 
 const apiMock = vi.fn();
@@ -60,5 +60,37 @@ describe('OIDCSettings unlink', () => {
     render(<OIDCSettings provider={provider} linked={false} onUpdate={() => {}} />);
     expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
+  });
+});
+
+describe('OIDCSettings link', () => {
+  const realLocation = window.location;
+
+  beforeEach(() => {
+    apiMock.mockReset();
+    // jsdom cannot navigate; capture the assignment instead.
+    Object.defineProperty(window, 'location', { configurable: true, value: { href: '/account' } });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  });
+
+  it('starts the link with a POST (step-up and CSRF gated) and follows the returned URL', async () => {
+    apiMock.mockResolvedValue({ ok: true, url: 'https://idp.example/authorize?state=x' });
+    render(<OIDCSettings provider={provider} linked={false} onUpdate={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(window.location.href).toBe('https://idp.example/authorize?state=x'));
+    expect(apiMock).toHaveBeenCalledTimes(1);
+    expect(apiMock.mock.calls[0][0]).toBe('/auth/oidc/link');
+    expect(apiMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ next: '/account' }) });
+  });
+
+  it('stays put when the link request fails (for example, step-up cancelled)', async () => {
+    apiMock.mockRejectedValue(new Error('Step-up cancelled'));
+    render(<OIDCSettings provider={provider} linked={false} onUpdate={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(1));
+    expect(window.location.href).toBe('/account');
   });
 });
