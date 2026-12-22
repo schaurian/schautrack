@@ -507,7 +507,10 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 
 ## Security Notes
 
-- TOTP 2FA implementation using `pquerna/otp`
+- TOTP 2FA implementation using `pquerna/otp`. Each code is single-use: the accepted 30-second step is stored in `users.totp_last_step` and only a newer step is accepted (`service.ConsumeTOTP`)
+- Passkeys require user verification (PIN/biometric) on registration, login and step-up; a presence-only assertion is refused. That is what lets passkey login skip the TOTP step
+- Account recovery (password reset, 2FA reset) revokes every API token of the account along with its sessions; a password change from Settings revokes them when `revoke_api_tokens` is true (the web form's default, unticked by the user to keep scripts). Absent means false so an app changing the password with its own token does not sign itself out
+- The captcha is drawn as distorted stroke paths (no text nodes) and is a speed bump only; the per-IP limiters and login-failure counters are the real bound on automated attempts
 - Passwords hashed with argon2id (legacy bcrypt supported for migration)
 - Session cookies: httpOnly, secure (auto from X-Forwarded-Proto), sameSite: lax
 - CSRF protection via session-stored token + constant-time comparison

@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pquerna/otp/totp"
 
 	"schautrack/internal/middleware"
 	"schautrack/internal/service"
@@ -110,8 +110,12 @@ func (h *StepUpHandler) PasswordTOTP(w http.ResponseWriter, r *http.Request) {
 			ErrorJSON(w, http.StatusUnauthorized, "2FA code is required.")
 			return
 		}
-		if !totp.Validate(body.Token, *user.TOTPSecret) &&
-			!verifyAndUseBackupCodeForLogin(r, h.Pool, user.ID, body.Token) {
+		totpOK, err := service.ConsumeTOTP(r.Context(), h.Pool, user.ID, *user.TOTPSecret, body.Token)
+		if err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Step-up failed.")
+			return
+		}
+		if !totpOK && !verifyAndUseBackupCodeForLogin(r, h.Pool, user.ID, body.Token) {
 			if h.recordStepUpFailure(w, r, sess, user.ID, "wrong_totp", "password") {
 				return
 			}
@@ -144,7 +148,7 @@ func (h *StepUpHandler) PasskeyBegin(w http.ResponseWriter, r *http.Request) {
 		email:       user.Email,
 		credentials: passkeysToCredentials(existing),
 	}
-	options, sessionData, err := h.WebAuthn.BeginLogin(wUser)
+	options, sessionData, err := h.WebAuthn.BeginLogin(wUser, webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		slog.Error("step-up BeginLogin failed", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to start step-up.")
@@ -176,6 +180,7 @@ func (h *StepUpHandler) PasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid session data.")
 		return
 	}
+	requireUserVerification(&sessionData)
 	existing, _ := service.ListPasskeys(r.Context(), h.Pool, user.ID)
 	wUser := &webauthnUser{
 		id:          user.ID,

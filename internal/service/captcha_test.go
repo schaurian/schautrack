@@ -1,6 +1,7 @@
 package service
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,50 @@ func TestVerifyCaptcha(t *testing.T) {
 		got := VerifyCaptcha(tt.session, tt.user)
 		if got != tt.want {
 			t.Errorf("VerifyCaptcha(%q, %q) = %v, want %v", tt.session, tt.user, got, tt.want)
+		}
+	}
+}
+
+// TestCaptchaSVGDoesNotCarryTheAnswer: the old SVG drew each answer character
+// as a <text> node, so a regex over the markup read the answer back out. The
+// image must be drawn from shapes only: no text nodes, no character content
+// between tags, and the answer nowhere in the markup.
+func TestCaptchaSVGDoesNotCarryTheAnswer(t *testing.T) {
+	content := regexp.MustCompile(`>[^<]+<`)
+	for i := 0; i < 50; i++ {
+		c := GenerateCaptcha()
+		answer, _ := splitCaptchaToken(c.Text)
+		if strings.Contains(c.Data, "<text") || strings.Contains(c.Data, "<tspan") {
+			t.Fatalf("captcha SVG contains a text node: %s", c.Data)
+		}
+		if m := content.FindString(c.Data); m != "" {
+			t.Fatalf("captcha SVG has character content %q", m)
+		}
+		if strings.Contains(strings.ToUpper(c.Data), answer) {
+			t.Fatalf("captcha SVG contains the answer %q", answer)
+		}
+		for _, ch := range answer {
+			if _, ok := captchaGlyphs[byte(ch)]; !ok {
+				t.Fatalf("answer character %q has no glyph", ch)
+			}
+		}
+	}
+}
+
+// Every character the answer can use must have a glyph, and every glyph stays
+// inside its 4x6 grid (a typo there draws a stroke across the image).
+func TestCaptchaGlyphsCoverTheAlphabet(t *testing.T) {
+	for i := 0; i < len(captchaChars); i++ {
+		strokes, ok := captchaGlyphs[captchaChars[i]]
+		if !ok || len(strokes) == 0 {
+			t.Errorf("no glyph for %q", captchaChars[i])
+		}
+		for _, s := range strokes {
+			for _, p := range s {
+				if p[0] < 0 || p[0] > 4 || p[1] < 0 || p[1] > 6.5 {
+					t.Errorf("glyph %q point %v outside the grid", captchaChars[i], p)
+				}
+			}
 		}
 	}
 }

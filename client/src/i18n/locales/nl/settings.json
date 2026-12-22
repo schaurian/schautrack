@@ -95,6 +95,7 @@
     "updated": "Wachtwoord bijgewerkt.",
     "updatedToast": "Wachtwoord bijgewerkt",
     "failed": "Mislukt.",
+    "revokeTokens": "Ook alle API-tokens intrekken (apps en scripts moeten opnieuw inloggen)",
     "rules": "Minimaal {{min}} tekens."
   },
   "trackingFeatures": {

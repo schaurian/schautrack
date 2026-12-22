@@ -22,8 +22,8 @@ export function savePreferences(data: { weight_unit: string; timezone: string; l
 
 // Step-up auth handles password+TOTP verification before this call lands;
 // the body just carries the new password.
-export function savePassword(data: { new_password: string; confirm_password: string }) {
-  return api<{ ok: boolean; error?: string }>('/settings/password', {
+export function savePassword(data: { new_password: string; confirm_password: string; revoke_api_tokens?: boolean }) {
+  return api<{ ok: boolean; error?: string; apiTokensRevoked?: number }>('/settings/password', {
     method: 'POST',
     body: JSON.stringify(data),
   });

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pquerna/otp/totp"
 
 	"schautrack/internal/clientip"
 	"schautrack/internal/config"
@@ -84,7 +83,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		verified := totp.Validate(body.Token, *user.TOTPSecret)
+		// Single use: the code's time step is spent (service.ConsumeTOTP).
+		verified, err := service.ConsumeTOTP(r.Context(), h.Pool, user.ID, *user.TOTPSecret, body.Token)
+		if err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Session error.")
+			return
+		}
 		if !verified {
 			// Try as backup code
 			verified = verifyAndUseBackupCodeForLogin(r, h.Pool, user.ID, body.Token)

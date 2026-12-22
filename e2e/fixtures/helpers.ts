@@ -1,5 +1,8 @@
 import { execFileSync } from 'child_process';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 import { bcryptHash } from './bcrypt';
 import { DB_CONTAINER, WEB_CONTAINER } from './containers';
@@ -49,15 +52,31 @@ export function psql(sql: string, vars: Record<string, string | number> = {}): s
 export { bcryptHash };
 
 /** Generate a valid TOTP code from a base32 secret.
- *  Waits if we're near the end of a 30s window to avoid edge-case expiry. */
+ *
+ *  The server accepts each code once: it records the 30-second step of the
+ *  last code it took and refuses any step that is not newer
+ *  (service.ConsumeTOTP). So successive calls never return a step already
+ *  handed out. The server allows one step of skew, so the next step is used
+ *  when the current one is spent (or about to end); only when that one is
+ *  spent too does this wait for the clock. The last step is kept in a temp
+ *  file per secret, so a retried test in a fresh worker does not reuse it. */
 export function generateTOTP(secret: string): string {
-  // If less than 5 seconds remain in the current TOTP window, wait for the next one
-  const secondsIntoWindow = Math.floor(Date.now() / 1000) % 30;
-  if (secondsIntoWindow >= 25) {
-    const waitMs = (30 - secondsIntoWindow + 1) * 1000;
-    const { execSync } = require('child_process');
-    execSync(`sleep ${waitMs / 1000}`);
+  const stateFile = path.join(os.tmpdir(), `schautrack-e2e-totp-${crypto.createHash('sha256').update(secret).digest('hex').slice(0, 16)}`);
+  let last = -1;
+  try { last = parseInt(fs.readFileSync(stateFile, 'utf8'), 10); } catch { /* first use */ }
+  if (!Number.isFinite(last)) last = -1;
+
+  let counter: number;
+  for (;;) {
+    const epoch = Math.floor(Date.now() / 1000);
+    const current = Math.floor(epoch / 30);
+    // Near the end of a window, prefer the next step so the code does not
+    // expire on its way to the server.
+    counter = Math.max(epoch % 30 >= 25 ? current + 1 : current, last + 1);
+    if (counter <= current + 1) break;
+    execFileSync('sleep', [String(30 - (epoch % 30) + 1)]);
   }
+  fs.writeFileSync(stateFile, String(counter));
 
   // Decode base32 secret
   const base32chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -73,8 +92,6 @@ export function generateTOTP(secret: string): string {
   }
 
   // TOTP: HMAC-SHA1 of time counter
-  const epoch = Math.floor(Date.now() / 1000);
-  const counter = Math.floor(epoch / 30);
   const counterBuf = Buffer.alloc(8);
   counterBuf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
   counterBuf.writeUInt32BE(counter & 0xffffffff, 4);

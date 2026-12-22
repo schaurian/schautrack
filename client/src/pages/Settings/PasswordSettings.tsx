@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { savePassword } from '@/api/settings';
 import { ApiError } from '@/api/client';
 import { useToastStore } from '@/stores/toastStore';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingButton } from '@/components/app/LoadingButton';
@@ -24,6 +25,10 @@ export default function PasswordSettings() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  // On by default: a password change after a compromise should also cut off
+  // any API token the intruder minted. Unticking keeps scripts working.
+  const [revokeTokens, setRevokeTokens] = useState(true);
+  const revokeId = useId();
   const addToast = useToastStore((s) => s.addToast);
 
   const handleSubmit = async (e: React.SubmitEvent) => {
@@ -38,7 +43,7 @@ export default function PasswordSettings() {
     }
     setLoading(true);
     try {
-      await savePassword({ new_password: newPw, confirm_password: confirm });
+      await savePassword({ new_password: newPw, confirm_password: confirm, revoke_api_tokens: revokeTokens });
       setSuccess(t('password.updated'));
       setNewPw('');
       setConfirm('');
@@ -77,6 +82,10 @@ export default function PasswordSettings() {
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-new-password">{t('password.confirmLabel')}</Label>
         <Input id="confirm-new-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
+      </div>
+      <div className="flex items-start gap-3">
+        <Checkbox id={revokeId} className="mt-0.5" checked={revokeTokens} onCheckedChange={(v) => setRevokeTokens(v === true)} />
+        <Label htmlFor={revokeId} className="cursor-pointer leading-snug font-normal">{t('password.revokeTokens')}</Label>
       </div>
       <LoadingButton type="submit" className="w-full" loading={loading} disabled={!canSubmitPassword(newPw, confirm)}>{t('password.submit')}</LoadingButton>
     </form>

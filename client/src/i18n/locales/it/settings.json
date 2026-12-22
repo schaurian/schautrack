@@ -95,6 +95,7 @@
     "updated": "Password aggiornata.",
     "updatedToast": "Password aggiornata",
     "failed": "Non riuscito.",
+    "revokeTokens": "Revoca anche tutti i token API (app e script dovranno accedere di nuovo)",
     "rules": "Almeno {{min}} caratteri."
   },
   "trackingFeatures": {

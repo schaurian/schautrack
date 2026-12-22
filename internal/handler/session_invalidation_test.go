@@ -26,8 +26,11 @@ func TestInvalidateUserSessions_AllSessions(t *testing.T) {
 	if err := invalidateUserSessions(context.Background(), f, 42, ""); err != nil {
 		t.Fatalf("invalidateUserSessions: %v", err)
 	}
-	if len(f.sqls) != 1 {
-		t.Fatalf("Exec calls = %d, want 1", len(f.sqls))
+	if len(f.sqls) != 2 {
+		t.Fatalf("Exec calls = %d, want 2 (sessions, then API tokens)", len(f.sqls))
+	}
+	if !strings.Contains(f.sqls[1], "UPDATE api_tokens SET revoked_at") {
+		t.Errorf("recovery must also revoke API tokens, got SQL: %s", f.sqls[1])
 	}
 	sql := f.sqls[0]
 	if !strings.Contains(sql, `DELETE FROM "session"`) || !strings.Contains(sql, "userId") {

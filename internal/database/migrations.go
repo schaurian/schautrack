@@ -1130,6 +1130,17 @@ func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureTOTPLastStepSchema adds users.totp_last_step: the 30-second time step
+// of the last TOTP code accepted for the account (service.ConsumeTOTP). A code
+// is only accepted for a newer step, so one code cannot be used twice.
+// Nullable and additive, so a rolling deploy is safe; an old pod just never
+// writes it.
+func ensureTOTPLastStepSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		return addColumns(ctx, tx, "users", "totp_last_step BIGINT")
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1188,6 +1199,7 @@ func migrationSteps() []migrationStep {
 		{"week_start", ensureWeekStartSchema},
 		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		{"email_proven", ensureEmailProvenSchema},
+		{"totp_last_step", ensureTOTPLastStepSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

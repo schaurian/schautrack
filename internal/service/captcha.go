@@ -3,6 +3,7 @@ package service
 import (
 	"crypto/rand"
 	"fmt"
+	"math"
 	"math/big"
 	"os"
 	"strconv"
@@ -20,7 +21,11 @@ type CaptchaResult struct {
 	Question string `json:"question"`
 }
 
-const captchaChars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+// captchaChars is the visual challenge's alphabet: upper-case letters and
+// digits with a stroke glyph in captchaGlyphs, minus the pairs that read
+// alike once distorted (I/1, O/0, S/5, Z/2, B/8, G/6, A/4). Answers are compared
+// case-insensitively, so lower-case adds nothing.
+const captchaChars = "CDEFHJKLMNPQRTUVWXY23456789"
 
 // numberWords maps small integers to their English spelling so the non-visual
 // challenge reads naturally to a screen reader ("What is four plus three?").
@@ -114,37 +119,140 @@ func randomString(n int) string {
 	return string(result)
 }
 
+// captchaGlyphs is a small stroke font for the visual challenge, one entry
+// per character of captchaChars: each glyph is a list of polylines on a 4x6
+// grid (x right, y down). The answer is drawn as <path> outlines, never as
+// <text>: a text node carries the answer in plain characters, so a one-line
+// regex over the SVG solved the old captcha. Each glyph is then individually
+// rotated, sheared, scaled and jittered point by point, drawn in random
+// order and interleaved with stroke-alike decoy curves, so recovering the
+// answer takes real image recognition rather than parsing.
+//
+// This is a speed bump, not the defence: the per-IP rate limiters (which key
+// IPv6 by /64) and the server-side login-failure counters are what bound
+// automated attempts. The arithmetic question next to the image is plain text
+// on purpose, for people who cannot see the image (WCAG 1.1.1).
+var captchaGlyphs = map[byte][][][2]float64{
+	'C': {{{4, 1}, {3, 0}, {1, 0}, {0, 1}, {0, 5}, {1, 6}, {3, 6}, {4, 5}}},
+	'D': {{{0, 0}, {0, 6}, {3, 6}, {4, 5}, {4, 1}, {3, 0}, {0, 0}}},
+	'E': {{{4, 0}, {0, 0}, {0, 6}, {4, 6}}, {{0, 3}, {3, 3}}},
+	'F': {{{4, 0}, {0, 0}, {0, 6}}, {{0, 3}, {3, 3}}},
+	'H': {{{0, 0}, {0, 6}}, {{4, 0}, {4, 6}}, {{0, 3}, {4, 3}}},
+	'J': {{{4, 0}, {4, 5}, {3, 6}, {1, 6}, {0, 5}}},
+	'K': {{{0, 0}, {0, 6}}, {{4, 0}, {0, 3.5}}, {{1.3, 2.7}, {4, 6}}},
+	'L': {{{0, 0}, {0, 6}, {4, 6}}},
+	'M': {{{0, 6}, {0, 0}, {2, 3}, {4, 0}, {4, 6}}},
+	'N': {{{0, 6}, {0, 0}, {4, 6}, {4, 0}}},
+	'P': {{{0, 6}, {0, 0}, {3, 0}, {4, 1}, {4, 2}, {3, 3}, {0, 3}}},
+	'Q': {{{1, 0}, {3, 0}, {4, 1}, {4, 5}, {3, 6}, {1, 6}, {0, 5}, {0, 1}, {1, 0}}, {{2.5, 4.5}, {4, 6.2}}},
+	'R': {{{0, 6}, {0, 0}, {3, 0}, {4, 1}, {4, 2}, {3, 3}, {0, 3}}, {{2, 3}, {4, 6}}},
+	'T': {{{0, 0}, {4, 0}}, {{2, 0}, {2, 6}}},
+	'U': {{{0, 0}, {0, 5}, {1, 6}, {3, 6}, {4, 5}, {4, 0}}},
+	'V': {{{0, 0}, {2, 6}, {4, 0}}},
+	'W': {{{0, 0}, {1, 6}, {2, 3}, {3, 6}, {4, 0}}},
+	'X': {{{0, 0}, {4, 6}}, {{4, 0}, {0, 6}}},
+	'Y': {{{0, 0}, {2, 3}, {4, 0}}, {{2, 3}, {2, 6}}},
+	'2': {{{0, 1}, {1, 0}, {3, 0}, {4, 1}, {4, 2}, {0, 6}, {4, 6}}},
+	'3': {{{0, 1}, {1, 0}, {3, 0}, {4, 1}, {4, 2}, {3, 3}, {1.5, 3}}, {{3, 3}, {4, 4}, {4, 5}, {3, 6}, {1, 6}, {0, 5}}},
+	'4': {{{3, 6}, {3, 0}, {0, 4}, {4, 4}}},
+	'5': {{{4, 0}, {0, 0}, {0, 3}, {3, 3}, {4, 4}, {4, 5}, {3, 6}, {1, 6}, {0, 5}}},
+	'6': {{{4, 1}, {3, 0}, {1, 0}, {0, 1}, {0, 5}, {1, 6}, {3, 6}, {4, 5}, {4, 4}, {3, 3}, {0, 3}}},
+	'7': {{{0, 0}, {4, 0}, {1.5, 6}}},
+	'8': {{{1, 3}, {0, 2}, {0, 1}, {1, 0}, {3, 0}, {4, 1}, {4, 2}, {3, 3}, {1, 3}, {0, 4}, {0, 5}, {1, 6}, {3, 6}, {4, 5}, {4, 4}, {3, 3}}},
+	'9': {{{4, 3}, {1, 3}, {0, 2}, {0, 1}, {1, 0}, {3, 0}, {4, 1}, {4, 5}, {3, 6}, {1, 6}, {0, 5}}},
+}
+
+// randFloat returns a uniformly random float in [min, max).
+func randFloat(min, max float64) float64 {
+	n, _ := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	return min + (max-min)*float64(n.Int64())/1_000_000
+}
+
+const (
+	captchaWidth  = 150
+	captchaHeight = 50
+)
+
+var captchaInk = []string{"#e2e8f0", "#93c5fd", "#c4b5fd", "#fca5a5", "#86efac", "#fcd34d"}
+
+// glyphPaths draws one character centred on (cx, cy) as path elements.
+func glyphPaths(ch byte, cx, cy float64) []string {
+	strokes := captchaGlyphs[ch]
+	scale := randFloat(3.6, 4.6)                 // px per grid unit
+	angle := randFloat(-0.35, 0.35)              // radians, about +-20 degrees
+	shear := randFloat(-0.35, 0.35)              // horizontal shear
+	sx, sy := scale*randFloat(0.85, 1.15), scale // independent x squash
+	cos, sin := math.Cos(angle), math.Sin(angle)
+	width := randFloat(1.8, 3.0)
+	ink := captchaInk[randInt(0, len(captchaInk))]
+
+	out := make([]string, 0, len(strokes))
+	for _, stroke := range strokes {
+		var d strings.Builder
+		for i, pt := range stroke {
+			// Centre the 4x6 grid, jitter the point, shear, scale, rotate.
+			x := pt[0] - 2 + randFloat(-0.3, 0.3)
+			y := pt[1] - 3 + randFloat(-0.3, 0.3)
+			x += shear * y
+			x, y = x*sx, y*sy
+			x, y = x*cos-y*sin+cx, x*sin+y*cos+cy
+			cmd := "L"
+			if i == 0 {
+				cmd = "M"
+			}
+			fmt.Fprintf(&d, "%s%.1f %.1f", cmd, x, y)
+		}
+		out = append(out, fmt.Sprintf(
+			`<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="round" stroke-linejoin="round"/>`,
+			d.String(), ink, width))
+	}
+	return out
+}
+
+// decoyPath is a random curve drawn like a glyph stroke, through the band the
+// characters occupy, so strokes cannot be told apart by style.
+func decoyPath() string {
+	x0, x1 := randFloat(0, 30), randFloat(120, captchaWidth)
+	return fmt.Sprintf(
+		`<path d="M%.1f %.1f C%.1f %.1f %.1f %.1f %.1f %.1f" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="round"/>`,
+		x0, randFloat(10, 40),
+		randFloat(30, 75), randFloat(5, 45),
+		randFloat(75, 120), randFloat(5, 45),
+		x1, randFloat(10, 40),
+		captchaInk[randInt(0, len(captchaInk))], randFloat(1.0, 1.8))
+}
+
 func renderCaptchaSVG(text string) string {
-	width := 150
-	height := 50
 	var sb strings.Builder
+	fmt.Fprintf(&sb, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">`,
+		captchaWidth, captchaHeight, captchaWidth, captchaHeight)
+	fmt.Fprintf(&sb, `<rect width="%d" height="%d" fill="#1a1a2e"/>`, captchaWidth, captchaHeight)
 
-	fmt.Fprintf(&sb, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">`, width, height)
-	fmt.Fprintf(&sb, `<rect width="%d" height="%d" fill="#1a1a2e"/>`, width, height)
-
-	// Draw noise lines
-	colors := []string{"#4a4a6a", "#3a3a5a", "#5a5a7a", "#2a2a4a"}
-	for i := 0; i < 4; i++ {
-		x1 := randInt(0, width)
-		y1 := randInt(0, height)
-		x2 := randInt(0, width)
-		y2 := randInt(0, height)
-		fmt.Fprintf(&sb, `<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1"/>`,
-			x1, y1, x2, y2, colors[i%len(colors)])
+	// Background speckle.
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&sb, `<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>`,
+			randFloat(0, captchaWidth), randFloat(0, captchaHeight), randFloat(0.5, 1.6),
+			captchaInk[randInt(0, len(captchaInk))])
 	}
 
-	// Draw characters
-	charColors := []string{"#e2e8f0", "#93c5fd", "#c4b5fd", "#fca5a5", "#86efac"}
-	spacing := width / (len(text) + 1)
-	for i, ch := range text {
-		x := spacing * (i + 1)
-		y := 30 + randInt(-5, 5)
-		fontSize := 24 + randInt(-4, 4)
-		rotate := randInt(-15, 15)
-		color := charColors[i%len(charColors)]
-		fmt.Fprintf(&sb,
-			`<text x="%d" y="%d" font-family="monospace" font-size="%d" fill="%s" transform="rotate(%d,%d,%d)" text-anchor="middle">%c</text>`,
-			x, y, fontSize, color, rotate, x, y, ch)
+	// Glyph strokes and decoys, shuffled together so document order says
+	// nothing about which stroke belongs to which character, or in what order.
+	var elems []string
+	spacing := float64(captchaWidth) / float64(len(text)+1)
+	for i := 0; i < len(text); i++ {
+		cx := spacing*float64(i+1) + randFloat(-3, 3)
+		cy := float64(captchaHeight)/2 + randFloat(-4, 4)
+		elems = append(elems, glyphPaths(text[i], cx, cy)...)
+	}
+	for i := 0; i < 4; i++ {
+		elems = append(elems, decoyPath())
+	}
+	for i := len(elems) - 1; i > 0; i-- {
+		j := randInt(0, i+1)
+		elems[i], elems[j] = elems[j], elems[i]
+	}
+	for _, e := range elems {
+		sb.WriteString(e)
 	}
 
 	sb.WriteString(`</svg>`)
