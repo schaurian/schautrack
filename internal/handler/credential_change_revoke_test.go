@@ -86,7 +86,9 @@ func TestCredentialChangesRevokeStaleState(t *testing.T) {
 		const email = "revoke-email@handler.test"
 		// The account ends up at the new address, which the seed's cleanup
 		// (by the old address) does not find.
-		dropNew := func() { pool.Exec(context.Background(), `DELETE FROM users WHERE email = 'revoke-email-new@handler.test'`) }
+		dropNew := func() {
+			pool.Exec(context.Background(), `DELETE FROM users WHERE email = 'revoke-email-new@handler.test'`)
+		}
 		dropNew()
 		t.Cleanup(dropNew)
 		f := setup(t, email)
