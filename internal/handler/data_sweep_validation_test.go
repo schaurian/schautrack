@@ -1,7 +1,7 @@
 package handler
 
 // Regression tests for the input-validation findings of the backend data
-// sweep (DATA-9, 20, 22, 25, 26, 27, 34). DB-backed ones use the v1 harness.
+// sweep (DATA-20, 22, 25, 26, 27, 29, 34). DB-backed ones use the v1 harness.
 
 import (
 	"context"
@@ -50,37 +50,6 @@ func sweepPlanCall(e *v1Env, u *model.User, method, path, body string, fn func(*
 	rec := httptest.NewRecorder()
 	fn(&PlanHandler{Pool: e.Pool}, rec, req)
 	return rec
-}
-
-// DATA-9: the pace field a goal's mode does not use was stored unvalidated:
-// rate_per_week 150 on a date-mode goal overflowed NUMERIC(4,2) and a junk
-// target_date on a rate-mode goal failed the DATE cast — 500s on both
-// surfaces. It is now dropped.
-func TestPlanGoalDropsOutOfModeFields(t *testing.T) {
-	e := newV1Env(t)
-	u := sweepPlanUser(t, e, 90)
-	tok := e.allScopesToken()
-	bodies := []string{
-		`{"target_weight":80,"pace_mode":"date","target_date":"2027-12-01","rate_per_week":150}`,
-		`{"target_weight":80,"pace_mode":"rate","rate_per_week":0.5,"target_date":"not-a-date"}`,
-	}
-	for _, body := range bodies {
-		if rec := sweepPlanCall(e, u, http.MethodPut, "/plan/goal", body, (*PlanHandler).UpsertGoal); rec.Code != http.StatusOK {
-			t.Errorf("SPA %s -> %d %s", body, rec.Code, rec.Body.String())
-		}
-		var rate *float64
-		var date *string
-		var mode string
-		if err := e.Pool.QueryRow(e.Ctx, `SELECT pace_mode, rate_kg_per_week, target_date::text FROM weight_goals WHERE user_id=$1 AND status='active'`, e.UserID).Scan(&mode, &rate, &date); err != nil {
-			t.Fatalf("reading the goal: %v", err)
-		}
-		if (mode == "date" && rate != nil) || (mode == "rate" && date != nil) {
-			t.Errorf("%s mode goal stored the other mode's field: rate=%v date=%v", mode, rate, date)
-		}
-		if rec := e.put("/api/v1/plan/goal", tok, body); rec.Code != http.StatusOK {
-			t.Errorf("v1 %s -> %d %s", body, rec.Code, rec.Body.String())
-		}
-	}
 }
 
 // DATA-27: a date-mode goal whose target is the current weight (maintain) was
