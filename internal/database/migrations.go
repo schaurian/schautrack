@@ -974,6 +974,24 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureOIDCAppConfirmsSchema creates oidc_app_confirms: the confirm tokens
+// of the app sign-in handoff that have been used (handler.claimAppConfirm).
+// The pending flow lives in the browser session, and parallel POSTs on one
+// session each load it before any of them saves its deletion, so the session
+// alone cannot make the Continue button single-use. One row per used token
+// (its SHA-256), kept until the flow would have expired anyway. New table
+// only, so a rolling deploy is safe.
+func ensureOIDCAppConfirmsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS oidc_app_confirms (
+				token_hash BYTEA PRIMARY KEY,
+				expires_at TIMESTAMPTZ NOT NULL
+			)`)
+		return err
+	})
+}
+
 // ensureAIPhotoConsentSchema records which AI provider a user agreed to send
 // food photos to, and when (Art. 7(1) GDPR: consent must be demonstrable).
 // The provider is stored, not just a flag: agreeing to send photos to one
@@ -1008,24 +1026,6 @@ func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
 						CHECK (week_start IN ('monday', 'sunday', 'saturday'));
 				END IF;
 			END $$`)
-		return err
-	})
-}
-
-// ensureOIDCAppConfirmsSchema creates oidc_app_confirms: the confirm tokens
-// of the app sign-in handoff that have been used (handler.claimAppConfirm).
-// The pending flow lives in the browser session, and parallel POSTs on one
-// session each load it before any of them saves its deletion, so the session
-// alone cannot make the Continue button single-use. One row per used token
-// (its SHA-256), kept until the flow would have expired anyway. New table
-// only, so a rolling deploy is safe.
-func ensureOIDCAppConfirmsSchema(ctx context.Context, pool *pgxpool.Pool) error {
-	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			CREATE TABLE IF NOT EXISTS oidc_app_confirms (
-				token_hash BYTEA PRIMARY KEY,
-				expires_at TIMESTAMPTZ NOT NULL
-			)`)
 		return err
 	})
 }
@@ -1082,9 +1082,9 @@ func migrationSteps() []migrationStep {
 		{"body_fat", ensureBodyFatSchema},
 		{"last_login", ensureLastLoginSchema},
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
+		{"oidc_app_confirms", ensureOIDCAppConfirmsSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
-		{"oidc_app_confirms", ensureOIDCAppConfirmsSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},
