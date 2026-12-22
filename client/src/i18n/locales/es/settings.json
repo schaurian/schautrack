@@ -261,6 +261,8 @@
     "title": "¿Reemplazar todas las entradas?",
     "descriptionPrefix": "La importación de",
     "descriptionSuffix": " reemplazará permanentemente tus datos existentes con el contenido de este archivo. Esta acción no se puede deshacer.",
+    "includeSettings": "Reemplazar también mis ajustes",
+    "includeSettingsHint": "Objetivos de calorías y macros, macros activados, unidad de peso, zona horaria, idioma, inicio de semana, funciones y datos corporales. Sin marcar, se mantienen tus ajustes actuales.",
     "replaceAll": "Reemplazar todas las entradas",
     "cancel": "Cancelar"
   },

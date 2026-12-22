@@ -261,6 +261,8 @@
     "title": "Alle items vervangen?",
     "descriptionPrefix": "Het importeren van",
     "descriptionSuffix": " vervangt je bestaande gegevens permanent door de inhoud van dit bestand. Dit kan niet ongedaan worden gemaakt.",
+    "includeSettings": "Ook mijn instellingen vervangen",
+    "includeSettingsHint": "Calorie- en macrodoelen, ingeschakelde macro's, gewichtseenheid, tijdzone, taal, begin van de week, functies en lichaamsgegevens. Zonder vinkje blijven je huidige instellingen behouden.",
     "replaceAll": "Alle items vervangen",
     "cancel": "Annuleren"
   },

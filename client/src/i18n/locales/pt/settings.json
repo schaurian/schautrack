@@ -261,6 +261,8 @@
     "title": "Substituir todos os registos?",
     "descriptionPrefix": "A importação de",
     "descriptionSuffix": "irá substituir permanentemente os seus dados existentes pelo conteúdo deste ficheiro. Esta ação não pode ser desfeita.",
+    "includeSettings": "Substituir também as minhas definições",
+    "includeSettingsHint": "Metas de calorias e macros, macros ativados, unidade de peso, fuso horário, idioma, início da semana, funcionalidades e dados corporais. Sem marcar, as suas definições atuais mantêm-se.",
     "replaceAll": "Substituir todos os registos",
     "cancel": "Cancelar"
   },

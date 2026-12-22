@@ -128,9 +128,10 @@ func exportStamp(t *time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
-// exportRows runs a query and scans each row, refusing more than
-// maxImportRows: a file Import would have to cut is not a backup.
-func exportRows(ctx context.Context, pool *pgxpool.Pool, sql string, userID int, scan func(pgx.Rows) error) error {
+// exportRows runs a query and scans each row, refusing more than limit (the
+// same limit Import applies to that list): a file Import would have to cut is
+// not a backup.
+func exportRows(ctx context.Context, pool *pgxpool.Pool, limit int, sql string, userID int, scan func(pgx.Rows) error) error {
 	rows, err := pool.Query(ctx, sql, userID)
 	if err != nil {
 		return err
@@ -138,7 +139,7 @@ func exportRows(ctx context.Context, pool *pgxpool.Pool, sql string, userID int,
 	defer rows.Close()
 	n := 0
 	for rows.Next() {
-		if n++; n > maxImportRows {
+		if n++; n > limit {
 			return errExportTooLarge
 		}
 		if err := scan(rows); err != nil {
@@ -191,7 +192,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 
 	// Oldest first, in insertion order, so Import recreates the rows in the
 	// order they were made (ids, and with them same-timestamp ordering).
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportRows,
 		`SELECT entry_date::text, amount, entry_name, created_at, protein_g, carbs_g, fat_g, fiber_g, sugar_g
 		 FROM calorie_entries WHERE user_id = $1 ORDER BY entry_date, id`, user.ID,
 		func(rows pgx.Rows) error {
@@ -207,7 +208,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 		return nil, err
 	}
 
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportRows,
 		`SELECT entry_date::text, weight::float8, body_fat::float8 FROM weight_entries WHERE user_id = $1 ORDER BY entry_date`, user.ID,
 		func(rows pgx.Rows) error {
 			var w exportWeight
@@ -222,7 +223,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 
 	// Archived todos are included: their completions are the history of past
 	// days.
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportSmallRows,
 		`SELECT t.name, t.schedule, t.time_of_day, COALESCE(t.sort_order, 0), COALESCE(t.archived, FALSE), t.created_at,
 		        COALESCE((SELECT array_agg(c.completion_date::text ORDER BY c.completion_date)
 		                  FROM todo_completions c WHERE c.todo_id = t.id), '{}')
@@ -243,7 +244,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 		return nil, err
 	}
 
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportRows,
 		`SELECT note_date::text, content FROM daily_notes WHERE user_id = $1 AND content <> '' ORDER BY note_date`, user.ID,
 		func(rows pgx.Rows) error {
 			var n exportNote
@@ -256,7 +257,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 		return nil, err
 	}
 
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportSmallRows,
 		`SELECT name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g, use_count, last_used_at, created_at
 		 FROM saved_foods WHERE user_id = $1 ORDER BY id`, user.ID,
 		func(rows pgx.Rows) error {
@@ -272,7 +273,7 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 		return nil, err
 	}
 
-	if err := exportRows(ctx, pool,
+	if err := exportRows(ctx, pool, maxImportRows,
 		`SELECT start_weight::float8, start_date::text, target_weight::float8, pace_mode, rate_kg_per_week::float8,
 		        target_date::text, activity_level, status, achieved_at, created_at
 		 FROM weight_goals WHERE user_id = $1 ORDER BY id`, user.ID,
@@ -307,7 +308,7 @@ func (h *EntriesHandler) Export(w http.ResponseWriter, r *http.Request) {
 	f, err := buildExport(r.Context(), h.Pool, user, time.Now())
 	if errors.Is(err, errExportTooLarge) {
 		ErrorJSON(w, http.StatusRequestEntityTooLarge,
-			fmt.Sprintf("This account has more than %d rows in one list, more than one backup file can restore.", maxImportRows))
+			"This account has more rows in one list than one backup file can restore.")
 		return
 	}
 	if err != nil {
@@ -487,6 +488,14 @@ func (d importData) isEmpty() bool {
 		!d.todos.replaces() && !d.notes.replaces() && !d.savedFoods.replaces() && !d.weightGoals.replaces()
 }
 
+// dropSettings makes the import leave the account's settings alone. The
+// body-fat opt-in a version-1 file's readings switch on is kept: without it
+// the restored readings would be hidden.
+func (d *importData) dropSettings() {
+	d.settings = importSettings{}
+	d.hasUserSettings = false
+}
+
 // skippedTotal is every dropped row, across all lists.
 func (d importData) skippedTotal() int {
 	return d.skippedEntries + d.skippedWeights + d.skippedOther
@@ -540,7 +549,7 @@ func parseImportData(parsed map[string]any) importData {
 	// truth for the totals, because rec stops appending at maxReportedSkips.
 	var toInsert []importEntry
 	var skippedEntries int
-	entries, entriesPresent, reject := sectionList(parsed, "entries")
+	entries, entriesPresent, reject := sectionList(parsed, "entries", maxImportRows)
 	if reject != "" {
 		return importData{rejected: reject}
 	}
@@ -606,7 +615,7 @@ func parseImportData(parsed map[string]any) importData {
 	// Parse weight entries
 	var weightToInsert []importWeight
 	var skippedWeights int
-	weights, weightsPresent, reject := sectionList(parsed, "weights")
+	weights, weightsPresent, reject := sectionList(parsed, "weights", maxImportRows)
 	if reject != "" {
 		return importData{rejected: reject}
 	}
@@ -648,22 +657,22 @@ func parseImportData(parsed map[string]any) importData {
 
 	// The version-2 lists. Absent means untouched, so a version-1 file
 	// leaves todos, notes, saved foods and weight goals exactly as they are.
-	if list, present, reject := sectionList(parsed, "todos"); reject != "" {
+	if list, present, reject := sectionList(parsed, "todos", maxImportSmallRows); reject != "" {
 		return importData{rejected: reject}
 	} else if present {
 		rec.todos = importSection[importTodo]{present: true, raw: len(list), rows: parseImportTodos(&rec, list)}
 	}
-	if list, present, reject := sectionList(parsed, "notes"); reject != "" {
+	if list, present, reject := sectionList(parsed, "notes", maxImportRows); reject != "" {
 		return importData{rejected: reject}
 	} else if present {
 		rec.notes = importSection[importNote]{present: true, raw: len(list), rows: parseImportNotes(&rec, list)}
 	}
-	if list, present, reject := sectionList(parsed, "saved_foods"); reject != "" {
+	if list, present, reject := sectionList(parsed, "saved_foods", maxImportSmallRows); reject != "" {
 		return importData{rejected: reject}
 	} else if present {
 		rec.savedFoods = importSection[importSavedFood]{present: true, raw: len(list), rows: parseImportSavedFoods(&rec, list)}
 	}
-	if list, present, reject := sectionList(parsed, "weight_goals"); reject != "" {
+	if list, present, reject := sectionList(parsed, "weight_goals", maxImportRows); reject != "" {
 		return importData{rejected: reject}
 	} else if present {
 		rec.weightGoals = importSection[importWeightGoal]{present: true, raw: len(list), rows: parseImportWeightGoals(&rec, list)}
@@ -767,6 +776,87 @@ func importMessage(parts []string, skipped int) string {
 	return msg
 }
 
+// importDeadline bounds how long one import may take to upload and restore.
+const importDeadline = 5 * time.Minute
+
+// importOptions are the form fields that steer an import.
+type importOptions struct {
+	// dryRun parses and reports without writing.
+	dryRun bool
+	// skipSettings ("settings=skip") restores the file's data but leaves the
+	// account's settings as they are. The SPA asks the user and always sends
+	// one or the other; a caller that sends neither gets the settings
+	// restored, as before (WEB-10).
+	skipSettings bool
+}
+
+// readImportUpload streams the multipart body: the import_file part, held to
+// MaxImportBytes, and the dry_run and settings fields (form fields, or the
+// query string).
+// It does not use ParseMultipartForm, which would spill a large file to a
+// temp file on disk — the container's filesystem may be read-only — and keep
+// a second copy of it besides. On failure it returns the status and message
+// to answer with.
+func readImportUpload(w http.ResponseWriter, r *http.Request) (raw []byte, opts importOptions, status int, msg string) {
+	tooBig := func() ([]byte, importOptions, int, string) {
+		return nil, opts, http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %d MB.", MaxImportBytes>>20)
+	}
+	// The route is exempt from the global body limit (see main.go); this is
+	// the limit that applies.
+	r.Body = http.MaxBytesReader(w, r.Body, MaxImportBytes+importBodySlack)
+	opts.dryRun = isTruthyFormValue(r.URL.Query().Get("dry_run"))
+	opts.skipSettings = r.URL.Query().Get("settings") == "skip"
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, opts, http.StatusBadRequest, "No file uploaded."
+	}
+	haveFile := false
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				return tooBig()
+			}
+			return nil, opts, http.StatusBadRequest, "No file uploaded."
+		}
+		switch part.FormName() {
+		case "import_file":
+			if haveFile {
+				continue
+			}
+			// One byte past the limit, so an oversized file is refused as
+			// such instead of being cut and reported as invalid JSON.
+			raw, err = io.ReadAll(io.LimitReader(part, MaxImportBytes+1))
+			if err != nil {
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					return tooBig()
+				}
+				return nil, opts, http.StatusBadRequest, "Could not read file."
+			}
+			if len(raw) > MaxImportBytes {
+				return tooBig()
+			}
+			haveFile = true
+		case "dry_run":
+			v, _ := io.ReadAll(io.LimitReader(part, 16))
+			opts.dryRun = opts.dryRun || isTruthyFormValue(string(v))
+		case "settings":
+			v, _ := io.ReadAll(io.LimitReader(part, 16))
+			opts.skipSettings = opts.skipSettings || strings.TrimSpace(string(v)) == "skip"
+		}
+		_ = part.Close()
+	}
+	if !haveFile {
+		return nil, opts, http.StatusBadRequest, "No file uploaded."
+	}
+	return raw, opts, 0, ""
+}
+
 // Import handles POST /settings/import
 //
 // Everything happens in one transaction, after the whole file has been parsed
@@ -774,35 +864,16 @@ func importMessage(parts []string, skipped int) string {
 // account's rows are only deleted inside the transaction that writes their
 // replacements.
 func (h *EntriesHandler) Import(w http.ResponseWriter, r *http.Request) {
-	// The route is exempt from the global body limit (see main.go); this is
-	// the limit that applies.
-	r.Body = http.MaxBytesReader(w, r.Body, MaxImportBytes+importBodySlack)
-	if err := r.ParseMultipartForm(8 << 20); err != nil { //nolint:gosec // G120: the body is capped by the MaxBytesReader above
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			ErrorJSON(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %d MB.", MaxImportBytes>>20))
-			return
-		}
-		ErrorJSON(w, http.StatusBadRequest, "No file uploaded.")
-		return
-	}
-	defer func() { _ = r.MultipartForm.RemoveAll() }()
-	file, _, err := r.FormFile("import_file")
-	if err != nil {
-		ErrorJSON(w, http.StatusBadRequest, "No file uploaded.")
-		return
-	}
-	defer file.Close()
+	// A file near the size limit takes longer to upload than the server's
+	// 15-second ReadTimeout on a slow connection, and longer than its write
+	// timeout to restore; this route gets more of both.
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(importDeadline))
+	_ = rc.SetWriteDeadline(time.Now().Add(importDeadline))
 
-	// Read one byte past the limit so an oversized file is refused as such
-	// instead of being cut and then reported as invalid JSON.
-	raw, err := io.ReadAll(io.LimitReader(file, MaxImportBytes+1))
-	if err != nil {
-		ErrorJSON(w, http.StatusBadRequest, "Could not read file.")
-		return
-	}
-	if len(raw) > MaxImportBytes {
-		ErrorJSON(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %d MB.", MaxImportBytes>>20))
+	raw, opts, status, msg := readImportUpload(w, r)
+	if status != 0 {
+		ErrorJSON(w, status, msg)
 		return
 	}
 
@@ -824,6 +895,9 @@ func (h *EntriesHandler) Import(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := parseImportData(parsed)
+	if opts.skipSettings {
+		data.dropSettings()
+	}
 	if data.rejected != "" {
 		ErrorJSON(w, http.StatusBadRequest, data.rejected)
 		return
@@ -839,7 +913,7 @@ func (h *EntriesHandler) Import(w http.ResponseWriter, r *http.Request) {
 	// Deliberately placed after isEmpty and the rejections: a file with
 	// nothing importable is a 400 whether or not this is a rehearsal, and
 	// answering "nothing would be written" with 200 would read as success.
-	if isTruthyFormValue(r.FormValue("dry_run")) {
+	if opts.dryRun {
 		JSON(w, http.StatusOK, map[string]any{
 			"ok":      true,
 			"dry_run": true,

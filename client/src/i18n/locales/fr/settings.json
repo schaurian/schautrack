@@ -261,6 +261,8 @@
     "title": "Remplacer toutes les entrées ?",
     "descriptionPrefix": "L'importation de",
     "descriptionSuffix": "remplacera définitivement vos données existantes par le contenu de ce fichier. Cette action est irréversible.",
+    "includeSettings": "Remplacer aussi mes paramètres",
+    "includeSettingsHint": "Objectifs de calories et de macros, macros activées, unité de poids, fuseau horaire, langue, début de semaine, fonctionnalités et mesures corporelles. Sans cocher, vos paramètres actuels sont conservés.",
     "replaceAll": "Remplacer toutes les entrées",
     "cancel": "Annuler"
   },

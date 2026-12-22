@@ -265,6 +265,8 @@
     "title": "Zastąpić wszystkie wpisy?",
     "descriptionPrefix": "Import",
     "descriptionSuffix": "trwale zastąpi Twoje istniejące dane zawartością tego pliku. Tej operacji nie można cofnąć.",
+    "includeSettings": "Zastąp także moje ustawienia",
+    "includeSettingsHint": "Cele kalorii i makroskładników, włączone makroskładniki, jednostka wagi, strefa czasowa, język, początek tygodnia, funkcje i dane ciała. Bez zaznaczenia obecne ustawienia pozostaną bez zmian.",
     "replaceAll": "Zastąp wszystkie wpisy",
     "cancel": "Anuluj"
   },

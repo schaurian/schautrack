@@ -337,8 +337,9 @@ func TestParseImportData_NameTruncatedOnMultibyte(t *testing.T) {
 // Export and Import share the cap, so Export never writes such a file; the old
 // import kept the first 10,000 rows after deleting the account's own (DATA-16).
 func TestParseImportDataRefusesFilesOverTheRowCap(t *testing.T) {
-	for _, key := range []string{"entries", "weights", "todos", "notes", "saved_foods", "weight_goals"} {
-		list := make([]any, maxImportRows+1)
+	for key, limit := range map[string]int{"entries": maxImportRows, "weights": maxImportRows, "notes": maxImportRows,
+		"weight_goals": maxImportRows, "todos": maxImportSmallRows, "saved_foods": maxImportSmallRows} {
+		list := make([]any, limit+1)
 		for i := range list {
 			list[i] = map[string]any{"date": "2025-01-15", "amount": float64(100), "weight": float64(80)}
 		}
@@ -346,9 +347,9 @@ func TestParseImportDataRefusesFilesOverTheRowCap(t *testing.T) {
 		if d.rejected == "" {
 			t.Errorf("%s: %d rows accepted, want the file refused", key, len(list))
 		}
-		atCap := parseImportData(map[string]any{key: list[:maxImportRows]})
+		atCap := parseImportData(map[string]any{key: list[:limit]})
 		if atCap.rejected != "" {
-			t.Errorf("%s: %d rows refused (%s), want accepted", key, maxImportRows, atCap.rejected)
+			t.Errorf("%s: %d rows refused (%s), want accepted", key, limit, atCap.rejected)
 		}
 	}
 }

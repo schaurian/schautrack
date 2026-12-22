@@ -27,10 +27,17 @@ const (
 	// that has more rather than write a file Import would have to cut.
 	maxImportRows = 100000
 
+	// maxImportSmallRows bounds the lists the app itself keeps short (20
+	// active todos, 200 saved foods), so a crafted file cannot plant 100,000
+	// of them. It is far above those caps on purpose: a concurrent create
+	// can overshoot them, archived todos accumulate, and an account the app
+	// let grow past its cap must still restore.
+	maxImportSmallRows = 1000
+
 	// MaxImportBytes is the largest import file. Export refuses to produce a
 	// larger one, and the route is exempt from the global body limit so this
 	// is the limit that applies (plus multipart overhead, importBodySlack).
-	MaxImportBytes = 32 << 20
+	MaxImportBytes = 20 << 20
 
 	// importBodySlack covers the multipart envelope around the file.
 	importBodySlack = 1 << 20
@@ -289,7 +296,7 @@ func (s importSection[T]) replaces() bool {
 
 // sectionList reads a top-level list. A key holding something other than a
 // list is a file this server did not write, and the whole import is refused.
-func sectionList(parsed map[string]any, key string) ([]any, bool, string) {
+func sectionList(parsed map[string]any, key string, limit int) ([]any, bool, string) {
 	raw, present := parsed[key]
 	if !present || raw == nil {
 		return nil, false, ""
@@ -298,8 +305,8 @@ func sectionList(parsed map[string]any, key string) ([]any, bool, string) {
 	if !ok {
 		return nil, false, fmt.Sprintf("Invalid import file: %q must be a list.", key)
 	}
-	if len(list) > maxImportRows {
-		return nil, false, fmt.Sprintf("Import file has more than %d %s; nothing was imported.", maxImportRows, strings.ReplaceAll(key, "_", " "))
+	if len(list) > limit {
+		return nil, false, fmt.Sprintf("Import file has more than %d %s; nothing was imported.", limit, strings.ReplaceAll(key, "_", " "))
 	}
 	return list, true, ""
 }
@@ -420,9 +427,13 @@ func parseImportSavedFoods(d *importData, list []any) []importSavedFood {
 func parseImportWeightGoals(d *importData, list []any) []importWeightGoal {
 	var out []importWeightGoal
 	active := false
+	// Rounded to the column's two decimals first, then checked, so the value
+	// checked is the value written: 0.001 would round to 0 and fail the
+	// table's > 0 CHECK, 9999.999 would overflow NUMERIC(6,2).
 	weight := func(v any) (float64, bool) {
 		f, ok := v.(float64)
-		return math.Round(f*100) / 100, ok && f > 0 && f < 10000
+		f = math.Round(f*100) / 100
+		return f, ok && f > 0 && f < 10000
 	}
 	for i, item := range list {
 		m, ok := item.(map[string]any)
@@ -452,9 +463,10 @@ func parseImportWeightGoals(d *importData, list []any) []importWeightGoal {
 		}
 		g := importWeightGoal{startWeight: start, startDate: startDate, targetWeight: target,
 			paceMode: pace, status: status, achievedAt: jsonTime(m["achieved_at"]), createdAt: jsonTime(m["created_at"])}
-		if f, ok := m["rate_kg_per_week"].(float64); ok && f >= 0 && f < 100 {
-			r := math.Round(f*100) / 100
-			g.rateKgPerWeek = &r
+		if f, ok := m["rate_kg_per_week"].(float64); ok {
+			if r := math.Round(f*100) / 100; r >= 0 && r < 100 {
+				g.rateKgPerWeek = &r
+			}
 		}
 		if td, ok := m["target_date"].(string); ok && isValidDate(td) {
 			g.targetDate = &td

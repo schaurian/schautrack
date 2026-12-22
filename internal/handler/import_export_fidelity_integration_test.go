@@ -40,6 +40,15 @@ func ieExport(t *testing.T, e *v1Env, id int) string {
 // it: the global body limit, with the import route exempt.
 func ieImport(t *testing.T, e *v1Env, id int, content string, dryRun bool) *httptest.ResponseRecorder {
 	t.Helper()
+	fields := map[string]string{}
+	if dryRun {
+		fields["dry_run"] = "true"
+	}
+	return ieImportFields(t, e, id, content, fields)
+}
+
+func ieImportFields(t *testing.T, e *v1Env, id int, content string, fields map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
 	u, err := middleware.GetUserByID(e.Ctx, e.Pool, id)
 	if err != nil {
 		t.Fatalf("load user %d: %v", id, err)
@@ -50,10 +59,6 @@ func ieImport(t *testing.T, e *v1Env, id int, content string, dryRun bool) *http
 	r.Post("/settings/import", func(w http.ResponseWriter, req *http.Request) {
 		h.Import(w, req.WithContext(middleware.WithTestUser(req.Context(), u)))
 	})
-	fields := map[string]string{}
-	if dryRun {
-		fields["dry_run"] = "true"
-	}
 	req := buildImportRequestWithFields(t, content, fields)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -412,7 +417,7 @@ func TestImportRefusedFileWritesNothing(t *testing.T) {
 // (and its 10 MB read limit cut such a file outright).
 func TestExportPastTheOldCliffsRestoresWhole(t *testing.T) {
 	e := newV1Env(t)
-	const n = 80000
+	const n = 66000
 	ieExec(t, e, `INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
 		SELECT $1, DATE '2000-01-01' + (g % 9000), 100 + g % 900, repeat('n', 120), 10, 20, 30, 4, 5
 		FROM generate_series(1, $2) g`, e.UserID, n)
@@ -427,5 +432,119 @@ func TestExportPastTheOldCliffsRestoresWhole(t *testing.T) {
 	want := ieQueryString(t, e, `SELECT count(*) || ' ' || min(entry_date) FROM calorie_entries WHERE user_id = $1`, e.UserID)
 	if got != want {
 		t.Errorf("restored %q, source has %q", got, want)
+	}
+}
+
+// TestImportEmptyAccountExportClearsAccount: a version-2 file carries every
+// list, so an empty list means "this account had none" and restoring it
+// clears the target's.
+func TestImportEmptyAccountExportClearsAccount(t *testing.T) {
+	e := newV1Env(t)
+	empty := ieExport(t, e, e.UserID)
+	other, _ := e.seedUser("-target")
+	ieSeedOtherData(t, e, other)
+	ieMustImport(t, e, other, empty)
+	a, b := ieComparable(t, empty), ieComparable(t, ieExport(t, e, other))
+	for _, key := range []string{"entries", "weights", "todos", "notes", "saved_foods", "weight_goals"} {
+		if !reflect.DeepEqual(a[key], b[key]) {
+			jb, _ := json.Marshal(b[key])
+			t.Errorf("%s after restoring an empty account: %s, want none", key, jb)
+		}
+	}
+}
+
+// TestImportUnreadableListLeavesAccountAlone: a list whose every row is
+// unreadable is not a request to delete the account's rows.
+func TestImportUnreadableListLeavesAccountAlone(t *testing.T) {
+	e := newV1Env(t)
+	ieSeedOtherData(t, e, e.UserID)
+	rec := ieImport(t, e, e.UserID, `{"version":2,"user":{"weight_unit":"kg"},
+		"entries":[{"date":"bad","amount":1}],"weights":[{"date":"2026-01-01","weight":"heavy"}],
+		"todos":[{"name":""}],"notes":[{"date":"2026-01-01","content":""}],
+		"saved_foods":["x"],"weight_goals":[{"start_weight":0}]}`, false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("import status %d: %s", rec.Code, rec.Body.String())
+	}
+	for _, table := range []string{"calorie_entries", "weight_entries", "todos", "daily_notes", "saved_foods", "weight_goals"} {
+		if got := ieQueryString(t, e, fmt.Sprintf(`SELECT count(*)::text FROM %s WHERE user_id = $1`, table), e.UserID); got != "1" {
+			t.Errorf("%s: %s rows after a file whose rows were all unreadable, want the account's own 1 kept", table, got)
+		}
+	}
+}
+
+// TestImportWeightGoalEdgesDryRunMatchesRealRun: weight-goal values are
+// checked after rounding to the column's precision, so a value that rounds out
+// of range is dropped in the dry run too instead of failing the real import.
+func TestImportWeightGoalEdgesDryRunMatchesRealRun(t *testing.T) {
+	e := newV1Env(t)
+	f := `{"version":2,"weight_goals":[
+		{"start_weight":9999.999,"start_date":"2026-01-01","target_weight":80,"pace_mode":"rate","status":"abandoned"},
+		{"start_weight":0.001,"start_date":"2026-01-01","target_weight":80,"pace_mode":"rate","status":"abandoned"},
+		{"start_weight":90,"start_date":"2026-01-01","target_weight":80,"pace_mode":"rate","rate_kg_per_week":99.999}]}`
+	dry := ieImport(t, e, e.UserID, f, true)
+	real := ieImport(t, e, e.UserID, f, false)
+	if dry.Code != http.StatusOK || real.Code != http.StatusOK || dry.Body.String() == "" {
+		t.Fatalf("dry=%d real=%d: %s", dry.Code, real.Code, real.Body.String())
+	}
+	if got := ieQueryString(t, e, `SELECT count(*) || ':' || coalesce(max(rate_kg_per_week)::text, '-') FROM weight_goals WHERE user_id = $1`, e.UserID); got != "1:-" {
+		t.Errorf("weight goals stored = %s, want only the third, without its out-of-range rate", got)
+	}
+}
+
+// TestExportRefusesWhatImportCannotRestore: past the row cap or the byte cap,
+// Export answers 413 instead of writing a file Import would have to cut.
+func TestExportRefusesWhatImportCannotRestore(t *testing.T) {
+	e := newV1Env(t)
+	ieExec(t, e, `INSERT INTO calorie_entries (user_id, entry_date, amount)
+		SELECT $1, DATE '2000-01-01' + (g % 9000), 1 FROM generate_series(1, $2) g`, e.UserID, maxImportRows+1)
+	big, _ := e.seedUser("-notes")
+	ieExec(t, e, `INSERT INTO daily_notes (user_id, note_date, content)
+		SELECT $1, DATE '2000-01-01' + g, repeat('x', 10000) FROM generate_series(1, 3400) g`, big)
+	for name, id := range map[string]int{"rows": e.UserID, "bytes": big} {
+		u, err := middleware.GetUserByID(e.Ctx, e.Pool, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := &EntriesHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}
+		req := httptest.NewRequest(http.MethodPost, "/settings/export", nil)
+		rec := httptest.NewRecorder()
+		h.Export(rec, req.WithContext(middleware.WithTestUser(req.Context(), u)))
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s: export status %d (%d bytes), want 413", name, rec.Code, rec.Body.Len())
+		}
+	}
+}
+
+// TestImportCanLeaveSettingsAlone: with settings=skip (the SPA's default) the
+// file's data is restored and the account's goals, macros, unit and timezone
+// stay as they are; without it they are restored too (WEB-10).
+func TestImportCanLeaveSettingsAlone(t *testing.T) {
+	e := newV1Env(t)
+	ieSeedWholeAccount(t, e, e.UserID)
+	file := ieExport(t, e, e.UserID)
+
+	settingsOf := func(id int) string {
+		return ieQueryString(t, e, `SELECT concat_ws('|', macros_enabled::text, macro_goals::text, goal_threshold, weight_unit,
+			timezone, timezone_manual, language, week_start, todos_enabled, height_cm) FROM users WHERE id = $1`, id)
+	}
+	other, _ := e.seedUser("-target")
+	ieExec(t, e, `UPDATE users SET macros_enabled = '{"calories":true}', macro_goals = '{"calories":1500}', goal_threshold = 5,
+		weight_unit = 'kg', timezone = 'Asia/Tokyo', timezone_manual = TRUE WHERE id = $1`, other)
+	before := settingsOf(other)
+
+	rec := ieImportFields(t, e, other, file, map[string]string{"settings": "skip"})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "user settings") {
+		t.Fatalf("import status %d: %s", rec.Code, rec.Body.String())
+	}
+	if after := settingsOf(other); after != before {
+		t.Errorf("settings changed with settings=skip\nbefore: %s\nafter:  %s", before, after)
+	}
+	if got := ieQueryString(t, e, `SELECT count(*)::text FROM calorie_entries WHERE user_id = $1`, other); got != "5" {
+		t.Errorf("entries restored = %s, want 5", got)
+	}
+
+	ieMustImport(t, e, other, file)
+	if after, src := settingsOf(other), settingsOf(e.UserID); after != src {
+		t.Errorf("settings not restored without settings=skip\nsource:   %s\nrestored: %s", src, after)
 	}
 }

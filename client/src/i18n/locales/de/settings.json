@@ -261,6 +261,8 @@
     "title": "Alle Einträge ersetzen?",
     "descriptionPrefix": "Der Import von",
     "descriptionSuffix": "ersetzt deine vorhandenen Daten dauerhaft durch den Inhalt dieser Datei. Dies kann nicht rückgängig gemacht werden.",
+    "includeSettings": "Auch meine Einstellungen ersetzen",
+    "includeSettingsHint": "Kalorien- und Makroziele, aktivierte Makros, Gewichtseinheit, Zeitzone, Sprache, Wochenbeginn, Funktionen und Körperdaten. Ohne Häkchen bleiben deine aktuellen Einstellungen erhalten.",
     "replaceAll": "Alle Einträge ersetzen",
     "cancel": "Abbrechen"
   },

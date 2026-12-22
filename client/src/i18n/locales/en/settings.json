@@ -197,6 +197,8 @@
     "cancel": "Cancel",
     "descriptionPrefix": "Importing",
     "descriptionSuffix": "will permanently replace your existing data with the contents of this file. This cannot be undone.",
+    "includeSettings": "Also replace my settings",
+    "includeSettingsHint": "Calorie and macro goals, enabled macros, weight unit, timezone, language, week start, features and body metrics. Left unticked, your current settings stay.",
     "replaceAll": "Replace all entries",
     "title": "Replace all entries?"
   },

@@ -111,11 +111,14 @@ export interface ImportResult {
  * @param dryRun Parse and report without writing. The real import DELETEs the
  * account's existing entries before inserting, so this is the only way to see
  * what a file would do while that is still reversible.
+ * @param includeSettings Also replace the account's settings with the file's.
+ * Always sent explicitly; the server restores them when the field is absent.
  */
-export function importData(file: File, dryRun = false): Promise<ImportResult> {
+export function importData(file: File, dryRun = false, includeSettings = false): Promise<ImportResult> {
   const formData = new FormData();
   formData.append('import_file', file);
   if (dryRun) formData.append('dry_run', 'true');
+  formData.append('settings', includeSettings ? 'replace' : 'skip');
   return api<ImportResult>('/settings/import', {
     method: 'POST',
     body: formData,
