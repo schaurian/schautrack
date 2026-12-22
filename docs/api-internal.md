@@ -328,7 +328,7 @@ returns `401` when unauthenticated.
 | POST | `/settings/preferences` | Session +CSRF | Update preferences (timezone, goal, units, …). |
 | POST | `/settings/macros` | Session +CSRF | Update macro tracking settings. |
 | POST | `/settings/ai` | Session +CSRF | Update the user's AI provider/key/model. |
-| POST | `/settings/password` | Session +Local +StepUp +CSRF | Change password. |
+| POST | `/settings/password` | Session +Local +StepUp +CSRF | Change password. `revoke_api_tokens: true` also revokes every API token (the web form's default). |
 | POST | `/2fa/setup` | Session +Local +CSRF | Begin TOTP 2FA setup. |
 | POST | `/2fa/cancel` | Session +Local +CSRF | Cancel an in-progress 2FA setup. |
 | POST | `/2fa/enable` | Session +Local +StepUp +CSRF | Enable 2FA. |
@@ -359,7 +359,7 @@ returns `401` when unauthenticated.
 | GET | `/admin/invites` | Admin | List invite codes. |
 | POST | `/admin/invites` | Admin +CSRF | Create an invite code. |
 | POST | `/admin/invites/{id}/delete` | Admin +CSRF | Delete an invite code. |
-| POST | `/admin/users/{id}/delete` | Admin +CSRF | Delete a user. |
+| POST | `/admin/users/{id}/delete` | Admin +StepUp +CSRF | Delete a user (audited). |
 
 ---
 

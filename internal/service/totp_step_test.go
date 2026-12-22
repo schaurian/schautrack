@@ -31,3 +31,19 @@ func TestMatchTOTPStep(t *testing.T) {
 		}
 	}
 }
+
+// totp.Validate trimmed the code; the step-aware check must too, or a pasted
+// code with a trailing space or newline fails (and spends an attempt).
+func TestMatchTOTPStepIgnoresSurroundingWhitespace(t *testing.T) {
+	const secret = "JBSWY3DPEHPK3PXP"
+	now := time.Unix(1_800_000_015, 0)
+	code, err := totp.GenerateCode(secret, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{" " + code, code + " ", code + "\n", "\t" + code + "\r\n"} {
+		if _, ok := MatchTOTPStep(secret, in, now); !ok {
+			t.Errorf("MatchTOTPStep(%q) refused a valid code with surrounding whitespace", in)
+		}
+	}
+}
