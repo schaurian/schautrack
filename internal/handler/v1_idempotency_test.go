@@ -424,3 +424,28 @@ func TestAIEstimateNoLongerRejectsTheHeader(t *testing.T) {
 			withKey.Code, without.Code)
 	}
 }
+
+// TestV1IdempotencyOversizeBodyIs413 — with a key, an oversize body answered a
+// generic 400 "could not be read", while the same body without the key got the
+// documented 413 body-too-large. The status must not depend on the header.
+func TestV1IdempotencyOversizeBodyIs413(t *testing.T) {
+	router := (&V1Handler{Auth: stubAuth(1, 7, service.ScopeTodosWrite)}).MountAPIV1(nil)
+	big := `{"name":"` + strings.Repeat("x", maxV1Body) + `"}`
+	for _, key := range []string{"", "oversize"} {
+		req := httptest.NewRequest(http.MethodPost, "/todos", strings.NewReader(big))
+		req.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			req.Header.Set(idempotencyHeader, key)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("key=%q: status %d %s, want 413", key, rec.Code, rec.Body.String())
+			continue
+		}
+		var p map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || p["type"] != "https://schautrack.com/problems/body-too-large" {
+			t.Errorf("key=%q: body %s, want type body-too-large", key, rec.Body.String())
+		}
+	}
+}

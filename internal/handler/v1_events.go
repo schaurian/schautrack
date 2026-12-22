@@ -1,11 +1,15 @@
 package handler
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"schautrack/internal/apierr"
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -28,10 +32,73 @@ func (h *V1Handler) EventsV1(w http.ResponseWriter, r *http.Request) {
 	}
 	user := v1User(r)
 	var scopes []string
-	if token := middleware.GetAPIToken(r); token != nil {
+	token := middleware.GetAPIToken(r)
+	if token != nil {
 		scopes = token.Scopes
+		// The token was checked once, when the stream connected. A stream
+		// lives for hours, so without this a revoked or expired token kept
+		// receiving its account's (and its friends') activity for as long as
+		// the connection stayed up: revocation, the kill switch for a leaked
+		// token, did not reach the one request that never ends.
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		go h.closeWhenTokenInactive(ctx, cancel, token)
+		r = r.WithContext(ctx)
 	}
 	h.Broker.ServeFiltered(w, r, user.ID, v1EventFilter(user.ID, scopes))
+}
+
+// defaultEventsRecheck bounds how long a stream outlives its token's
+// revocation. Each open stream costs one primary-key lookup per interval.
+const defaultEventsRecheck = 15 * time.Second
+
+// closeWhenTokenInactive cancels an event stream once its token is revoked,
+// deleted or expired. Expiry is known up front, so it is a timer of its own;
+// revocation can only be noticed by asking, on a ticker. The re-check works
+// across replicas because it reads the database, not a local signal.
+//
+// A failed lookup keeps the stream open: the token was valid at the last
+// check, and closing every stream on a database blip would only turn it into
+// a reconnect storm against the same unreachable database.
+func (h *V1Handler) closeWhenTokenInactive(ctx context.Context, cancel context.CancelFunc, token *model.APIToken) {
+	every := h.EventsRecheck
+	if every <= 0 {
+		every = defaultEventsRecheck
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+
+	var expired <-chan time.Time
+	if token.ExpiresAt != nil {
+		timer := time.NewTimer(time.Until(*token.ExpiresAt))
+		defer timer.Stop()
+		expired = timer.C
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-expired:
+			cancel()
+			return
+		case <-ticker.C:
+			if h.Pool == nil {
+				continue // route-table tests run without a database
+			}
+			active, err := service.APITokenActive(ctx, h.Pool, token.ID)
+			if err != nil {
+				if ctx.Err() == nil {
+					slog.Warn("event stream token re-check failed", "error", err, "token_id", token.ID)
+				}
+				continue
+			}
+			if !active {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 // v1EventFilter builds the per-stream filter for a token's scopes.

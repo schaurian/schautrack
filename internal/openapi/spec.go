@@ -112,6 +112,8 @@ Besides the generic types each status carries (` + "`validation-failed`" + `,
 | ` + "`upstream-unavailable`" + ` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
 | ` + "`body-too-large`" + ` | 413 | The request body exceeds the size limit. |
 | ` + "`method-not-allowed`" + ` | 405 | The path exists but not for this method. The ` + "`Allow`" + ` header lists the methods it takes. |
+| ` + "`idempotency-key-reused`" + ` | 409 | The ` + "`Idempotency-Key`" + ` was already used for a different request. Use a new key. |
+| ` + "`idempotency-in-flight`" + ` | 409 | A request with this ` + "`Idempotency-Key`" + ` is still running. Retry the same key after ` + "`Retry-After`" + ` seconds. |
 
 The ` + "`type`" + ` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same ` + "`https://schautrack.com/problems/…`" + `
@@ -156,18 +158,27 @@ Idempotency-Key: 5f8c1e2a-meal-breakfast-2026-08-05
 
 The first request executes and its response is stored. Any retry with the same
 key replays that response, with ` + "`Idempotency-Replayed: true`" + `, instead of
-logging the meal twice. Reusing a key with a *different* body returns ` + "`409`" + `
-rather than silently discarding the new request. Keys are remembered for 24
-hours. A request that fails releases its key, so the retry is a fresh attempt
-rather than a replay of the error.
+logging the meal twice. Keys are remembered for 24 hours. A replay costs no
+per-account rate-limit budget, since it does no work.
 
-Every endpoint that creates something accepts the header: ` + "`POST /entries`" + `,
+- Reusing a key with a *different* body returns ` + "`409`" + ` of type
+  ` + "`idempotency-key-reused`" + ` rather than silently discarding the new request.
+  Use a new key.
+- A retry that arrives while the original is still running returns ` + "`409`" + ` of
+  type ` + "`idempotency-in-flight`" + ` with ` + "`Retry-After`" + `. Retry the same key.
+- A request that fails, including one whose client disconnected before it
+  finished, releases its key, so the retry is a fresh attempt rather than a
+  replay of the error. A request that succeeded after its client gave up is
+  still stored, and the retry replays it.
+- If the server stopped mid-request, the key is released after 5 minutes.
+
+Every ` + "`POST`" + ` accepts the header: ` + "`POST /entries`" + `,
 ` + "`POST /todos`" + `, ` + "`POST /saved-foods`" + `,
 ` + "`POST /saved-foods/{id}/track`" + `, ` + "`POST /entries/{id}/save-as-food`" + `,
-` + "`POST /link-requests`" + `, ` + "`POST /link-requests/{id}/accept`" + ` and
-` + "`POST /plan/goal/apply-budget`" + `. The operation parameter lists say which,
-and they are not advisory — the one ` + "`POST`" + ` that does not honour the header
-(` + "`POST /ai/estimate`" + `) rejects it with ` + "`400`" + ` instead of ignoring it.
+` + "`POST /link-requests`" + `, ` + "`POST /link-requests/{id}/accept`" + `,
+` + "`POST /plan/goal/apply-budget`" + ` and ` + "`POST /ai/estimate`" + `. The operation
+parameter lists say which, and they are not advisory: a future ` + "`POST`" + ` that
+cannot honour the header will reject it with ` + "`400`" + ` instead of ignoring it.
 An accepted request is therefore always a request whose retry semantics are
 what you asked for.
 
@@ -265,6 +276,7 @@ func Build(version, baseURL string) *Document {
 	}
 	applyBodyLimitResponses(d)
 	applyIdempotencyReplayedHeader(d)
+	applyIdempotencyConflictResponses(d)
 	d.Info.Version = APIVersion
 	if version != "" {
 		d.Info.Description += "\n\n---\n\nServed by build `" + version + "`."
@@ -337,6 +349,30 @@ func applyIdempotencyReplayedHeader(d *Document) {
 	}
 }
 
+// applyIdempotencyConflictResponses declares 409 on every operation that
+// accepts an Idempotency-Key and does not declare one already.
+//
+// Any such operation can answer 409 — a reused key, or a retry racing its
+// original — whatever its own domain conflicts are. Written per operation, the
+// one endpoint with no domain 409 (POST /ai/estimate) left it out, so a
+// generated client had no branch for the response a retry most often gets.
+// Derived from the parameter, like the replay header, so the two cannot drift.
+func applyIdempotencyConflictResponses(d *Document) {
+	for _, item := range d.Paths {
+		for _, op := range item.Operations() {
+			if !acceptsIdempotencyKey(op) || op.Responses["409"] != nil {
+				continue
+			}
+			op.Responses["409"] = &Response{
+				Description: "The `Idempotency-Key` was used for a different request " +
+					"(`idempotency-key-reused`), or the original request is still running " +
+					"(`idempotency-in-flight`, with `Retry-After`).",
+				Content: problemBody(),
+			}
+		}
+	}
+}
+
 func acceptsIdempotencyKey(op *Operation) bool {
 	for _, p := range op.Parameters {
 		if p.In == "header" && p.Name == "Idempotency-Key" {
@@ -368,7 +404,7 @@ func sharedResponses() map[string]*Response {
 		"NotFound":          r("No such resource, or it belongs to another account."),
 		"BadRequest":        r("The request is malformed — unparseable JSON, an unknown field, or a bad query parameter."),
 		"Unprocessable":     r("The request is well-formed but its values are rejected. `invalid_params` lists the offending fields."),
-		"Conflict":          r("The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled."),
+		"Conflict":          r("The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`)."),
 		"RateLimited": {
 			Description: "Too many requests. The `Retry-After` header gives the number of seconds until the window reopens.",
 			Content:     problemBody(),
@@ -392,14 +428,16 @@ var linkedUserParam = Parameter{
 }
 
 // idempotencyParam documents the opt-in retry-safety header. It belongs on
-// every endpoint that creates something; the endpoints that do not honour it
-// reject it with 400 rather than ignoring it, so this list is not advisory.
+// every endpoint that creates something; an endpoint that does not honour it
+// must reject it with 400 rather than ignore it, so this list is not advisory.
 var idempotencyParam = Parameter{
 	Name: "Idempotency-Key", In: "header",
 	Description: "Optional. A key you generate once per logical operation and reuse when retrying. " +
 		"The first request executes and its response is stored; a retry with the same key replays " +
 		"that response instead of creating a second record, and carries `Idempotency-Replayed: true`. " +
-		"Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours.",
+		"Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; " +
+		"a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. " +
+		"Keys are remembered for 24 hours.",
 	Schema: str(""),
 }
 

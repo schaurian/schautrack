@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -83,6 +84,11 @@ type V1Handler struct {
 	// Nil disables, as above.
 	LinkRequestLimiter *middleware.RateLimiter
 
+	// EventsRecheck is how often an open GET /events stream re-checks that
+	// its token is still active. Zero means defaultEventsRecheck. Tests
+	// shorten it.
+	EventsRecheck time.Duration
+
 	// Auth guards everything except GET /openapi.json. Nil means
 	// middleware.RequireAPIToken(pool) — the production wiring — so forgetting
 	// to set it cannot leave the surface unauthenticated.
@@ -103,6 +109,20 @@ func optionalLimiter(rl *middleware.RateLimiter) func(http.Handler) http.Handler
 		return func(next http.Handler) http.Handler { return next }
 	}
 	return rl.Middleware
+}
+
+// limitedBy puts an operation limiter directly around a handler, for routes
+// wrapped in withIdempotency. The limiter must sit INSIDE that wrapper: a
+// replay of a stored response does no work (no provider call, no lookup), so
+// it must not spend the account's budget. With the limiter outside, a client
+// retrying a timed-out estimate to collect the result it already paid for got
+// 429 instead. A request that does execute still passes the limiter, and its
+// 429 releases the key like any other error.
+func limitedBy(rl *middleware.RateLimiter, next http.HandlerFunc) http.HandlerFunc {
+	if rl == nil {
+		return next
+	}
+	return rl.Middleware(next).ServeHTTP
 }
 
 // MountAPIV1 builds the /api/v1 sub-router.
@@ -165,8 +185,9 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		r.Route("/link-requests", func(r chi.Router) {
 			// Scope before limiter, as on the AI and barcode routes: a 403
 			// must not spend the account's request budget.
-			r.With(middleware.RequireScope(service.ScopeLinksWrite),
-				optionalLimiter(h.LinkRequestLimiter)).Post("/", h.withIdempotency(h.CreateLinkRequestV1))
+			// The limiter sits inside withIdempotency (limitedBy).
+			r.With(middleware.RequireScope(service.ScopeLinksWrite)).
+				Post("/", h.withIdempotency(limitedBy(h.LinkRequestLimiter, h.CreateLinkRequestV1)))
 			r.With(middleware.RequireScope(service.ScopeLinksWrite)).Post("/{id}/accept", h.withIdempotency(h.AcceptLinkRequestV1))
 			r.With(middleware.RequireScope(service.ScopeLinksWrite)).Delete("/{id}", h.DeleteLinkRequestV1)
 		})
@@ -189,8 +210,12 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		// already paid to analyse. It used to reject the header outright, which
 		// was honest but left the most expensive operation on the surface as
 		// the only one a timeout could silently double.
-		r.With(middleware.RequireScope(service.ScopeAIEstimate),
-			optionalLimiter(h.AILimiter)).Post("/ai/estimate", h.withIdempotency(h.EstimateV1))
+		//
+		// The limiter sits inside withIdempotency so a replay is free
+		// (limitedBy), and the wrapper buffers under the estimate's own body
+		// limit, not the generic 1 MB one.
+		r.With(middleware.RequireScope(service.ScopeAIEstimate)).
+			Post("/ai/estimate", h.withIdempotencyLimit(maxAIRequestBytes, limitedBy(h.AILimiter, h.EstimateV1)))
 
 		r.Route("/entries", func(r chi.Router) {
 			r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/", h.ListEntries)

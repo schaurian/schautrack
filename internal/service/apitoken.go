@@ -397,6 +397,24 @@ func AuthenticateAPIToken(ctx context.Context, pool *pgxpool.Pool, raw string) (
 	return &t, nil
 }
 
+// APITokenActive reports whether the token with this id still exists, is
+// unrevoked and is unexpired. It is the re-check a long-lived request (an
+// open event stream) makes after AuthenticateAPIToken admitted it once.
+func APITokenActive(ctx context.Context, pool *pgxpool.Pool, tokenID int) (bool, error) {
+	var active bool
+	err := pool.QueryRow(ctx, `
+		SELECT revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())
+		FROM api_tokens WHERE id = $1`, tokenID).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Deleted with its account (ON DELETE CASCADE).
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return active, nil
+}
+
 // TouchLastUsedInterval is the coarseness of last_used_at. Writing on every
 // request would turn each read-only API call into a write and contend on the
 // row; a minute is plenty for "when was this token last active?".

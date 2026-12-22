@@ -71,6 +71,8 @@ Besides the generic types each status carries (`validation-failed`,
 | `upstream-unavailable` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
 | `body-too-large` | 413 | The request body exceeds the size limit. |
 | `method-not-allowed` | 405 | The path exists but not for this method. The `Allow` header lists the methods it takes. |
+| `idempotency-key-reused` | 409 | The `Idempotency-Key` was already used for a different request. Use a new key. |
+| `idempotency-in-flight` | 409 | A request with this `Idempotency-Key` is still running. Retry the same key after `Retry-After` seconds. |
 
 The `type` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same `https://schautrack.com/problems/…`
@@ -115,18 +117,27 @@ Idempotency-Key: 5f8c1e2a-meal-breakfast-2026-08-05
 
 The first request executes and its response is stored. Any retry with the same
 key replays that response, with `Idempotency-Replayed: true`, instead of
-logging the meal twice. Reusing a key with a *different* body returns `409`
-rather than silently discarding the new request. Keys are remembered for 24
-hours. A request that fails releases its key, so the retry is a fresh attempt
-rather than a replay of the error.
+logging the meal twice. Keys are remembered for 24 hours. A replay costs no
+per-account rate-limit budget, since it does no work.
 
-Every endpoint that creates something accepts the header: `POST /entries`,
+- Reusing a key with a *different* body returns `409` of type
+  `idempotency-key-reused` rather than silently discarding the new request.
+  Use a new key.
+- A retry that arrives while the original is still running returns `409` of
+  type `idempotency-in-flight` with `Retry-After`. Retry the same key.
+- A request that fails, including one whose client disconnected before it
+  finished, releases its key, so the retry is a fresh attempt rather than a
+  replay of the error. A request that succeeded after its client gave up is
+  still stored, and the retry replays it.
+- If the server stopped mid-request, the key is released after 5 minutes.
+
+Every `POST` accepts the header: `POST /entries`,
 `POST /todos`, `POST /saved-foods`,
 `POST /saved-foods/{id}/track`, `POST /entries/{id}/save-as-food`,
-`POST /link-requests`, `POST /link-requests/{id}/accept` and
-`POST /plan/goal/apply-budget`. The operation parameter lists say which,
-and they are not advisory — the one `POST` that does not honour the header
-(`POST /ai/estimate`) rejects it with `400` instead of ignoring it.
+`POST /link-requests`, `POST /link-requests/{id}/accept`,
+`POST /plan/goal/apply-budget` and `POST /ai/estimate`. The operation
+parameter lists say which, and they are not advisory: a future `POST` that
+cannot honour the header will reject it with `400` instead of ignoring it.
 An accepted request is therefore always a request whose retry semantics are
 what you asked for.
 
@@ -336,7 +347,7 @@ Needs `calories`, at least one macro, or both. When the account computes calorie
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (required): [`EntryInput`](#entryinput)
 
@@ -346,7 +357,7 @@ Needs `calories`, at least one macro, or both. When the account computes calorie
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -571,7 +582,7 @@ POST /api/v1/todos
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (required): [`TodoInput`](#todoinput)
 
@@ -581,7 +592,7 @@ POST /api/v1/todos
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -732,7 +743,7 @@ Creates a saved food from one of your own entries. Needs `foods:write` AND `entr
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
 | `id` | path | yes | The resource's identifier. |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 | Status | Response |
 | --- | --- |
@@ -741,7 +752,7 @@ Creates a saved food from one of your own entries. Needs `foods:write` AND `entr
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
@@ -782,7 +793,7 @@ POST /api/v1/saved-foods
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (required): [`SavedFoodInput`](#savedfoodinput)
 
@@ -792,7 +803,7 @@ POST /api/v1/saved-foods
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -819,7 +830,7 @@ PATCH /api/v1/saved-foods/{id}
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -860,7 +871,7 @@ Creates a calorie entry from the saved food and returns it. Requires `entries:wr
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
 | `id` | path | yes | The resource's identifier. |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (optional): [`TrackInput`](#trackinput)
 
@@ -871,7 +882,7 @@ Creates a calorie entry from the saved food and returns it. Requires `entries:wr
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -902,7 +913,7 @@ A day with no note returns 200 with empty content, not 404.
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
@@ -928,7 +939,7 @@ Replaces the whole note. Writing an empty string deletes it. Returns 409 when da
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -976,7 +987,7 @@ Creates or replaces the active goal, starting from the latest weight reading. Pr
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -1012,7 +1023,7 @@ Writes the plan's computed daily budget to the account's calorie goal. Needs `pl
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 | Status | Response |
 | --- | --- |
@@ -1020,7 +1031,7 @@ Writes the plan's computed daily budget to the account's calorie goal. Needs `pl
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
@@ -1082,7 +1093,7 @@ Rate limited per account, sharing one budget with the app's own link-request for
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (required): [`LinkRequestInput`](#linkrequestinput)
 
@@ -1093,7 +1104,7 @@ Rate limited per account, sharing one budget with the app's own link-request for
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
@@ -1136,7 +1147,7 @@ Problem type `link-limit` (409) when either account has no free slot.
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
 | `id` | path | yes | The resource's identifier. |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 | Status | Response |
 | --- | --- |
@@ -1145,7 +1156,7 @@ Problem type `link-limit` (409) when either account has no free slot.
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
-| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
 
@@ -1233,7 +1244,7 @@ Requires the `ai:estimate` scope, which no other scope implies — every call sp
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
-| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409. Keys are remembered for 24 hours. |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
 
 **Request body** (required): [`EstimateInput`](#estimateinput)
 
@@ -1244,6 +1255,7 @@ Requires the `ai:estimate` scope, which no other scope implies — every call sp
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `409` | [`Problem`](#problem) — The `Idempotency-Key` was used for a different request (`idempotency-key-reused`), or the original request is still running (`idempotency-in-flight`, with `Retry-After`). |
 | `413` | [`Problem`](#problem) — The image exceeds the 10 MB limit. |
 | `429` | [`Problem`](#problem) — Rate limited, or the account's daily AI allowance is used up (type `.../problems/ai-daily-limit`). |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
