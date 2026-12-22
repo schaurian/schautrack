@@ -413,11 +413,14 @@ func main() {
 
 	// Admin routes
 	adminHandler := &handler.AdminHandler{Pool: pool, Settings: settingsCache, Cfg: cfg, Email: emailService, Broker: sseBroker}
-	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), stepUp, session.CsrfProtection).Post("/admin/settings", adminHandler.UpdateSettings)
+	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/settings", adminHandler.UpdateSettings)
+	// Deleting another account is irreversible, so it needs a fresh step-up
+	// like the user's own /delete. Settings and invite changes are reversible
+	// and audited, and stay on login + admin + CSRF.
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), stepUp, session.CsrfProtection).Post("/admin/users/{id}/delete", adminHandler.DeleteUser)
-	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), stepUp, session.CsrfProtection).Post("/admin/invites", adminHandler.CreateInvite)
+	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/invites", adminHandler.CreateInvite)
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail)).Get("/admin/invites", adminHandler.ListInvites)
-	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), stepUp, session.CsrfProtection).Post("/admin/invites/{id}/delete", adminHandler.DeleteInvite)
+	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/invites/{id}/delete", adminHandler.DeleteInvite)
 
 	// Periodic cleanup
 	go func() {
