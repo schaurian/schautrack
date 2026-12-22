@@ -60,4 +60,52 @@ test.describe('stale tab after an account switch', () => {
 
     await context.close();
   });
+  // B signs in while A's session is still live in the browser (a /login page
+  // left open somewhere): no logout. Regenerate used to copy A's csrfToken into
+  // B's session, so tab A's cached token stayed valid and its save landed in B
+  // with a 200 and no 403 for the client guard to catch.
+  test('B signs in over A\'s live session (no logout)', async ({ browser }) => {
+    const a = createIsolatedUser('session-over-a');
+    const b = createIsolatedUser('session-over-b');
+
+    const { context, page: tabA } = await loginUser(browser, a.email, a.password);
+    await tabA.goto('/settings');
+    const fiber = tabA.getByRole('switch', { name: 'Fiber', exact: true });
+    await expect(fiber).toBeVisible({ timeout: 15000 });
+    await expect(fiber).toBeChecked();
+
+    const firstSave = tabA.waitForResponse((r) => r.url().endsWith('/settings/macros') && r.request().method() === 'POST');
+    await tabA.getByRole('switch', { name: 'Sugar', exact: true }).click();
+    expect((await firstSave).status()).toBe(200);
+    expect(psql(`SELECT macros_enabled->>'sugar' FROM users WHERE id = ${a.id}`)).toBe('false');
+    // A and B now differ (A: sugar off), so A's form landing in B is visible.
+    const bBefore = psql(`SELECT macros_enabled::text FROM users WHERE id = ${b.id}`);
+
+    // Same cookie jar, A's session still live: sign in as B over it.
+    const csrf = (await (await context.request.get('/api/csrf')).json()) as { token: string };
+    const loginRes = await context.request.post('/api/auth/login', {
+      headers: { 'X-CSRF-Token': csrf.token },
+      data: { email: b.email, password: b.password },
+    });
+    expect(loginRes.ok()).toBe(true);
+    const me = (await (await context.request.get('/api/me')).json()) as { user: { id: number } };
+    expect(String(me.user.id)).toBe(b.id);
+
+    let reloadedAt = 0;
+    const reloaded = tabA.waitForEvent('load', { timeout: 15000 }).then(() => { reloadedAt = Date.now(); }, () => undefined);
+    const posts: number[] = [];
+    tabA.on('response', (r) => {
+      if (r.url().endsWith('/settings/macros') && r.request().method() === 'POST') posts.push(r.status());
+    });
+    await fiber.click();
+    await expect.poll(() => posts.length, { timeout: 10000 }).toBeGreaterThan(0);
+    await reloaded;
+
+    expect(psql(`SELECT macros_enabled::text FROM users WHERE id = ${b.id}`)).toBe(bBefore);
+    expect(psql(`SELECT macros_enabled->>'fiber' FROM users WHERE id = ${a.id}`)).toBe('true');
+    expect(posts.every((s) => s !== 200), `no save succeeded: ${posts.join(',')}`).toBe(true);
+    expect(reloadedAt, 'the stale tab reloads onto the signed-in account').toBeGreaterThan(0);
+
+    await context.close();
+  });
 });
