@@ -1,5 +1,7 @@
 package to.schauer.schautrack.ui.sharing
 
+import to.schauer.schautrack.data.api.LinksApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +39,28 @@ class SharingViewModelTest {
         maxLinks = max,
         availableSlots = slots,
     )
+
+    // Sweep APP-24: a double tap on Accept sent a second POST, which 404'd and toasted an error.
+    @Test
+    fun `a request answers once while its first answer is in flight`() {
+        val api = FakeLinksApi(links())
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : LinksApi by api {
+            override suspend fun accept(requestId: Long, idempotencyKey: String): Link {
+                gate.await()
+                return api.accept(requestId, idempotencyKey)
+            }
+        }
+        val vm = SharingViewModel(slow)
+        vm.accept(31)
+        assertTrue(31L in vm.state.value.busyRequests)
+        vm.accept(31)
+        vm.decline(31)
+        gate.complete(Unit)
+        assertEquals(1, api.calls("accept").size)
+        assertTrue(api.calls("dismiss").isEmpty())
+        assertFalse(31L in vm.state.value.busyRequests)
+    }
 
     @Test
     fun `no free slot disables the invite and sends nothing, max_links stays on the state`() {

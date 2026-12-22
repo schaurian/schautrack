@@ -20,6 +20,13 @@ class ServerUrlTest {
         assertEquals("https://schautrack.com", ServerUrl.normalizeServerUrlInput("schautrack.com"))
     }
 
+    // Sweep APP-16: "HTTPS://host" became "https://HTTPS://host" and was refused.
+    @Test
+    fun `an upper-case scheme is kept as a scheme, in lower case`() {
+        assertEquals("https://staging.schautrack.com", ServerUrl.normalizeServerUrlInput("HTTPS://staging.schautrack.com/"))
+        assertEquals("http://10.0.2.2:3000", ServerUrl.normalizeServerUrlInput("Http://10.0.2.2:3000"))
+    }
+
     @Test
     fun `normalize preserves explicit http scheme`() {
         assertEquals("http://192.168.1.10:3000", ServerUrl.normalizeServerUrlInput("http://192.168.1.10:3000"))

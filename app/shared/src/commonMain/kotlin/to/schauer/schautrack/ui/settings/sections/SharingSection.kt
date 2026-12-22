@@ -103,15 +103,15 @@ fun SharingSection(
             if (l.pending.incoming.isNotEmpty()) add {
                 Group(stringResource(Res.string.settings__link_incoming), count = l.pending.incoming.size.toString()) {
                     for (r in l.pending.incoming) RequestRow(r, "incoming") {
-                        StButton(stringResource(Res.string.settings__link_accept), { vm.accept(r.id) }, size = StButtonSize.Sm, modifier = Modifier.testTag("link-accept-${r.id}"))
-                        StButton(stringResource(Res.string.settings__link_decline), { vm.decline(r.id) }, variant = StButtonVariant.Ghost, size = StButtonSize.Sm, modifier = Modifier.testTag("link-decline-${r.id}"))
+                        StButton(stringResource(Res.string.settings__link_accept), { vm.accept(r.id) }, size = StButtonSize.Sm, enabled = r.id !in s.busyRequests, modifier = Modifier.testTag("link-accept-${r.id}"))
+                        StButton(stringResource(Res.string.settings__link_decline), { vm.decline(r.id) }, variant = StButtonVariant.Ghost, size = StButtonSize.Sm, enabled = r.id !in s.busyRequests, modifier = Modifier.testTag("link-decline-${r.id}"))
                     }
                 }
             }
             if (l.pending.outgoing.isNotEmpty()) add {
                 Group(stringResource(Res.string.settings__link_pending)) {
                     for (r in l.pending.outgoing) RequestRow(r, "outgoing") {
-                        StButton(stringResource(Res.string.settings__link_cancel), { vm.cancel(r.id) }, variant = StButtonVariant.Ghost, size = StButtonSize.Sm, modifier = Modifier.testTag("link-cancel-${r.id}"))
+                        StButton(stringResource(Res.string.settings__link_cancel), { vm.cancel(r.id) }, variant = StButtonVariant.Ghost, size = StButtonSize.Sm, enabled = r.id !in s.busyRequests, modifier = Modifier.testTag("link-cancel-${r.id}"))
                     }
                 }
             }

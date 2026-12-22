@@ -1,5 +1,6 @@
 package to.schauer.schautrack.data.http
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,16 +53,41 @@ class V1Http(
             if (idempotencyKey != null) add("Idempotency-Key" to idempotencyKey)
         }
         val request = HttpCall(method, url, headers, body, readTimeoutMs)
-        val attempts = if (idempotencyKey != null) 1 + KEYED_RETRIES else 1
-        for (attempt in 0 until attempts) {
+        if (idempotencyKey == null) {
             try {
                 return execute(request)
             } catch (_: TransportFailure) {
-                // A keyed write retries; anything else reports the network failure at once.
+                throw NetworkMessage.exception()
             }
         }
-        throw NetworkMessage.exception()
+        // A keyed write retries after a transport failure, after a pause: an immediate retry
+        // met the server still running the first one ("still in progress", 409), so it also
+        // waits that out a few times before giving up.
+        var failures = 0
+        var waits = 0
+        while (true) {
+            try {
+                return execute(request)
+            } catch (_: TransportFailure) {
+                if (++failures > KEYED_RETRIES) throw NetworkMessage.exception()
+            } catch (e: ApiException) {
+                if (!e.isStillInProgress() || ++waits > IN_PROGRESS_WAITS) throw e
+            }
+            delay(RETRY_DELAY_MS)
+        }
     }
+
+    /**
+     * Decodes a 2xx body. Something in front of the server (a proxy's error page, a login
+     * portal, an empty 200) is not this API's answer: an [ApiException] the screens show,
+     * never a SerializationException that crashed the app on every launch.
+     */
+    inline fun <reified T> decode(text: String): T =
+        try {
+            ApiJson.decodeFromString<T>(text)
+        } catch (_: IllegalArgumentException) { // SerializationException is one
+            throw ApiException(0, null, NOT_THIS_API)
+        }
 
     private suspend fun execute(request: HttpCall): String {
         val r = transport.execute(request)
@@ -76,6 +102,17 @@ class V1Http(
     companion object {
         /** Retries of a keyed POST after a transport failure. */
         const val KEYED_RETRIES = 1
+
+        /** How often a keyed write waits out the server's "still in progress" 409. */
+        const val IN_PROGRESS_WAITS = 3
+
+        /** The pause before a keyed write is sent again. */
+        const val RETRY_DELAY_MS = 1_500L
+
+        const val NOT_THIS_API = "This does not look like a Schautrack server."
+
+        /** The idempotency layer's 409 for a key whose first request is still running. */
+        fun ApiException.isStillInProgress(): Boolean = status == 409 && message?.contains("still in progress") == true
 
         /** Turns an error response into an [ApiException], reading RFC 9457 fields when present. */
         fun problem(status: Int, body: String): ApiException {

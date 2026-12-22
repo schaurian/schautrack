@@ -1,6 +1,5 @@
 package to.schauer.schautrack.data.api
 
-import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.Weight
@@ -20,7 +19,7 @@ class WeightClient(private val http: V1Http) : WeightApi {
                 user?.let { addQueryParameter("user", it.toString()) }
                 cursor?.let { addQueryParameter("cursor", it) }
             }
-            val page: WeightList = ApiJson.decodeFromString(http.get(u))
+            val page: WeightList = http.decode(http.get(u))
             all += page.data
             cursor = page.nextCursor.takeIf { page.hasMore && all.size < limit }
         } while (cursor != null)
@@ -28,7 +27,7 @@ class WeightClient(private val http: V1Http) : WeightApi {
     }
 
     override suspend fun put(date: LocalDate, weight: Double, bodyFat: Optional<Double>): Weight =
-        ApiJson.decodeFromString(http.send("PUT", http.url("weight/$date"), encodeBody(WeightInput(weight, bodyFat))))
+        http.decode(http.send("PUT", http.url("weight/$date"), encodeBody(WeightInput(weight, bodyFat))))
 
     override suspend fun delete(date: LocalDate) {
         http.send("DELETE", http.url("weight/$date"), null)
