@@ -107,12 +107,12 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 		now := time.Now()
 
 		if !ok || now.Sub(entry.windowStart) > rl.window {
-			// Cap the number of tracked IPs to prevent unbounded memory growth
-			// (e.g. behind a CDN or with spoofed X-Forwarded-For headers).
+			// Cap the number of tracked keys so memory stays bounded. At the
+			// cap a new key makes room rather than being refused: refusing
+			// meant that whoever filled the table (one IPv6 block is plenty)
+			// locked every client it had not seen yet out for a whole window.
 			if !ok && len(rl.entries) >= rl.maxEntries {
-				rl.mu.Unlock()
-				rl.rejectFn()(w, r, rl.window)
-				return
+				rl.makeRoomLocked(now)
 			}
 			rl.entries[ip] = &rateLimitEntry{count: 1, windowStart: now}
 			rl.mu.Unlock()
@@ -130,6 +130,29 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 		rl.mu.Unlock()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// makeRoomLocked frees at least one slot in a full table: it drops every
+// entry whose window has elapsed and, if none had, the entry whose window
+// started longest ago — the one closest to being forgotten anyway. Evicting
+// a bucket can only ever let its owner through early; it never refuses
+// anybody. O(n) and run only at the cap, which keeps the common path free of
+// extra bookkeeping. Callers hold rl.mu.
+func (rl *RateLimiter) makeRoomLocked(now time.Time) {
+	var oldestKey string
+	var oldest time.Time
+	for k, e := range rl.entries {
+		if now.Sub(e.windowStart) > rl.window {
+			delete(rl.entries, k)
+			continue
+		}
+		if oldestKey == "" || e.windowStart.Before(oldest) {
+			oldestKey, oldest = k, e.windowStart
+		}
+	}
+	if len(rl.entries) >= rl.maxEntries && oldestKey != "" {
+		delete(rl.entries, oldestKey)
+	}
 }
 
 // cleanup evicts entries whose window has fully elapsed, once a minute, until
@@ -159,11 +182,13 @@ func (rl *RateLimiter) cleanup(ctx context.Context) {
 	}
 }
 
-// clientIP extracts the client IP used as the rate-limit bucket key. It
-// delegates to the shared clientip.FromRequest so the limiter and the audit
-// logger derive the same, non-spoofable value from proxy headers.
+// clientIP extracts the rate-limit bucket key for the client's address. It
+// derives the address through the shared clientip.FromRequest, so the limiter
+// and the audit logger agree on the same non-spoofable value from proxy
+// headers, and then collapses IPv6 to its /64 (clientip.LimitKey): one client
+// holds a whole /64 and could otherwise use a fresh address per request.
 func clientIP(r *http.Request, trustProxy bool) string {
-	return clientip.FromRequest(r, trustProxy)
+	return clientip.LimitKey(clientip.FromRequest(r, trustProxy))
 }
 
 // retryAfterSeconds rounds a wait up to whole seconds, with a floor of 1 —

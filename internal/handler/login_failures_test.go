@@ -133,6 +133,26 @@ func TestLoginCaptchaRequired_ByEmailAndIP(t *testing.T) {
 	}
 }
 
+// TestLoginCaptchaRequired_IPv6Slash64 covers the per-client failure counter
+// on IPv6: failures spread over many addresses of one /64 count as one client,
+// so rotating addresses cannot keep the counter below the captcha threshold.
+func TestLoginCaptchaRequired_IPv6Slash64(t *testing.T) {
+	orig := loginFailures
+	loginFailures = newFailureTracker(15*time.Minute, 100)
+	defer func() { loginFailures = orig }()
+
+	sess := &session.Session{ID: "t", Data: make(map[string]any)}
+	for i := 0; i < loginCaptchaThreshold; i++ {
+		recordServerLoginFailure(fmt.Sprintf("u%d@example.com", i), fmt.Sprintf("2001:db8:7:8::%x", i+1))
+	}
+	if !loginCaptchaRequired(sess, "fresh@example.com", "2001:db8:7:8::ffff") {
+		t.Fatal("failures from one /64 did not add up to the captcha threshold")
+	}
+	if loginCaptchaRequired(sess, "fresh@example.com", "2001:db8:7:9::1") {
+		t.Fatal("a different /64 inherited the failure count")
+	}
+}
+
 // TestLogin_ServerSideCaptchaGate proves the captcha gate no longer depends on
 // the client persisting its session cookie: a fresh session (attempts=0) with
 // enough server-side failures for the email gets challenged before any DB

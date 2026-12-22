@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"schautrack/internal/clientip"
 	"schautrack/internal/session"
 )
 
@@ -127,6 +128,13 @@ func (t *failureTracker) pruneLocked(now time.Time) {
 	}
 }
 
+// ipFailureKey is the per-client counter key for an address. IPv6 collapses
+// to its /64 (clientip.LimitKey), so rotating addresses inside one block does
+// not reset the count, the same way the rate limiters bucket.
+func ipFailureKey(ip string) string {
+	return "ip:" + clientip.LimitKey(ip)
+}
+
 // recordServerLoginFailure counts a failed login against the account email
 // and the client IP, independent of the (client-controlled) session.
 func recordServerLoginFailure(email, ip string) {
@@ -134,7 +142,7 @@ func recordServerLoginFailure(email, ip string) {
 		loginFailures.Record("email:" + email)
 	}
 	if ip != "" {
-		loginFailures.Record("ip:" + ip)
+		loginFailures.Record(ipFailureKey(ip))
 	}
 }
 
@@ -145,7 +153,7 @@ func clearLoginFailures(sess *session.Session, email, ip string) {
 		loginFailures.Reset("email:" + email)
 	}
 	if ip != "" {
-		loginFailures.Reset("ip:" + ip)
+		loginFailures.Reset(ipFailureKey(ip))
 	}
 }
 
@@ -158,5 +166,5 @@ func loginCaptchaRequired(sess *session.Session, email, ip string) bool {
 		return true
 	}
 	return loginFailures.Count("email:"+email) >= loginCaptchaGlobalThreshold ||
-		loginFailures.Count("ip:"+ip) >= loginCaptchaGlobalThreshold
+		loginFailures.Count(ipFailureKey(ip)) >= loginCaptchaGlobalThreshold
 }

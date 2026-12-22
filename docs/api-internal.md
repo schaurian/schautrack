@@ -118,16 +118,30 @@ A missing or mismatched token returns `403 { "error": "Invalid CSRF token" }`.
 
 ## Rate limiting
 
-Three limiters are applied per client IP (the client IP is taken from
-`X-Forwarded-For`/`X-Real-Ip` when `TRUST_PROXY=true`, the default):
+These limiters are applied per client IP (the client IP is taken from
+`X-Forwarded-For`/`X-Real-Ip` when `TRUST_PROXY=true`, the default). An IPv6
+client is bucketed by its **/64**, not its full address: one connection is handed
+a whole /64 and could otherwise use a fresh address for every request
+(`clientip.LimitKey`). The login-failure counters that trigger the captcha key the
+same way. Audit and access logs keep the full address.
 
 | Limiter  | Default limit | Window     | Applied to |
 |----------|---------------|------------|------------|
 | auth     | 10 (`RATE_LIMIT_AUTH`)   | 15 minutes | login, register, step-up |
-| strict   | 5 (`RATE_LIMIT_STRICT`)  | 5 minutes  | forgot/reset password, reset-2fa, email-change request, AI estimate |
+| strict   | 5 (`RATE_LIMIT_STRICT`)  | 5 minutes  | forgot/reset password, reset-2fa, email-change request |
+| session start | 120 (`RATE_LIMIT_API`) | 1 minute | `GET /api/csrf`, `GET /auth/captcha`, `POST /passkeys/login/{begin,finish}` (cookie-less callers that create a session row) |
 | barcode  | 30            | 1 minute   | barcode lookup |
 
-Exceeding a limit returns `429 Too Many Requests`.
+Exceeding a limit returns `429 Too Many Requests`. Each limiter tracks at most
+10,000 keys; at that cap it drops expired keys and then the oldest one, so a full
+table never refuses a client it has not seen.
+
+Limits are **per replica**: the counters live in each process's memory, so with N
+replicas behind a load balancer a client can get up to N times the configured
+budget. Size the values for that, or lower them by the replica count.
+
+`POST /api/ai/estimate` has its own limiter, per **account**, at `RATE_LIMIT_STRICT`
+per 5 minutes, so photo estimates no longer spend the password-reset budget.
 
 One more limiter is keyed by **account**, not IP: **link** — 10 per hour on
 `POST /settings/link/request`, the same instance that guards

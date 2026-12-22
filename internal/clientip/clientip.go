@@ -56,3 +56,24 @@ func rightmostForwarded(xff string) string {
 	}
 	return ""
 }
+
+// LimitKey turns a client IP into the key a rate limiter or failure counter
+// buckets on. IPv4 addresses (including IPv4-mapped IPv6) stay whole. IPv6
+// addresses collapse to their /64 prefix: an ordinary VPS or home connection
+// is handed at least a /64, which is 2^64 source addresses, so keying on the
+// full address let one client open a fresh bucket for every request and walk
+// straight past every per-IP limit. A /64 is the smallest block one end site
+// is assigned, so it is the unit that identifies "one client" on IPv6.
+//
+// Only counters use this. The audit and access logs keep the full address
+// from FromRequest, which is what an operator investigating needs.
+func LimitKey(ip string) string {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return ip
+	}
+	if v4 := parsed.To4(); v4 != nil {
+		return v4.String()
+	}
+	return parsed.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}

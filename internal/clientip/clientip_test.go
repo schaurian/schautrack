@@ -89,3 +89,29 @@ func TestFromRequest_NoTrustProxy(t *testing.T) {
 		})
 	}
 }
+
+func TestLimitKey(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"203.0.113.7", "203.0.113.7"},
+		{"::ffff:203.0.113.7", "203.0.113.7"},
+		{"2001:db8:1:2::1", "2001:db8:1:2::/64"},
+		{"2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::/64"},
+		{"2001:db8:1:3::1", "2001:db8:1:3::/64"},
+		{"not-an-ip", "not-an-ip"},
+	}
+	for _, c := range cases {
+		if got := LimitKey(c.in); got != c.want {
+			t.Errorf("LimitKey(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestFromRequestKeepsFullIPv6 pins the other half: the audit log needs the
+// exact address, so only the limiter key is masked.
+func TestFromRequestKeepsFullIPv6(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "[2001:db8:1:2::abcd]:443"
+	if got := FromRequest(r, false); got != "2001:db8:1:2::abcd" {
+		t.Fatalf("FromRequest = %q, want the full address", got)
+	}
+}
