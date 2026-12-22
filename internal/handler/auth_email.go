@@ -1,11 +1,15 @@
 package handler
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"schautrack/internal/middleware"
 	"schautrack/internal/service"
@@ -29,56 +33,42 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	attempts, _ := sess.GetInt("verifyAttempts")
-	if attempts >= 5 {
-		ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts.")
-		return
-	}
-
 	code := strings.TrimSpace(body.Code)
 	if code == "" {
 		ErrorJSON(w, http.StatusBadRequest, "Code is required.")
 		return
 	}
 
-	tx, txErr := h.Pool.Begin(r.Context())
-	if txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not verify email.")
-		return
-	}
-	defer tx.Rollback(r.Context())
-
-	// Atomically find and mark the token as used to prevent TOCTOU races.
+	// The attempt cap is a database counter claimed before the code is
+	// compared (service/code_attempts.go), so parallel guesses on one cookie
+	// or guesses spread over many cookies all count. An address with no
+	// account has no code to guess; it gets the same answer as a wrong code.
+	ctx := r.Context()
 	var userID int
-	err := tx.QueryRow(r.Context(), `
-		UPDATE email_verification_tokens evt
-		SET used = TRUE
-		FROM users u
-		WHERE u.id = evt.user_id
-			AND u.email = $1
-			AND evt.token = $2
-			AND evt.used = FALSE
-			AND evt.expires_at > NOW()
-		RETURNING evt.user_id`,
-		email, code).Scan(&userID)
-
-	if err != nil {
-		sess.Set("verifyAttempts", attempts+1)
+	if err := h.Pool.QueryRow(ctx, "SELECT id FROM users WHERE email = $1", email).Scan(&userID); err != nil {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid or expired code.")
 		return
 	}
+	allowed, err := service.ClaimCodeAttempt(ctx, h.Pool, userID, service.CodePurposeVerifyEmail)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not verify email.")
+		return
+	}
+	if !allowed {
+		ErrorJSON(w, http.StatusTooManyRequests, "Too many attempts. Request a new code.")
+		return
+	}
 
-	if _, txErr = tx.Exec(r.Context(), "UPDATE users SET email_verified = TRUE WHERE id = $1", userID); txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not verify email.")
+	// Never write the response while the transaction is open: the reply
+	// triggers the session save, which needs a second pool connection, and
+	// enough concurrent requests each holding one would starve the pool.
+	if errMsg, status := h.consumeVerificationCode(ctx, userID, code); errMsg != "" {
+		ErrorJSON(w, status, errMsg)
 		return
 	}
-	if txErr = tx.Commit(r.Context()); txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not verify email.")
-		return
-	}
+	_ = service.ResetCodeAttempts(ctx, h.Pool, userID, service.CodePurposeVerifyEmail)
 
 	sess.Delete("verifyEmail")
-	sess.Delete("verifyAttempts")
 	// Rotate the session ID on privilege elevation to prevent session fixation,
 	// mirroring the login path (auth.go).
 	newSess, regenErr := h.SessionStore.Regenerate(r, sess)
@@ -91,6 +81,63 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	newSess.Set("auth_method", "password")
 	session.SetSession(r, newSess)
 	OkJSON(w)
+}
+
+// consumeVerificationCode marks the account's registration code used and the
+// email verified, in one transaction that is closed before it returns. It
+// answers "" on success, otherwise the error text and status to reply with.
+// Email-change codes (new_email set) are not registration codes.
+func (h *AuthHandler) consumeVerificationCode(ctx context.Context, userID int, code string) (string, int) {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return "Could not verify email.", http.StatusInternalServerError
+	}
+	defer tx.Rollback(ctx)
+
+	// Atomically find and mark the token as used to prevent TOCTOU races.
+	tag, err := tx.Exec(ctx, `
+		UPDATE email_verification_tokens
+		SET used = TRUE
+		WHERE user_id = $1
+			AND token = $2
+			AND used = FALSE
+			AND new_email IS NULL
+			AND expires_at > NOW()`,
+		userID, code)
+	if err != nil {
+		return "Could not verify email.", http.StatusInternalServerError
+	}
+	if tag.RowsAffected() == 0 {
+		return "Invalid or expired code.", http.StatusBadRequest
+	}
+	if _, err := tx.Exec(ctx, "UPDATE users SET email_verified = TRUE WHERE id = $1", userID); err != nil {
+		return "Could not verify email.", http.StatusInternalServerError
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "Could not verify email.", http.StatusInternalServerError
+	}
+	return "", 0
+}
+
+// issueVerificationCode invalidates the account's older unused registration
+// codes, stores a new one and resets the attempt counter, so every code gets
+// its own MaxCodeAttempts and no more.
+func issueVerificationCode(ctx context.Context, db service.Execer, userID int) (string, error) {
+	if _, err := db.Exec(ctx,
+		"UPDATE email_verification_tokens SET used = TRUE WHERE user_id = $1 AND used = FALSE AND new_email IS NULL",
+		userID); err != nil {
+		return "", err
+	}
+	code := service.GenerateResetCode()
+	if _, err := db.Exec(ctx,
+		"INSERT INTO email_verification_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
+		userID, code, time.Now().Add(30*time.Minute)); err != nil {
+		return "", err
+	}
+	if err := service.ResetCodeAttempts(ctx, db, userID, service.CodePurposeVerifyEmail); err != nil {
+		return "", err
+	}
+	return code, nil
 }
 
 // VerifyEmailResend handles POST /api/auth/verify-email/resend
@@ -151,10 +198,8 @@ func (h *AuthHandler) VerifyEmailResend(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	code := service.GenerateResetCode()
-	if _, err := h.Pool.Exec(r.Context(),
-		"INSERT INTO email_verification_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
-		userID, code, time.Now().Add(30*time.Minute)); err != nil {
+	code, err := issueVerificationCode(r.Context(), h.Pool, userID)
+	if err != nil {
 		slog.Error("failed to insert verification token during resend", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Could not send verification email.")
 		return
@@ -165,7 +210,6 @@ func (h *AuthHandler) VerifyEmailResend(w http.ResponseWriter, r *http.Request) 
 	}
 
 	sess.Set("resendAttempts", resendAttempts+1)
-	sess.Set("verifyAttempts", 0)
 	sess.Set("lastResendAt", float64(time.Now().Unix()))
 
 	if resendAttempts == 0 {
@@ -213,10 +257,22 @@ func (h *AuthHandler) EmailChangeRequest(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// A new code replaces every older unused one and starts a fresh attempt
+	// counter, so each code gets MaxCodeAttempts guesses and no more.
+	if _, err := h.Pool.Exec(r.Context(),
+		"UPDATE email_verification_tokens SET used = TRUE WHERE user_id = $1 AND used = FALSE AND new_email IS NOT NULL",
+		user.ID); err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not initiate email change.")
+		return
+	}
 	code := service.GenerateResetCode()
 	if _, err := h.Pool.Exec(r.Context(),
 		"INSERT INTO email_verification_tokens (user_id, token, expires_at, new_email) VALUES ($1, $2, $3, $4)",
 		user.ID, code, time.Now().Add(30*time.Minute), newEmail); err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not initiate email change.")
+		return
+	}
+	if err := service.ResetCodeAttempts(r.Context(), h.Pool, user.ID, service.CodePurposeEmailChange); err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not initiate email change.")
 		return
 	}
@@ -228,7 +284,6 @@ func (h *AuthHandler) EmailChangeRequest(w http.ResponseWriter, r *http.Request)
 	sess := session.GetSession(r)
 	sess.Set("pendingEmailChange", newEmail)
 	sess.Set("pendingEmailChangeCreatedAt", float64(time.Now().Unix()))
-	sess.Set("emailChangeAttempts", 0)
 	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditEmailChangeRequested, r,
 		map[string]any{"old_email": user.Email, "new_email": newEmail})
 	OkJSON(w)
@@ -263,45 +318,28 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	attempts, _ := sess.GetInt("emailChangeAttempts")
-	sess.Set("emailChangeAttempts", attempts+1)
-	if attempts+1 > 5 {
+	// Database-held cap, claimed before the code is compared; see VerifyEmail.
+	ctx := r.Context()
+	allowed, err := service.ClaimCodeAttempt(ctx, h.Pool, user.ID, service.CodePurposeEmailChange)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not change email.")
+		return
+	}
+	if !allowed {
 		sess.Delete("pendingEmailChange")
+		sess.Delete("pendingEmailChangeCreatedAt")
 		sess.Delete("emailChangeAttempts")
 		ErrorJSON(w, http.StatusTooManyRequests, "Too many failed attempts. Please start over.")
 		return
 	}
 
-	tx, txErr := h.Pool.Begin(r.Context())
-	if txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not change email.")
+	// The transaction is closed before any reply is written (see VerifyEmail).
+	newEmail, errMsg, status := h.consumeEmailChangeCode(ctx, user.ID, code)
+	if errMsg != "" {
+		ErrorJSON(w, status, errMsg)
 		return
 	}
-	defer tx.Rollback(r.Context())
-
-	// Atomically find and mark the token as used to prevent TOCTOU races.
-	var newEmail string
-	err := tx.QueryRow(r.Context(), `
-		UPDATE email_verification_tokens
-		SET used = TRUE
-		WHERE user_id = $1 AND token = $2 AND used = FALSE
-			AND new_email IS NOT NULL AND expires_at > NOW()
-		RETURNING new_email`,
-		user.ID, code).Scan(&newEmail)
-
-	if err != nil {
-		ErrorJSON(w, http.StatusBadRequest, "Invalid or expired verification code.")
-		return
-	}
-
-	if _, txErr = tx.Exec(r.Context(), "UPDATE users SET email = $1 WHERE id = $2", newEmail, user.ID); txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not change email.")
-		return
-	}
-	if txErr = tx.Commit(r.Context()); txErr != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not change email.")
-		return
-	}
+	_ = service.ResetCodeAttempts(ctx, h.Pool, user.ID, service.CodePurposeEmailChange)
 
 	sess.Delete("pendingEmailChange")
 	sess.Delete("pendingEmailChangeCreatedAt")
@@ -309,6 +347,39 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditEmailChanged, r,
 		map[string]any{"old_email": user.Email, "new_email": newEmail})
 	OkJSON(w)
+}
+
+// consumeEmailChangeCode spends an email-change code and moves the account to
+// its new address in one transaction, closed before it returns.
+func (h *AuthHandler) consumeEmailChangeCode(ctx context.Context, userID int, code string) (string, string, int) {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return "", "Could not change email.", http.StatusInternalServerError
+	}
+	defer tx.Rollback(ctx)
+
+	// Atomically find and mark the token as used to prevent TOCTOU races.
+	var newEmail string
+	err = tx.QueryRow(ctx, `
+		UPDATE email_verification_tokens
+		SET used = TRUE
+		WHERE user_id = $1 AND token = $2 AND used = FALSE
+			AND new_email IS NOT NULL AND expires_at > NOW()
+		RETURNING new_email`,
+		userID, code).Scan(&newEmail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "Invalid or expired verification code.", http.StatusBadRequest
+	}
+	if err != nil {
+		return "", "Could not change email.", http.StatusInternalServerError
+	}
+	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1 WHERE id = $2", newEmail, userID); err != nil {
+		return "", "Could not change email.", http.StatusInternalServerError
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "Could not change email.", http.StatusInternalServerError
+	}
+	return newEmail, "", 0
 }
 
 // EmailChangeCancel handles POST /settings/email/cancel

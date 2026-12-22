@@ -64,6 +64,26 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			ErrorJSON(w, http.StatusBadRequest, "Invalid 2FA session.")
 			return
 		}
+		// The per-session cap below resets with every new password login and
+		// is racy under parallel requests; the account-wide database counter
+		// is claimed first and holds across sessions and concurrency.
+		allowed, err := service.ClaimCodeAttempt(r.Context(), h.Pool, user.ID, service.CodePurposeLogin2FA)
+		if err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Session error.")
+			return
+		}
+		if !allowed {
+			sess.Delete("pendingUserId")
+			sess.Delete("login2faFailures")
+			if err := h.SessionStore.Destroy(w, r, sess); err != nil {
+				slog.Error("failed to destroy session on login 2FA lockout", "error", err)
+			}
+			JSON(w, http.StatusUnauthorized, map[string]any{
+				"error":   "Too many failed attempts. Please try again later.",
+				"lockout": true,
+			})
+			return
+		}
 		verified := totp.Validate(body.Token, *user.TOTPSecret)
 		if !verified {
 			// Try as backup code
@@ -86,6 +106,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 			ErrorJSON(w, http.StatusUnauthorized, "Invalid 2FA code.")
 			return
 		}
+		_ = service.ResetCodeAttempts(r.Context(), h.Pool, user.ID, service.CodePurposeLogin2FA)
 		sess.Delete("pendingUserId")
 		sess.Delete("login2faFailures")
 		newSess, err := h.SessionStore.Regenerate(r, sess)
@@ -162,10 +183,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !emailVerified && h.Email.IsConfigured() {
-		code := service.GenerateResetCode()
-		if _, err := h.Pool.Exec(r.Context(),
-			"INSERT INTO email_verification_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
-			userID, code, time.Now().Add(30*time.Minute)); err != nil {
+		code, err := issueVerificationCode(r.Context(), h.Pool, userID)
+		if err != nil {
 			slog.Error("failed to insert verification token during login", "error", err, "user_id", userID)
 			ErrorJSON(w, http.StatusInternalServerError, "Could not send verification email. Please try again.")
 			return
@@ -423,6 +442,10 @@ func (h *AuthHandler) registerCaptcha(w http.ResponseWriter, r *http.Request, se
 		ErrorJSON(w, http.StatusInternalServerError, "Could not register.")
 		return
 	}
+	// Every error branch below rolls back BEFORE replying: the reply saves
+	// the session on a second pool connection, and a reply written while
+	// this transaction still holds its connection can starve the pool
+	// under concurrency. The deferred rollback stays as a backstop.
 	defer tx.Rollback(r.Context())
 
 	var userID int
@@ -433,6 +456,7 @@ func (h *AuthHandler) registerCaptcha(w http.ResponseWriter, r *http.Request, se
 	).Scan(&userID)
 	if err != nil {
 		slog.Error("registration failed", "error", err)
+		_ = tx.Rollback(r.Context())
 		ErrorJSON(w, http.StatusInternalServerError, "Could not register.")
 		return
 	}
@@ -444,6 +468,7 @@ func (h *AuthHandler) registerCaptcha(w http.ResponseWriter, r *http.Request, se
 			 WHERE code = $2 AND used_by IS NULL
 			   AND (expires_at IS NULL OR expires_at > NOW())`, userID, invCode)
 		if claimErr != nil || tag.RowsAffected() == 0 {
+			_ = tx.Rollback(r.Context())
 			sess.Delete("pendingRegistration")
 			sess.Delete("pendingInviteCode")
 			ErrorJSON(w, http.StatusBadRequest, "Invite code is no longer valid.")
@@ -457,6 +482,7 @@ func (h *AuthHandler) registerCaptcha(w http.ResponseWriter, r *http.Request, se
 			"INSERT INTO email_verification_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
 			userID, verifyCode, time.Now().Add(30*time.Minute)); err != nil {
 			slog.Error("failed to insert verification token during registration", "error", err)
+			_ = tx.Rollback(r.Context())
 			ErrorJSON(w, http.StatusInternalServerError, "Could not register.")
 			return
 		}
