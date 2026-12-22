@@ -361,7 +361,9 @@ class TodayViewModel(
             } else emptyList()
             val weights = if (s.showsWeight) {
                 try {
-                    apis.weight.list(user)
+                    // The day's reading and the one before it, however old the day is (the newest
+                    // 120 missed a day older than that, and saving there overwrote the hidden reading).
+                    apis.weight.list(user, limit = 2, to = day)
                 } catch (_: IOException) {
                     null
                 }
@@ -503,7 +505,10 @@ class TodayViewModel(
     fun saveWeight(weightText: String, bodyFatText: String, onDone: (Boolean) -> Unit = {}) {
         val s = _state.value
         if (!s.canEdit) return onDone(false)
-        val w = parseDecimal(weightText)
+        // The sheet shows one decimal; an untouched field keeps the stored value (80.25 stays
+        // 80.25 when only body fat is added), as the web leaves weight alone then.
+        val stored = s.weight?.weight
+        val w = if (stored != null && weightText.trim() == formatDecimal(stored)) stored else parseDecimal(weightText)
         if (w == null || w <= 0.0) return onDone(false)
         val bf = if (s.me.features.bodyFat) bodyFatEdit(s.weight?.bodyFat, bodyFatText) else BodyFatEdit.Leave
         if (bf == BodyFatEdit.Invalid) {
