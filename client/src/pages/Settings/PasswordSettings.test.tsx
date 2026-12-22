@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PasswordSettings, { canSubmitPassword } from './PasswordSettings';
+import { savePassword } from '@/api/settings';
 
 vi.mock('@/api/settings', () => ({ savePassword: vi.fn() }));
 
@@ -26,5 +27,22 @@ describe('PasswordSettings', () => {
     expect(canSubmitPassword('short', 'short')).toBe(false);
     expect(canSubmitPassword('0123456789', '')).toBe(false);
     expect(canSubmitPassword('0123456789', '0123456789')).toBe(true);
+  });
+
+  it('asks to revoke API tokens by default, and not once unticked', async () => {
+    vi.mocked(savePassword).mockResolvedValue({ ok: true });
+    render(<PasswordSettings />);
+    const box = screen.getByRole('checkbox', { name: /revoke all API tokens/ });
+    expect(box).toBeChecked();
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long-enough-pw' } });
+      fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'long-enough-pw' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    };
+    fill();
+    await waitFor(() => expect(savePassword).toHaveBeenLastCalledWith(expect.objectContaining({ revoke_api_tokens: true })));
+    fireEvent.click(box);
+    fill();
+    await waitFor(() => expect(savePassword).toHaveBeenLastCalledWith(expect.objectContaining({ revoke_api_tokens: false })));
   });
 });

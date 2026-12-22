@@ -95,6 +95,7 @@
     "updated": "Palavra-passe atualizada.",
     "updatedToast": "Palavra-passe atualizada",
     "failed": "Falhou.",
+    "revokeTokens": "Revogar também todos os tokens de API (as apps e os scripts terão de iniciar sessão novamente)",
     "rules": "Pelo menos {{min}} caracteres."
   },
   "trackingFeatures": {

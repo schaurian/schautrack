@@ -95,6 +95,7 @@
     "updated": "Contraseña actualizada.",
     "updatedToast": "Contraseña actualizada",
     "failed": "Error.",
+    "revokeTokens": "Revocar también todos los tokens de API (las apps y los scripts tendrán que volver a iniciar sesión)",
     "rules": "Al menos {{min}} caracteres."
   },
   "trackingFeatures": {

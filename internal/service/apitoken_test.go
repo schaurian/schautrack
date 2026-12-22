@@ -347,3 +347,68 @@ func TestEveryScopeHasADescription(t *testing.T) {
 		}
 	}
 }
+
+// TestConcurrentMintsRespectTheCap: count-then-insert in one READ COMMITTED
+// transaction let two concurrent mints both see MaxTokensPerUser-1 and both
+// succeed. With the per-user lock, exactly one of a burst of mints at the
+// last free slot wins. Several rounds, because the race without the lock
+// only shows up some of the time.
+func TestConcurrentMintsRespectTheCap(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	pool, err := database.NewPool(ctx, url)
+	if err != nil {
+		t.Fatalf("NewPool failed: %v", err)
+	}
+	defer pool.Close()
+	if err := database.InitSchemaWithRetry(ctx, pool, 3); err != nil {
+		t.Fatalf("schema init failed: %v", err)
+	}
+
+	for round := 0; round < 5; round++ {
+		email := fmt.Sprintf("apitoken-race-%d-%d@example.com", round, time.Now().UnixNano())
+		var userID int
+		if err := pool.QueryRow(ctx,
+			"INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING id", email,
+		).Scan(&userID); err != nil {
+			t.Fatalf("failed to create test user: %v", err)
+		}
+		defer pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID)
+		for i := 0; i < MaxTokensPerUser-1; i++ {
+			if _, _, err := CreateAPIToken(ctx, pool, userID, "seed", []string{"entries:read"}, nil); err != nil {
+				t.Fatalf("seeding token %d: %v", i, err)
+			}
+		}
+
+		const burst = 10
+		start := make(chan struct{})
+		errs := make(chan error, burst)
+		for i := 0; i < burst; i++ {
+			go func() {
+				<-start
+				_, _, err := CreateAPIToken(ctx, pool, userID, "race", []string{"entries:read"}, nil)
+				errs <- err
+			}()
+		}
+		close(start)
+		won := 0
+		for i := 0; i < burst; i++ {
+			if err := <-errs; err == nil {
+				won++
+			} else if !errors.Is(err, ErrTokenLimit) {
+				t.Fatalf("unexpected mint error: %v", err)
+			}
+		}
+		active, err := CountActiveAPITokens(ctx, pool, userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if won != 1 || active != MaxTokensPerUser {
+			t.Fatalf("round %d: %d concurrent mints won, %d active tokens; want 1 and %d", round, won, active, MaxTokensPerUser)
+		}
+	}
+}

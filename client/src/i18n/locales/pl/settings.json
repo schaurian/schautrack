@@ -97,6 +97,7 @@
     "updated": "Hasło zaktualizowane.",
     "updatedToast": "Hasło zaktualizowane",
     "failed": "Niepowodzenie.",
+    "revokeTokens": "Unieważnij też wszystkie tokeny API (aplikacje i skrypty będą musiały zalogować się ponownie)",
     "rules": "Co najmniej {{min}} znaków."
   },
   "trackingFeatures": {

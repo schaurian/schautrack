@@ -338,6 +338,7 @@
     "heading": "Change password",
     "mismatch": "New passwords do not match.",
     "newLabel": "New password",
+    "revokeTokens": "Also revoke all API tokens (apps and scripts must sign in again)",
     "rules": "At least {{min}} characters.",
     "submit": "Update password",
     "updated": "Password updated.",

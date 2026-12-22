@@ -49,10 +49,18 @@ func (p *softPasskey) cose() []byte {
 // or a browser would post it to /passkeys/login/finish.
 func (p *softPasskey) assert(t *testing.T, challenge, rpID, origin string) []byte {
 	t.Helper()
+	return p.assertFlags(t, challenge, rpID, origin, 0x05) // UP|UV
+}
+
+// assertFlags is assert with explicit authenticator-data flags: 0x05 is a
+// user-verified assertion (UP|UV), 0x01 a presence-only one (a tap on a key
+// with no PIN).
+func (p *softPasskey) assertFlags(t *testing.T, challenge, rpID, origin string, flags byte) []byte {
+	t.Helper()
 	b64 := base64.RawURLEncoding.EncodeToString
 	clientData, _ := json.Marshal(map[string]string{"type": "webauthn.get", "challenge": challenge, "origin": origin})
 	rpHash := sha256.Sum256([]byte(rpID))
-	authData := append(rpHash[:], 0x05, 0, 0, 0, 1) // UP|UV, signCount 1
+	authData := append(rpHash[:], flags, 0, 0, 0, 1) // signCount 1
 	cdHash := sha256.Sum256(clientData)
 	digest := sha256.Sum256(append(append([]byte{}, authData...), cdHash[:]...))
 	sig, err := ecdsa.SignASN1(rand.Reader, p.key, digest[:])

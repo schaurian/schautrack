@@ -121,6 +121,17 @@ func passkeysToCredentials(records []service.PasskeyRecord) []webauthn.Credentia
 	return creds
 }
 
+// requireUserVerification makes the assertion check demand the UV flag,
+// whatever the stored ceremony data says. Passkey login skips the TOTP step
+// and passkey step-up stands in for password+TOTP, which is only sound if the
+// authenticator verified the person (PIN or biometric), not merely their
+// presence (a tap on a PIN-less key). Begin already requests "required";
+// forcing it here as well covers a challenge issued before that change (a
+// rolling deploy) or any begin path that forgets to ask.
+func requireUserVerification(sd *webauthn.SessionData) {
+	sd.UserVerification = protocol.VerificationRequired
+}
+
 // RegisterBegin starts WebAuthn registration for the current user.
 func (h *PasskeyHandler) RegisterBegin(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetCurrentUser(r)
@@ -153,6 +164,7 @@ func (h *PasskeyHandler) RegisterBegin(w http.ResponseWriter, r *http.Request) {
 
 	options, sessionData, err := h.WebAuthn.BeginRegistration(wUser,
 		webauthn.WithExclusions(excludeList),
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{UserVerification: protocol.VerificationRequired}),
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 	)
 	if err != nil {
@@ -189,6 +201,7 @@ func (h *PasskeyHandler) RegisterFinish(w http.ResponseWriter, r *http.Request) 
 		ErrorJSON(w, http.StatusBadRequest, "Invalid session data.")
 		return
 	}
+	requireUserVerification(&sessionData)
 
 	existing, _ := service.ListPasskeys(r.Context(), h.Pool, user.ID)
 	wUser := &webauthnUser{
@@ -253,7 +266,7 @@ func (h *PasskeyHandler) LoginBegin(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid expect_email.")
 		return
 	}
-	options, sessionData, err := h.WebAuthn.BeginDiscoverableLogin()
+	options, sessionData, err := h.WebAuthn.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		slog.Error("WebAuthn BeginDiscoverableLogin failed", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to start passkey login.")
@@ -289,6 +302,7 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid session data.")
 		return
 	}
+	requireUserVerification(&sessionData)
 
 	// Discoverable login: the handler function resolves the user from the credential
 	handler := func(rawID, userHandle []byte) (webauthn.User, error) {
@@ -338,7 +352,9 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 	_ = service.UpdatePasskeyUsage(r.Context(), h.Pool, credential.ID,
 		int(credential.Authenticator.SignCount), credential.Flags.BackupState)
 
-	// Log in — skip 2FA (passkeys are inherently MFA)
+	// Log in without the TOTP step: the assertion was user-verified (PIN or
+	// biometric on the authenticator, enforced by requireUserVerification),
+	// so the passkey alone is two factors — the device and the PIN/biometric.
 	newSess, _ := h.SessionStore.Regenerate(r, sess)
 	session.SetSession(r, newSess)
 	newSess.SetUserID(record.UserID)

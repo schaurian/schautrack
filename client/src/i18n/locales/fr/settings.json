@@ -95,6 +95,7 @@
     "updated": "Mot de passe mis à jour.",
     "updatedToast": "Mot de passe mis à jour",
     "failed": "Échec.",
+    "revokeTokens": "Révoquer aussi tous les jetons d'API (les applis et les scripts devront se reconnecter)",
     "rules": "Au moins {{min}} caractères."
   },
   "trackingFeatures": {

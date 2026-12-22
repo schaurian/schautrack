@@ -353,6 +353,13 @@ func (h *SettingsHandler) Password(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		NewPassword     string `json:"new_password"`
 		ConfirmPassword string `json:"confirm_password"`
+		// RevokeAPITokens also revokes every API token of the account. The
+		// web form sends true unless the user unticks it: a password change
+		// after a compromise should also cut off any token the intruder
+		// minted. Absent means false, so a client that does not know the
+		// field (an app changing the password with its own token) does not
+		// sign itself out.
+		RevokeAPITokens bool `json:"revoke_api_tokens"`
 	}
 	if err := ReadJSON(r, &body); err != nil {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
@@ -398,12 +405,20 @@ func (h *SettingsHandler) Password(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
 		return
 	}
+	var revoked int64
+	if body.RevokeAPITokens {
+		if revoked, err = revokeAllAPITokens(r.Context(), tx, user.ID); err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
+			return
+		}
+	}
 	if err = tx.Commit(r.Context()); err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not change password. Please try again.")
 		return
 	}
-	service.WriteAudit(r.Context(), h.Pool, h.TrustProxy, &user.ID, service.AuditPasswordChanged, r, nil)
-	OkJSON(w)
+	service.WriteAudit(r.Context(), h.Pool, h.TrustProxy, &user.ID, service.AuditPasswordChanged, r,
+		map[string]any{"api_tokens_revoked": revoked})
+	JSON(w, http.StatusOK, map[string]any{"ok": true, "apiTokensRevoked": revoked})
 }
 
 // TwoFactorSetup handles POST /2fa/setup
@@ -463,7 +478,10 @@ func (h *SettingsHandler) TwoFactorEnable(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if !totp.Validate(body.Token, secret) {
+	// The confirming code's step is stored with the secret, so the same code
+	// cannot then be used again to sign in (service.ConsumeTOTP).
+	step, ok := service.MatchTOTPStep(secret, body.Token, time.Now())
+	if !ok {
 		ErrorJSON(w, http.StatusUnauthorized, "Invalid 2FA code.")
 		return
 	}
@@ -479,7 +497,7 @@ func (h *SettingsHandler) TwoFactorEnable(w http.ResponseWriter, r *http.Request
 	}
 	defer tx.Rollback(r.Context())
 
-	if _, err := tx.Exec(r.Context(), "UPDATE users SET totp_secret = $1, totp_enabled = TRUE WHERE id = $2", secret, user.ID); err != nil {
+	if _, err := tx.Exec(r.Context(), "UPDATE users SET totp_secret = $1, totp_enabled = TRUE, totp_last_step = $3 WHERE id = $2", secret, user.ID, step); err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not enable 2FA.")
 		return
 	}

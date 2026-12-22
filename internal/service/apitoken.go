@@ -245,6 +245,10 @@ func CountActiveAPITokens(ctx context.Context, db Querier, userID int) (int, err
 
 // CreateAPIToken mints a token for a user and returns it along with the raw
 // secret. The raw secret is the only copy — it is never recoverable again.
+// apiTokenMintLock is the classid of the two-key advisory lock that serialises
+// one user's token mints ("tokn"); the user ID is the second key.
+const apiTokenMintLock int32 = 0x746F6B6E
+
 func CreateAPIToken(ctx context.Context, pool *pgxpool.Pool, userID int, name string, scopes []string, expiresAt *time.Time) (*model.APIToken, string, error) {
 	scopes, err := ValidateScopes(scopes)
 	if err != nil {
@@ -263,13 +267,18 @@ func CreateAPIToken(ctx context.Context, pool *pgxpool.Pool, userID int, name st
 		return nil, "", errors.New("expires_at must be in the future")
 	}
 
-	// Count and insert in one transaction so two concurrent mints cannot both
-	// observe count = MaxTokensPerUser-1 and both succeed.
+	// Count and insert in one transaction under a per-user advisory lock.
+	// The transaction alone is not enough: at READ COMMITTED two concurrent
+	// mints both count MaxTokensPerUser-1 and both insert. The lock makes the
+	// second mint wait for the first to commit, so its count sees the row.
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, "", err
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1::int4, $2::int4)", apiTokenMintLock, userID); err != nil {
+		return nil, "", err
+	}
 
 	active, err := CountActiveAPITokens(ctx, tx, userID)
 	if err != nil {
