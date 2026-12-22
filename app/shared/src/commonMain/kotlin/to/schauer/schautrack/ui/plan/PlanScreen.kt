@@ -674,7 +674,8 @@ private fun MetricsSheet(s: PlanState, today: LocalDate, vm: PlanViewModel) {
         StTextField(
             d.height, { v -> vm.editMetrics { it.copy(height = v) } }, label = stringResource(Res.string.dashboard__plan_metricsform_heightlabel),
             placeholder = stringResource(Res.string.dashboard__plan_metricsform_heightplaceholder),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), fieldModifier = Modifier.testTag("metrics-height"),
+            // Decimal: iOS maps Number to the digits-only pad, so 175.5 cm or 5.9 ft could not be typed.
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), fieldModifier = Modifier.testTag("metrics-height"),
         )
         StTextField(
             d.birthYear, { v -> vm.editMetrics { it.copy(birthYear = v) } }, label = stringResource(Res.string.dashboard__plan_metricsform_birthyearlabel),

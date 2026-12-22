@@ -39,13 +39,16 @@ interface SessionStore {
     fun load(): Session?
     fun save(session: Session)
     fun clear()
+
+    /** Stores a rotated session cookie for the signed-in session; nothing when signed out. */
+    fun saveSessionCookie(cookie: String?) {
+        val s = load() ?: return
+        if (s.sessionCookie != cookie) save(s.copy(sessionCookie = cookie))
+    }
 }
 
 /** Writes a rotated session cookie back into the stored session, if one is signed in. */
-fun SessionStore.persistSessionCookie(cookie: String?) {
-    val s = load() ?: return
-    if (s.sessionCookie != cookie) save(s.copy(sessionCookie = cookie))
-}
+fun SessionStore.persistSessionCookie(cookie: String?) = saveSessionCookie(cookie)
 
 /**
  * The session over the platform stores: plain settings in [prefs], the token
@@ -106,6 +109,15 @@ open class KeyedSessionStore(
         prefs.putLong(KEY_TOKEN_ID, session.tokenId)
         prefs.putString(KEY_EMAIL, session.email)
         secure.write(KEY_SESSION_COOKIE, session.sessionCookie)
+    }
+
+    /**
+     * Only the cookie item: this runs from network callbacks, and rewriting the token
+     * too (load, then save) raced other session writes on the Keychain.
+     */
+    override fun saveSessionCookie(cookie: String?) {
+        if (secure.read(KEY_TOKEN) == null) return
+        if (secure.read(KEY_SESSION_COOKIE) != cookie) secure.write(KEY_SESSION_COOKIE, cookie)
     }
 
     override fun clear() {

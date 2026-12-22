@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.notes
 
+import to.schauer.schautrack.platform.beginBackgroundWork
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -77,7 +78,11 @@ fun NoteCard(
 
     // The one leave path: off screen (tab, day or view switch) or app stopped.
     DisposableEffect(vm) { onDispose { vm.flush() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flush() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        // iOS suspends a backgrounded app at once: ask for time until the save has landed.
+        val end = beginBackgroundWork()
+        vm.flush()?.invokeOnCompletion { end() } ?: end()
+    }
     LaunchedEffect(vm) { vm.onShown() } // coming back: pick up what changed meanwhile (skipped while dirty)
 
     val toasts = LocalStToastState.current
