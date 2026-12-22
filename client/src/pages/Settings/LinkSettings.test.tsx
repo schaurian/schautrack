@@ -13,12 +13,14 @@ vi.mock('@/api/links', () => ({
   setLinkShares: vi.fn(),
 }));
 
+// Cast, not annotated: the link payload's goal fields are being removed (#838),
+// and only the fields below matter here.
 function link(label: string | null): AcceptedLink {
   return {
     linkId: 5, userId: 9, email: 'friend@example.org', label, timezone: 'UTC',
-    macros_enabled: {}, macro_goals: {}, goal_threshold: null,
+    macros_enabled: {},
     shares: { nutrition: true, weight: true, todos: true, notes: true, savedfoods: true },
-  };
+  } as AcceptedLink;
 }
 
 function renderLinks(l: AcceptedLink) {
