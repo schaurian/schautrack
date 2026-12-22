@@ -24,6 +24,10 @@ import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.fakeMe
 import to.schauer.schautrack.ui.MainDispatcherRule
 import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 
 class AddFoodViewModelTest {
     @get:Rule val main = MainDispatcherRule()
@@ -65,6 +69,62 @@ class AddFoodViewModelTest {
         assertEquals(LocalDate.parse("2026-10-30"), second.date.value)
         second.restoreDraft("not json")
         assertEquals("250", second.state.value.form.calories)
+    }
+
+    // Sweep APP-18: a date picked for one Track stuck for the session, so later meals silently went to the old day.
+    @Test
+    fun `after a Track the next entry goes to the viewed day again`() {
+        val f = FakeApis()
+        val vm = vm(f)
+        vm.onOpen()
+        vm.setDate(LocalDate.parse("2026-11-01"))
+        vm.onForm(ManualForm(calories = "100"))
+        vm.track()
+        assertEquals(Optional.Value("2026-11-01"), (f.entries.calls("create").single().args[0] as EntryCreate).date)
+        assertEquals(viewed, vm.date.value)
+    }
+
+    @Test
+    fun `a reopen forgets a picked date with nothing typed, and keeps it with a draft`() {
+        val vm = vm(FakeApis())
+        vm.onOpen()
+        vm.setDate(LocalDate.parse("2026-11-01"))
+        vm.onOpen() // closed and opened again, nothing typed
+        assertEquals(viewed, vm.date.value)
+
+        vm.setDate(LocalDate.parse("2026-11-01"))
+        vm.onForm(ManualForm(name = "Soup"))
+        vm.onOpen()
+        assertEquals(LocalDate.parse("2026-11-01"), vm.date.value)
+    }
+
+    // Sweep APP-19: the ViewModel lives for the session, and read the account once.
+    @Test
+    fun `settings changed after the sheet was made show on the next open`() {
+        val vm = vm(FakeApis())
+        assertFalse(Metric.Fiber in vm.enabledMacros)
+        val base = me()
+        vm.setMe(base.copy(user = base.user.copy(enabled = base.user.enabled.copy(fiber = true)), features = base.features.copy(autoCalcCalories = true)))
+        assertTrue(Metric.Fiber in vm.enabledMacros)
+        assertTrue(vm.autoCalc)
+    }
+
+    // Sweep APP-20: a Track that landed after the sheet was swiped away closed the next sheet.
+    @Test
+    fun `a result for a sheet that was closed meanwhile never reaches the next one`() = runTest(UnconfinedTestDispatcher()) {
+        val vm = vm(FakeApis())
+        vm.onOpen()
+        vm.onForm(ManualForm(calories = "100"))
+        vm.track() // lands while no sheet listens
+        vm.onOpen() // the next sheet
+        val got = mutableListOf<AddFoodMessage>()
+        val job = launch { vm.messages.toList(got) }
+        assertEquals(emptyList<AddFoodMessage>(), got)
+
+        vm.onForm(ManualForm(calories = "200"))
+        vm.track() // this sheet's own Track still closes it
+        assertTrue(got.single() is AddFoodMessage.Tracked)
+        job.cancel()
     }
 
     // Review round 1 (row 22): a friend's chip opens the quantity picker too, and remembers whose food it is.

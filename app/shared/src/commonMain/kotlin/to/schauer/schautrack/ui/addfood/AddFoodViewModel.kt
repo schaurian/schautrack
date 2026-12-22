@@ -1,6 +1,9 @@
 package to.schauer.schautrack.ui.addfood
 
 import to.schauer.schautrack.data.isAfter
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
@@ -11,6 +14,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -138,14 +143,27 @@ enum class FailKind { Track, SaveFood, TrackSaved }
  */
 class AddFoodViewModel(
     private val apis: Apis,
-    me: Me,
+    initialMe: Me,
     private val viewedDate: LocalDate,
     private val decimalComma: Boolean = AmountExpression.localeUsesDecimalComma(),
     private val newKey: () -> String = { kotlin.uuid.Uuid.random().toString() },
 ) : ViewModel() {
 
+    /**
+     * The account as the shell last read it. The ViewModel lives for the whole session (keyed
+     * by day), so settings changed since it was made (a macro, auto-calc, AI) arrive through
+     * [setMe]; snapshot state, so the sheet recomposes where it reads them.
+     */
+    private var account: Me by mutableStateOf(initialMe)
+
+    fun setMe(me: Me) {
+        if (me == account) return
+        account = me
+        _state.update { it.copy(ai = me.user.ai) }
+    }
+
     /** The server's today: the latest day the date field offers. */
-    val today: LocalDate = runCatching { LocalDate.parse(me.server.today) }.getOrDefault(viewedDate).let { maxOf(it, viewedDate) }
+    val today: LocalDate get() = runCatching { LocalDate.parse(account.server.today) }.getOrDefault(viewedDate).let { maxOf(it, viewedDate) }
 
     private val _date = MutableStateFlow(viewedDate)
 
@@ -159,23 +177,32 @@ class AddFoodViewModel(
         _date.value = if (d.isAfter(today)) today else d
     }
 
-    val caloriesEnabled: Boolean = me.user.enabled.calories
-    val enabledMacros: List<Metric> = Metric.macros.filter { me.user.enabled[it] }
-    val autoCalc: Boolean = me.features.autoCalcCalories
+    val caloriesEnabled: Boolean get() = account.user.enabled.calories
+    val enabledMacros: List<Metric> get() = Metric.macros.filter { account.user.enabled[it] }
+    val autoCalc: Boolean get() = account.features.autoCalcCalories
     /**
      * The Photo method shows with the feature and the scope, and when the
      * account has a key to estimate with: the server reports a cap of 0 for an
      * account without one (the web hides its AI button then too). A spent
      * positive cap still shows Photo, disabled with the limit text.
      */
-    val aiAvailable: Boolean = me.server.features.aiEstimate && AI_SCOPE in me.token.scopes && me.user.ai.dailyLimit != 0
-    val barcodeAvailable: Boolean = me.server.features.barcode
+    val aiAvailable: Boolean get() = account.server.features.aiEstimate && AI_SCOPE in account.token.scopes && account.user.ai.dailyLimit != 0
+    val barcodeAvailable: Boolean get() = account.server.features.barcode
 
-    private val _state = MutableStateFlow(AddFoodState(ai = me.user.ai))
+    private val _state = MutableStateFlow(AddFoodState(ai = initialMe.user.ai))
     val state: StateFlow<AddFoodState> = _state.asStateFlow()
 
-    private val _messages = Channel<AddFoodMessage>(Channel.BUFFERED)
-    val messages: Flow<AddFoodMessage> = _messages.receiveAsFlow()
+    /**
+     * Which opening of the sheet this is; [onOpen] bumps it on every reopen. A result is
+     * tagged with the opening that asked for it and dropped if the sheet was closed since:
+     * a Track that landed after a swipe-away used to wait in the buffer and close the
+     * next sheet with "Entry tracked".
+     */
+    private var opening = 0
+    private val _messages = Channel<Pair<Int, AddFoodMessage>>(Channel.BUFFERED)
+    val messages: Flow<AddFoodMessage> = _messages.receiveAsFlow().filter { it.first == opening }.map { it.second }
+
+    private suspend fun send(m: AddFoodMessage, at: Int = opening) = _messages.send(at to m)
 
     /** One key per manual entry, reused on retry so a timed-out POST cannot log the meal twice. */
     private var entryKey = newKey()
@@ -201,6 +228,9 @@ class AddFoodViewModel(
             opened = true
             return
         }
+        opening++
+        // A date picked without typing anything is no draft (draft() keeps nothing): back to the viewed day.
+        if (_state.value.form == ManualForm()) _date.value = viewedDate
         debouncer.reset()
         _state.update {
             it.copy(
@@ -320,17 +350,20 @@ class AddFoodViewModel(
             macros = enabledMacros.associateWith { total(AmountField.Macro, s.form.macros[it], q) },
         )
         _state.update { it.copy(saving = true, errors = emptyMap()) }
+        val at = opening
         viewModelScope.launch {
             val entry = try {
                 apis.entries.create(body, entryKey)
             } catch (e: Exception) {
                 _state.update { it.copy(saving = false) }
-                fail(e, FailKind.Track)
+                fail(e, FailKind.Track, at)
                 return@launch
             }
             entryKey = newKey()
             _state.update { it.copy(saving = false, form = ManualForm(), confidence = null) }
-            _messages.send(AddFoodMessage.Tracked(entry.name, 1, viaSaved = false, entry = entry))
+            // The next entry goes to the viewed day again, as the web's fresh form does.
+            _date.value = viewedDate
+            send(AddFoodMessage.Tracked(entry.name, 1, viaSaved = false, entry = entry), at)
         }
     }
 
@@ -384,7 +417,7 @@ class AddFoodViewModel(
         )
         try {
             apis.foods.create(input, newKey())
-            _messages.send(AddFoodMessage.SavedQuickAdd(input.name))
+            send(AddFoodMessage.SavedQuickAdd(input.name))
         } catch (e: Exception) {
             fail(e, FailKind.SaveFood)
         }
@@ -428,7 +461,7 @@ class AddFoodViewModel(
                     )
                 }
             } catch (e: Exception) {
-                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                if (e is ApiException && e.isUnauthorized) send(AddFoodMessage.SessionExpired)
                 _state.update { it.copy(estimating = false, photoError = PhotoError.Estimation) }
             }
             refreshUsage()
@@ -444,7 +477,7 @@ class AddFoodViewModel(
                 val me = apis.me.patch(MePatch(aiPhotoConsent = Optional.Value(true)))
                 _state.update { it.copy(consenting = false, ai = me.user.ai) }
             } catch (e: Exception) {
-                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                if (e is ApiException && e.isUnauthorized) send(AddFoodMessage.SessionExpired)
                 _state.update { it.copy(consenting = false, consentFailed = true) }
             }
         }
@@ -493,7 +526,7 @@ class AddFoodViewModel(
                 if (food.caloriesPer100g == null) BarcodePhase.Failed(BarcodeError.NoCalories, food.note)
                 else BarcodePhase.Found(code, food, formatGrams(food.servingQuantity ?: 100.0))
             } catch (e: ApiException) {
-                if (e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                if (e.isUnauthorized) send(AddFoodMessage.SessionExpired)
                 BarcodePhase.Failed(if (e.status == 404) BarcodeError.NotFound else BarcodeError.LookupFailed)
             } catch (_: IOException) {
                 BarcodePhase.Failed(BarcodeError.LookupFailed)
@@ -569,7 +602,7 @@ class AddFoodViewModel(
                     listOf(SavedGroup(null, null, mine.await())) + friends.awaitAll().filter { it.foods.isNotEmpty() }
                 }
             } catch (e: Exception) {
-                if (e is ApiException && e.isUnauthorized) _messages.send(AddFoodMessage.SessionExpired)
+                if (e is ApiException && e.isUnauthorized) send(AddFoodMessage.SessionExpired)
                 _state.update { it.copy(savedLoading = false, savedFailed = true) }
                 return@launch
             }
@@ -591,6 +624,7 @@ class AddFoodViewModel(
         if (_state.value.tracking != null) return
         val q = quantity.coerceIn(1, 99)
         _state.update { it.copy(tracking = food.id, quantityFor = null) }
+        val at = opening
         viewModelScope.launch {
             try {
                 val entry = if (ownerId == null) {
@@ -606,20 +640,21 @@ class AddFoodViewModel(
                     apis.entries.create(entryBody(name, food.calories?.let { it * q }, values), newKey())
                 }
                 _state.update { it.copy(tracking = null) }
-                _messages.send(AddFoodMessage.Tracked(food.name, q, viaSaved = true, entry = entry))
+                if (_state.value.form == ManualForm()) _date.value = viewedDate
+                send(AddFoodMessage.Tracked(food.name, q, viaSaved = true, entry = entry), at)
             } catch (e: Exception) {
                 _state.update { it.copy(tracking = null) }
-                fail(e, FailKind.TrackSaved)
+                fail(e, FailKind.TrackSaved, at)
             }
         }
     }
 
-    private suspend fun fail(e: Exception, kind: FailKind) {
+    private suspend fun fail(e: Exception, kind: FailKind, at: Int = opening) {
         if (e is ApiException && e.isUnauthorized) {
-            _messages.send(AddFoodMessage.SessionExpired)
+            send(AddFoodMessage.SessionExpired, at)
             return
         }
-        _messages.send(AddFoodMessage.Failed(kind, (e as? ApiException)?.message))
+        send(AddFoodMessage.Failed(kind, (e as? ApiException)?.message), at)
     }
 
     companion object {

@@ -136,6 +136,8 @@ fun AddFoodSheet(
     val res = Strings
 
     LaunchedEffect(vm) { vm.onOpen() }
+    // Settings changed since this day's ViewModel was made (a macro turned on) show at once.
+    LaunchedEffect(vm, me) { vm.setMe(me) }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             when (m) {
