@@ -137,6 +137,13 @@ func TooManyRequests(detail string) *Problem {
 	return New(http.StatusTooManyRequests, "rate-limited", "Too many requests", detail)
 }
 
+// RequestTimeout — the request body did not arrive before the server's read
+// deadline: the client's connection is too slow, the request itself may be
+// fine. Retrying on a better connection can succeed.
+func RequestTimeout(detail string) *Problem {
+	return New(http.StatusRequestTimeout, "request-timeout", "Request timeout", detail)
+}
+
 // Internal — an unexpected server-side failure. detail is deliberately generic
 // at the call sites; the real cause goes to the log, not to the client.
 func Internal(detail string) *Problem {

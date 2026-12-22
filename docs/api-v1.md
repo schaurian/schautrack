@@ -1256,6 +1256,7 @@ Requires the `ai:estimate` scope, which no other scope implies — every call sp
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `408` | [`Problem`](#problem) — The image did not finish uploading within the route's upload window (several minutes): the connection is too slow (type `.../problems/request-timeout`). |
 | `409` | [`Problem`](#problem) — The `Idempotency-Key` was used for a different request (`idempotency-key-reused`), or the original request is still running (`idempotency-in-flight`, with `Retry-After`). |
 | `413` | [`Problem`](#problem) — The image exceeds the 10 MB limit. |
 | `429` | [`Problem`](#problem) — Rate limited, or the account's daily AI allowance is used up (type `.../problems/ai-daily-limit`). |

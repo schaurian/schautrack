@@ -154,6 +154,16 @@
               }
             }
           },
+          "408": {
+            "description": "The image did not finish uploading within the route's upload window (several minutes): the connection is too slow (type `.../problems/request-timeout`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The `Idempotency-Key` was used for a different request (`idempotency-key-reused`), or the original request is still running (`idempotency-in-flight`, with `Retry-After`).",
             "content": {

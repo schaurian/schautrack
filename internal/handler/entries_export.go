@@ -776,9 +776,6 @@ func importMessage(parts []string, skipped int) string {
 	return msg
 }
 
-// importDeadline bounds how long one import may take to upload and restore.
-const importDeadline = 5 * time.Minute
-
 // importOptions are the form fields that steer an import.
 type importOptions struct {
 	// dryRun parses and reports without writing.
@@ -801,6 +798,9 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (raw []byte, opts 
 	tooBig := func() ([]byte, importOptions, int, string) {
 		return nil, opts, http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %d MB.", MaxImportBytes>>20)
 	}
+	tooSlow := func() ([]byte, importOptions, int, string) {
+		return nil, opts, http.StatusRequestTimeout, UploadTimeoutMessage
+	}
 	// The route is exempt from the global body limit (see main.go); this is
 	// the limit that applies.
 	r.Body = http.MaxBytesReader(w, r.Body, MaxImportBytes+importBodySlack)
@@ -821,6 +821,9 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (raw []byte, opts 
 			if errors.As(err, &maxErr) {
 				return tooBig()
 			}
+			if isReadTimeout(err) {
+				return tooSlow()
+			}
 			return nil, opts, http.StatusBadRequest, "No file uploaded."
 		}
 		switch part.FormName() {
@@ -835,6 +838,9 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (raw []byte, opts 
 				var maxErr *http.MaxBytesError
 				if errors.As(err, &maxErr) {
 					return tooBig()
+				}
+				if isReadTimeout(err) {
+					return tooSlow()
 				}
 				return nil, opts, http.StatusBadRequest, "Could not read file."
 			}
@@ -864,13 +870,10 @@ func readImportUpload(w http.ResponseWriter, r *http.Request) (raw []byte, opts 
 // account's rows are only deleted inside the transaction that writes their
 // replacements.
 func (h *EntriesHandler) Import(w http.ResponseWriter, r *http.Request) {
-	// A file near the size limit takes longer to upload than the server's
-	// 15-second ReadTimeout on a slow connection, and longer than its write
-	// timeout to restore; this route gets more of both.
-	rc := http.NewResponseController(w)
-	_ = rc.SetReadDeadline(time.Now().Add(importDeadline))
-	_ = rc.SetWriteDeadline(time.Now().Add(importDeadline))
-
+	// The route's longer read and write deadlines (a file near the size limit
+	// outlasts the server's 15 s ReadTimeout on a slow connection) are set by
+	// middleware.UploadDeadline in main.go, ahead of everything that could
+	// read the body.
 	raw, opts, status, msg := readImportUpload(w, r)
 	if status != 0 {
 		ErrorJSON(w, status, msg)
