@@ -44,4 +44,53 @@ jobs:
           # regenerates gradle-wrapper.jar and the scripts instead of only
           # editing gradle-wrapper.properties.
           RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: '["gradleWrapper"]'
-        run: renovate
+        # Up to three attempts. The scheduled runs of 2026-12-11 and 12-18 both
+        # died ~151 s in on the first git call (`git ls-remote` to github.com:
+        # "Recv failure: Connection reset by peer") while manual runs on the
+        # same runner pool, image digest and token succeeded before and after.
+        # Not MTU (checked in the job container), not the egress policy, not
+        # the token (that answers 401, not a TCP reset): a transient reset, so
+        # retry it. A run is idempotent; a later attempt picks up where the
+        # failed one stopped.
+        run: |
+          for attempt in 1 2 3; do
+            renovate && exit 0
+            echo "::warning::Renovate attempt $attempt failed"
+            [ "$attempt" = 3 ] || sleep 90
+          done
+          exit 1
+
+  # A failed run must not die silently (12-11 and 12-18 went unnoticed for a
+  # week). On failure this opens an issue labelled `renovate-failure`, or
+  # comments on the open one; the next green run closes it. GitHub-hosted, so
+  # it still reports when the self-hosted pool is what broke.
+  alert:
+    needs: renovate
+    if: always() && (needs.renovate.result == 'failure' || needs.renovate.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.renovate.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label=renovate-failure
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Renovate is green again: $RUN_URL"
+            fi
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Renovate failed again ($RESULT): $RUN_URL"
+          else
+            gh label create "$label" --color B60205 --description "The Renovate workflow failed" --force
+            gh issue create --label "$label" --title "Renovate is failing" \
+              --body "The Renovate workflow ended with \`$RESULT\`: $RUN_URL. Dependency PRs stop until it is green. This issue closes itself on the next green run."
+          fi
