@@ -10,11 +10,11 @@ import kotlinx.serialization.json.jsonObject
 import to.schauer.schautrack.data.http.HttpCall
 import to.schauer.schautrack.data.http.HttpTransport
 import to.schauer.schautrack.data.http.HttpUrl
-import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrl
 import to.schauer.schautrack.data.http.JSON_MEDIA
 import to.schauer.schautrack.data.http.RequestBody.Companion.toRequestBody
 import to.schauer.schautrack.data.http.SessionCookieJar
 import to.schauer.schautrack.data.http.TransportFailure
+import to.schauer.schautrack.data.http.serverBase
 
 /** Where a sign-in attempt stands after one call. */
 sealed interface LoginStep {
@@ -95,7 +95,8 @@ const val TOKEN_EXPIRY_DAYS = 365
  */
 class AuthClient(baseUrl: String, private val transport: HttpTransport) : AuthApi {
 
-    private val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
+    private val parsedBase: HttpUrl? = serverBase(baseUrl)
+    private val base: HttpUrl get() = parsedBase ?: throw NoServer.exception()
     private val jar = SessionCookieJar(baseUrl, null)
     private var csrf: String? = null
 

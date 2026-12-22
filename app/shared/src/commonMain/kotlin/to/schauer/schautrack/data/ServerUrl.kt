@@ -9,7 +9,7 @@ object ServerUrl {
      * whitespace, defaults the scheme to https://, and drops trailing slashes.
      * Returns null for blank input (nothing to connect to) and for anything
      * OkHttp cannot parse as a URL (a space in the host, a non-numeric port):
-     * every client builds its base with toHttpUrl(), which would throw.
+     * every client's calls would fail with [NoServer].
      */
     fun normalizeServerUrlInput(raw: String): String? {
         var newUrl = raw.trim()

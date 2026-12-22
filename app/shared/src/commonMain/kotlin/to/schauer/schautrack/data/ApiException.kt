@@ -21,6 +21,17 @@ open class ApiException(
     val problem: String? get() = problemType?.substringAfterLast('/')
 }
 
+/**
+ * A client built on a server address that is no http(s) URL (an empty one: on iOS
+ * the Keychain token outlives the uninstalled app's settings). Every call fails
+ * with this instead of the app crashing while it builds the client.
+ */
+object NoServer {
+    const val MESSAGE = "No server address. Sign in again."
+
+    fun exception(): ApiException = ApiException(0, null, MESSAGE)
+}
+
 /** One rejected field of a validation problem. */
 data class InvalidParam(val name: String, val reason: String)
 

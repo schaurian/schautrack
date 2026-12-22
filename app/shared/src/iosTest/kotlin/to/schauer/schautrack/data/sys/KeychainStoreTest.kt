@@ -41,6 +41,18 @@ class KeychainStoreTest {
         assertNull(store.load())
     }
 
+    /** APP-1: a reinstall keeps the Keychain but not NSUserDefaults; the orphaned token is wiped, not used. */
+    @Test
+    fun aReinstallWithTheOldKeychainTokenStartsAtLoginAndWipesIt() {
+        val keychain = MapKeychain()
+        KeyedSessionStore(MemoryKeyValueStore(), KeychainSecureStore(keychain)) { "" }
+            .save(Session("https://self.example.org", "st_secret_token", 42L, "ios-test@example.org", "sid=abc"))
+
+        val reinstalled = KeyedSessionStore(MemoryKeyValueStore(), KeychainSecureStore(keychain)) { "" }
+        assertNull(reinstalled.load())
+        assertTrue(keychain.items.isEmpty())
+    }
+
     @Test
     fun keychainItemsStayOnThisDeviceAndUnderTheAppsService() {
         val q = SystemKeychain.keychainAddQuery("api_token", "v")

@@ -5,10 +5,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrl
 import to.schauer.schautrack.data.http.RequestBody.Companion.toRequestBody
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.NetworkMessage
+import to.schauer.schautrack.data.NoServer
 import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.InvalidParam
 
@@ -29,10 +29,11 @@ class V1Http(
     private val onUnauthorized: () -> Unit = {},
 ) {
     val transport: HttpTransport = http
-    val v1: HttpUrl = "${baseUrl.trimEnd('/')}/api/v1/".toHttpUrl()
+    /** Null when [baseUrl] is no http(s) URL (an empty stored server): calls then fail, construction never does. */
+    private val v1: HttpUrl? = serverBase(baseUrl, "api/v1/")
 
     fun url(path: String, build: HttpUrl.Builder.() -> Unit = {}): HttpUrl =
-        v1.newBuilder().addPathSegments(path).apply(build).build()
+        (v1 ?: throw NoServer.exception()).newBuilder().addPathSegments(path).apply(build).build()
 
     suspend fun get(url: HttpUrl): String = send("GET", url, null)
 

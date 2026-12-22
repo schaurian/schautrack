@@ -2,6 +2,7 @@ package to.schauer.schautrack.data
 
 import to.schauer.schautrack.AppConfig
 import to.schauer.schautrack.data.http.HttpTransport
+import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrlOrNull
 import to.schauer.schautrack.data.http.platformTransport
 import to.schauer.schautrack.data.sys.KeyValueStore
 import to.schauer.schautrack.data.sys.SecureStore
@@ -80,8 +81,18 @@ open class KeyedSessionStore(
 
     override fun load(): Session? {
         val token = secure.read(KEY_TOKEN) ?: return null
+        // A token needs the server it was minted on. iOS keeps Keychain items across an
+        // uninstall but not NSUserDefaults, so a reinstall finds the token without its
+        // server: the release build then built "/api/v1/" from an empty default and
+        // crashed on every launch, and a debug build sent the token to staging. Such an
+        // orphan is wiped, and the app starts at Login.
+        val server = serverUrl
+        if (prefs.getString(KEY_SERVER_URL).isNullOrBlank() || server.toHttpUrlOrNull() == null) {
+            clear()
+            return null
+        }
         return Session(
-            serverUrl = serverUrl,
+            serverUrl = server,
             token = token,
             tokenId = prefs.getLong(KEY_TOKEN_ID) ?: 0L,
             email = prefs.getString(KEY_EMAIL).orEmpty(),

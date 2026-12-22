@@ -7,6 +7,7 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.io.IOException
+import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * The small slice of an HTTP stack the clients use, in common code. It keeps
@@ -189,3 +190,11 @@ interface HttpTransport {
 
 /** The app's one transport (Android: OkHttp with the parity timeouts; iOS: NSURLSession). */
 expect fun platformTransport(): HttpTransport
+
+/**
+ * A client's base: the server address [raw] (trailing slashes dropped) plus [path], or null
+ * when that is no http(s) URL. An empty address must never reach `toHttpUrl()`: building
+ * `"/api/v1/"` threw while the signed-in shell composed, and the app died on every launch.
+ */
+fun serverBase(raw: String, path: String = ""): HttpUrl? =
+    if (raw.isBlank()) null else (raw.trimEnd('/') + if (path.isEmpty()) "" else "/$path").toHttpUrlOrNull()
