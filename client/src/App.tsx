@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { useAuthStore } from '@/stores/authStore';
 import { useDashboardStore } from '@/stores/dashboardStore';
 import { useSSE } from '@/hooks/useSSE';
-import { setOn401 } from '@/api/client';
+import { setOn401, setSessionGuard } from '@/api/client';
 import { queryClient } from './main';
 import { Toaster } from '@/components/ui/sonner';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -33,6 +33,17 @@ export default function App() {
       }
     });
   }, [clearUser]);
+
+  // A CSRF retry must never replay this tab's request into another account's
+  // session (signed out and back in as someone else in another tab). The
+  // client checks the session's user against this one first; on a mismatch the
+  // page reloads so it shows the account that is actually signed in.
+  useEffect(() => {
+    setSessionGuard({
+      currentUserId: () => useAuthStore.getState().user?.id ?? null,
+      onSessionChanged: () => window.location.reload(),
+    });
+  }, []);
 
   useEffect(() => {
     fetchUser();

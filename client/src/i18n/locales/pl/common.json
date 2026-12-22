@@ -65,7 +65,8 @@
     "failedToSave": "Nie udało się zapisać",
     "forbidden": "Odmowa dostępu",
     "requestFailed": "Żądanie nie powiodło się",
-    "unauthorized": "Nie zalogowano"
+    "unauthorized": "Nie zalogowano",
+    "sessionChanged": "Zalogowano się na inne konto w innej karcie. Ponowne ładowanie."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} chce się z Tobą połączyć"
@@ -159,5 +160,40 @@
     "title": "O aplikacji",
     "version": "Wersja {{version}}",
     "source": "Kod źródłowy"
+  },
+  "serverErrors": {
+    "linkSelf": "Nie możesz połączyć się z własnym kontem.",
+    "linkAlreadyLinked": "Jesteś już połączony z tym kontem.",
+    "linkNoAccount": "Nie znaleziono konta dla tego adresu e-mail.",
+    "linkAlreadyRequested": "Prośba została już wysłana i czeka na akceptację.",
+    "linkIncomingExists": "Ta osoba już wysłała ci prośbę. Sprawdź prośby przychodzące poniżej.",
+    "linkOtherAtLimit": "Drugie konto osiągnęło już limit połączeń.",
+    "linkRequesterAtLimit": "Osoba wysyłająca prośbę osiągnęła już limit połączeń.",
+    "invalidCredentials": "Nieprawidłowe dane logowania.",
+    "invalid2faCode": "Nieprawidłowy kod 2FA.",
+    "twoFactorRequired": "Kod 2FA jest wymagany.",
+    "tooManyAttempts": "Zbyt wiele prób.",
+    "tooManyAttemptsStartOver": "Zbyt wiele nieudanych prób. Zacznij od nowa.",
+    "invalidOrExpiredCode": "Nieprawidłowy lub wygasły kod.",
+    "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
+    "accountExists": "Konto już istnieje.",
+    "inviteRequired": "Rejestracja wymaga kodu zaproszenia.",
+    "inviteInvalid": "Nieprawidłowy kod zaproszenia.",
+    "inviteExpired": "Ten kod zaproszenia wygasł.",
+    "inviteUsed": "Ten kod zaproszenia został już użyty.",
+    "inviteOtherEmail": "Ten kod zaproszenia jest przeznaczony dla innego adresu e-mail.",
+    "passwordsDoNotMatch": "Hasła nie są zgodne.",
+    "emailInUse": "Ten adres e-mail jest już używany.",
+    "emailUnchanged": "Nowy adres e-mail jest taki sam jak obecny.",
+    "lastLoginMethod": "Potrzebujesz co najmniej jednej metody logowania.",
+    "importInvalidJson": "Nieprawidłowy plik JSON.",
+    "importNoEntries": "W pliku importu nie znaleziono prawidłowych wpisów.",
+    "importInvalidTimezone": "Nieprawidłowa strefa czasowa w pliku importu.",
+    "importFailed": "Import nie powiódł się — plik może zawierać nieprawidłowe dane.",
+    "savedFoodExists": "Zapisany produkt o tej nazwie już istnieje.",
+    "weightFirst": "Najpierw zapisz wagę dla tego dnia.",
+    "weightBeforeGoal": "Zapisz wagę, zanim ustawisz cel.",
+    "imageTooLarge": "Obraz jest za duży. Maksymalny rozmiar to 10 MB.",
+    "invalidBarcode": "Nieprawidłowy format kodu kreskowego."
   }
 }
