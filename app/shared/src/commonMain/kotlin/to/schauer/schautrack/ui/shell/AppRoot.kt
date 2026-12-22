@@ -219,9 +219,10 @@ private fun SignedInShell(
             val services = remember(session.serverUrl) {
                 ShellServices(theme, tour, oidc, session.serverUrl) { url -> platform.openInBrowser(url) }
             }
+            SideEffect { scope.setSessionExpiredHandler { onReauth(me.user.email, me.token.id, null) } }
             AppShell(
                 apis, me, nav, events,
-                onSessionExpired = { onReauth(me.user.email, me.token.id, null) },
+                onSessionExpired = scope.onSessionExpired,
                 services = services,
                 pendingIncoming = incoming,
                 signingOut = hs.signingOut,

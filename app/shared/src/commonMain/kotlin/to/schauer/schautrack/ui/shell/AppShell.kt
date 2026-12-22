@@ -107,7 +107,7 @@ fun AppShell(
         }
         when (val o = nav.overlay) {
             is AddFoodOverlay -> AddFoodSheet(apis, me, nav, o.date, onDismiss = { nav.close(o) }, onSaved = {}, onSessionExpired = onSessionExpired)
-            is StepUpOverlay -> StepUpSheet(apis, me, nav, o.required, services.oidc) { ok ->
+            is StepUpOverlay -> StepUpSheet(apis, me, nav, o.required, services.oidc, onSessionExpired) { ok ->
                 nav.close(o)
                 o.onDone(ok)
             }
