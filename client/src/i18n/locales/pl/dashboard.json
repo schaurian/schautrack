@@ -132,7 +132,8 @@
     "editFieldAriaLabel": "{{field}} dla {{name}}",
     "nameFieldLabel": "Nazwa",
     "savedAnnouncement": "Zapisano: {{field}} dla {{name}}",
-    "savedLabel": "Zapisano"
+    "savedLabel": "Zapisano",
+    "fieldNeedsValue": "Wpisz kalorie lub co najmniej jeden makroskładnik."
   },
   "notes": {
     "sectionTitle": "Notatki",

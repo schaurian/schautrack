@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
@@ -192,6 +191,10 @@ func Settings(pool *pgxpool.Pool, adminEmail string, settingsCache *database.Set
 			"goalThreshold":       user.GoalThreshold,
 			"preferredAiProvider": user.PreferredAIProvider,
 			"hasAiKey":            hasAiKey,
+			// False when the server has no usable AI_KEY_ENCRYPTION_SECRET:
+			// POST /settings/ai then refuses a personal key, so Settings
+			// disables the field and says why instead of failing on save.
+			"aiKeyStorageAvailable": service.ValidAIKeySecret(cfg.AIKeyEncryptSecret),
 			// Who photos go to with consent on file ("OpenAI"), or null: Settings offers to withdraw it.
 			"aiPhotoConsentProvider": aiPhotoConsentName(user, effectiveAIProvider(r, settingsCache, user)),
 			"aiKeyLast4":             aiKeyLast4,
@@ -396,7 +399,7 @@ func AdminData(pool *pgxpool.Pool, settingsCache *database.SettingsCache, adminE
 		settings := map[string]any{}
 		for i := range adminSettings {
 			s := &adminSettings[i]
-			effective := settingsCache.GetEffectiveSetting(r.Context(), s.Key, os.Getenv(s.Env))
+			effective := settingsCache.GetEffectiveSetting(r.Context(), s.Key, operatorEnv(s))
 			settings[s.Key] = adminSettingResponse(s, effective)
 		}
 

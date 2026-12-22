@@ -186,7 +186,10 @@ func TestOIDCLogin_AnonymousStartsLoginFlow(t *testing.T) {
 	}
 }
 
-func TestOIDCLogin_LoggedInStartsLinkFlow(t *testing.T) {
+// A signed-in browser that lands on GET /auth/oidc/login is sent to its
+// account page: this GET never starts a link (AUTH-1) and never switches
+// accounts. Linking is POST /auth/oidc/link.
+func TestOIDCLogin_LoggedInNeverStartsLinkFlow(t *testing.T) {
 	h := &OIDCHandler{oauth2Config: testOAuthConfig()}
 	sess := newTestSession()
 	r := reqWith(http.MethodGet, "/auth/oidc/login", sess, testUser()) // already logged in
@@ -197,8 +200,11 @@ func TestOIDCLogin_LoggedInStartsLinkFlow(t *testing.T) {
 	if w.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusFound)
 	}
-	if got := sess.GetString("oidc_intent"); got != "link" {
-		t.Errorf("oidc_intent = %q, want link (logged-in user triggers link flow)", got)
+	if loc := w.Header().Get("Location"); loc != "/account" {
+		t.Errorf("Location = %q, want /account", loc)
+	}
+	if got := sess.GetString("oidc_intent"); got != "" {
+		t.Errorf("oidc_intent = %q, want none", got)
 	}
 }
 
@@ -274,7 +280,7 @@ func TestOIDCHandleLink_NoUserRedirectsToLogin(t *testing.T) {
 	r := reqWith(http.MethodGet, "/auth/oidc/callback", sess, nil) // not logged in
 	w := httptest.NewRecorder()
 
-	h.handleLink(w, r, sess, "google", "sub-123", "user@example.test", true)
+	h.handleLink(w, r, sess, 1, "/settings", "google", "sub-123", "user@example.test", true)
 
 	if w.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusFound)
@@ -298,10 +304,11 @@ func TestOIDCHandleLink_RejectsUnverifiedEmail(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h := &OIDCHandler{} // nil Pool: rejection happens before the DB lookup
 			sess := newTestSession()
+			sess.MarkStepUp()
 			r := reqWith(http.MethodGet, "/auth/oidc/callback", sess, testUser())
 			w := httptest.NewRecorder()
 
-			h.handleLink(w, r, sess, "google", "sub-123", tt.email, tt.emailVerified)
+			h.handleLink(w, r, sess, testUser().ID, "/settings", "google", "sub-123", tt.email, tt.emailVerified)
 
 			if w.Code != http.StatusFound {
 				t.Fatalf("status = %d, want %d", w.Code, http.StatusFound)

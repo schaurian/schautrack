@@ -25,6 +25,15 @@ type SettingsCache struct {
 	mu    sync.RWMutex
 	cache map[string]settingsCacheEntry
 	ttl   time.Duration
+	// gen is bumped by every Invalidate. A lookup stores its result only if
+	// gen has not moved since it started: a SELECT that began before an admin
+	// write committed reads the old value, and storing it after Invalidate
+	// would serve that old value, freshly stamped, for the whole TTL.
+	gen uint64
+
+	// afterQuery, when set, runs between a lookup's SELECT and its store — a
+	// seam for the test that interleaves an Invalidate there.
+	afterQuery func()
 }
 
 func NewSettingsCache(pool *pgxpool.Pool) *SettingsCache {
@@ -49,6 +58,7 @@ func (sc *SettingsCache) GetEffectiveSetting(ctx context.Context, key string, en
 
 	sc.mu.RLock()
 	entry, ok := sc.cache[key]
+	gen := sc.gen
 	sc.mu.RUnlock()
 
 	if ok && time.Since(entry.timestamp) < sc.ttl {
@@ -58,13 +68,17 @@ func (sc *SettingsCache) GetEffectiveSetting(ctx context.Context, key string, en
 	var value *string
 	err := sc.pool.QueryRow(ctx, "SELECT value FROM admin_settings WHERE key = $1", key).Scan(&value)
 
+	if sc.afterQuery != nil {
+		sc.afterQuery()
+	}
+
 	var cached *SettingResult
 	if ok {
 		cached = &entry.result
 	}
 	result, cache := resolveSetting(value, err, cached)
 	if cache {
-		sc.set(key, result)
+		sc.set(key, result, gen)
 	}
 	return result
 }
@@ -111,11 +125,16 @@ func (sc *SettingsCache) SetAdminSetting(ctx context.Context, key string, value 
 func (sc *SettingsCache) Invalidate() {
 	sc.mu.Lock()
 	sc.cache = make(map[string]settingsCacheEntry)
+	sc.gen++
 	sc.mu.Unlock()
 }
 
-func (sc *SettingsCache) set(key string, result SettingResult) {
+// set caches result for key unless an Invalidate ran since the lookup took gen.
+func (sc *SettingsCache) set(key string, result SettingResult, gen uint64) {
 	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if sc.gen != gen {
+		return
+	}
 	sc.cache[key] = settingsCacheEntry{result: result, timestamp: time.Now()}
-	sc.mu.Unlock()
 }

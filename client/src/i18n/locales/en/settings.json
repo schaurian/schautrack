@@ -23,7 +23,6 @@
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
-    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Copied!",
     "copyLink": "Copy link",
     "createInvite": "Create invite",
@@ -128,6 +127,7 @@
     "keySaved": "API key saved",
     "keySavedHint": "Your API key ending in {{last4}} is saved.",
     "keySaveFailed": "Failed to save API key",
+    "keyStorageUnavailable": "This server can't store personal API keys: its operator hasn't set AI_KEY_ENCRYPTION_SECRET.",
     "modelLabel": "Model (optional)",
     "modelPlaceholder": "e.g. gpt-4o",
     "provider": "Provider",
@@ -241,6 +241,11 @@
   "link": {
     "accept": "Accept",
     "cancel": "Cancel",
+    "confirmRemove": {
+      "body": "You stop seeing each other's data. To link again, one of you has to send a new request and the other has to accept it.",
+      "confirm": "Remove link",
+      "title": "Remove {{name}}?"
+    },
     "decline": "Decline",
     "heading": "Account links",
     "incoming": "Incoming",
@@ -267,12 +272,14 @@
     "autoCalcFormula": "P×4 + C×4 + F×9",
     "autoCalculate": "Auto-calculate calories",
     "calories": "Calories",
+    "goalInvalid": "Enter a whole number from 0 to {{max}}, or leave it empty.",
     "goalPlaceholder": "Goal",
     "heading": "Nutrition goals",
     "modeLimit": "Limit",
     "modeTarget": "Target",
     "threshold": "Threshold",
     "thresholdHelp": "How far you can miss a goal before it shows red instead of yellow — at 10%, a 2000 kcal limit turns red above 2200 kcal.",
+    "thresholdInvalid": "Enter a whole number from 0 to {{max}}.",
     "unitGram": "g",
     "unitKcal": "kcal"
   },

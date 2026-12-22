@@ -24,6 +24,7 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	checked := 0
+	sawDelete := false
 	for i, line := range strings.Split(string(src), "\n") {
 		m := anyRoute.FindStringSubmatch(line)
 		if m == nil || strings.HasPrefix(strings.TrimSpace(line), "//") {
@@ -40,9 +41,21 @@ func TestAdminRoutesRequireAdmin(t *testing.T) {
 			t.Errorf("main.go:%d: %s %s is registered without middleware.RequireLogin + middleware.RequireAdmin(cfg.AdminEmail)",
 				i+1, strings.ToUpper(m[1]), m[2])
 		}
+		// Deleting another account needs a fresh step-up, like a user's own
+		// account deletion: a hijacked or unattended admin session must not
+		// delete accounts without re-authenticating.
+		if m[2] == "/admin/users/{id}/delete" {
+			sawDelete = true
+			if !strings.Contains(line, "stepUp") {
+				t.Errorf("main.go:%d: POST %s is registered without stepUp", i+1, m[2])
+			}
+		}
 	}
 	// GET /admin (AdminData) plus the five adminHandler routes. Fewer means
 	// the scan stopped matching how routes are registered.
+	if !sawDelete {
+		t.Fatal("POST /admin/users/{id}/delete not found in main.go")
+	}
 	if checked < 6 {
 		t.Fatalf("only %d admin routes found in main.go; the scan no longer matches how routes are registered", checked)
 	}

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"schautrack/internal/apierr"
 	"schautrack/internal/middleware"
 	"schautrack/internal/model"
@@ -28,23 +30,27 @@ import (
 // turn one leaked token into account takeover.
 type v1SettingsPatch struct {
 	DailyGoal  Optional[int]    `json:"daily_goal"`
-	Timezone   *string          `json:"timezone"`
-	WeightUnit *string          `json:"weight_unit"`
+	Timezone   *string          `json:"timezone" v1:"nonnull"`
+	WeightUnit *string          `json:"weight_unit" v1:"nonnull"`
 	Language   Optional[string] `json:"language"`
 	WeekStart  Optional[string] `json:"week_start"` // "monday" | "sunday" | "saturday"; null = Automatic
 
 	// The parity contract (B1). Applied by patchMeGoals (v1_me_goals.go).
-	Goals               *v1MacroPatch[int]    `json:"goals"`                // null leaf clears that goal; 1..MaxEntryCalories
-	GoalModes           *v1MacroPatch[string] `json:"goal_modes"`           // null leaf → 422 (modes cannot be unset)
-	Enabled             *v1MacroPatch[bool]   `json:"enabled"`              // null leaf → 422
-	GoalThreshold       *int                  `json:"goal_threshold"`       // 0..99 else 422 (v1 rejects, does not clamp)
-	AutoCalcCalories    *bool                 `json:"auto_calc_calories"`   // true needs protein, carbs, fat enabled AFTER the patch
-	Features            *v1FeaturesPatch      `json:"features"`             // todos, notes, body_fat
-	OnboardingCompleted *bool                 `json:"onboarding_completed"` // only true accepted; false → 422
+	Goals               *v1MacroPatch[int]    `json:"goals" v1:"nonnull"`                // null leaf clears that goal; 1..MaxEntryCalories
+	GoalModes           *v1MacroPatch[string] `json:"goal_modes" v1:"nonnull"`           // null leaf → 422 (modes cannot be unset)
+	Enabled             *v1MacroPatch[bool]   `json:"enabled" v1:"nonnull"`              // null leaf → 422
+	GoalThreshold       *int                  `json:"goal_threshold" v1:"nonnull"`       // 0..99 else 422 (v1 rejects, does not clamp)
+	AutoCalcCalories    *bool                 `json:"auto_calc_calories" v1:"nonnull"`   // true needs protein, carbs, fat enabled AFTER the patch
+	Features            *v1FeaturesPatch      `json:"features" v1:"nonnull"`             // todos, notes, body_fat
+	OnboardingCompleted *bool                 `json:"onboarding_completed" v1:"nonnull"` // only true accepted; false → 422
 	// AIPhotoConsent true records consent to send food photos to the provider
 	// configured NOW (422 when there is none); false withdraws it.
-	AIPhotoConsent *bool `json:"ai_photo_consent"`
+	AIPhotoConsent *bool `json:"ai_photo_consent" v1:"nonnull"`
 }
+
+// storedGoalsObject is users.macro_goals as a JSON object: SQL NULL and any
+// non-object JSON value (an imported `null`) read as {}.
+const storedGoalsObject = "(CASE WHEN jsonb_typeof(macro_goals) = 'object' THEN macro_goals ELSE '{}'::jsonb END)"
 
 // UpdateMeV1 handles PATCH /api/v1/me.
 func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
@@ -78,12 +84,16 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 			sets = append(sets, "daily_goal = NULL")
 			return
 		}
+		// storedGoalsObject, not COALESCE: an import could leave the column
+		// holding the JSON scalar null, which COALESCE does not replace, and
+		// jsonb_set / `-` on a scalar is SQLSTATE 22023 — a 500 on every
+		// daily_goal PATCH for that account.
 		if v == nil {
-			sets = append(sets, "macro_goals = COALESCE(macro_goals, '{}'::jsonb) - 'calories'")
+			sets = append(sets, "macro_goals = "+storedGoalsObject+" - 'calories'")
 		} else {
 			args = append(args, *v)
 			sets = append(sets, fmt.Sprintf(
-				"macro_goals = jsonb_set(COALESCE(macro_goals, '{}'::jsonb), '{calories}', to_jsonb($%d::int))", len(args)))
+				"macro_goals = jsonb_set("+storedGoalsObject+", '{calories}', to_jsonb($%d::int))", len(args)))
 		}
 		sets = append(sets, "daily_goal = NULL")
 	}
@@ -321,6 +331,16 @@ func (h *V1Handler) BarcodeV1(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The spec promises EAN-8, UPC-A or EAN-13 with a verified GS1 check
+	// digit. The shared handler accepts any 8-13 digits and verifies only
+	// those three lengths, so a 9-11 digit code went to OpenFoodFacts
+	// unverified and came back as a 200 "Unknown product".
+	if code := chi.URLParam(r, "code"); barcodeRe.MatchString(code) && !gs1Length(len(code)) {
+		apierr.Write(w, r, apierr.BadRequest(
+			"The barcode must be 8, 12 or 13 digits (EAN-8, UPC-A or EAN-13)."))
+		return
+	}
+
 	cap := &captureWriter{header: http.Header{}}
 	h.Barcode(cap, r)
 
@@ -334,9 +354,10 @@ func (h *V1Handler) BarcodeV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !failed {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(cap.statusOr(http.StatusOK))
-		w.Write(cap.body.Bytes())
+		// The legacy envelope's `ok` is not part of the v1 contract: the
+		// status code carries success (writeV1).
+		delete(body, "ok")
+		writeV1(w, cap.statusOr(http.StatusOK), body)
 		return
 	}
 
@@ -429,9 +450,10 @@ func (h *V1Handler) EstimateV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !failed {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(cap.statusOr(http.StatusOK))
-		w.Write(cap.body.Bytes())
+		// The legacy envelope's `ok` is not part of the v1 contract: the
+		// status code carries success (writeV1).
+		delete(body, "ok")
+		writeV1(w, cap.statusOr(http.StatusOK), body)
 		return
 	}
 
@@ -544,3 +566,7 @@ func applyDailyGoal(in *v1SettingsPatch, goals map[string]any) {
 	}
 	goals["calories"] = *in.DailyGoal.Value
 }
+
+// gs1Length reports whether n is the length of a GS1 code whose check digit
+// hasValidCheckDigit verifies: EAN-8, UPC-A or EAN-13.
+func gs1Length(n int) bool { return n == 8 || n == 12 || n == 13 }

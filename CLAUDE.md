@@ -146,11 +146,11 @@ schautrack/
 ### GitHub Actions
 - **Workflow:** `.github/workflows/build.yml`
 - **Registry:** GitHub Container Registry (ghcr.io)
-- **Architectures:** linux/amd64 everywhere; linux/arm64 **only for releases** (a dispatched release run or a `v*` tag). arm64 runs under QEMU and is the slowest job in the workflow (~5m40s vs ~1m20s for amd64), so PRs and main pushes build amd64 only. Released images are still multi-arch.
+- **Architectures:** linux/amd64 everywhere; linux/arm64 **only for releases** (a dispatched release run or a `v*` tag), built natively on GitHub's `ubuntu-24.04-arm` runner (the self-hosted pool has no binfmt_misc for QEMU). PRs and main pushes build amd64 only. Released images are still multi-arch.
 
 ### Automatic Versioning (Conventional Commits)
 The CI automatically computes semantic versions based on commit message prefixes:
-- `breaking:` or `major:` → **Major** bump (X.0.0)
+- `breaking:` or `major:`, a `!` before the colon (`feat!:`), or a `BREAKING CHANGE:` footer in the body → **Major** bump (X.0.0)
 - `feat:` or `feature:` or `minor:` → **Minor** bump (x.Y.0)
 - `fix:` or `patch:` or `chore:` or `docs:` or `refactor:` → **Patch** bump (x.y.Z)
 - No recognized prefix → defaults to **Patch** bump
@@ -161,7 +161,8 @@ The CI automatically computes semantic versions based on commit message prefixes
 Single trunk since 2026-12-06: `main` is the only integration branch; the `staging` branch is retired.
 - push to `main`: builds `ghcr.io/schaurian/schautrack:sha-<8>` (+ moving `main` tag) and publishes the chart `oci://ghcr.io/schaurian/charts/schautrack` as `0.0.<run>` (appVersion `sha-<8>`). ArgoCD `schautrack-staging` tracks `>=0.0.1 <1.0.0`, so https://staging.schautrack.com rolls to it by itself (registry poll, ~3 min). Docs-only pushes outside build.yml's `paths:` filter build nothing.
 - *Run workflow* on `main` (workflow_dispatch) = the release: next semver from the commits, multi-arch image + `latest`, chart `<version>`, git tag `vX.Y.Z`, GitHub Release. Production is pinned in the k8s repo and bumped by hand.
-- `v*` tag push: rebuilds that version's image and chart (no new tag or release)
+- `v*` tag push: rebuilds that version's image and chart (no new tag or release); `latest` moves only if that version is the newest release (`scripts/latest-tag-guard.sh`)
+- Re-running a release whose tag already exists re-derives the same version (`next-version.sh` returns the tag on HEAD), skips the tag push and updates the existing release; it never cuts a second release of the same commit
 - PRs: build and test with the commit SHA only, push nothing
 - Never put `[skip ci]` on a merge to `main`: it skips the staging deploy.
 
@@ -324,6 +325,8 @@ nothing for a KDF to slow down, and argon2 would add ~50 ms of CPU to every requ
 
 ## Environment Variables
 
+> Admin-panel settings: an env var always wins; otherwise the `admin_settings` row applies. *Hot* ones are read per request (`GetEffectiveSetting`); *restart* ones are exported into the env at startup by `handler.ApplyAdminSettingsToEnv` and then read by `config.Load` (`TestEveryRestartSettingReachesTheConfig` fails for a restart setting nothing reads). `AI_KEY_ENCRYPTION_SECRET` is deliberately env-only.
+>
 > Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
 
 Required:
@@ -339,13 +342,18 @@ SEO:
 - `BASE_URL`: Base URL for SEO meta tags, the OIDC redirect fallback, and the `servers` entry of the served OpenAPI document (auto-detected from request if unset; the OpenAPI document falls back to the relative `/api/v1` instead, which clients resolve against this instance)
 
 Support:
-- `SUPPORT_EMAIL`: Contact email for support pages
+- `SUPPORT_EMAIL`: Contact address in the barcode lookup's User-Agent to OpenFoodFacts (`handler/barcode.go`); not shown to users
+
+Update check / app links (details in README):
+- `UPDATE_CHECK_ENABLED`, `UPDATE_PROVIDER`, `UPDATE_REPO`, `UPDATE_BASE_URL`: the footer's newer-release check and the forge it asks
+- `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_FINGERPRINTS`: `/.well-known/assetlinks.json` (disabled until a fingerprint is set)
+- `IOS_APP_IDS`: `/.well-known/apple-app-site-association` (a malformed entry stops startup)
 
 Features:
 - `ENABLE_BARCODE`: Enable barcode scanning via OpenFoodFacts (default: `true`, set `false` to disable)
 
 Registration:
-- `ENABLE_REGISTRATION`: `open` (default, anyone can register) or `false`/`invite` (requires invite code). Can also be set via admin panel.
+- `ENABLE_REGISTRATION`: `open` (default, anyone can register), `invite` (invite code required) or `false` (sign-up closed; invite codes do not work either). Can also be set via admin panel.
 
 Security / rate limiting:
 - `TRUST_PROXY`: Trust `X-Forwarded-For`/`X-Real-Ip` headers for rate limiting (default: `true`, set `false` for direct-access deployments without a reverse proxy)
@@ -354,6 +362,8 @@ Security / rate limiting:
 - `RATE_LIMIT_API`: Max requests per IP per **minute** on `/api/v1` (default: `120`). Rejections are problem+json, not the legacy JSON shape (`middleware.NewProblemRateLimiter`)
 - `RATE_LIMIT_API_TOKEN`: Max requests per **token** per minute on `/api/v1` (default: `60`, `middleware.NewTokenRateLimiter`). Three limiters run: per-IP outside the sub-router (the only thing that can throttle unauthenticated traffic), per-token inside it below `RequireAPIToken`, and — on `POST /ai/estimate` and `GET /barcode/{code}` only — a per-**account** limiter sized to the operation (`middleware.NewUserRateLimiter`, `V1Handler.AILimiter`/`BarcodeLimiter`), because those two reuse the app's expensive handlers and would otherwise be reachable 60x faster through a token than through the UI. Per account, not per token: tokens are free to mint. All set `Retry-After` and reject with problem+json.
 - `RATE_LIMIT_LINK_REQUEST`: Max link requests per **account** per **hour** (default: `10`). One `middleware.NewAccountRateLimiter` instance guards both `POST /settings/link/request` and `POST /api/v1/link-requests` (`V1Handler.LinkRequestLimiter`), so the two surfaces share a budget; it keys on the token's user or the session user and rejects in each surface's own shape. The distinct "no account for that email" answer is kept on purpose — the limit is the enumeration mitigation. `cmd/server/routes_link_ratelimit_test.go` pins the wiring.
+- `RATE_LIMIT_BARCODE`: Max barcode lookups per minute, per IP in the app and per account on `GET /api/v1/barcode/{code}` (default: `30`)
+- `LOGIN_CAPTCHA_GLOBAL_THRESHOLD`: Failed logins per account email or IP (15-minute window) before login demands a captcha (default: `3`; read in `handler/login_failures.go`)
 - `STEP_UP_TTL`: Grace window after fresh primary auth during which sensitive auth-method changes are accepted without re-prompting. Any `time.ParseDuration` value (default: `30m`; read in `internal/session/store.go`)
 - `CAPTCHA_BYPASS`: **Test-only** — when `true`, any non-empty captcha answer passes. Set only in the E2E harness (`compose.test.yml`); never in production.
 
@@ -380,8 +390,8 @@ Passkeys / WebAuthn (enabled when `PASSKEYS_RP_ID` is set):
 
 AI Configuration (Global Fallbacks):
 - `AI_PROVIDER`: Default AI provider (`openai`, `claude`, `gemini`, or `ollama`)
-- `AI_KEY`: Global API key (fallback when users don't have their own)
-- `AI_KEY_ENCRYPTION_SECRET`: Random 32-byte hex string used to encrypt user API keys in the database
+- `AI_KEY`: Global API key; when set it takes precedence over every user's personal key
+- `AI_KEY_ENCRYPTION_SECRET`: 64 hex characters (`openssl rand -hex 32`) that encrypt personal API keys. Without a valid one `POST /settings/ai` refuses a key (never stores plaintext) and `/api/settings` reports `aiKeyStorageAvailable: false`; plaintext keys from older versions are encrypted at startup once it is set (`service.EncryptPlaintextAIKeys`)
 - `AI_ENDPOINT`: Optional custom endpoint override (leave blank to use provider defaults)
 - `AI_MODEL`: Optional model override (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemma3:12b`)
 - `AI_DAILY_LIMIT`: Daily AI request limit per user when using global key (default: unlimited; the Helm chart sets it to 10)

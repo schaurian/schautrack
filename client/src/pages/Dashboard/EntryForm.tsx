@@ -47,6 +47,13 @@ const SERVER_COMPUTED = /^Calories computed from macros exceed the maximum of (\
 // `computed`: the auto-calculated calories (from protein/carbs/fat) are over
 // the limit — the field is read-only, so the message says why, not what to type.
 type FormError = FieldError & { computed?: boolean };
+
+const emptyError: FormError = { ok: false, error: 'empty', min: 0, max: MAX_ENTRY_CALORIES };
+
+/** Calories or any macro that is not 0: something to log. */
+export function hasContent(totals: Record<string, number>): boolean {
+  return Object.values(totals).some((v) => v !== 0);
+}
 type FormErrors = Record<string, FormError>;
 
 export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalories, enabledMacros, onSubmit, maxDate, onDateChange, ref }: Props) {
@@ -266,6 +273,12 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
       showErrors(found);
       return;
     }
+    // One rule for create and inline edit: an entry needs calories or a macro
+    // that is not 0 (the server refuses the rest with "Invalid entry data").
+    if (!hasContent(totals)) {
+      showErrors({ [fieldOrder[0] ?? 'calories']: emptyError });
+      return;
+    }
     if (totals.calories !== undefined) data.amount = totals.calories;
     for (const key of enabledMacros) {
       if (totals[key] !== undefined) (data as Record<string, unknown>)[`${key}_g`] = totals[key];
@@ -290,41 +303,51 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
   };
 
   useImperativeHandle(ref, () => ({
+    // A scan or photo describes one food, so it replaces the form whole. The
+    // old truthy checks kept the previous food's calories under a 0 kcal
+    // product (Coca-Cola Zero after Nutella logged 539 kcal, sweep WEB-3).
     applyResult: (result) => {
-      if (result.name) setName(result.name);
-      if (result.calories) setAmount(String(result.calories));
-      if (result.macros) {
-        const newMacros: Record<string, string> = {};
-        for (const [key, val] of Object.entries(result.macros)) {
-          if (enabledMacros.includes(key) && val) {
-            newMacros[key] = String(val);
-          }
+      setName(result.name ?? '');
+      setAmount(result.calories != null ? String(result.calories) : '');
+      const newMacros: Record<string, string> = {};
+      for (const [key, val] of Object.entries(result.macros ?? {})) {
+        if (enabledMacros.includes(key) && val != null) {
+          newMacros[key] = String(val);
         }
-        setMacros(newMacros);
       }
+      setMacros(newMacros);
       setErrors({});
     },
   }), [enabledMacros]);
 
-  const hasInput = !!(amount || computedCalories || Object.values(macros).some((v) => v));
+  // Whitespace is not input: "  " in kcal enabled Track and earned a generic server error.
+  const hasInput = !!(amount.trim() || computedCalories || Object.values(macros).some((v) => v?.trim()));
   const canSaveAsFood = !!(name.trim() && hasInput);
   const showQtyPreview = quantity > 1 && enabledMacros.some((k) => macros[k]);
 
   const handleSaveAsFood = async () => {
     if (!canSaveAsFood || savingFood) return;
+    // The same checks as Track, per one serving: an invalid value used to be
+    // dropped from the payload and the food saved without it (sweep WEB-22).
+    const { found, totals } = validateAll(1);
+    if (totals.calories !== undefined && totals.calories < 0) {
+      found.calories = { ok: false, error: 'range', min: 0, max: MAX_ENTRY_CALORIES };
+    }
+    if (Object.keys(found).length > 0) {
+      showErrors(found);
+      return;
+    }
     setSavingFood(true);
     try {
       const payload: Parameters<typeof createSavedFood>[0] = { name: name.trim() };
-      if (amount && !autoCalcCalories) {
-        const r = validateEntryField('calories', amount, { lang });
-        if (r.ok && r.total !== null) payload.amount = r.total;
+      if (totals.calories !== undefined) {
+        payload.amount = totals.calories;
       } else if (computedCalories) {
         payload.amount = computedCalories;
       }
       for (const key of enabledMacros) {
-        const r = validateEntryField('macro', macros[key], { lang });
-        if (r.ok && r.total !== null) {
-          (payload as Record<string, unknown>)[`${key}_g`] = r.total;
+        if (totals[key] !== undefined) {
+          (payload as Record<string, unknown>)[`${key}_g`] = totals[key];
         }
       }
       await createSavedFood(payload);

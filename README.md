@@ -75,12 +75,14 @@ mkdir schautrack && cd schautrack
 curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/compose.yml
 curl -O https://raw.githubusercontent.com/schaurian/schautrack/main/.env.example
 mv .env.example .env
-# Random session secret and database password (the password goes into both
-# POSTGRES_PASSWORD and DATABASE_URL, which must match).
-DB_PASSWORD=$(openssl rand -hex 24)
-sed -i -e "s/please-change-me/$(openssl rand -hex 32)/" \
-  -e "s|schautrack:schautrack@db|schautrack:${DB_PASSWORD}@db|" \
-  -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${DB_PASSWORD}/" .env
+# Random database password (it goes into both POSTGRES_PASSWORD and
+# DATABASE_URL, which must match) and the secret that encrypts users' personal
+# AI keys. The guards stop here if openssl printed nothing.
+DB_PASSWORD=$(openssl rand -hex 24); : "${DB_PASSWORD:?openssl failed}"
+AI_SECRET=$(openssl rand -hex 32); : "${AI_SECRET:?openssl failed}"
+sed -i -e "s|schautrack:schautrack@db|schautrack:${DB_PASSWORD}@db|" \
+  -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${DB_PASSWORD}/" \
+  -e "s/^AI_KEY_ENCRYPTION_SECRET=.*/AI_KEY_ENCRYPTION_SECRET=${AI_SECRET}/" .env
 docker compose up -d
 ```
 
@@ -133,7 +135,7 @@ docker compose -f compose.dev.yml up --build
 
 ## Environment Variables
 
-Settings follow a strict priority hierarchy: **environment variables** > **admin panel** (`/admin`) > **user preferences**. When a higher-priority source sets a value, lower-priority sources are ignored and their UI controls are disabled.
+Settings follow a strict priority hierarchy: **environment variables** > **admin panel** (`/admin`) > **user preferences**. When a higher-priority source sets a value, lower-priority sources are ignored and their UI controls are disabled. Admin-panel settings marked *restart* (SMTP, OIDC, passkeys, `TRUST_PROXY`, `STEP_UP_TTL`, `RATE_LIMIT_AUTH`, `BASE_URL`, `ROBOTS_INDEX`, `SUPPORT_EMAIL`) are read at startup, so a change takes effect after the next restart; the others apply within a minute. `AI_KEY_ENCRYPTION_SECRET` is environment-only.
 
 ### Required
 
@@ -147,20 +149,20 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 |----------|---------|-------------|
 | `PORT` | `3000` | Port to listen on |
 | `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page |
-| `SUPPORT_EMAIL` | *(empty)* | Contact email shown on support/error pages |
+| `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `noreply@schautrack.app`). Not shown to users. |
 | `BASE_URL` | *(auto-detect)* | Base URL for SEO meta tags (e.g., `https://schautrack.example.com`). Auto-detects from request if not set. |
 
 ### AI Features
 
 Photo-based nutrition estimation with support for OpenAI, Claude, Gemini, and Ollama.
 
-> **Configuration priority:** Environment variables > admin panel settings > user settings. When any global AI config is set (provider or key), user personal AI settings are ignored. Users can only bring their own API key when no global config exists.
+> **Configuration priority:** Environment variables > admin panel settings > user settings. When a global AI key is set (`AI_KEY` or the admin panel), it is used for everyone and personal keys are ignored; the global endpoint and model apply too. Users can bring their own API key only when no global key exists, and only when `AI_KEY_ENCRYPTION_SECRET` is set: without it the server refuses to store personal keys, and Settings says so.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `AI_PROVIDER` | *(empty)* | AI provider to use: `openai`, `claude`, `gemini`, or `ollama`. Required to enable AI features. |
 | `AI_KEY` | *(empty)* | Global API key (used by all users; overrides personal keys) |
-| `AI_KEY_ENCRYPTION_SECRET` | *(empty)* | Random 32-byte hex string for encrypting user API keys |
+| `AI_KEY_ENCRYPTION_SECRET` | *(empty)* | 64 hex characters (`openssl rand -hex 32`) that encrypt users' personal API keys. Without it personal keys cannot be saved. Keys an older version stored in plaintext are encrypted on the first start with it set. Changing it orphans every saved personal key. |
 | `AI_ENDPOINT` | *(empty)* | Custom endpoint override (e.g., `http://your-ollama-host:11434/v1`). Leave blank to use provider defaults. |
 | `AI_MODEL` | *(empty)* | Specify AI model to use (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemini-3.6-flash`, `gemma3:12b`). Required for OpenAI, Claude, and Gemini. |
 | `AI_DAILY_LIMIT` | *(unset → unlimited)* | Daily limit for AI requests per user when using global key (`0` or unset = unlimited). The app applies **no** limit unless this is set via env or the admin panel. Note: the Helm chart sets this to `10` by default. |
@@ -177,7 +179,7 @@ Configuring SMTP enables all transactional email flows: password reset, registra
 | `SMTP_PORT` | `587` | SMTP port |
 | `SMTP_USER` | *(empty)* | SMTP username |
 | `SMTP_PASS` | *(empty)* | SMTP password |
-| `SMTP_FROM` | `SUPPORT_EMAIL` | From address for emails |
+| `SMTP_FROM` | *(empty)* | From address for emails. **Required**: SMTP stays disabled unless both `SMTP_HOST` and `SMTP_FROM` are set. |
 | `SMTP_SECURE` | `false` | Set to `true` for SSL/TLS |
 
 ### Features
@@ -185,7 +187,7 @@ Configuring SMTP enables all transactional email flows: password reset, registra
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ENABLE_BARCODE` | `true` | Enable barcode scanning via OpenFoodFacts. Set `false` to disable. |
-| `ENABLE_REGISTRATION` | `open` | `open` (anyone can register) or `false` / `invite` (requires invite code). Also configurable via `/admin`. |
+| `ENABLE_REGISTRATION` | `open` | `open` (anyone can register), `invite` (an invite code is required) or `false` (sign-up closed; invite codes do not work either). Also configurable via `/admin`. |
 | `UPDATE_CHECK_ENABLED` | `true` | Check GitHub (`api.github.com`) for a newer release so the footer can flag an outdated instance. Set `false` to opt out of the outbound request — recommended for privacy-sensitive or air-gapped self-hosts. |
 | `UPDATE_PROVIDER` | `github` | Which forge hosts the release feed the check reads. `github` or `gitlab`. |
 | `UPDATE_REPO` | `schaurian/schautrack` | The `owner/name` the check asks about. Point it at your own fork to track your releases rather than upstream's. |

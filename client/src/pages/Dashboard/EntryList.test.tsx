@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/types';
@@ -76,7 +76,11 @@ function renderList() {
 }
 
 describe('EntryList delete toast', () => {
-  afterEach(() => {
+  afterEach(async () => {
+    // Let a toast that is mid-exit finish on the fake clock before going back
+    // to real timers: a timer scheduled on the fake clock never fires afterwards.
+    if (vi.isFakeTimers()) await act(() => vi.runOnlyPendingTimersAsync());
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -88,7 +92,11 @@ describe('EntryList delete toast', () => {
   });
 
   it('shows a single toast for rapid deletes and undoes only the latest', async () => {
-    const user = userEvent.setup();
+    // Timers are fake (Date.now stays the mocked clock above) so sonner's exit
+    // animation is skipped rather than waited out: in real time this test sat
+    // near the 5 s limit under full-suite load (sweep WEB-26).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderList();
     await userDelete(user, 0);
     pastGuard();
@@ -109,7 +117,8 @@ describe('EntryList delete toast', () => {
     // Undo restores the second entry (Bread), never the first.
     expect(createEntry).toHaveBeenCalledWith({ entry_date: '2026-11-03', entry_name: 'Bread', amount: 250 });
     // sonner plays a short exit animation before it unmounts the toast.
-    await waitFor(() => expect(screen.queryByText('Entry deleted')).toBeNull());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.queryByText('Entry deleted')).toBeNull();
   });
 
   // Staging bug: logged 20:50, deleted 20:51, Undo brought it back at 20:51.

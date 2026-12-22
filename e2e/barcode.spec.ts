@@ -30,4 +30,35 @@ test.describe('Barcode Lookup', () => {
     await expect(dialog).toBeVisible();
     await expect(page.locator('input[placeholder="Breakfast, snack..."]')).not.toHaveValue('');
   });
+
+  // WEB-3: a 0 kcal product (Coca-Cola Zero) scanned after Nutella kept
+  // Nutella's 539 kcal under the new name, and tracking logged them. The
+  // lookups are answered locally: what matters is the form, not OpenFoodFacts.
+  test('a 0 kcal scan replaces the previous scan\'s calories', async ({ page }) => {
+    const products: Record<string, object> = {
+      '3017620422003': { ok: true, name: 'Nutella', caloriesPer100g: 539, macrosPer100g: { protein: 6, carbs: 57, fat: 31 }, servingSize: null, servingQuantity: null },
+      '5449000131805': { ok: true, name: 'Coca-Cola Zero', caloriesPer100g: 0, macrosPer100g: { protein: 0, carbs: 0, fat: 0 }, servingSize: null, servingQuantity: null },
+    };
+    await page.route('**/api/barcode/*', (route) => {
+      const code = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+      return route.fulfill({ json: products[code] ?? { ok: false, error: 'not found' } });
+    });
+    await login(page);
+    const dialog = await openAddFood(page);
+    const kcal = dialog.getByTestId('entry-calories');
+
+    for (const code of ['3017620422003', '5449000131805']) {
+      await dialog.getByRole('button', { name: 'Scan barcode' }).click();
+      const modal = dialog.locator('[data-modal-layer="scanner"]');
+      await expect(modal).toBeVisible();
+      await modal.getByRole('radio', { name: 'Manual' }).click();
+      await modal.locator('input[inputmode="numeric"]').fill(code);
+      await modal.getByRole('button', { name: 'Look up' }).click();
+      await modal.getByRole('button', { name: 'Add entry' }).click();
+      await expect(modal).not.toBeVisible();
+    }
+
+    await expect(page.locator('input[placeholder="Breakfast, snack..."]')).toHaveValue('Coca-Cola Zero');
+    await expect(kcal).toHaveValue('0');
+  });
 });

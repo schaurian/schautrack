@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -119,7 +120,9 @@ func (h *V1Handler) CreateLinkRequestV1(w http.ResponseWriter, r *http.Request) 
 		"requestId": sent.ID, "email": user.Email, "created_at": sent.CreatedAt,
 	})
 
-	w.Header().Set("Location", fmt.Sprintf("/api/v1/link-requests/%d", sent.ID))
+	// A request has no GET of its own; it is listed, with its id, by GET
+	// /links. Location names that collection rather than a URL that 405s.
+	w.Header().Set("Location", "/api/v1/links")
 	writeV1(w, http.StatusCreated, v1LinkRequest{ID: sent.ID, Email: sent.TargetEmail, CreatedAt: sent.CreatedAt.UTC()})
 }
 
@@ -193,9 +196,9 @@ func (h *V1Handler) UpdateLinkV1(w http.ResponseWriter, r *http.Request) {
 	var label *string
 	if in.Label.Set && in.Label.Value != nil {
 		trimmed := strings.TrimSpace(*in.Label.Value)
-		if len(trimmed) > linkLabelMax {
+		if utf8.RuneCountInString(trimmed) > linkLabelMax {
 			apierr.Write(w, r, apierr.Unprocessable("The label is too long.",
-				apierr.InvalidParam{Name: "label", Reason: fmt.Sprintf("at most %d bytes", linkLabelMax)}))
+				apierr.InvalidParam{Name: "label", Reason: fmt.Sprintf("at most %d characters", linkLabelMax)}))
 			return
 		}
 		// An empty label clears it, as on the web.

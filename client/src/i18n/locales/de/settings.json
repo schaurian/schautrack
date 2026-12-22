@@ -20,7 +20,9 @@
     "threshold": "Schwellenwert",
     "thresholdHelp": "Wie weit du ein Ziel verfehlen darfst, bevor es rot statt gelb angezeigt wird – bei 10 % wird ein Limit von 2000 kcal ab 2200 kcal rot.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Gib eine ganze Zahl von 0 bis {{max}} ein oder lass das Feld leer.",
+    "thresholdInvalid": "Gib eine ganze Zahl von 0 bis {{max}} ein."
   },
   "preferences": {
     "heading": "Internationalisierung",
@@ -60,6 +62,7 @@
     "consentWithdrawn": "Einwilligung widerrufen. Schautrack fragt vor der nächsten Foto-Schätzung erneut.",
     "heading": "KI-Einstellungen",
     "keySavedHint": "Dein API-Schlüssel mit der Endung {{last4}} ist gespeichert.",
+    "keyStorageUnavailable": "Dieser Server kann keine eigenen API-Schlüssel speichern: Der Betreiber hat AI_KEY_ENCRYPTION_SECRET nicht gesetzt.",
     "provider": "Anbieter",
     "providerDefault": "Standard",
     "modelLabel": "Modell (optional)",
@@ -189,6 +192,11 @@
       "notes": "Notizen",
       "updateFailed": "Freigabe konnte nicht aktualisiert werden",
       "savedfoods": "Gespeicherte Lebensmittel"
+    },
+    "confirmRemove": {
+      "title": "{{name}} entfernen?",
+      "body": "Ihr seht dann die Daten des anderen nicht mehr. Um euch wieder zu verknüpfen, muss einer von euch eine neue Anfrage senden und der andere sie annehmen.",
+      "confirm": "Verknüpfung entfernen"
     }
   },
   "data": {
@@ -272,7 +280,6 @@
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
-    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Kopiert!",
     "copyLink": "Link kopieren",
     "createInvite": "Einladung erstellen",

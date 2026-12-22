@@ -167,6 +167,7 @@ func (h *OIDCHandler) appLogin(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_intent", "app")
 	sess.Delete("oidc_step_up_next")
 	sess.Delete(oidcAppPendingKey)
+	sess.Delete("oidc_link_user")
 	sess.Set(oidcAppSessionKey, string(stJSON))
 
 	http.Redirect(w, r, h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce)), http.StatusFound)
@@ -266,6 +267,23 @@ func (h *OIDCHandler) Exchange(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	sess := session.GetSession(r)
+	user := middleware.GetCurrentUser(r)
+
+	// Linking adds a way to sign in, so it needs a recent step-up on the
+	// app's session, as the web link does. Ask for it before the code is
+	// spent, so the app can step up and retry with the same code.
+	purpose, err := service.PeekOIDCAppCodePurpose(ctx, h.Pool, body.Code)
+	if err != nil {
+		slog.Error("OIDC app code lookup failed", "error", err)
+		invalid()
+		return
+	}
+	if purpose == service.OIDCAppPurposeLink && user != nil && !sess.HasRecentStepUp() {
+		middleware.RequireStepUp(h.Pool)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		return
+	}
+
 	c, err := service.ConsumeOIDCAppCode(ctx, h.Pool, body.Code)
 	if err != nil {
 		slog.Error("OIDC app code redeem failed", "error", err)
@@ -276,9 +294,6 @@ func (h *OIDCHandler) Exchange(w http.ResponseWriter, r *http.Request) {
 		invalid()
 		return
 	}
-
-	sess := session.GetSession(r)
-	user := middleware.GetCurrentUser(r)
 
 	switch c.Purpose {
 	case service.OIDCAppPurposeLogin:
@@ -321,7 +336,7 @@ func (h *OIDCHandler) Exchange(w http.ResponseWriter, r *http.Request) {
 		OkJSON(w)
 
 	case service.OIDCAppPurposeLink:
-		if user == nil || c.Identity == nil {
+		if user == nil || c.Identity == nil || !sess.HasRecentStepUp() {
 			invalid()
 			return
 		}

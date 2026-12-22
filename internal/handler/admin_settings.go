@@ -17,15 +17,17 @@ import (
 //
 // Single source of truth — the GET /api/admin endpoint, the POST
 // /admin/settings handler, and the frontend Admin page all read from this
-// list (keyed by Key). Adding a new setting here is enough; nothing else
-// needs touching unless the value needs to be read at request time
-// (then also wire it through SettingsCache.GetEffectiveSetting in the
-// relevant handler).
+// list (keyed by Key). A "restart" setting must be read by config.Load (or
+// another startup reader) from its Env variable: ApplyAdminSettingsToEnv
+// exports the stored value there before the config is built, and
+// TestEveryRestartSettingReachesTheConfig fails for one nothing reads. A "hot"
+// setting must be read per request through SettingsCache.GetEffectiveSetting
+// in the handler that uses it.
 type AdminSetting struct {
 	Key       string                   // DB key in admin_settings + JSON key
 	Env       string                   // matching environment variable name
 	Section   string                   // grouping for the UI ("general", "ai", …)
-	Tier      string                   // "hot" = takes effect next request; "restart" = needs server restart
+	Tier      string                   // "hot" = read per request via GetEffectiveSetting; "restart" = exported into the env at startup by ApplyAdminSettingsToEnv, then read by config.Load
 	Secret    bool                     // mask the value in the UI; don't include the value in audit logs
 	Dangerous bool                     // shows a typed-confirmation dialog before save
 	Help      string                   // short help text shown under the field
@@ -38,8 +40,8 @@ var adminSettings = []AdminSetting{
 	// =========================================================================
 	// General
 	// =========================================================================
-	{Key: "support_email", Env: "SUPPORT_EMAIL", Section: "general", Tier: "hot",
-		Help:     "Contact email shown on support and error pages.",
+	{Key: "support_email", Env: "SUPPORT_EMAIL", Section: "general", Tier: "restart",
+		Help:     "Contact address sent to OpenFoodFacts in the barcode lookup's User-Agent, as their API terms ask.",
 		Validate: validEmail},
 	{Key: "base_url", Env: "BASE_URL", Section: "general", Tier: "restart",
 		Help:     "Canonical base URL for SEO meta tags. Leave empty to auto-detect from request.",
@@ -52,7 +54,7 @@ var adminSettings = []AdminSetting{
 		Help:     `One of: openai, claude, gemini, ollama.`,
 		Validate: oneOf("openai", "claude", "gemini", "ollama", "")},
 	{Key: "ai_key", Env: "AI_KEY", Section: "ai", Tier: "hot", Secret: true,
-		Help: "Global API key (fallback when users don't have their own)."},
+		Help: "Global API key. When set, it is used for every user and their personal keys are ignored."},
 	{Key: "ai_endpoint", Env: "AI_ENDPOINT", Section: "ai", Tier: "hot",
 		Help:     "Custom endpoint override. Leave empty for provider defaults.",
 		Validate: validURL},
@@ -61,9 +63,10 @@ var adminSettings = []AdminSetting{
 	{Key: "ai_daily_limit", Env: "AI_DAILY_LIMIT", Section: "ai", Tier: "hot",
 		Help:     "Daily AI request limit per user when using the global key. 0 = unlimited.",
 		Validate: validNonNegInt},
-	{Key: "ai_key_encryption_secret", Env: "AI_KEY_ENCRYPTION_SECRET",
-		Section: "ai", Tier: "restart", Secret: true, Dangerous: true,
-		Help: "Encrypts user-stored AI keys at rest. Changing this orphans every existing user-saved key — they'll need to re-enter."},
+	// AI_KEY_ENCRYPTION_SECRET is deliberately env-only. It encrypts the
+	// personal keys in users.ai_key; stored in admin_settings it would sit in
+	// the same database as the ciphertext it protects, and a database dump
+	// would carry both.
 
 	// =========================================================================
 	// OIDC / SSO
@@ -123,7 +126,7 @@ var adminSettings = []AdminSetting{
 	{Key: "smtp_pass", Env: "SMTP_PASS", Section: "smtp", Tier: "restart", Secret: true,
 		Help: "SMTP password."},
 	{Key: "smtp_from", Env: "SMTP_FROM", Section: "smtp", Tier: "restart",
-		Help:     "From address for outgoing email. Defaults to support email if unset.",
+		Help:     "From address for outgoing email. Required: email stays off unless SMTP host and from address are both set.",
 		Validate: validEmail},
 	{Key: "smtp_secure", Env: "SMTP_SECURE", Section: "smtp", Tier: "restart",
 		Help:     `Use TLS from the start (true) or upgrade via STARTTLS (false).`,
@@ -136,7 +139,7 @@ var adminSettings = []AdminSetting{
 		Help:     "Step-up auth grace window. Any time.ParseDuration value (e.g. 5m, 30m, 1h). Default: 30m.",
 		Validate: validDuration},
 	{Key: "rate_limit_auth", Env: "RATE_LIMIT_AUTH", Section: "security", Tier: "restart",
-		Help:     "Max authentication attempts per minute per IP (default: 10).",
+		Help:     "Max authentication attempts per IP per 15-minute window (default: 10).",
 		Validate: validPositiveInt},
 	{Key: "trust_proxy", Env: "TRUST_PROXY", Section: "security", Tier: "restart",
 		Help:     "Trust X-Forwarded-For headers. Set false for direct-access deployments without a reverse proxy.",

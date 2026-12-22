@@ -41,6 +41,8 @@ services:
       - CAPTCHA_BYPASS=true
       - AI_PROVIDER=openai
       - AI_KEY=test-fake-key-for-e2e
+      # Test-only value: without a valid secret the server refuses personal AI keys.
+      - AI_KEY_ENCRYPTION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       - SUPPORT_EMAIL=support@test.com
       # Passkeys: localhost is a valid WebAuthn RP ID; the virtual authenticator
       # in passkey.spec.ts attaches to this origin.

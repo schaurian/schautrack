@@ -177,7 +177,7 @@ func parseSavedFoodPayload(body map[string]any, forCreate bool) (*savedFoodInput
 	if name, present := optionalString(body, "name"); present {
 		out.hasName = true
 		if name != nil {
-			out.name = truncateUTF8(*name, MaxSavedFoodName)
+			out.name = truncateRunes(*name, MaxSavedFoodName)
 		}
 		if out.name == "" {
 			return nil, http.StatusBadRequest, "Name is required"
@@ -189,7 +189,7 @@ func parseSavedFoodPayload(body map[string]any, forCreate bool) (*savedFoodInput
 	if emoji, present := optionalString(body, "emoji"); present {
 		out.hasEmoji = true
 		if emoji != nil && *emoji != "" {
-			raw := truncateUTF8(*emoji, MaxSavedFoodEmoji)
+			raw := truncateRunes(*emoji, MaxSavedFoodEmoji)
 			out.emoji = &raw
 		}
 	}
@@ -266,25 +266,23 @@ func (h *SavedFoodsHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	user := middleware.GetCurrentUser(r)
 
-	var count int
-	if err := h.Pool.QueryRow(r.Context(), "SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", user.ID).Scan(&count); err != nil {
-		slog.Error("saved_foods count", "error", err)
-	}
-	if count >= MaxSavedFoods {
+	var id int
+	var createdAt, updatedAt time.Time
+	err := withUserCap(r.Context(), h.Pool, service.LockSavedFoods, user.ID, countSavedFoodsSQL, MaxSavedFoods,
+		func(tx pgx.Tx, _ int) error {
+			return tx.QueryRow(r.Context(), `
+				INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g, use_count, last_used_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+				RETURNING id, created_at, updated_at`,
+				user.ID, input.name, input.emoji, input.amount,
+				input.macros["protein"], input.macros["carbs"], input.macros["fat"],
+				input.macros["fiber"], input.macros["sugar"], useCount, lastUsedAt,
+			).Scan(&id, &createdAt, &updatedAt)
+		})
+	if errors.Is(err, errAtCap) {
 		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Maximum %d saved foods allowed", MaxSavedFoods))
 		return
 	}
-
-	var id int
-	var createdAt, updatedAt time.Time
-	err := h.Pool.QueryRow(r.Context(), `
-		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g, use_count, last_used_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-		RETURNING id, created_at, updated_at`,
-		user.ID, input.name, input.emoji, input.amount,
-		input.macros["protein"], input.macros["carbs"], input.macros["fat"],
-		input.macros["fiber"], input.macros["sugar"], useCount, lastUsedAt,
-	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -675,32 +673,30 @@ func saveEntryAsFood(ctx context.Context, pool *pgxpool.Pool, userID, entryID in
 
 	cleanName := truncateUTF8(strings.TrimSpace(*name), MaxSavedFoodName)
 
-	// A failed count must not read as "zero saved foods". Ignoring this error
-	// left count at 0, which passes the cap check below unconditionally — so a
-	// transient database problem silently turned MaxSavedFoods off rather than
-	// failing the request.
-	var count int
-	if err := pool.QueryRow(ctx,
-		"SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", userID).Scan(&count); err != nil {
-		return nil, fmt.Errorf("counting saved foods for the cap check: %w", err)
-	}
-	if count >= MaxSavedFoods {
-		return nil, errSavedFoodLimit
-	}
-
 	var amountPtr *int
 	if amount != 0 {
 		a := amount
 		amountPtr = &a
 	}
 
-	f, err := scanSavedFood(pool.QueryRow(ctx, `
-		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING `+savedFoodSelect,
-		userID, cleanName, emoji, amountPtr,
-		protein, carbs, fat, fiber, sugar,
-	))
+	// The cap check and the insert share one locked transaction (withUserCap),
+	// and a failed count is an error, never "zero saved foods".
+	var f *v1SavedFood
+	err = withUserCap(ctx, pool, service.LockSavedFoods, userID, countSavedFoodsSQL, MaxSavedFoods,
+		func(tx pgx.Tx, _ int) error {
+			var err error
+			f, err = scanSavedFood(tx.QueryRow(ctx, `
+				INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				RETURNING `+savedFoodSelect,
+				userID, cleanName, emoji, amountPtr,
+				protein, carbs, fat, fiber, sugar,
+			))
+			return err
+		})
+	if errors.Is(err, errAtCap) {
+		return nil, errSavedFoodLimit
+	}
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {

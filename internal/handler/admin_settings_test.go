@@ -365,18 +365,16 @@ func TestAdminSettingsTableIsConsistent(t *testing.T) {
 	// leaks the value to the Admin page *and* writes it into the audit log
 	// (see AdminHandler.UpdateSettings), so it must be a deliberate edit.
 	wantSecret := map[string]bool{
-		"ai_key":                   true,
-		"ai_key_encryption_secret": true,
-		"oidc_client_secret":       true,
-		"smtp_user":                true,
-		"smtp_pass":                true,
+		"ai_key":             true,
+		"oidc_client_secret": true,
+		"smtp_user":          true,
+		"smtp_pass":          true,
 	}
 	// Settings behind the typed-confirmation dialog — each one breaks existing
 	// user state when changed (orphans stored AI keys, invalidates passkeys).
 	wantDangerous := map[string]bool{
-		"ai_key_encryption_secret": true,
-		"passkeys_rp_id":           true,
-		"passkeys_rp_origins":      true,
+		"passkeys_rp_id":      true,
+		"passkeys_rp_origins": true,
 	}
 	for i := range adminSettings {
 		s := &adminSettings[i]

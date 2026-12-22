@@ -110,7 +110,7 @@ func (h *AuthHandler) consumeVerificationCode(ctx context.Context, userID int, c
 	if tag.RowsAffected() == 0 {
 		return "Invalid or expired code.", http.StatusBadRequest
 	}
-	if _, err := tx.Exec(ctx, "UPDATE users SET email_verified = TRUE WHERE id = $1", userID); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET email_verified = TRUE, email_proven = TRUE WHERE id = $1", userID); err != nil {
 		return "Could not verify email.", http.StatusInternalServerError
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -164,7 +164,7 @@ func (h *AuthHandler) VerifyEmailResend(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if resendAttempts > 0 {
-		lastResendAt, _ := sess.Data["lastResendAt"].(float64)
+		lastResendAt, _ := sess.GetInt64("lastResendAt")
 		elapsed := time.Since(time.Unix(int64(lastResendAt), 0))
 		if elapsed < 5*time.Minute {
 			remaining := int((5*time.Minute - elapsed).Seconds())
@@ -303,7 +303,7 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 	user := middleware.GetCurrentUser(r)
 	pendingEmail := sess.GetString("pendingEmailChange")
 
-	createdAt, _ := sess.Data["pendingEmailChangeCreatedAt"].(float64)
+	createdAt, _ := sess.GetInt64("pendingEmailChangeCreatedAt")
 	if pendingEmail == "" || (createdAt > 0 && time.Since(time.Unix(int64(createdAt), 0)) > 30*time.Minute) {
 		sess.Delete("pendingEmailChange")
 		sess.Delete("pendingEmailChangeCreatedAt")
@@ -373,7 +373,7 @@ func (h *AuthHandler) consumeEmailChangeCode(ctx context.Context, userID int, co
 	if err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError
 	}
-	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1 WHERE id = $2", newEmail, userID); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1, email_proven = TRUE WHERE id = $2", newEmail, userID); err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -14,6 +14,8 @@ export interface User {
   preferredAiProvider: string | null;
   hasAiKey: boolean;
   aiKeyLast4?: string;
+  /** False when the server has no usable AI_KEY_ENCRYPTION_SECRET and refuses a personal key (/api/settings). */
+  aiKeyStorageAvailable?: boolean;
   /** Who food photos go to with consent on file ("OpenAI"); null when there is none (/api/settings). */
   aiPhotoConsentProvider?: string | null;
   aiModel: string | null;
@@ -193,9 +195,8 @@ export interface AcceptedLink {
   email: string;
   label: string | null;
   timezone: string;
+  /** The friend's tracked macros; `{}` unless they share nutrition with you. */
   macros_enabled: Record<string, boolean>;
-  macro_goals: Record<string, number>;
-  goal_threshold: number | null;
   shares: LinkShares;
 }
 

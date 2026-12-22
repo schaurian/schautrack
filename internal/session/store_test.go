@@ -113,15 +113,15 @@ func TestNewSessionWithDataPersisted(t *testing.T) {
 	}
 }
 
-// TestLoadedSessionRollingRefresh pins the pre-existing rolling-session
-// behavior: a request with a valid cookie whose handler doesn't modify the
-// session still gets its cookie refreshed (sliding expiry) but causes no
-// database write.
+// TestLoadedSessionRollingRefresh pins the rolling-session behavior: a
+// request with a valid cookie whose handler doesn't modify the session gets
+// its cookie refreshed (sliding expiry), and causes no database write while
+// more than half of the session's lifetime is left.
 func TestLoadedSessionRollingRefresh(t *testing.T) {
 	db := &fakeDB{
 		row: func(dest ...any) error {
 			*(dest[0].(*[]byte)) = []byte(`{"userId": 7}`)
-			*(dest[1].(*time.Time)) = time.Now().Add(time.Hour)
+			*(dest[1].(*time.Time)) = time.Now().Add(AuthMaxAge - time.Hour)
 			return nil
 		},
 	}
@@ -139,6 +139,33 @@ func TestLoadedSessionRollingRefresh(t *testing.T) {
 	}
 	if execs := db.recorded(); len(execs) != 0 {
 		t.Errorf("unmodified loaded session must not write to the database, got %v", execs)
+	}
+}
+
+// TestLoadedSessionExpiryRolls: the cookie is re-sent with a full Max-Age on
+// every request, so the row's expiry must follow, or an active user who never
+// writes session data is signed out 30 days after the last write while the
+// cookie promises 30 more. Once less than half the lifetime is left, an
+// unmodified loaded session moves its expiry forward (and writes nothing
+// else).
+func TestLoadedSessionExpiryRolls(t *testing.T) {
+	db := &fakeDB{
+		row: func(dest ...any) error {
+			*(dest[0].(*[]byte)) = []byte(`{"userId": 7}`)
+			*(dest[1].(*time.Time)) = time.Now().Add(time.Hour)
+			return nil
+		},
+	}
+	req := httptest.NewRequest("GET", "/api/entries", nil)
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: "existing-sid"})
+
+	serveWithSession(t, db, req, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	execs := db.recorded()
+	if len(execs) != 1 || !strings.HasPrefix(execs[0], `UPDATE "session" SET expire`) {
+		t.Fatalf("a session with an hour left must have its expiry moved, got writes %v", execs)
 	}
 }
 

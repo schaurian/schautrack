@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -260,10 +261,36 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, apierr.NotFound("No such endpoint. See GET /api/v1/openapi.json."))
 	})
+	// A 405 must carry Allow (RFC 9110 §15.5.6). chi computes the allowed
+	// methods for its own 405 but does not hand them to a custom handler, so
+	// they are recomputed here by matching the path against this route table.
+	api := r
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		if allow := allowedMethods(api, r); allow != "" {
+			w.Header().Set("Allow", allow)
+		}
 		apierr.Write(w, r, apierr.New(http.StatusMethodNotAllowed, "method-not-allowed",
 			"Method not allowed", "That method is not supported on this endpoint."))
 	})
 
 	return r
+}
+
+// allowedMethods lists the methods r's path is routed for, for the Allow
+// header of a 405. It matches the full URL path against the outermost router
+// of the request (chi's rctx.Routes), so it gives the same answer whether the
+// 405 comes from this router, from a sub-router such as /link-requests (whose
+// own RoutePath is relative to it), or from a test serving this router
+// directly; routes is the fallback when there is no route context.
+func allowedMethods(routes chi.Routes, r *http.Request) string {
+	if rctx := chi.RouteContext(r.Context()); rctx != nil && rctx.Routes != nil {
+		routes = rctx.Routes
+	}
+	var allow []string
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		if routes.Match(chi.NewRouteContext(), m, r.URL.Path) {
+			allow = append(allow, m)
+		}
+	}
+	return strings.Join(allow, ", ")
 }

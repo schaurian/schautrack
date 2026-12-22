@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils';
 import { Plus, UtensilsCrossed } from 'lucide-react';
 import { useRequireAuth } from '@/hooks/useAuth';
 import { getDashboard, getDayEntries } from '@/api/entries';
@@ -110,7 +111,12 @@ export default function Dashboard() {
   // Self-view always shows everything; a friend view shows only shared categories.
   const showCat = (cat: 'nutrition' | 'weight' | 'todos' | 'notes') => canEdit || !!activeView?.shares?.[cat];
 
-  const { data: dayData } = useQuery({
+  // keepPreviousData keeps the last day's rows on screen while the next day
+  // loads (no flash of an empty list), but they belong to the OLD day: with
+  // isPlaceholderData they are shown dimmed and `inert` (no clicks, no focus;
+  // the layout does not change), or a delete on a slow network hit the previous
+  // day's entry (sweep WEB-4). Same for the weight card.
+  const { data: dayData, isPlaceholderData: entriesStale } = useQuery({
     queryKey: ['day-entries', userId, selectedDate],
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- `enabled` below gates this queryFn on userId being set
     queryFn: () => getDayEntries(userId!, selectedDate),
@@ -118,7 +124,7 @@ export default function Dashboard() {
     placeholderData: keepPreviousData,
   });
 
-  const { data: weightData } = useQuery({
+  const { data: weightData, isPlaceholderData: weightStale } = useQuery({
     queryKey: ['weight', userId, selectedDate],
     queryFn: () => getWeightDay(selectedDate, userId),
     enabled: !!userId && !!selectedDate,
@@ -132,6 +138,14 @@ export default function Dashboard() {
     queryFn: getSettings,
     enabled: !!user && !isSelf,
   });
+  // Overdue and "today" for todos are the todo owner's: a friend's 19:00 todo
+  // is not overdue at 19:01 in your zone (CLAUDE.md: linked data uses the
+  // creator's timezone; sweep WEB-13). Their zone travels with the link list,
+  // so a friend's todos wait for it rather than borrowing yours.
+  const viewTimezone = isSelf
+    ? (dashboard?.timeZone || 'UTC')
+    : settings ? (settings.acceptedLinks?.find((l) => l.userId === userId)?.timezone || 'UTC') : null;
+
   const sharedMacros = useMemo(() => {
     if (isSelf) return undefined;
     if (!settings) return null;
@@ -211,14 +225,16 @@ export default function Dashboard() {
   const dayCards = (
     <>
       {showCat('weight') && (
-        <WeightRow
-          weightEntry={weightData?.entry || null}
-          lastWeightEntry={weightData?.lastWeight || null}
-          weightUnit={dashboard.weightUnit}
-          canEdit={canEdit}
-          selectedDate={selectedDate}
-          bodyFatEnabled={!!user?.bodyFatEnabled}
-        />
+        <div inert={weightStale || undefined} aria-busy={weightStale || undefined} className={cn(weightStale && 'opacity-60')} data-stale={weightStale || undefined}>
+          <WeightRow
+            weightEntry={weightData?.entry || null}
+            lastWeightEntry={weightData?.lastWeight || null}
+            weightUnit={dashboard.weightUnit}
+            canEdit={canEdit}
+            selectedDate={selectedDate}
+            bodyFatEnabled={!!user?.bodyFatEnabled}
+          />
+        </div>
       )}
 
       {userId && showCat('notes') && <NoteEditor date={selectedDate} userId={userId} canEdit={canEdit} />}
@@ -284,6 +300,7 @@ export default function Dashboard() {
                   <p className="py-6 text-center text-sm text-muted-foreground">{t('emptyDay.friend', { name: viewName })}</p>
                 )
               ) : (
+                <div inert={entriesStale || undefined} aria-busy={entriesStale || undefined} className={cn(entriesStale && 'opacity-60')} data-stale={entriesStale || undefined}>
                 <EntryList
                   entries={entries}
                   date={selectedDate}
@@ -293,6 +310,7 @@ export default function Dashboard() {
                   autoCalcCalories={dashboard.autoCalcCalories}
                   headingId="entries-heading"
                 />
+                </div>
               )}
             </section>
           )}
@@ -301,8 +319,8 @@ export default function Dashboard() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-5 lg:gap-6">
-          {userId && showCat('todos') && (
-            <TodoList date={selectedDate} userId={userId} canEdit={canEdit} timezone={dashboard.timeZone || 'UTC'} />
+          {userId && showCat('todos') && viewTimezone && (
+            <TodoList date={selectedDate} userId={userId} canEdit={canEdit} timezone={viewTimezone} />
           )}
 
           {!wide && dayCards}

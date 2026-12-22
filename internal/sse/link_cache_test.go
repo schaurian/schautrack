@@ -95,7 +95,7 @@ func TestListenerConnectClearsTheLinkCache(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	errc := make(chan error, 1)
-	go func() { errc <- b.listenOnce(ctx, url) }()
+	go func() { _, err := b.listenOnce(ctx, url); errc <- err }()
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {

@@ -239,9 +239,10 @@ func TestPatchMeFeatures(t *testing.T) {
 
 	// A features object that switches nothing is no update at all: a 400,
 	// not an UPDATE with an empty SET list.
-	for _, body := range []string{`{"features":{}}`, `{"features":{"todos":null}}`} {
-		requireProblem(t, e.patch("/api/v1/me", tok, body), http.StatusBadRequest)
-	}
+	requireProblem(t, e.patch("/api/v1/me", tok, `{"features":{}}`), http.StatusBadRequest)
+	// A null toggle is not "absent": the field is not nullable, so it is a
+	// 422 naming it (API-36) rather than a silent no-op.
+	requireProblem(t, e.patch("/api/v1/me", tok, `{"features":{"todos":null}}`), http.StatusUnprocessableEntity)
 }
 
 // A goals change is broadcast as settings-change in the session Macros

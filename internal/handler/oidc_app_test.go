@@ -294,6 +294,9 @@ func newHandoffServer(t *testing.T, ctx context.Context, pool *pgxpool.Pool, idp
 	})
 	r.Get("/auth/oidc/login", h.Login)
 	r.Get("/auth/oidc/callback", h.Callback)
+	// The web link and step-up routes, gated as in main.go.
+	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, middleware.RequireStepUp(pool), session.CsrfProtection).Post("/auth/oidc/link", h.LinkInit)
+	r.With(middleware.RequireLogin).Get("/auth/oidc/step-up", h.StepUpInit)
 	r.Get(OIDCAppConfirmPath, h.AppConfirmPage)
 	r.Post(OIDCAppConfirmPath, h.AppConfirm)
 	r.With(middleware.RequireLogin, middleware.RequireStepUp(pool)).Get("/probe/step-up",

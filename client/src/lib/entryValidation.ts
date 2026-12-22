@@ -18,7 +18,9 @@ export type EntryField = 'calories' | 'macro';
  */
 export type FieldError = {
   ok: false;
-  error: 'invalid' | 'range' | 'ambiguous';
+  // `empty`: nothing left to log (no calories and no macro), which the server
+  // refuses on create and used to accept on an inline edit (sweep WEB-21).
+  error: 'invalid' | 'range' | 'ambiguous' | 'empty';
   min: number;
   max: number;
   whole?: string;
@@ -141,9 +143,9 @@ export function expressionPreview(raw: string | undefined, lang = 'en', qty = 1)
  * the evaluated integer — never the raw string, which the server's parser
  * reads with English separators, and never a NaN that JSON turns into null.
  */
-export function parseInlineEdit(field: EntryField, raw: string, lang: string): { ok: true; value: number | null } | FieldError {
+export function parseInlineEdit(field: EntryField, raw: string, lang: string, bounds?: { min?: number; max?: number }): { ok: true; value: number | null } | FieldError {
   if (raw.trim() === '') return { ok: true, value: null };
-  const r = validateEntryField(field, raw, { lang });
+  const r = validateEntryField(field, raw, { lang, ...bounds });
   return r.ok ? { ok: true, value: r.total } : r;
 }
 
@@ -155,6 +157,7 @@ export function entryFieldErrorText(t: TFunction, err: FieldError & { computed?:
       : t('dashboard:entries.fieldComputedRange', { max: err.max });
   }
   if (err.error === 'invalid') return t('dashboard:entries.fieldInvalid');
+  if (err.error === 'empty') return t('dashboard:entries.fieldNeedsValue');
   if (err.error === 'ambiguous') {
     return err.whole !== undefined
       ? t('dashboard:entries.fieldAmbiguous', { whole: err.whole, decimal: err.decimal })

@@ -20,7 +20,9 @@
     "threshold": "Próg",
     "thresholdHelp": "O ile możesz odbiec od celu, zanim zmieni kolor z żółtego na czerwony: przy 10% limit 2000 kcal staje się czerwony powyżej 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Wpisz liczbę całkowitą od 0 do {{max}} albo zostaw puste.",
+    "thresholdInvalid": "Wpisz liczbę całkowitą od 0 do {{max}}."
   },
   "preferences": {
     "heading": "Internacjonalizacja",
@@ -62,6 +64,7 @@
     "consentWithdrawn": "Zgoda wycofana. Schautrack zapyta ponownie przed następnym oszacowaniem ze zdjęcia.",
     "heading": "Ustawienia AI",
     "keySavedHint": "Twój klucz API kończący się na {{last4}} jest zapisany.",
+    "keyStorageUnavailable": "Ten serwer nie może zapisywać osobistych kluczy API: administrator nie ustawił AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Dostawca",
     "providerDefault": "Domyślny",
     "modelLabel": "Model (opcjonalnie)",
@@ -193,6 +196,11 @@
       "notes": "Notatki",
       "updateFailed": "Nie udało się zaktualizować udostępniania",
       "savedfoods": "Zapisane produkty"
+    },
+    "confirmRemove": {
+      "title": "Usunąć {{name}}?",
+      "body": "Przestaniecie widzieć swoje dane. Aby połączyć się ponownie, jedno z was musi wysłać nową prośbę, a drugie ją zaakceptować.",
+      "confirm": "Usuń połączenie"
     }
   },
   "data": {
@@ -285,7 +293,6 @@
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
-    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Skopiowano!",
     "copyLink": "Kopiuj link",
     "createInvite": "Utwórz zaproszenie",

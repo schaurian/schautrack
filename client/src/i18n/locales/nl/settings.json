@@ -20,7 +20,9 @@
     "threshold": "Drempel",
     "thresholdHelp": "Hoeveel je van een doel mag afwijken voordat het rood in plaats van geel wordt: bij 10% wordt een limiet van 2000 kcal rood boven 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Vul een geheel getal van 0 tot {{max}} in, of laat het leeg.",
+    "thresholdInvalid": "Vul een geheel getal van 0 tot {{max}} in."
   },
   "preferences": {
     "heading": "Internationalisering",
@@ -60,6 +62,7 @@
     "consentWithdrawn": "Toestemming ingetrokken. Schautrack vraagt het opnieuw voor de volgende foto-schatting.",
     "heading": "AI-instellingen",
     "keySavedHint": "Je API-sleutel die eindigt op {{last4}} is opgeslagen.",
+    "keyStorageUnavailable": "Deze server kan geen persoonlijke API-sleutels opslaan: de beheerder heeft AI_KEY_ENCRYPTION_SECRET niet ingesteld.",
     "provider": "Provider",
     "providerDefault": "Standaard",
     "modelLabel": "Model (optioneel)",
@@ -189,6 +192,11 @@
       "notes": "Notities",
       "updateFailed": "Bijwerken van delen mislukt",
       "savedfoods": "Opgeslagen voeding"
+    },
+    "confirmRemove": {
+      "title": "{{name}} verwijderen?",
+      "body": "Jullie zien elkaars gegevens dan niet meer. Om opnieuw te koppelen moet een van jullie een nieuw verzoek sturen en de ander het accepteren.",
+      "confirm": "Koppeling verwijderen"
     }
   },
   "data": {
@@ -281,7 +289,6 @@
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
-    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "Gekopieerd!",
     "copyLink": "Link kopiëren",
     "createInvite": "Uitnodiging aanmaken",

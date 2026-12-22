@@ -20,7 +20,9 @@
     "threshold": "Umbral",
     "thresholdHelp": "Cuánto puedes desviarte de un objetivo antes de que se muestre en rojo en lugar de amarillo: con un 10 %, un límite de 2000 kcal pasa a rojo por encima de 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Introduce un número entero de 0 a {{max}} o déjalo vacío.",
+    "thresholdInvalid": "Introduce un número entero de 0 a {{max}}."
   },
   "preferences": {
     "heading": "Internacionalización",
@@ -60,6 +62,7 @@
     "consentWithdrawn": "Consentimiento retirado. Schautrack volverá a preguntar antes de la próxima estimación por foto.",
     "heading": "Configuración de IA",
     "keySavedHint": "Tu clave API que termina en {{last4}} está guardada.",
+    "keyStorageUnavailable": "Este servidor no puede guardar claves de API personales: su administrador no ha configurado AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Proveedor",
     "providerDefault": "Predeterminado",
     "modelLabel": "Modelo (opcional)",
@@ -189,6 +192,11 @@
       "notes": "Notas",
       "updateFailed": "No se pudo actualizar el uso compartido",
       "savedfoods": "Alimentos guardados"
+    },
+    "confirmRemove": {
+      "title": "¿Quitar a {{name}}?",
+      "body": "Dejaréis de ver los datos del otro. Para volver a vincularos, uno tendrá que enviar una nueva solicitud y el otro aceptarla.",
+      "confirm": "Quitar vínculo"
     }
   },
   "data": {
@@ -281,7 +289,6 @@
     "boolTrue": "true",
     "confirmPhraseGeneric": "CONFIRM",
     "confirmPhraseInvalidatePasskeys": "INVALIDATE-PASSKEYS",
-    "confirmPhraseOrphanAiKeys": "ORPHAN-AI-KEYS",
     "copied": "¡Copiado!",
     "copyLink": "Copiar enlace",
     "createInvite": "Crear invitación",

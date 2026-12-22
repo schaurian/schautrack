@@ -325,7 +325,9 @@ function SavedFoodRow({
     // integers. `Number(raw)` turned "abc" or German "12,5" into NaN, which
     // JSON serialises as null — silently clearing the stored value.
     if (field !== 'name' && field !== 'emoji') {
-      const parsed = parseInlineEdit(field === 'amount' ? 'calories' : 'macro', raw, lang);
+      // A saved food holds no negative values (the server refuses them), so the
+      // range starts at 0 here, unlike an entry's calories (sweep WEB-23).
+      const parsed = parseInlineEdit(field === 'amount' ? 'calories' : 'macro', raw, lang, { min: 0 });
       if (!parsed.ok) {
         setEditError(parsed);
         return;

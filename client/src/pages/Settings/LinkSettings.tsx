@@ -13,6 +13,16 @@ import { Separator } from '@/components/ui/separator';
 import { LoadingButton } from '@/components/app/LoadingButton';
 import { useToastStore } from '@/stores/toastStore';
 import { SettingsCard } from './SettingsSection';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface Props {
   incomingRequests: LinkRequest[];
@@ -138,12 +148,26 @@ export default function LinkSettings({ incomingRequests, outgoingRequests, accep
 
 function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: () => void; onUpdate: () => void }) {
   const { t } = useTranslation('settings');
+  const { t: tc } = useTranslation('common');
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(link.label || '');
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [shares, setShares] = useState<LinkShares>(link.shares);
   const addToast = useToastStore((s) => s.addToast);
 
+  // Seed the editor from the current label each time it opens. Seeding it once
+  // at mount let a tab that missed a rename made elsewhere write its old label
+  // back over the newer one.
+  const startEditing = () => {
+    setLabel(link.label || '');
+    setEditing(true);
+  };
+
   const saveLabel = async () => {
+    if (label === (link.label || '')) {
+      setEditing(false);
+      return;
+    }
     try {
       await updateLinkLabel(link.linkId, label);
       // Refresh the settings query so the edited label doesn't visually
@@ -192,15 +216,29 @@ function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: (
         ) : (
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={startEditing}
             className="group -ml-[9px] flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent px-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9"
           >
             <span className="truncate">{link.label || link.email}</span>
             <Pencil aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />
           </button>
         )}
-        <Button size="sm" variant="outline" className="bg-transparent text-destructive hover:text-destructive dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={onRemove}>{t('link.remove')}</Button>
+        <Button size="sm" variant="outline" className="bg-transparent text-destructive hover:text-destructive dark:border-destructive dark:bg-transparent dark:text-foreground dark:hover:text-foreground" onClick={() => setConfirmRemove(true)}>{t('link.remove')}</Button>
       </div>
+      {/* Removing a link cannot be undone: linking again takes a new request
+          and the other person's acceptance. */}
+      <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('link.confirmRemove.title', { name: link.label || link.email })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('link.confirmRemove.body')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc('ui.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={onRemove}>{t('link.confirmRemove.confirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* A form so Radix renders its hidden native inputs alongside each
           checkbox button: linked-sse.spec reads the share state from them. */}
       <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-2">

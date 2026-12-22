@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -153,10 +154,14 @@ func (h *V1Handler) CreateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := truncateUTF8(strings.TrimSpace(in.Name), MaxSavedFoodName)
+	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		apierr.Write(w, r, apierr.Unprocessable("A saved food needs a name.",
 			apierr.InvalidParam{Name: "name", Reason: "required"}))
+		return
+	}
+	if prob := savedFoodTextTooLong("name", name, MaxSavedFoodName); prob != nil {
+		apierr.Write(w, r, prob)
 		return
 	}
 	if in.Calories != nil && !entryCaloriesInRange(*in.Calories) {
@@ -178,29 +183,33 @@ func (h *V1Handler) CreateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 
 	var emoji *string
 	if in.Emoji != nil {
-		if e := truncateUTF8(strings.TrimSpace(*in.Emoji), MaxSavedFoodEmoji); e != "" {
+		e := strings.TrimSpace(*in.Emoji)
+		if prob := savedFoodTextTooLong("emoji", e, MaxSavedFoodEmoji); prob != nil {
+			apierr.Write(w, r, prob)
+			return
+		}
+		if e != "" {
 			emoji = &e
 		}
 	}
 
 	user := v1User(r)
-	var count int
-	if err := h.Pool.QueryRow(r.Context(),
-		"SELECT COUNT(*)::int FROM saved_foods WHERE user_id = $1", user.ID).Scan(&count); err != nil {
-		apierr.Write(w, r, dbFail("count saved foods", err))
-		return
-	}
-	if count >= MaxSavedFoods {
+	var f *v1SavedFood
+	err := withUserCap(r.Context(), h.Pool, service.LockSavedFoods, user.ID, countSavedFoodsSQL, MaxSavedFoods,
+		func(tx pgx.Tx, _ int) error {
+			var err error
+			f, err = scanSavedFood(tx.QueryRow(r.Context(), `
+				INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+savedFoodSelect,
+				user.ID, name, emoji, in.Calories,
+				macros["protein"], macros["carbs"], macros["fat"], macros["fiber"], macros["sugar"]))
+			return err
+		})
+	if errors.Is(err, errAtCap) {
 		apierr.Write(w, r, apierr.Conflict(
 			fmt.Sprintf("You already have the maximum of %d saved foods.", MaxSavedFoods)))
 		return
 	}
-
-	f, err := scanSavedFood(h.Pool.QueryRow(r.Context(), `
-		INSERT INTO saved_foods (user_id, name, emoji, amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+savedFoodSelect,
-		user.ID, name, emoji, in.Calories,
-		macros["protein"], macros["carbs"], macros["fat"], macros["fiber"], macros["sugar"]))
 	if err != nil {
 		// saved_foods_user_name_idx is unique on (user_id, lower(name)) —
 		// surface that as a 409 rather than a 500.
@@ -221,7 +230,7 @@ func (h *V1Handler) CreateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 // v1SavedFoodPatch is the PATCH body. Optional fields distinguish absent from
 // an explicit null; see Optional's doc comment.
 type v1SavedFoodPatch struct {
-	Name     *string          `json:"name"`
+	Name     *string          `json:"name" v1:"nonnull"`
 	Emoji    Optional[string] `json:"emoji"`
 	Calories Optional[int]    `json:"calories"`
 	ProteinG Optional[int]    `json:"protein_g"`
@@ -252,10 +261,14 @@ func (h *V1Handler) UpdateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if in.Name != nil {
-		name := truncateUTF8(strings.TrimSpace(*in.Name), MaxSavedFoodName)
+		name := strings.TrimSpace(*in.Name)
 		if name == "" {
 			apierr.Write(w, r, apierr.Unprocessable("A saved food needs a name.",
 				apierr.InvalidParam{Name: "name", Reason: "must not be empty"}))
+			return
+		}
+		if prob := savedFoodTextTooLong("name", name, MaxSavedFoodName); prob != nil {
+			apierr.Write(w, r, prob)
 			return
 		}
 		set("name", name)
@@ -263,8 +276,11 @@ func (h *V1Handler) UpdateSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 	if in.Emoji.Set {
 		if in.Emoji.Value == nil {
 			set("emoji", nil)
-		} else if e := truncateUTF8(strings.TrimSpace(*in.Emoji.Value), MaxSavedFoodEmoji); e == "" {
+		} else if e := strings.TrimSpace(*in.Emoji.Value); e == "" {
 			set("emoji", nil)
+		} else if prob := savedFoodTextTooLong("emoji", e, MaxSavedFoodEmoji); prob != nil {
+			apierr.Write(w, r, prob)
+			return
 		} else {
 			set("emoji", e)
 		}
@@ -379,8 +395,10 @@ func (h *V1Handler) TrackSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, prob)
 		return
 	}
+	// The body is optional (every field has a default), so no body at all is
+	// `{}`: a generated client following the spec sends none.
 	var in v1TrackInput
-	if prob := decodeV1(w, r, &in); prob != nil {
+	if prob := decodeV1Optional(w, r, &in); prob != nil {
 		apierr.Write(w, r, prob)
 		return
 	}
@@ -469,4 +487,17 @@ func (h *V1Handler) broadcastFoods(userID int) {
 	if h.Broker != nil {
 		h.Broker.BroadcastSavedFoodChange(userID)
 	}
+}
+
+// savedFoodTextTooLong refuses a name or emoji over its limit in characters
+// (code points), the unit the app and the web cap these inputs in. v1 refuses
+// rather than truncates: a cut name could collide with an existing one and
+// answer "already exists" for a name nobody saved, and a cut emoji could end
+// mid-sequence (a dangling zero-width joiner).
+func savedFoodTextTooLong(field, v string, maxChars int) *apierr.Problem {
+	if utf8.RuneCountInString(v) <= maxChars {
+		return nil
+	}
+	return apierr.Unprocessable(fmt.Sprintf("The %s is too long.", field),
+		apierr.InvalidParam{Name: field, Reason: fmt.Sprintf("at most %d characters", maxChars)})
 }

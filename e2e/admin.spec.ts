@@ -1,10 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { psql, fetchMailpitMessages, clearMailpit, detectAdminEmail } from './fixtures/helpers';
 import { chooseOption, selectedValue, expectSelectValue } from './fixtures/select';
+import { completeStepUp } from './fixtures/stepup';
 
 // storageState: 'e2e/.auth/admin.json' is set by the 'admin' project in playwright.config.ts
 
 const ADMIN_EMAIL = detectAdminEmail();
+// Seeded by e2e/setup-test-user.ts for both admin addresses.
+const ADMIN_PASSWORD = 'admin1234test';
 
 test.describe('Admin Panel', () => {
   test.describe.configure({ mode: 'serial' });
@@ -152,6 +155,14 @@ test.describe('Admin Panel', () => {
     const csrfRes = await page.request.get('/api/csrf');
     const { token } = await csrfRes.json();
 
+    // Deleting a user is step-up gated (the harness's grace is 10s), so
+    // re-authenticate first; the self-delete guard is what this test is about.
+    const stepUpRes = await page.request.post('/api/auth/step-up', {
+      headers: { 'X-CSRF-Token': token },
+      data: { password: ADMIN_PASSWORD },
+    });
+    expect(stepUpRes.status()).toBe(200);
+
     // Try to delete self via API — should return 400
     const deleteRes = await page.request.post(`/admin/users/${user.id}/delete`, {
       headers: { 'X-CSRF-Token': token },
@@ -275,6 +286,8 @@ test.describe('Admin Panel', () => {
     // Confirm deletes.
     dialog = await openDelete();
     await dialog.getByRole('button', { name: 'Delete user' }).click();
+    // Deleting a user needs a fresh step-up; the harness's grace is 10s.
+    await completeStepUp(page, ADMIN_PASSWORD);
     await expect(dialog).toBeHidden({ timeout: 5000 });
 
     // Wait for removal — clear search to see full list

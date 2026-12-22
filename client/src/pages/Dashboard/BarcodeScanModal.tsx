@@ -79,9 +79,14 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
     setPhase('loading');
     setErrorMsg('');
     stopScanner();
+    // stopScanner bumps the session, and so does leaving the panel: a lookup
+    // that answers after that is stale and must not put its product on the
+    // reset panel (it showed instead of the camera next time, sweep WEB-19).
+    const session = scanSessionRef.current;
 
     try {
       const res = await lookupBarcode(code);
+      if (session !== scanSessionRef.current) return;
       if (!res.ok) {
         setErrorMsg(res.error || t('barcodeScan.errorProductNotFound'));
         setPhase('error');
@@ -104,6 +109,7 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
       setGrams(String(p.servingQuantity || 100));
       setPhase('result');
     } catch {
+      if (session !== scanSessionRef.current) return;
       setErrorMsg(t('barcodeScan.errorLookupFailed'));
       setPhase('error');
     }

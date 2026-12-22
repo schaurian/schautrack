@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/config"
 	"schautrack/internal/database"
@@ -64,6 +65,15 @@ func main() {
 		slog.Error("schema init failed after all retries; aborting startup", "error", err)
 		os.Exit(1)
 	}
+
+	// Restart-tier settings saved in /admin (trust_proxy, SMTP, OIDC,
+	// passkeys, ...) are exported into the environment where the operator left
+	// the variable unset, and the config is rebuilt from it. Everything below
+	// is built from this cfg, so it must stay right here: after migrations
+	// (the admin_settings table), before the first limiter or handler.
+	cfg = applyAdminSettings(ctx, pool, cfg)
+
+	secureStoredAIKeys(ctx, pool, cfg.AIKeyEncryptSecret)
 
 	// Services
 	settingsCache := database.NewSettingsCache(pool)
@@ -229,6 +239,9 @@ func main() {
 		// Step-up via OIDC re-auth — only path that doesn't need RequireLocalAuth
 		// because it's literally for users whose only auth method is OIDC.
 		r.With(middleware.RequireLogin).Get("/auth/oidc/step-up", oidcHandler.StepUpInit)
+		// Linking an SSO identity adds a way to sign in: gated like passkey
+		// registration. GET /auth/oidc/login never links.
+		r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/auth/oidc/link", oidcHandler.LinkInit)
 		r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/settings/oidc/unlink", oidcHandler.Unlink)
 	}
 
@@ -420,7 +433,10 @@ func main() {
 	// Admin routes
 	adminHandler := &handler.AdminHandler{Pool: pool, Settings: settingsCache, Cfg: cfg, Email: emailService, Broker: sseBroker}
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/settings", adminHandler.UpdateSettings)
-	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/users/{id}/delete", adminHandler.DeleteUser)
+	// Deleting another account is irreversible, so it needs a fresh step-up
+	// like the user's own /delete. Settings and invite changes are reversible
+	// and audited, and stay on login + admin + CSRF.
+	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), stepUp, session.CsrfProtection).Post("/admin/users/{id}/delete", adminHandler.DeleteUser)
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/invites", adminHandler.CreateInvite)
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail)).Get("/admin/invites", adminHandler.ListInvites)
 	r.With(middleware.RequireLogin, middleware.RequireAdmin(cfg.AdminEmail), session.CsrfProtection).Post("/admin/invites/{id}/delete", adminHandler.DeleteInvite)
@@ -547,6 +563,50 @@ func warnUncappedAIKey(ctx context.Context, cfg *config.Config, settings *databa
 	}
 	slog.Warn("global AI key configured with no daily limit: every account can spend the operator's AI budget without a cap — set AI_DAILY_LIMIT, or ai_daily_limit in the admin panel",
 		"ai_key_source", key.Source)
+}
+
+// applyAdminSettings overlays the restart-tier admin settings stored in the
+// database onto the environment (env wins, the row is the fallback) and
+// returns the config rebuilt from it (handler.ReloadConfig also re-reads the
+// step-up TTL). On any failure it keeps the
+// env-only config it was given: a missing overlay must not stop the server.
+func applyAdminSettings(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config) *config.Config {
+	applied, err := handler.ApplyAdminSettingsToEnv(ctx, pool)
+	if err != nil {
+		slog.Error("reading admin settings failed; using environment only", "error", err)
+		return cfg
+	}
+	if len(applied) == 0 {
+		return cfg
+	}
+	reloaded, err := handler.ReloadConfig(cfg)
+	if err != nil {
+		slog.Error("config reload with admin settings failed; using environment only", "error", err)
+		return cfg
+	}
+	slog.Info("admin settings applied from the database", "keys", applied)
+	return reloaded
+}
+
+// secureStoredAIKeys encrypts personal AI keys an older version stored in
+// plaintext (it did so whenever AI_KEY_ENCRYPTION_SECRET was unset), and
+// warns when the secret is missing or malformed: without it personal keys
+// cannot be saved at all. A failure here is logged, never fatal.
+func secureStoredAIKeys(ctx context.Context, pool *pgxpool.Pool, secret string) {
+	if secret != "" && !service.ValidAIKeySecret(secret) {
+		slog.Warn("AI_KEY_ENCRYPTION_SECRET is not 64 hex characters (generate one with `openssl rand -hex 32`); personal AI keys cannot be saved")
+	}
+	encrypted, remaining, err := service.EncryptPlaintextAIKeys(ctx, pool, secret)
+	if err != nil {
+		slog.Error("encrypting plaintext personal AI keys failed", "error", err)
+		return
+	}
+	if encrypted > 0 {
+		slog.Info("encrypted personal AI keys that were stored in plaintext", "count", encrypted)
+	}
+	if remaining > 0 {
+		slog.Warn("personal AI keys are stored in plaintext and unusable until AI_KEY_ENCRYPTION_SECRET is set; they are encrypted on the next start with a valid secret", "count", remaining)
+	}
 }
 
 // spaFallback serves static files from the client dist directory and public directory,
