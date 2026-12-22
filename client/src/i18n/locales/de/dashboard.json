@@ -128,7 +128,8 @@
     "editFieldAriaLabel": "{{field}} für {{name}}",
     "nameFieldLabel": "Name",
     "savedAnnouncement": "{{field}} für {{name}} gespeichert",
-    "savedLabel": "Gespeichert"
+    "savedLabel": "Gespeichert",
+    "fieldNeedsValue": "Gib Kalorien oder mindestens einen Makronährstoff ein."
   },
   "notes": {
     "sectionTitle": "Notizen",

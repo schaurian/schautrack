@@ -4,6 +4,11 @@ import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import i18n from '@/i18n';
 
+/** Every query an event can invalidate: refetched after a reconnect. */
+const RECONNECT_KEYS: QueryKey[] = [
+  ['dashboard'], ['day-entries'], ['weight'], ['plan'], ['todos'], ['todos-day'], ['note'], ['savedFoods'], ['settings'],
+];
+
 export function useSSE() {
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
@@ -51,6 +56,7 @@ export function useSSE() {
     // EventSource after unmount (e.g. after logout, when the endpoint
     // would 401 forever).
     let disposed = false;
+    let opened = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     const connect = () => {
@@ -71,7 +77,8 @@ export function useSSE() {
       });
 
       source.addEventListener('link-change', (e) => {
-        revalidate(['dashboard'], ['settings']);
+        // savedFoods: a removed link takes the friend's shared foods with it.
+        revalidate(['dashboard'], ['settings'], ['savedFoods']);
         fetchUser();
         try {
           const data = JSON.parse(e.data as string) as { type?: string; email?: string };
@@ -82,13 +89,14 @@ export function useSSE() {
       });
 
       source.addEventListener('link-label-change', () => {
-        revalidate(['dashboard']);
+        // settings too: an open Account links list must show the new label.
+        revalidate(['dashboard'], ['settings']);
       });
 
       source.addEventListener('link-shares-change', () => {
         // A permission change can add/remove whole sections from a linked
         // dashboard. Refresh both the viewer and any other open settings tab.
-        revalidate(['dashboard'], ['settings']);
+        revalidate(['dashboard'], ['settings'], ['savedFoods']);
       });
 
       source.addEventListener('todo-change', () => {
@@ -105,6 +113,10 @@ export function useSSE() {
 
       source.onopen = () => {
         retryDelayRef.current = 2000;
+        // A reconnect: whatever changed while the stream was down (up to 30 s
+        // of backoff) sent events nobody heard. Refetch what they would have.
+        if (opened) revalidate(...RECONNECT_KEYS);
+        opened = true;
       };
 
       source.onerror = () => {

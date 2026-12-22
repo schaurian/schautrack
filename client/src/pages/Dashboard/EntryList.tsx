@@ -251,7 +251,17 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
         return;
       }
       // 0 clears the value, as an empty field does.
-      data[editing === 'amount' ? 'amount' : `${editing}_g`] = parsed.value === 0 ? null : parsed.value;
+      const value = parsed.value === 0 ? null : parsed.value;
+      // ...but not the last one: an entry with no calories and no macro is
+      // what Add food refuses, and an inline edit used to store it (WEB-21).
+      const after = { amount: entry.amount || null, ...Object.fromEntries(Object.entries(entry.macros ?? {}).map(([k, v]) => [k, v || null])) } as Record<string, number | null>;
+      after[editing] = value;
+      if (Object.values(after).every((v) => v == null)) {
+        setEditError({ ok: false, error: 'empty', min: 0, max: 0 });
+        refocusField.current = null;
+        return;
+      }
+      data[editing === 'amount' ? 'amount' : `${editing}_g`] = value;
     }
 
     try {

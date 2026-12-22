@@ -128,7 +128,8 @@
     "editFieldAriaLabel": "{{field}} de {{name}}",
     "nameFieldLabel": "Nome",
     "savedAnnouncement": "{{field}} de {{name}} salvo",
-    "savedLabel": "Salvo"
+    "savedLabel": "Salvo",
+    "fieldNeedsValue": "Introduza calorias ou pelo menos um macronutriente."
   },
   "notes": {
     "sectionTitle": "Notas",

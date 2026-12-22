@@ -128,7 +128,8 @@
     "editFieldAriaLabel": "{{field}} voor {{name}}",
     "nameFieldLabel": "Naam",
     "savedAnnouncement": "{{field}} voor {{name}} opgeslagen",
-    "savedLabel": "Opgeslagen"
+    "savedLabel": "Opgeslagen",
+    "fieldNeedsValue": "Vul calorieën of minstens één macro in."
   },
   "notes": {
     "sectionTitle": "Notities",
