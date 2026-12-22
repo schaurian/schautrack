@@ -84,12 +84,18 @@ func TestCredentialChangesRevokeStaleState(t *testing.T) {
 
 	t.Run("email change", func(t *testing.T) {
 		const email = "revoke-email@handler.test"
+		// The account ends up at the new address, which the seed's cleanup
+		// (by the old address) does not find.
+		dropNew := func() { pool.Exec(context.Background(), `DELETE FROM users WHERE email = 'revoke-email-new@handler.test'`) }
+		dropNew()
+		t.Cleanup(dropNew)
 		f := setup(t, email)
-		if _, err := pool.Exec(ctx, `INSERT INTO email_verification_tokens (user_id, token, new_email, expires_at) VALUES ($1, '515151', 'revoke-email-new@handler.test', NOW() + INTERVAL '30 minutes')`, f.id); err != nil {
+		code := strconv.Itoa(500000 + f.id%100000)
+		if _, err := pool.Exec(ctx, `INSERT INTO email_verification_tokens (user_id, token, new_email, expires_at) VALUES ($1, $2, 'revoke-email-new@handler.test', NOW() + INTERVAL '30 minutes')`, f.id, code); err != nil {
 			t.Fatal(err)
 		}
 		h := &AuthHandler{Pool: pool, Email: codeTestSMTP(), Cfg: &config.Config{}}
-		r := asUser(f, email, "/settings/email/verify", `{"code":"515151"}`)
+		r := asUser(f, email, "/settings/email/verify", `{"code":"`+code+`"}`)
 		session.GetSession(r).Set("pendingEmailChange", "revoke-email-new@handler.test")
 		session.GetSession(r).Set("pendingEmailChangeCreatedAt", time.Now().Unix())
 		w := httptest.NewRecorder()
