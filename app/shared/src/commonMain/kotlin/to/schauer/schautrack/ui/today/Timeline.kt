@@ -105,7 +105,7 @@ fun Timeline(s: TodayState, vm: TodayViewModel, onOpenDay: () -> Unit) {
                         row = row,
                         specs = specsByRow[row.userId].orEmpty(),
                         dates = dates,
-                        today = s.today,
+                        today = vm.todayOf(row.userId),
                         loading = loading,
                         active = row.userId == s.viewUserId,
                         selected = s.selected,

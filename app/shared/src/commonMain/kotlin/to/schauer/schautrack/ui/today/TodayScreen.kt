@@ -135,7 +135,7 @@ fun TodayScreen(
                 return@Column
             }
             // The web's Dashboard (`isError && !dashboard`): a day that failed to load and has nothing to show is the error state.
-            if (s.error != null && s.entries.isEmpty()) {
+            if (s.showsDayError) {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.TopCenter) {
                     ErrorState(onRetry = vm::retryDay, detail = s.error, retrying = !s.entriesLoaded)
                 }
@@ -213,6 +213,9 @@ private fun NoticeToasts(s: TodayState, vm: TodayViewModel) {
             TodayNotice.WeightDeleteFailed -> stringResource(Res.string.dashboard__weight_toastdeletefailed)
         }
     }
+    // A refresh that failed under a day already on screen keeps the day and says so here.
+    val staleError = s.error?.takeIf { s.dayShown }
+    LaunchedEffect(staleError) { staleError?.let { toasts.show(it) } }
     val undo = stringResource(Res.string.dashboard__entries_undolabel)
     LaunchedEffect(s.noticeSeq) {
         val n = s.notice ?: return@LaunchedEffect
