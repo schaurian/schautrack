@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -121,10 +122,10 @@ func (h *V1Handler) PutPlanGoalV1(w http.ResponseWriter, r *http.Request) {
 
 // goalFieldRule is the invalid_params reason for each goal field.
 var goalFieldRule = map[string]string{
-	"target_weight": "must be greater than 0 and at most 9999.99",
+	"target_weight": fmt.Sprintf("must be greater than 0 and at most %g", service.MaxWeight),
 	"pace_mode":     "must be rate or date",
-	"rate_per_week": "required for pace_mode rate; greater than 0 and at most 99",
-	"target_date":   "required for pace_mode date; a YYYY-MM-DD date after today",
+	"rate_per_week": "required for pace_mode rate; when sent, at least 0.01 and at most 99",
+	"target_date":   "required for pace_mode date, a YYYY-MM-DD date after today; when sent in rate mode, a valid YYYY-MM-DD date",
 }
 
 // DeletePlanGoalV1 handles DELETE /api/v1/plan/goal: abandon the active goal.

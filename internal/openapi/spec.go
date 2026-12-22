@@ -107,7 +107,11 @@ Besides the generic types each status carries (` + "`validation-failed`" + `,
 | ` + "`already-linked`" + ` | 409 | The accounts are linked already, or a request between them is pending. |
 | ` + "`no-such-account`" + ` | 404 | No account has that email. |
 | ` + "`self-link`" + ` | 422 | An account cannot link to itself. |
-| ` + "`not-implemented`" + ` | 501 | This server version documents the endpoint but does not serve it yet. |
+| ` + "`feature-disabled`" + ` | 404 | The operator turned this optional feature off (barcode lookup, AI estimates, events); see ` + "`server.features`" + ` on ` + "`GET /me`" + `. |
+| ` + "`ai-daily-limit`" + ` | 429 | The account has used today's AI-estimate allowance on the server's key. |
+| ` + "`upstream-unavailable`" + ` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
+| ` + "`body-too-large`" + ` | 413 | The request body exceeds the size limit. |
+| ` + "`method-not-allowed`" + ` | 405 | The path exists but not for this method. The ` + "`Allow`" + ` header lists the methods it takes. |
 
 The ` + "`type`" + ` URIs are **stable identifiers, not endpoints**. Every instance,
 self-hosted ones included, emits the same ` + "`https://schautrack.com/problems/…`" + `
@@ -129,6 +133,13 @@ zone.
 ` + "`next_cursor`" + ` from a response back as ` + "`cursor`" + ` to fetch the next
 page; stop when ` + "`has_more`" + ` is false. Cursors are opaque — do not
 construct them.
+
+## Null and absent
+
+In a ` + "`PATCH`" + ` body, a key you leave out is left unchanged. ` + "`null`" + ` clears a
+field only where the schema allows ` + "`null`" + `; on any other field (` + "`timezone`" + `,
+` + "`features.notes`" + `, an entry's ` + "`calories`" + `, …) it is refused with ` + "`422`" + `
+naming the field, never silently ignored.
 
 ## Retrying safely
 
@@ -539,14 +550,15 @@ func schemas() map[string]*Schema {
 			"id", "name", "emoji", "calories", "macros", "use_count", "last_used_at", "created_at", "updated_at"),
 		"SavedFoodInput": object("A new saved food.",
 			mergeProps(map[string]*Schema{
-				"name":     str("Food name, up to 80 bytes. Must be unique for the account."),
-				"emoji":    str("Optional emoji, up to 16 bytes."),
+				"name": {Type: "string", Description: "Food name, up to 80 characters; a longer one is refused, " +
+					"not truncated. Must be unique for the account.", MaxLength: intp(80)},
+				"emoji":    {Type: "string", Description: "Optional emoji, up to 16 characters.", MaxLength: intp(16)},
 				"calories": withRange(integer("Energy per unit, kilocalories."), -9999, 9999),
 			}, macroInputProps()), "name"),
-		"SavedFoodPatch": object("Fields to change. `null` clears a nullable field.",
+		"SavedFoodPatch": object("Fields to change. `null` clears a nullable field; `null` on `name` is refused with 422.",
 			mergeProps(map[string]*Schema{
-				"name":     str("Food name."),
-				"emoji":    nullStr("`null` clears the emoji."),
+				"name":     {Type: "string", Description: "Food name, up to 80 characters.", MaxLength: intp(80)},
+				"emoji":    {Type: []string{"string", "null"}, Description: "Up to 16 characters. `null` clears the emoji.", MaxLength: intp(16)},
 				"calories": withRange(nullInt("Energy per unit."), -9999, 9999),
 			}, macroInputProps())),
 		"SavedFoodList": object("Saved foods, most-used first. Never partial.", map[string]*Schema{
@@ -1229,6 +1241,7 @@ func paths() map[string]*PathItem {
 
 				Responses: merge(map[string]*Response{
 					"200": ok200("The saved foods.", ref("SavedFoodList")),
+					"400": respRef("BadRequest"),
 				}, errs(nil)),
 			},
 			Post: &Operation{
@@ -1269,8 +1282,9 @@ func paths() map[string]*PathItem {
 		},
 		"/saved-foods/{id}/track": {Post: &Operation{
 			OperationID: "trackSavedFood", Summary: "Log a saved food as an entry",
-			Description: "Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry.",
-			Tags:        []string{"Saved foods"}, Scope: service.ScopeEntriesWrite,
+			Description: "Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. " +
+				"The body is optional: send none to log one unit today.",
+			Tags: []string{"Saved foods"}, Scope: service.ScopeEntriesWrite,
 			Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
 			Parameters:  []Parameter{idParam, idempotencyParam},
 			RequestBody: &RequestBody{Content: jsonBody(ref("TrackInput"))},
@@ -1527,7 +1541,7 @@ func paritySchemas() map[string]*Schema {
 			"email": str("The other account's email."),
 		}, "email"),
 		"LinkPatch": object("Link settings to change. Omit a field to leave it alone.", map[string]*Schema{
-			"label":          {Type: []string{"string", "null"}, Description: "Your name for this link. `null` clears it.", MaxLength: intp(120)},
+			"label":          {Type: []string{"string", "null"}, Description: "Your name for this link, up to 120 characters. `null` clears it.", MaxLength: intp(120)},
 			"shares_to_them": shareFlags("What you share with them. An absent category is left alone."),
 		}),
 		"AppliedBudget": object("The plan's budget, now the account's calorie goal.", map[string]*Schema{
@@ -1651,7 +1665,9 @@ func parityPaths() map[string]*PathItem {
 			Parameters:  []Parameter{idempotencyParam},
 			RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("LinkRequestInput"))},
 			Responses: merge(map[string]*Response{
-				"201": created201("The outgoing request.", ref("LinkRequest"), "URL of the created request."),
+				"201": created201("The outgoing request.", ref("LinkRequest"),
+					"`/api/v1/links`, where the pending request is listed. A request has no URL of its own; "+
+						"cancel it with `DELETE /link-requests/{id}` using the returned `id`."),
 				"400": respRef("BadRequest"), "404": respRef("NotFound"),
 				"409": respRef("Conflict"), "422": respRef("Unprocessable"),
 			}, errs(nil)),

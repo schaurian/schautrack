@@ -89,8 +89,14 @@ func TestV1LinkRequestIsAcceptedByItsTargetOnly(t *testing.T) {
 	if sent.Email != bEmail {
 		t.Errorf("request email = %q, want %q", sent.Email, bEmail)
 	}
-	if loc, want := rec.Header().Get("Location"), "/api/v1/link-requests/"+strconv.Itoa(sent.ID); loc != want {
+	// A request has no GET of its own (API-39); Location names the list that
+	// carries it, and that URL answers.
+	if loc, want := rec.Header().Get("Location"), "/api/v1/links"; loc != want {
 		t.Errorf("Location = %q, want %q", loc, want)
+	}
+
+	if got := e.get(rec.Header().Get("Location"), tokA); got.Code != http.StatusOK {
+		t.Errorf("GET Location = %d, want 200", got.Code)
 	}
 
 	a, b := e.links(tokA), e.links(tokB)

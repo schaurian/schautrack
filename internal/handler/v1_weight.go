@@ -252,7 +252,15 @@ func (h *V1Handler) PutWeightV1(w http.ResponseWriter, r *http.Request) {
 	// the parser no longer enforces — the comment and the error string are the
 	// only places the API states the limit, and a stale limit in an error
 	// message is worse than none.
-	parsed := service.ParseWeight(fmt.Sprintf("%v", in.Weight))
+	//
+	// The float is range-checked as sent, then formatted at fixed precision
+	// for the parser, as bodyFatUpdate does: `%v` renders a computed value
+	// such as a lb→kg conversion (74.97891700882329) at full length, past the
+	// parser's 12-byte input cap, and an in-range weight was refused.
+	var parsed service.ParseWeightResult
+	if in.Weight > 0 && in.Weight <= service.MaxWeight {
+		parsed = service.ParseWeight(strconv.FormatFloat(in.Weight, 'f', 4, 64))
+	}
 	if !parsed.Ok {
 		apierr.Write(w, r, apierr.Unprocessable("The weight value is not usable.",
 			apierr.InvalidParam{

@@ -53,9 +53,9 @@ type v1MacroPatch[T any] struct {
 // v1FeaturesPatch toggles the per-account opt-ins GET /me reports under
 // `features`. Plain pointers: none of them is nullable.
 type v1FeaturesPatch struct {
-	Todos   *bool `json:"todos"`
-	Notes   *bool `json:"notes"`
-	BodyFat *bool `json:"body_fat"`
+	Todos   *bool `json:"todos" v1:"nonnull"`
+	Notes   *bool `json:"notes" v1:"nonnull"`
+	BodyFat *bool `json:"body_fat" v1:"nonnull"`
 }
 
 // --- GET /days ----------------------------------------------------------------
@@ -128,17 +128,17 @@ type v1LinkRequestCreate struct {
 // v1SharesPatch is what the caller shares with the other side. Absent keys are
 // left alone. SavedFoods uses the service.ShareCategories key "savedfoods".
 type v1SharesPatch struct {
-	Nutrition  *bool `json:"nutrition"`
-	Weight     *bool `json:"weight"`
-	Todos      *bool `json:"todos"`
-	Notes      *bool `json:"notes"`
-	SavedFoods *bool `json:"savedfoods"`
+	Nutrition  *bool `json:"nutrition" v1:"nonnull"`
+	Weight     *bool `json:"weight" v1:"nonnull"`
+	Todos      *bool `json:"todos" v1:"nonnull"`
+	Notes      *bool `json:"notes" v1:"nonnull"`
+	SavedFoods *bool `json:"savedfoods" v1:"nonnull"`
 }
 
 // v1LinkPatch is the PATCH /links/{user_id} body.
 type v1LinkPatch struct {
-	Label        Optional[string] `json:"label"` // null clears; at most 120 bytes, the session handler's limit
-	SharesToThem *v1SharesPatch   `json:"shares_to_them"`
+	Label        Optional[string] `json:"label"` // null clears; at most 120 characters, the session handler's limit
+	SharesToThem *v1SharesPatch   `json:"shares_to_them" v1:"nonnull"`
 }
 
 // --- Plan writes --------------------------------------------------------------

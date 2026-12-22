@@ -177,7 +177,7 @@ func parseSavedFoodPayload(body map[string]any, forCreate bool) (*savedFoodInput
 	if name, present := optionalString(body, "name"); present {
 		out.hasName = true
 		if name != nil {
-			out.name = truncateUTF8(*name, MaxSavedFoodName)
+			out.name = truncateRunes(*name, MaxSavedFoodName)
 		}
 		if out.name == "" {
 			return nil, http.StatusBadRequest, "Name is required"
@@ -189,7 +189,7 @@ func parseSavedFoodPayload(body map[string]any, forCreate bool) (*savedFoodInput
 	if emoji, present := optionalString(body, "emoji"); present {
 		out.hasEmoji = true
 		if emoji != nil && *emoji != "" {
-			raw := truncateUTF8(*emoji, MaxSavedFoodEmoji)
+			raw := truncateRunes(*emoji, MaxSavedFoodEmoji)
 			out.emoji = &raw
 		}
 	}
