@@ -301,6 +301,27 @@ class TodayViewModelTest {
         assertEquals(LocalDate.parse("2026-12-05"), vm.todayOf(99))
     }
 
+    // Sweep APP-25: past midnight yesterday's entries showed under the new day until it loaded.
+    @Test
+    fun `a midnight rollover starts the new day empty instead of showing yesterday's entries`() {
+        fake.entries.entries += Entry(id = 1, date = "2026-12-06", calories = 300)
+        val vm = vm()
+        settle()
+        assertEquals(1, vm.state.value.entries.size)
+        vm.setMe(me(today = "2026-12-07"))
+        assertEquals(LocalDate.parse("2026-12-07"), vm.state.value.selected)
+        assertTrue(vm.state.value.entries.isEmpty())
+    }
+
+    // Sweep APP-25: a linked account's reading showed in the viewer's unit.
+    @Test
+    fun `the weight row shows the reading's own unit`() {
+        val s = TodayState(me = me(), today = LocalDate.parse("2026-12-06"), selected = LocalDate.parse("2026-12-06"))
+        assertEquals(s.me.user.weightUnit, s.shownWeightUnit)
+        assertEquals("lb", s.copy(weight = Weight("2026-12-06", 176.0, unit = "lb")).shownWeightUnit)
+        assertEquals("lb", s.copy(lastWeight = Weight("2026-12-01", 176.0, unit = "lb")).shownWeightUnit)
+    }
+
     // 5 — live updates: another user's event does nothing while viewing self; your own refetches once after the debounce.
     @Test
     fun `events refetch only for the viewed user, once per debounce`() {

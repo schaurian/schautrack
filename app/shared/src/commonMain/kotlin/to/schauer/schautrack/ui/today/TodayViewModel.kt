@@ -241,10 +241,13 @@ class TodayViewModel(
         val newToday = LocalDate.parse(me.server.today)
         val follow = s.selected == s.today && newToday != s.today
         _state.update {
-            it.copy(
+            val moved = it.copy(
                 me = me, today = newToday, selected = if (follow) newToday else it.selected,
                 weekOffset = if (follow) 0 else weekOffsetOf(it.selected, newToday, it.firstDay),
             )
+            // Past midnight yesterday's entries must not show under the new day while it loads
+            // (or for good, if that load fails): the day starts empty, as a picked day does.
+            if (follow) moved.copy(entries = emptyList(), entriesLoaded = false, dayShown = false, weight = null, lastWeight = null, error = null) else moved
         }
         if (follow) {
             refreshDay()

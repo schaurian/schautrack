@@ -152,6 +152,8 @@ class AccountViewModel(
             op = op,
             onError = { e -> fail(e, fallback) },
             onPaused = { _state.update { it.copy(busy = null) } },
+            // The retry after step-up is busy again: without it 2FA Activate or Import could be sent twice.
+            onResumed = { _state.update { it.copy(busy = busy) } },
         )
     }
 
