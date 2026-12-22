@@ -33,8 +33,12 @@ fun plainFromRepr(repr: String): String {
     return if (neg) "-$out" else out
 }
 
-/** Whether the device language writes decimals with a comma. */
-expect fun deviceUsesDecimalComma(): Boolean
+/**
+ * Whether typed amounts take a decimal comma: the app language's rule (formatLanguage), the
+ * one numbers are shown in, as the web parses by its i18n language. The device region used
+ * to decide, so an English app on a German-region phone read "1,500" kcal as 1.5.
+ */
+expect fun inputUsesDecimalComma(): Boolean
 
 /** One fraction digit, the device locale, no grouping (the web's formatDecimal). */
 expect fun formatOneDecimal(v: Double): String

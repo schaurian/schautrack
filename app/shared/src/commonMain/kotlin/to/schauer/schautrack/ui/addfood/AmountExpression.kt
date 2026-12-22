@@ -37,8 +37,8 @@ object AmountExpression {
     private val HEX_RE = Regex("(^|[^0-9.])0[xX][0-9a-fA-F]")
     private val ALLOWED_RE = Regex("^[0-9+\\-*/().]+$")
 
-    /** Whether the device language writes decimals with a comma. */
-    fun localeUsesDecimalComma(): Boolean = to.schauer.schautrack.platform.deviceUsesDecimalComma()
+    /** Whether the app language writes decimals with a comma ([to.schauer.schautrack.platform.inputUsesDecimalComma]). */
+    fun localeUsesDecimalComma(): Boolean = to.schauer.schautrack.platform.inputUsesDecimalComma()
 
     /** Rounds a half away from zero, like Go's `math.Round` (the server) and the web's preview. */
     fun roundHalfAwayFromZero(v: Double): Long = if (v < 0) -abs(v).roundToLong() else v.roundToLong()

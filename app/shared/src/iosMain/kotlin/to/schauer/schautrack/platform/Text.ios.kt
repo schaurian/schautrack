@@ -28,7 +28,7 @@ actual fun roundSignificant12(n: Double): Double {
 /** BigDecimal.valueOf(v) (the shortest repr) with trailing zeros stripped, never in E notation. */
 actual fun plainDecimalString(v: Double): String = plainFromRepr(v.toString())
 
-actual fun deviceUsesDecimalComma(): Boolean = NSLocale.currentLocale.decimalSeparator == ","
+actual fun inputUsesDecimalComma(): Boolean = formatNSLocale().decimalSeparator == ","
 
 /**
  * The app language (NSLocale.preferredLanguages, which carries the per-app
@@ -37,7 +37,7 @@ actual fun deviceUsesDecimalComma(): Boolean = NSLocale.currentLocale.decimalSep
  */
 actual fun uiLocaleTag(): String = (NSLocale.preferredLanguages.firstOrNull() as? String) ?: "en"
 
-/** Output formatting in the app language; input keeps accepting the device's separator ([deviceUsesDecimalComma]). */
+/** Formatting and input ([inputUsesDecimalComma]) both follow the app language. */
 internal fun formatNSLocale(): NSLocale = NSLocale(localeIdentifier = formatLocaleTag())
 
 private fun decimalFormatter(min: Int, max: Int) = NSNumberFormatter().apply {
