@@ -10,10 +10,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrl
 import to.schauer.schautrack.data.http.RequestBody.Companion.toRequestBody
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.NetworkMessage
+import to.schauer.schautrack.data.NoServer
 import to.schauer.schautrack.data.ApiJson
 
 /** One way to confirm identity again, as the server's step-up 403 lists them. */
@@ -144,13 +144,14 @@ class SessionHttp(
     private val transport: HttpTransport,
     val cookies: SessionCookieJar,
 ) {
-    val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
+    /** Null when [baseUrl] is no http(s) URL: calls then fail, construction never does. */
+    private val base: HttpUrl? = serverBase(baseUrl)
 
     @Volatile
     private var csrf: String? = null
 
     fun url(path: String, build: HttpUrl.Builder.() -> Unit = {}): HttpUrl =
-        base.newBuilder().addPathSegments(path.trimStart('/')).apply(build).build()
+        (base ?: throw NoServer.exception()).newBuilder().addPathSegments(path.trimStart('/')).apply(build).build()
 
     /** GET, mapped: returns the JSON object of a 2xx. */
     suspend fun getJson(path: String, build: HttpUrl.Builder.() -> Unit = {}): JsonObject =
