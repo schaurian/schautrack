@@ -96,7 +96,7 @@ class FakeWeightApi : FakeBase(), WeightApi {
     val weights = mutableListOf<Weight>()
 
     override suspend fun list(user: Long?, limit: Int, to: LocalDate?): List<Weight> {
-        record("list", user, limit, to)
+        if (to == null) record("list", user, limit) else record("list", user, limit, to)
         return weights.filter { to == null || it.date <= to.toString() }.sortedByDescending { it.date }.take(limit)
     }
 

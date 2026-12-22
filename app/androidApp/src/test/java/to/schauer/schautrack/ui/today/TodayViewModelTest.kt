@@ -174,8 +174,8 @@ class TodayViewModelTest {
     // Sweep APP-9: only the newest 120 readings were fetched, so an older day showed "No weigh-in".
     @Test
     fun `a day older than the newest 120 readings still shows its weigh-in and the one before`() {
-        var d = LocalDate.parse("2026-12-06")
-        repeat(200) { i -> fake.weight.weights += Weight(d.toString(), 70.0 + i / 10.0); d = d.minus(1, kotlinx.datetime.DateTimeUnit.DAY) }
+        var d = java.time.LocalDate.parse("2026-12-06")
+        repeat(200) { i -> fake.weight.weights += Weight(d.toString(), 70.0 + i / 10.0); d = d.minusDays(1) }
         val vm = vm()
         settle()
         val old = LocalDate.parse("2026-06-01") // reading #188
