@@ -94,6 +94,11 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	sess.Delete(resetCaptchaKey)
 	sess.Set("resetEmail", email)
 	sess.Set("resetCodeVerified", false)
+	// A new request is a new code (the old unused ones were deleted above),
+	// so it gets its own five attempts; without this, five typos before
+	// asking for a new email locked the new code out too. Each request costs
+	// a solved captcha, so this adds no guessing speed.
+	sess.Delete("resetAttempts")
 	OkJSON(w)
 }
 

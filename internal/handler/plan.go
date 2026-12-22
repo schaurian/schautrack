@@ -75,7 +75,11 @@ func validateRateKgPerWeek(paceMode string, rate *float64) bool {
 	// Upper bound keeps the value within the rate_kg_per_week NUMERIC(4,2)
 	// column (max 99.99); without it a rate >= 100 passes validation and then
 	// 500s on INSERT with a numeric overflow instead of a clean 400.
-	return rate != nil && *rate > 0 && *rate <= 99
+	//
+	// The lower bound is on the STORED value: the column keeps two decimals,
+	// so 0.004 passed "> 0", was stored as 0.00, and the plan then dropped its
+	// whole pace section for a rate of zero. Reject what would round to 0.
+	return rate != nil && *rate > 0 && math.Round(*rate*100) >= 1 && *rate <= 99
 }
 
 // validateTargetDate requires a well-formed, strictly-future YYYY-MM-DD date

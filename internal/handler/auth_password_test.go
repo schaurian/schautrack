@@ -11,6 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"schautrack/internal/config"
+	"schautrack/internal/service"
+
 	"schautrack/internal/session"
 )
 
@@ -151,3 +154,29 @@ func TestResetPassword_NoSession(t *testing.T) {
 		t.Errorf("error = %q, want message about no reset session", msg)
 	}
 }
+
+// A new reset email is a new code (ForgotPassword deletes the old unused
+// ones), so it starts a fresh count of attempts. The counter used to survive
+// the request: someone who mistyped five times and asked for a new email got
+// "Too many attempts" for the code they had just been sent.
+func TestForgotPasswordRestartsTheAttemptCount(t *testing.T) {
+	e := newV1Env(t)
+	h := &AuthHandler{Pool: e.Pool, Email: service.NewEmailService(&config.Config{SMTPHost: "smtp.invalid", SMTPFrom: "x@example.test"})}
+
+	r, sess := newRequestWithSessionData("/api/auth/forgot-password",
+		`{"email":"nobody@reset.test","captcha":"42"}`, map[string]any{
+			resetCaptchaKey:     "42",
+			"resetEmail":        "nobody@reset.test",
+			"resetCodeVerified": false,
+			"resetAttempts":     5,
+		})
+	w := httptest.NewRecorder()
+	h.ForgotPassword(w, r.WithContext(session.WithTestSession(e.Ctx, sess)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("forgot-password: status %d, body %s", w.Code, w.Body.String())
+	}
+	if attempts, _ := sess.GetInt("resetAttempts"); attempts != 0 {
+		t.Errorf("resetAttempts = %d after a new reset email, want 0 (a new code, a new count)", attempts)
+	}
+}
+
