@@ -76,3 +76,75 @@ test.describe('Share Card', () => {
     await ctx.close();
   });
 });
+
+// A friend's label in the week strip. jsdom has no layout, so only a real
+// browser can tell whether the label fits: #863 capped the label button at
+// `max-w-full` while it also carries `-ml-1.5`, which left the button 6px (the
+// margin) narrower than its text and turned "Alex" into "A…" at desktop width.
+// The cap must still keep a long label (the server allows 120 characters)
+// inside the card.
+test.describe('Share Card friend label', () => {
+  let viewer: { email: string; password: string; id: string };
+  let friend: { email: string; password: string; id: string };
+
+  const setLabel = (label: string) => psql(
+    `UPDATE account_links SET requester_label = :'label', target_label = :'label'
+     WHERE requester_id = ${viewer.id} AND target_id = ${friend.id}`,
+    { label },
+  );
+
+  test.beforeAll(() => {
+    viewer = createIsolatedUser('share-label');
+    friend = createIsolatedUser('share-label-friend');
+    psql(`DELETE FROM account_links WHERE requester_id IN (${viewer.id}, ${friend.id}) OR target_id IN (${viewer.id}, ${friend.id});
+      INSERT INTO account_links (requester_id, target_id, status, requester_shares, target_shares)
+      VALUES (${viewer.id}, ${friend.id}, 'accepted', '{"nutrition":true}'::jsonb, '{"nutrition":true}'::jsonb);`);
+  });
+
+  test.afterAll(() => {
+    psql(`DELETE FROM account_links WHERE requester_id = ${viewer.id} AND target_id = ${friend.id}`);
+  });
+
+  const LONG = 'L'.repeat(120);
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    test(`a short label is not clipped and a long one stays in the card at ${viewport.width}px`, async ({ browser }) => {
+      const { context: ctx, page } = await loginUser(browser, viewer.email, viewer.password, { viewport });
+
+      for (const label of ['Alex', 'Alexandra Schmidt', LONG]) {
+        setLabel(label);
+        await page.goto('/dashboard');
+        const button = page.getByRole('button', { name: `Edit label for ${label}`, exact: true });
+        await expect(button).toBeVisible({ timeout: 15000 });
+        const card = page.getByTestId('share-card').filter({ has: button });
+
+        const m = await button.evaluate((btn) => {
+          const span = btn.querySelector('span')!;
+          const c = btn.closest('[data-testid="share-card"]')!.getBoundingClientRect();
+          const b = btn.getBoundingClientRect();
+          const t = span.getBoundingClientRect();
+          return {
+            scrollWidth: span.scrollWidth, clientWidth: span.clientWidth,
+            textLeft: t.left, btnRight: b.right, cardLeft: c.left, cardRight: c.right,
+            docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+
+        if (label === LONG) {
+          // Truncated, but inside its card and without a horizontal page scroll.
+          expect(m.scrollWidth, 'a 120-char label should truncate').toBeGreaterThan(m.clientWidth);
+          expect(m.btnRight, 'label overflows the card').toBeLessThanOrEqual(m.cardRight + 0.5);
+          // (The button box itself hangs into the card's padding on the left by
+          // design, -ml-1.5, so the text lines up with the rings; its text does not.)
+          expect(m.textLeft, 'label text starts outside the card').toBeGreaterThanOrEqual(m.cardLeft - 0.5);
+          expect(m.docOverflow, 'page scrolls horizontally').toBeLessThanOrEqual(0);
+        } else {
+          expect(m.scrollWidth, `"${label}" is clipped to an ellipsis`).toBeLessThanOrEqual(m.clientWidth);
+          await expect(card).toBeVisible();
+        }
+      }
+
+      await ctx.close();
+    });
+  }
+});

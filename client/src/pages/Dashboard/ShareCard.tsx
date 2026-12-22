@@ -131,8 +131,11 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
               // characters) ran out of the card. The ::after reaches 44px tall
               // below lg; the box itself stays put, so the inline editor lines
               // up with it. (Not truncate on the button: its overflow would
-              // clip the ::after.)
-              className="relative -ml-1.5 -my-0.5 inline-flex min-w-11 max-w-full cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
+              // clip the ::after.) The button shrinks with the min-w-0 wrapper,
+              // so it needs no max-width: a max-w-full here resolves against the
+              // wrapper, which sizes to the button's margin box, and so cut the
+              // text by the -ml-1.5 ("Alex" became "A…", #863).
+              className="relative -ml-1.5 -my-0.5 inline-flex min-w-11 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
               // Seed from the current label each time: a value captured at mount
               // would write an older label back over a rename made elsewhere.
               onClick={(e) => { e.stopPropagation(); setLabel(view.label); setEditing(true); }}
