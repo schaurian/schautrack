@@ -112,6 +112,11 @@ async function request<T>(url: string, options: RequestInit, csrfRetried: boolea
   if (options.method && options.method !== 'GET') {
     const token = await getCsrfToken();
     headers.set('X-CSRF-Token', token);
+    // Bind the write to the account this tab shows. A CSRF token alone does
+    // not: the browser's session may by now belong to another account whose
+    // token this tab happens to hold. The server answers 409 sessionChanged.
+    const owner = sessionUserId();
+    if (owner !== null) headers.set('X-Session-User', String(owner));
     if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
@@ -164,6 +169,16 @@ async function request<T>(url: string, options: RequestInit, csrfRetried: boolea
     // demand on it is treated like any other.
     csrfToken = null;
     return request<T>(url, options, true);
+  }
+
+  if (res.status === 409) {
+    const body = await res.clone().json().catch(() => null) as { sessionChanged?: boolean } | null;
+    if (body?.sessionChanged === true) {
+      // The write was refused, not applied. Never retry it: reload onto the
+      // account that is actually signed in.
+      notifySessionChanged();
+      throw new ApiError(409, i18n.t('errors.sessionChanged', { ns: 'common' }), body as Record<string, unknown>);
+    }
   }
 
   if (res.status === 401) {

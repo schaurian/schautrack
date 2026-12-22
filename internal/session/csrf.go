@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strconv"
 )
 
 // GenerateCsrfToken creates or returns the CSRF token stored in the session.
@@ -52,6 +53,37 @@ func CsrfProtection(next http.Handler) http.Handler {
 			})
 			return
 		}
+		if sessionUserMismatch(r, sess) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]any{
+				"error":          "This tab is signed in as a different account.",
+				"sessionChanged": true,
+			})
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// SessionUserHeader carries the account id the SPA tab was rendered for. A
+// CSRF token alone does not bind a write to an account: a tab still showing A
+// may hold a token that is valid for the browser's current session, which by
+// now may belong to B. The header lets the server refuse such a write.
+const SessionUserHeader = "X-Session-User"
+
+// sessionUserMismatch reports whether the request names an account other than
+// the one its session is signed in as. No header (older bundles, other
+// clients) and an anonymous session are not mismatches; the header must be
+// exactly the decimal user id, anything else is.
+func sessionUserMismatch(r *http.Request, sess *Session) bool {
+	claimed := r.Header.Get(SessionUserHeader)
+	if claimed == "" {
+		return false
+	}
+	uid, ok := sess.UserID()
+	if !ok {
+		return false
+	}
+	return claimed != strconv.Itoa(uid)
 }

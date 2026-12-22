@@ -11,11 +11,11 @@ function json(status: number, body: unknown): Response {
 
 /** A fetch stub that answers each url from a queue (or a fixed handler) and records every call. */
 function stubFetch(routes: Record<string, Route | Route[]>) {
-  const calls: { url: string; method: string; csrf: string | null }[] = [];
+  const calls: { url: string; method: string; csrf: string | null; sessionUser: string | null }[] = [];
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input.toString();
     const headers = new Headers(init?.headers);
-    calls.push({ url, method: (init?.method ?? 'GET').toUpperCase(), csrf: headers.get('X-CSRF-Token') });
+    calls.push({ url, method: (init?.method ?? 'GET').toUpperCase(), csrf: headers.get('X-CSRF-Token'), sessionUser: headers.get('X-Session-User') });
     const route = routes[url];
     if (!route) return Promise.reject(new Error(`unexpected fetch ${url}`));
     const handler = Array.isArray(route) ? route.shift() : route;
@@ -193,4 +193,68 @@ describe('known server errors are shown in the UI language (WEB-15)', () => {
     }
   });
 
+});
+
+describe('writes are bound to the account the tab shows', () => {
+  const onSessionChanged = vi.fn();
+
+  beforeEach(() => {
+    onSessionChanged.mockReset();
+    clearCsrfToken();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSessionGuard({ currentUserId: () => null });
+  });
+
+  it("sends the tab's user id with a write", async () => {
+    setSessionGuard({ currentUserId: () => 7, onSessionChanged });
+    const calls = stubFetch({
+      '/api/me': () => json(200, { user: { id: 7 } }),
+      '/api/csrf': csrf,
+      '/settings/macros': () => json(200, { ok: true }),
+    });
+    await api('/settings/macros', { method: 'POST', body: '{}' });
+    expect(calls.find((c) => c.url === '/settings/macros')?.sessionUser).toBe('7');
+  });
+
+  it('sends no user id when the tab does not know its user', async () => {
+    setSessionGuard({ currentUserId: () => null, onSessionChanged });
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/api/auth/login': () => json(200, { ok: true }),
+    });
+    await api('/api/auth/login', { method: 'POST', body: '{}' });
+    expect(calls.find((c) => c.url === '/api/auth/login')?.sessionUser).toBeNull();
+  });
+
+  it('reloads and does not retry when the server says the session changed', async () => {
+    setSessionGuard({ currentUserId: () => 7, onSessionChanged });
+    const calls = stubFetch({
+      '/api/me': () => json(200, { user: { id: 7 } }),
+      '/api/csrf': csrf,
+      '/settings/macros': [
+        () => json(409, { error: 'This tab is signed in as a different account.', sessionChanged: true }),
+        () => json(200, { ok: true }),
+      ],
+    });
+    const err = await api('/settings/macros', { method: 'POST', body: '{}' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(409);
+    expect((err as ApiError).data.sessionChanged).toBe(true);
+    expect((err as ApiError).message).toBe(i18n.t('errors.sessionChanged', { ns: 'common' }));
+    expect(onSessionChanged).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(1);
+  });
+
+  it('leaves an ordinary 409 alone', async () => {
+    setSessionGuard({ currentUserId: () => 7, onSessionChanged });
+    stubFetch({
+      '/api/me': () => json(200, { user: { id: 7 } }),
+      '/api/csrf': csrf,
+      '/api/links': () => json(409, { error: 'Already linked' }),
+    });
+    await expect(api('/api/links', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 409 });
+    expect(onSessionChanged).not.toHaveBeenCalled();
+  });
 });

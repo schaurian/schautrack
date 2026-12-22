@@ -135,7 +135,17 @@ func (s *Session) Delete(key string) {
 	s.dirty = true
 }
 
+// SetUserID signs the session in as id. If the session already belongs to a
+// different account (B signs in while A's session is still live in the
+// browser), everything A's session held is dropped first: Regenerate copies
+// the whole map, and B must not inherit A's csrfToken (a tab still showing A
+// would otherwise write straight into B), step-up stamp or pending flows.
+// Anonymous -> user and same-user keep their data, so the pre-login CSRF
+// token survives an ordinary login.
 func (s *Session) SetUserID(id int) {
+	if prev, ok := s.UserID(); ok && prev != id {
+		s.Data = make(map[string]any)
+	}
 	s.Set("userId", id)
 	s.MaxAge = AuthMaxAge
 	// Fresh primary auth doubles as step-up — the user just proved who they are.
