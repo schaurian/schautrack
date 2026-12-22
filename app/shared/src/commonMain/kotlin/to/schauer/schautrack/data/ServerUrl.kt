@@ -14,8 +14,12 @@ object ServerUrl {
     fun normalizeServerUrlInput(raw: String): String? {
         var newUrl = raw.trim()
         if (newUrl.isEmpty()) return null
-        if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) {
-            newUrl = "https://$newUrl"
+        val scheme = newUrl.substringBefore("://", "").lowercase()
+        newUrl = if (scheme == "http" || scheme == "https") {
+            // "HTTPS://host" pasted from somewhere: the scheme in lower case, not "https://HTTPS://host".
+            scheme + "://" + newUrl.substringAfter("://")
+        } else {
+            "https://$newUrl"
         }
         newUrl = newUrl.trimEnd('/')
         return newUrl.takeIf { it.toHttpUrlOrNull() != null }

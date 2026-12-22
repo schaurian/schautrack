@@ -1,6 +1,5 @@
 package to.schauer.schautrack.data.api
 
-import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.EntryCreate
@@ -22,7 +21,7 @@ class EntriesClient(private val http: V1Http) : EntriesApi {
                 user?.let { addQueryParameter("user", it.toString()) }
                 cursor?.let { addQueryParameter("cursor", it) }
             }
-            val page: EntryList = ApiJson.decodeFromString(http.get(u))
+            val page: EntryList = http.decode(http.get(u))
             all += page.data
             cursor = page.nextCursor.takeIf { page.hasMore }
         } while (cursor != null)
@@ -30,15 +29,15 @@ class EntriesClient(private val http: V1Http) : EntriesApi {
     }
 
     override suspend fun create(body: EntryCreate, idempotencyKey: String): Entry =
-        ApiJson.decodeFromString(http.send("POST", http.url("entries"), encodeBody(body), idempotencyKey))
+        http.decode(http.send("POST", http.url("entries"), encodeBody(body), idempotencyKey))
 
     override suspend fun update(id: Long, patch: EntryPatch): Entry =
-        ApiJson.decodeFromString(http.send("PATCH", http.url("entries/$id"), encodeBody(patch)))
+        http.decode(http.send("PATCH", http.url("entries/$id"), encodeBody(patch)))
 
     override suspend fun delete(id: Long) {
         http.send("DELETE", http.url("entries/$id"), null)
     }
 
     override suspend fun saveAsFood(id: Long, idempotencyKey: String): SavedFood =
-        ApiJson.decodeFromString(http.send("POST", http.url("entries/$id/save-as-food"), null, idempotencyKey))
+        http.decode(http.send("POST", http.url("entries/$id/save-as-food"), null, idempotencyKey))
 }
