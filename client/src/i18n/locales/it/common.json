@@ -65,7 +65,8 @@
     "failedToSave": "Salvataggio non riuscito",
     "forbidden": "Accesso negato",
     "requestFailed": "Richiesta non riuscita",
-    "unauthorized": "Accesso non effettuato"
+    "unauthorized": "Accesso non effettuato",
+    "sessionChanged": "Hai effettuato l'accesso con un altro account in un'altra scheda. Ricaricamento."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} vuole collegarsi con te"
@@ -159,5 +160,40 @@
     "title": "Informazioni",
     "version": "Versione {{version}}",
     "source": "Codice sorgente"
+  },
+  "serverErrors": {
+    "linkSelf": "Non puoi collegarti al tuo stesso account.",
+    "linkAlreadyLinked": "Sei già collegato a questo account.",
+    "linkNoAccount": "Nessun account trovato per questa email.",
+    "linkAlreadyRequested": "Richiesta già inviata, in attesa di approvazione.",
+    "linkIncomingExists": "Questa persona ti ha già inviato una richiesta. Controlla le richieste in arrivo qui sotto.",
+    "linkOtherAtLimit": "L'altro account ha già raggiunto il limite di collegamenti.",
+    "linkRequesterAtLimit": "Chi ha inviato la richiesta ha già raggiunto il limite di collegamenti.",
+    "invalidCredentials": "Credenziali non valide.",
+    "invalid2faCode": "Codice 2FA non valido.",
+    "twoFactorRequired": "Il codice 2FA è obbligatorio.",
+    "tooManyAttempts": "Troppi tentativi.",
+    "tooManyAttemptsStartOver": "Troppi tentativi non riusciti. Ricomincia da capo.",
+    "invalidOrExpiredCode": "Codice non valido o scaduto.",
+    "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
+    "accountExists": "L'account esiste già.",
+    "inviteRequired": "La registrazione richiede un codice di invito.",
+    "inviteInvalid": "Codice di invito non valido.",
+    "inviteExpired": "Questo codice di invito è scaduto.",
+    "inviteUsed": "Questo codice di invito è già stato usato.",
+    "inviteOtherEmail": "Questo codice di invito è per un altro indirizzo email.",
+    "passwordsDoNotMatch": "Le password non corrispondono.",
+    "emailInUse": "Questo indirizzo email è già in uso.",
+    "emailUnchanged": "La nuova email è uguale a quella attuale.",
+    "lastLoginMethod": "Ti serve almeno un metodo di accesso.",
+    "importInvalidJson": "File JSON non valido.",
+    "importNoEntries": "Nessuna voce valida nel file di importazione.",
+    "importInvalidTimezone": "Fuso orario non valido nel file di importazione.",
+    "importFailed": "Importazione non riuscita: il file potrebbe contenere dati non validi.",
+    "savedFoodExists": "Esiste già un alimento salvato con questo nome.",
+    "weightFirst": "Registra prima un peso per quella data.",
+    "weightBeforeGoal": "Registra un peso prima di impostare un obiettivo.",
+    "imageTooLarge": "Immagine troppo grande. La dimensione massima è 10 MB.",
+    "invalidBarcode": "Formato del codice a barre non valido."
   }
 }

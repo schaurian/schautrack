@@ -65,7 +65,8 @@
     "failedToSave": "Speichern fehlgeschlagen",
     "forbidden": "Zugriff verweigert",
     "requestFailed": "Anfrage fehlgeschlagen",
-    "unauthorized": "Nicht angemeldet"
+    "unauthorized": "Nicht angemeldet",
+    "sessionChanged": "Du hast dich in einem anderen Tab mit einem anderen Konto angemeldet. Die Seite wird neu geladen."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} möchte sich mit dir verknüpfen"
@@ -159,5 +160,40 @@
     "title": "Über",
     "version": "Version {{version}}",
     "source": "Quellcode"
+  },
+  "serverErrors": {
+    "linkSelf": "Du kannst dich nicht mit deinem eigenen Konto verknüpfen.",
+    "linkAlreadyLinked": "Du bist bereits mit diesem Konto verknüpft.",
+    "linkNoAccount": "Für diese E-Mail-Adresse wurde kein Konto gefunden.",
+    "linkAlreadyRequested": "Anfrage bereits gesendet, sie wartet auf Bestätigung.",
+    "linkIncomingExists": "Diese Person hat dir bereits eine Anfrage gesendet. Sieh unten bei den eingehenden Anfragen nach.",
+    "linkOtherAtLimit": "Das andere Konto hat bereits die maximale Zahl an Verknüpfungen erreicht.",
+    "linkRequesterAtLimit": "Die anfragende Person hat bereits die maximale Zahl an Verknüpfungen erreicht.",
+    "invalidCredentials": "Ungültige Anmeldedaten.",
+    "invalid2faCode": "Ungültiger 2FA-Code.",
+    "twoFactorRequired": "Der 2FA-Code ist erforderlich.",
+    "tooManyAttempts": "Zu viele Versuche.",
+    "tooManyAttemptsStartOver": "Zu viele fehlgeschlagene Versuche. Bitte beginne von vorn.",
+    "invalidOrExpiredCode": "Ungültiger oder abgelaufener Code.",
+    "sessionExpired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+    "accountExists": "Das Konto existiert bereits.",
+    "inviteRequired": "Für die Registrierung ist ein Einladungscode nötig.",
+    "inviteInvalid": "Ungültiger Einladungscode.",
+    "inviteExpired": "Dieser Einladungscode ist abgelaufen.",
+    "inviteUsed": "Dieser Einladungscode wurde bereits verwendet.",
+    "inviteOtherEmail": "Dieser Einladungscode gilt für eine andere E-Mail-Adresse.",
+    "passwordsDoNotMatch": "Die Passwörter stimmen nicht überein.",
+    "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet.",
+    "emailUnchanged": "Die neue E-Mail-Adresse ist dieselbe wie die aktuelle.",
+    "lastLoginMethod": "Du brauchst mindestens eine Anmeldemethode.",
+    "importInvalidJson": "Ungültige JSON-Datei.",
+    "importNoEntries": "Die Importdatei enthält keine gültigen Einträge.",
+    "importInvalidTimezone": "Ungültige Zeitzone in der Importdatei.",
+    "importFailed": "Import fehlgeschlagen – die Datei enthält möglicherweise ungültige Daten.",
+    "savedFoodExists": "Ein gespeichertes Lebensmittel mit diesem Namen existiert bereits.",
+    "weightFirst": "Trage zuerst ein Gewicht für dieses Datum ein.",
+    "weightBeforeGoal": "Trage ein Gewicht ein, bevor du ein Ziel festlegst.",
+    "imageTooLarge": "Bild zu groß. Maximal 10 MB.",
+    "invalidBarcode": "Ungültiges Barcode-Format."
   }
 }

@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n, { i18nReady } from '@/i18n';
+import { ApiError, api, setOn401, setSessionGuard } from './client';
+import { KNOWN_SERVER_ERRORS } from './serverErrors';
+
+type Route = (init?: RequestInit) => Response;
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/** A fetch stub that answers each url from a queue (or a fixed handler) and records every call. */
+function stubFetch(routes: Record<string, Route | Route[]>) {
+  const calls: { url: string; method: string; csrf: string | null }[] = [];
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    const headers = new Headers(init?.headers);
+    calls.push({ url, method: (init?.method ?? 'GET').toUpperCase(), csrf: headers.get('X-CSRF-Token') });
+    const route = routes[url];
+    if (!route) return Promise.reject(new Error(`unexpected fetch ${url}`));
+    const handler = Array.isArray(route) ? route.shift() : route;
+    if (!handler) return Promise.reject(new Error(`no response left for ${url}`));
+    return Promise.resolve(handler(init));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return calls;
+}
+
+let csrfCounter = 0;
+const csrf: Route = () => json(200, { token: `tok-${++csrfCounter}` });
+const csrfFail: Route = () => json(403, { error: 'Invalid CSRF token' });
+
+describe('CSRF retry never crosses into another account (WEB-1)', () => {
+  const on401 = vi.fn();
+  const onSessionChanged = vi.fn();
+
+  beforeEach(() => {
+    on401.mockReset();
+    onSessionChanged.mockReset();
+    setOn401(on401);
+    setSessionGuard({ currentUserId: () => 7, onSessionChanged });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSessionGuard({ currentUserId: () => null });
+  });
+
+  it('does not replay the write when the session now belongs to someone else', async () => {
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': [csrfFail, () => json(200, { ok: true })],
+      '/api/me': () => json(200, { user: { id: 8 }, isAdmin: false }),
+    });
+
+    const err = await api('/settings/macros', { method: 'POST', body: '{"calorie_goal":"1800"}' }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).data.sessionChanged).toBe(true);
+    expect(onSessionChanged).toHaveBeenCalledTimes(1);
+    // Exactly one POST: the original. The stale form never reaches account 8.
+    expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(1);
+  });
+
+  it('treats a signed-out session like any other 401 and does not retry', async () => {
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': [csrfFail],
+      '/api/me': () => json(401, { error: 'Not authenticated' }),
+    });
+
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 });
+    expect(on401).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(1);
+  });
+
+  it('refreshes the token and retries once when the session is still ours', async () => {
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': [csrfFail, () => json(200, { ok: true })],
+      '/api/me': () => json(200, { user: { id: 7 }, isAdmin: false }),
+    });
+
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).resolves.toEqual({ ok: true });
+    const posts = calls.filter((c) => c.url === '/settings/macros');
+    expect(posts).toHaveLength(2);
+    expect(posts[1].csrf).not.toBe(posts[0].csrf);
+    expect(onSessionChanged).not.toHaveBeenCalled();
+  });
+
+  it('sends the retry response through the normal 401 handling', async () => {
+    stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': [csrfFail, () => json(401, { error: 'Not authenticated' })],
+      '/api/me': () => json(200, { user: { id: 7 }, isAdmin: false }),
+    });
+
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 });
+    expect(on401).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry when the session owner cannot be determined', async () => {
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': [csrfFail],
+      '/api/me': () => json(502, {}),
+    });
+
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 403 });
+    expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(1);
+  });
+});
+
+describe('a wrong 2FA setup code keeps the session (WEB-8)', () => {
+  const on401 = vi.fn();
+  beforeEach(() => {
+    on401.mockReset();
+    setOn401(on401);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('rejects with the error but does not sign the user out', async () => {
+    stubFetch({ '/api/csrf': csrf, '/2fa/enable': () => json(401, { error: 'Invalid 2FA code.' }) });
+    await expect(api('/2fa/enable', { method: 'POST', body: '{"token":"000000"}' })).rejects.toMatchObject({ status: 401 });
+    expect(on401).not.toHaveBeenCalled();
+  });
+
+  it('still signs out on a 401 from an ordinary endpoint', async () => {
+    stubFetch({ '/api/csrf': csrf, '/settings/macros': () => json(401, { error: 'Not authenticated' }) });
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 });
+    expect(on401).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out when the server reports a lockout', async () => {
+    stubFetch({ '/api/csrf': csrf, '/2fa/enable': () => json(401, { error: 'Too many attempts.', lockout: true }) });
+    await expect(api('/2fa/enable', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 401 });
+    expect(on401).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('known server errors are shown in the UI language (WEB-15)', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await i18n.changeLanguage('en');
+  });
+
+  it('translates a known message', async () => {
+    await i18nReady;
+    await i18n.changeLanguage('de');
+    stubFetch({ '/api/csrf': csrf, '/api/links/request': () => json(400, { error: 'You cannot link to your own account.' }) });
+    await expect(api('/api/links/request', { method: 'POST', body: '{}' })).rejects.toThrow(
+      'Du kannst dich nicht mit deinem eigenen Konto verknüpfen.',
+    );
+  });
+
+  it('passes an unknown message through unchanged', async () => {
+    await i18nReady;
+    await i18n.changeLanguage('de');
+    stubFetch({ '/api/x': () => json(400, { error: 'Something new.' }) });
+    await expect(api('/api/x')).rejects.toThrow('Something new.');
+  });
+
+  it('has a translation, not a raw key, for every mapped message in every locale', async () => {
+    await i18nReady;
+    for (const lng of ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt']) {
+      await i18n.changeLanguage(lng);
+      for (const message of KNOWN_SERVER_ERRORS) {
+        stubFetch({ '/api/x': () => json(400, { error: message }) });
+        const err = (await api('/api/x').catch((e: unknown) => e)) as ApiError;
+        expect(err.message, `${lng}: ${message}`).not.toMatch(/^serverErrors\./);
+        expect(err.message.length, `${lng}: ${message}`).toBeGreaterThan(0);
+      }
+    }
+  });
+});

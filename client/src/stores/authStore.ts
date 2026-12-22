@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { User } from '@/types';
 import { getMe } from '@/api/auth';
+import { ApiError } from '@/api/client';
 
 interface AuthState {
   user: User | null;
@@ -29,7 +30,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const data = await getMe();
       set({ user: data.user, isAdmin: data.isAdmin, pendingLinkRequests: data.pendingLinkRequests || 0, isLoading: false, isInitialized: true });
-    } catch {
+    } catch (err) {
+      // Only a 401 means "not signed in". A 502 during a rolling deploy or a
+      // network blip on a background refresh must not log the user out of the
+      // UI: keep who we know and let the next refresh try again. On the first
+      // fetch there is nobody to keep, so the app still falls back to logged out.
+      const signedOut = err instanceof ApiError && err.status === 401;
+      if (!signedOut && get().user) {
+        set({ isLoading: false, isInitialized: true });
+        return;
+      }
       set({ user: null, isAdmin: false, pendingLinkRequests: 0, isLoading: false, isInitialized: true });
     }
   },
