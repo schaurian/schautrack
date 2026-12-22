@@ -52,7 +52,7 @@ fun WeightCard(s: TodayState, vm: TodayViewModel) {
     val w = s.weight
     val last = if (w == null) s.lastWeight else null
     if (w == null && last == null && !s.canEdit) return
-    val unit = s.me.user.weightUnit
+    val unit = s.shownWeightUnit
     val bodyFat = w?.bodyFat
     val showBodyFat = if (s.canEdit) s.me.features.bodyFat && bodyFat != null else bodyFat != null
     StCard(Modifier.testTag("weight-card")) {
@@ -162,3 +162,7 @@ private fun WeightSheet(s: TodayState, vm: TodayViewModel, onClose: () -> Unit) 
         )
     }
 }
+
+/** The unit the weight row shows: the reading's own (a linked account's kg stay kg for a viewer in lb), else the account's. */
+val TodayState.shownWeightUnit: String
+    get() = (weight ?: lastWeight)?.unit?.takeIf { it.isNotEmpty() } ?: me.user.weightUnit
