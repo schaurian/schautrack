@@ -58,6 +58,9 @@ type Session struct {
 	dirty     bool
 	isNew     bool
 	destroyed bool
+	// expire is the row's expiry as loaded (zero for a new session). Save
+	// pushes it forward for a session that is in use but never written.
+	expire time.Time
 }
 
 func (s *Session) Set(key string, value any) {
@@ -85,6 +88,36 @@ func (s *Session) GetInt(key string) (int, bool) {
 			return 0, false
 		}
 		return int(i), true
+	}
+	return 0, false
+}
+
+// GetInt64 reads a whole number stored in the session. A value written in
+// this request is the Go type it was set as; a value read back from the
+// store is a json.Number, because Load decodes with UseNumber. A bare
+// `.(float64)` assertion therefore sees 0 on every request after the one
+// that set it, which silently disabled the timers built on it.
+func (s *Session) GetInt64(key string) (int64, bool) {
+	return NumberInt64(s.Data[key])
+}
+
+// NumberInt64 converts a session value (or a value nested inside one) to an
+// int64, whichever of the types a store round trip can produce it holds.
+func NumberInt64(v any) (int64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int64(n), true
+	case int:
+		return int64(n), true
+	case int64:
+		return n, true
+	case json.Number:
+		if i, err := n.Int64(); err == nil {
+			return i, true
+		}
+		if f, err := n.Float64(); err == nil {
+			return int64(f), true
+		}
 	}
 	return 0, false
 }
@@ -203,6 +236,7 @@ func (s *Store) Load(r *http.Request) (*Session, error) {
 		ID:     sid,
 		Data:   data,
 		MaxAge: maxAge,
+		expire: expire,
 	}, nil
 }
 
@@ -225,7 +259,19 @@ func (s *Store) Save(w http.ResponseWriter, r *http.Request, sess *Session) erro
 			// Delete / SetUserID / MarkStepUp / MarkDirty) or via Regenerate.
 			return nil
 		}
-		// Loaded, unmodified session: still refresh cookie for rolling sessions
+		// Loaded, unmodified session: a rolling session. The cookie is
+		// re-sent with a full MaxAge, so the row's expiry has to move too,
+		// or an active user is signed out MaxAge after the last request
+		// that happened to write session data, whatever the cookie says.
+		// Only once less than half the lifetime is left, so a busy session
+		// costs one UPDATE per half-lifetime rather than one per request.
+		if !sess.expire.IsZero() && time.Until(sess.expire) < sess.MaxAge/2 {
+			if _, err := s.pool.Exec(r.Context(),
+				`UPDATE "session" SET expire = $2 WHERE sid = $1`,
+				sess.ID, time.Now().Add(sess.MaxAge)); err != nil {
+				return err
+			}
+		}
 		s.setCookie(w, r, sess)
 		return nil
 	}

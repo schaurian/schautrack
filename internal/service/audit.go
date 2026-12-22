@@ -35,6 +35,9 @@ const (
 	AuditStepUpFailed         = "step_up_failed"
 	AuditStepUpLockout        = "step_up_lockout"
 	AuditAdminSettingChanged  = "admin_setting_changed"
+	AuditAdminUserDeleted     = "admin_user_deleted"
+	AuditAdminInviteCreated   = "admin_invite_created"
+	AuditAdminInviteDeleted   = "admin_invite_deleted"
 )
 
 // WriteAudit records a sensitive action against the user. Fire-and-forget:

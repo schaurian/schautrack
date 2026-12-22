@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/config"
@@ -105,6 +107,12 @@ func (h *AdminHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// auditTrustProxy is cfg.TrustProxy for the audit rows' client IP, tolerating
+// a handler built without a Cfg.
+func (h *AdminHandler) auditTrustProxy() bool {
+	return h.Cfg != nil && h.Cfg.TrustProxy
+}
+
 // DeleteUser handles POST /admin/users/:id/delete
 func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -138,7 +146,12 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Delete user — all child tables use ON DELETE CASCADE
-	if _, err := tx.Exec(r.Context(), "DELETE FROM users WHERE id = $1", userID); err != nil {
+	var deletedEmail string
+	if err := tx.QueryRow(r.Context(), "DELETE FROM users WHERE id = $1 RETURNING email", userID).Scan(&deletedEmail); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			ErrorJSON(w, http.StatusNotFound, "User not found.")
+			return
+		}
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to delete user.")
 		return
 	}
@@ -150,6 +163,10 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	if h.Broker != nil {
 		h.Broker.InvalidateLinks(append(partners, userID)...)
 	}
+	// The deleted user's own audit rows lose their user_id (ON DELETE SET
+	// NULL), so this row, on the admin, is the record of who removed whom.
+	service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &currentUser.ID, service.AuditAdminUserDeleted, r,
+		map[string]any{"target_user_id": userID, "target_email": deletedEmail})
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "message": "User deleted completely."})
 }
 
@@ -218,6 +235,9 @@ func (h *AdminHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 			emailSent = true
 		}
 	}
+
+	service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &user.ID, service.AuditAdminInviteCreated, r,
+		map[string]any{"invite_id": id, "email": emailPtr})
 
 	JSON(w, http.StatusOK, map[string]any{
 		"ok": true, "emailSent": emailSent, "invite": map[string]any{
@@ -294,6 +314,10 @@ func (h *AdminHandler) DeleteInvite(w http.ResponseWriter, r *http.Request) {
 	if err != nil || tag.RowsAffected() == 0 {
 		ErrorJSON(w, http.StatusNotFound, "Invite not found or already used.")
 		return
+	}
+	if actor := middleware.GetCurrentUser(r); actor != nil {
+		service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &actor.ID, service.AuditAdminInviteDeleted, r,
+			map[string]any{"invite_id": inviteID})
 	}
 	OkJSON(w)
 }
