@@ -1,5 +1,7 @@
 package to.schauer.schautrack.data.sys
 
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
@@ -69,8 +71,9 @@ private inline fun <R> NSMutableDictionary.useCF(block: (CFDictionaryRef?) -> R)
 
 /**
  * One generic-password item per key under [SERVICE], readable after the first
- * unlock and never migrated to another device (ThisDeviceOnly). A write is a
- * delete plus an add, so the accessibility class is always the current one.
+ * unlock and never migrated to another device (ThisDeviceOnly). A write updates
+ * the item in place (data and accessibility class) and adds it when there is none:
+ * a delete-then-add left a window in which a concurrent read saw no token.
  */
 @OptIn(ExperimentalForeignApi::class)
 object SystemKeychain : Keychain {
@@ -89,12 +92,18 @@ object SystemKeychain : Keychain {
     }
 
     override fun write(account: String, value: String) {
-        delete(account)
-        keychainAddQuery(account, value).useCF { SecItemAdd(it, null) }
+        val changes = NSMutableDictionary().apply {
+            setObject(value.toNSData(), kSecValueData.bridged())
+            setObject(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly.bridged(), kSecAttrAccessible.bridged())
+        }
+        val updated = identity(account).useCF { q -> changes.useCF { c -> SecItemUpdate(q, c) } }
+        val status = if (updated == errSecItemNotFound) keychainAddQuery(account, value).useCF { SecItemAdd(it, null) } else updated
+        if (status != errSecSuccess) println("Schautrack: Keychain write of $account failed ($status)")
     }
 
     override fun delete(account: String) {
-        identity(account).useCF { SecItemDelete(it) }
+        val status = identity(account).useCF { SecItemDelete(it) }
+        if (status != errSecSuccess && status != errSecItemNotFound) println("Schautrack: Keychain delete of $account failed ($status)")
     }
 
     /** The dictionary SecItemAdd receives; the only place an item's attributes are built. */

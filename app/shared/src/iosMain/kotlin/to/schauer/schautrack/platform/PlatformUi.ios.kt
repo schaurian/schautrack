@@ -2,6 +2,8 @@
 
 package to.schauer.schautrack.platform
 
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_queue_create
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -299,12 +301,19 @@ private class ScannerView(onCode: (String?) -> Unit, private val onError: () -> 
         }
     }
 
+    /**
+     * Start and stop run in order on one serial queue, as AVFoundation asks: a start on a
+     * worker could land after the main thread's stop (sheet closed, code found at once) and
+     * leave the camera running behind a disposed view.
+     */
+    private val sessionQueue = dispatch_queue_create("to.schauer.schautrack.scanner", null)
+
     fun start() {
-        if (session.inputs.isNotEmpty()) Dispatchers.Default.dispatch(kotlin.coroutines.EmptyCoroutineContext) { session.startRunning() }
+        if (session.inputs.isNotEmpty()) dispatch_async(sessionQueue) { session.startRunning() }
     }
 
     fun stop() {
-        session.stopRunning()
+        dispatch_async(sessionQueue) { session.stopRunning() }
     }
 
     override fun layoutSubviews() {

@@ -71,7 +71,7 @@ class SessionCookieJar(
     /** Applies a response's `Set-Cookie` headers. */
     fun saveFromResponse(setCookies: List<String>) {
         if (setCookies.isEmpty()) return
-        val parsed = setCookies.mapNotNull(::parseSetCookie)
+        val parsed = setCookies.flatMap(::splitSetCookies).mapNotNull(::parseSetCookie)
         if (parsed.isEmpty()) return
         while (true) {
             val before = cookies.load()
@@ -305,3 +305,14 @@ class SessionHttp(
             SessionResponse(code, runCatching { ApiJson.parseToJsonElement(string()).jsonObject }.getOrNull())
     }
 }
+
+/**
+ * One `Set-Cookie` value per cookie. Foundation (the iOS transport) folds repeated
+ * `Set-Cookie` headers into one comma-joined value, and only the first cookie was read,
+ * so a proxy's affinity cookie in front hid `schautrack.sid`. A comma starts a new cookie
+ * only where `name=` follows, never inside `Expires=Wed, 21 Oct …`.
+ */
+fun splitSetCookies(header: String): List<String> =
+    header.split(SET_COOKIE_BOUNDARY).map { it.trim() }.filter { it.isNotEmpty() }
+
+private val SET_COOKIE_BOUNDARY = Regex(",(?=\\s*[^;,=\\s]+=)")
