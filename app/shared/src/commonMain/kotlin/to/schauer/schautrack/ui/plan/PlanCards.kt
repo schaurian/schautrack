@@ -17,7 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,9 +64,11 @@ private fun cardTrendLabel(k: String): String? = when (k) {
  * current → target, percent to goal, and the history sparkline.
  */
 @Composable
-fun PlanCard(apis: Apis, me: Me, nav: NavState, onOpenPlan: () -> Unit, modifier: Modifier = Modifier) {
-    val plan by produceState<Plan?>(null, me.user.id, me.user.weightUnit, me.user.goals.calories) {
-        value = try { apis.plan.plan() } catch (_: ApiException) { null }
+fun PlanCard(apis: Apis, me: Me, nav: NavState, version: Int, onOpenPlan: () -> Unit, modifier: Modifier = Modifier) {
+    // [version] is Today's planVersion: a resync or a weight change refetches, keeping the old card meanwhile.
+    var plan by remember(me.user.id) { mutableStateOf<Plan?>(null) }
+    LaunchedEffect(me.user.id, me.user.weightUnit, me.user.goals.calories, version) {
+        try { plan = apis.plan.plan() } catch (_: ApiException) { }
     }
     val p = plan ?: return
     val goal = p.goal?.takeIf { it.status == "active" } ?: return

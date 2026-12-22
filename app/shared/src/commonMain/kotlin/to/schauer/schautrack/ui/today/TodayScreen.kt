@@ -173,7 +173,7 @@ fun TodayScreen(
                     }
                     // A day ring already picks the day; Open day brings its summary and entries back into view.
                     Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
-                    if (s.canEdit) PlanCard(apis, s.me, nav, onOpenPlan = { nav.select(Tab.Plan) })
+                    if (s.canEdit) PlanCard(apis, s.me, nav, s.planVersion, onOpenPlan = { nav.select(Tab.Plan) })
                 }
             }
         }

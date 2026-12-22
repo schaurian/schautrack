@@ -19,6 +19,18 @@ class SavedFoodsViewModelTest {
 
     private val oats = SavedFood(1, "Oats", calories = 380, emoji = "🥣", macros = Macros(protein = 13, fat = 7))
 
+    // Sweep APP-21: Add food → Manage loaded once per session; a food saved elsewhere never showed.
+    @Test
+    fun `every later show re-reads the saved foods`() {
+        val f = FakeApis()
+        val vm = SavedFoodsViewModel(f.apis)
+        vm.onShown()
+        assertEquals(1, f.foods.calls("saved").size)
+        f.foods.savedByUser[null] = listOf(oats)
+        vm.onShown()
+        assertEquals(listOf(oats), vm.state.value.foods)
+    }
+
     @Test
     fun `an edit patches only what changed and clears a blanked value`() {
         val f = FakeApis()

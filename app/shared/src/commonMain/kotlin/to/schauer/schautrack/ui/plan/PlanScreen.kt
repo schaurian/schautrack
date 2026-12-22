@@ -283,7 +283,7 @@ fun PlanScreen(
     when (s.sheet) {
         PlanSheet.Goal -> GoalSheet(s, today, vm)
         PlanSheet.Metrics -> MetricsSheet(s, today, vm)
-        PlanSheet.History -> WeightHistorySheet(apis.weight, s.unit, onDismiss = vm::closeSheet, onChanged = vm::load)
+        PlanSheet.History -> WeightHistorySheet(apis.weight, s.unit, me.user.id, events, onDismiss = vm::closeSheet, onChanged = vm::load)
         null -> Unit
     }
     if (s.confirmAbandon) {

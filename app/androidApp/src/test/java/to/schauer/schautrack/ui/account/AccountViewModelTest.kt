@@ -199,4 +199,14 @@ class AccountViewModelTest {
         vm.ssoRedirect(OidcRedirect(code = "code-two", error = null, state = state))
         assertEquals("a second redirect must not be exchanged", 1, f.auth.calls("oidcExchange").size)
     }
+
+    // Sweep APP-25: Account read its settings once per session; a change made on the web never showed.
+    @Test
+    fun `Account re-reads its settings when shown again`() {
+        val vm = vm()
+        vm.onShown()
+        assertEquals(1, f.account.calls("settings").size)
+        vm.onShown()
+        assertEquals(2, f.account.calls("settings").size)
+    }
 }

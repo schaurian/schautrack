@@ -199,6 +199,35 @@ class TodayViewModelTest {
         assertEquals(3, fake.weight.calls("put").size)
     }
 
+    // Sweep APP-22: the plan card refetched only when the goal or unit changed, never on a new weight.
+    @Test
+    fun `the plan card refetches on a resync, an own change and a saved weight, not a friend's`() {
+        val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+        val vm = vm()
+        settle()
+        vm.watch(events)
+        dispatcher.scheduler.runCurrent()
+        var v = vm.state.value.planVersion
+
+        events.tryEmit(ServerEvent("entry-change", 99))
+        settle()
+        assertEquals(v, vm.state.value.planVersion)
+
+        events.tryEmit(ServerEvent("entry-change", 7))
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+        v = vm.state.value.planVersion
+
+        events.tryEmit(ServerEvent.Resync)
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+        v = vm.state.value.planVersion
+
+        vm.saveWeight("80", "")
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+    }
+
     // 5 — live updates: another user's event does nothing while viewing self; your own refetches once after the debounce.
     @Test
     fun `events refetch only for the viewed user, once per debounce`() {

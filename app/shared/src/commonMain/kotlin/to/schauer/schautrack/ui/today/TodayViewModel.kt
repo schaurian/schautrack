@@ -58,6 +58,8 @@ data class TodayState(
     val entriesLoaded: Boolean = false,
     val weight: Weight? = null,
     val lastWeight: Weight? = null,
+    /** Bumped when the plan card's numbers may have changed (a resync, an own entry or weight change): it refetches. */
+    val planVersion: Int = 0,
     /** The Timeline's week: 0 = this week, -1 = last week, … (web weekOffset). */
     val weekOffset: Int = 0,
     /** Column 0 of the week (the device region's first weekday, set by the Timeline). */
@@ -211,8 +213,11 @@ class TodayViewModel(
         if (_state.value.loaded) viewModelScope.launch { reload() }
     }
 
+    private fun planChanged() = _state.update { it.copy(planVersion = it.planVersion + 1) }
+
     /** Links, the shown day and the timeline, without clearing what is on screen. `/me` is the caller's. */
     private suspend fun reload() {
+        planChanged()
         try {
             val links = apis.links.links().data
             _state.update { st ->
@@ -261,6 +266,7 @@ class TodayViewModel(
             e.name in DAY_EVENTS -> {
                 val viewed = s.viewUserId ?: s.me.user.id
                 val source = e.sourceUserId ?: s.me.user.id
+                if (source == s.me.user.id) planChanged()
                 if (source != viewed) return
                 debounceJob?.cancel()
                 debounceJob = viewModelScope.launch {
@@ -515,6 +521,7 @@ class TodayViewModel(
             try {
                 val saved = apis.weight.put(s.selected, w, bf.toOptional())
                 _state.update { it.copy(weight = saved, savingWeight = false) }
+                planChanged()
                 notice(if (bf == BodyFatEdit.Clear) TodayNotice.BodyFatCleared else TodayNotice.WeightSaved)
                 onDone(true)
             } catch (_: IOException) {
@@ -532,6 +539,7 @@ class TodayViewModel(
             try {
                 apis.weight.delete(s.selected)
                 _state.update { it.copy(weight = null) }
+                planChanged()
                 notice(TodayNotice.WeightDeleted)
                 refreshDay()
             } catch (_: IOException) {
