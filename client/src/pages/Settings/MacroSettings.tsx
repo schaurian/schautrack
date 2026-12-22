@@ -69,11 +69,16 @@ function formFromUser(user: User) {
 /**
  * Takes a newer server value for every field the user has not changed here
  * (its local value still equals the old server value), and keeps every edit.
+ * Returns `local` itself when nothing changes, so the refetch after the
+ * form's own save does not look like an edit and autosave again.
  */
 function rebaseFields<T>(local: Record<string, T>, oldBase: Record<string, T>, newBase: Record<string, T>): Record<string, T> {
-  const out = { ...local };
+  let out = local;
   for (const k of Object.keys(newBase)) {
-    if (local[k] === oldBase[k]) out[k] = newBase[k];
+    if (local[k] === oldBase[k] && local[k] !== newBase[k]) {
+      if (out === local) out = { ...local };
+      out[k] = newBase[k];
+    }
   }
   return out;
 }

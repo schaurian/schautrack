@@ -75,3 +75,24 @@ func TestDateModeMaintainGoalHasBudget(t *testing.T) {
 		t.Errorf("payload does not encode: %v", err)
 	}
 }
+
+// AssemblePlan itself leaves every weight unrounded (the curve past week 0,
+// the healthy range, lean and fat mass), so no lb value is rounded in kg
+// first.
+func TestAssemblePlanLeavesWeightsUnrounded(t *testing.T) {
+	rate := 0.5
+	in := roundingInputs(83.37, &model.WeightGoal{StartWeight: 83.37, StartDate: "2026-12-01",
+		TargetWeight: 73.37, PaceMode: "rate", RateKgPerWeek: &rate})
+	in.CurrentBodyFat = &BodyFatReading{Date: "2026-12-20", WeightKg: 83.37, Pct: 24.5}
+	resp := AssemblePlan(in)
+	unrounded := func(v float64) bool { return v != round1(v) }
+	if len(resp.Computed.PlanCurve) < 2 || !unrounded(resp.Computed.PlanCurve[1].Weight) {
+		t.Errorf("planCurve[1] = %v, want full precision", resp.Computed.PlanCurve[1].Weight)
+	}
+	if !unrounded(resp.HealthyRange.Min) {
+		t.Errorf("healthyRange.min = %v, want full precision", resp.HealthyRange.Min)
+	}
+	if resp.Composition == nil || !unrounded(resp.Composition.LeanMass) || !unrounded(resp.Composition.FatMass) {
+		t.Errorf("composition = %+v, want full precision", resp.Composition)
+	}
+}
