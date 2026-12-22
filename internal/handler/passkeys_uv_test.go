@@ -138,6 +138,23 @@ func TestPasskeyRequiresUserVerification(t *testing.T) {
 		}
 	})
 
+	// A challenge stored before user verification was required (a rolling
+	// deploy) carries "preferred". Finish must still demand the UV flag.
+	t.Run("a stored challenge without the UV requirement still needs UV at finish", func(t *testing.T) {
+		c := newClient(t)
+		o := begin(t, c, "/passkeys/login/begin")
+		if _, err := pool.Exec(ctx, `UPDATE "session" SET sess = replace(sess::text, 'required', 'preferred')::json
+			WHERE sess::text LIKE '%webauthn_login%'`); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := post(t, c, "/passkeys/login/finish", pk.assertFlags(t, o.PublicKey.Challenge, rpID, origin, 0x01)); st != http.StatusUnauthorized {
+			t.Fatalf("finish with UP only on a pre-change challenge = %d, want 401", st)
+		}
+		if signedIn(t, c) {
+			t.Fatal("signed in by a presence-only assertion on a pre-change challenge")
+		}
+	})
+
 	t.Run("a user-verified assertion signs in; presence-only step-up is refused", func(t *testing.T) {
 		c := newClient(t)
 		if st := login(t, c, 0x05); st != http.StatusOK {
