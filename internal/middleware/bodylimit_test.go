@@ -234,20 +234,41 @@ func TestMaxBodySizePassesThroughOtherRequestState(t *testing.T) {
 	}
 }
 
-// TestGlobalBodyLimitIsMountedAt15MB pins the number in cmd/server/main.go.
+// TestGlobalBodyLimitIsMountedAt15MB pins the number in cmd/server/main.go,
+// and the one route exempt from it.
 //
 // The middleware is generic; the deployed limit is a literal at the mount site,
 // and nothing else in the tree would notice if it were widened. 15 MB is sized
-// for photo uploads and account imports on the legacy surface — see the
-// maxV1Body comment in internal/handler/v1_common.go for why /api/v1 is tighter.
+// for photo uploads on the legacy surface — see the maxV1Body comment in
+// internal/handler/v1_common.go for why /api/v1 is tighter. The account import
+// is exempt and enforces handler.MaxImportBytes itself, because an export can
+// be larger than 15 MB and a backup that cannot be restored is not one.
 func TestGlobalBodyLimitIsMountedAt15MB(t *testing.T) {
 	src, err := os.ReadFile("../../cmd/server/main.go")
 	if err != nil {
 		t.Fatalf("reading the router source failed: %v", err)
 	}
-	const want = "middleware.MaxBodySize(15 << 20)"
+	const want = `middleware.MaxBodySizeExcept(15<<20, "/settings/import")`
 	if !strings.Contains(string(src), want) {
 		t.Errorf("cmd/server/main.go no longer mounts %s. If the global request cap was changed on "+
 			"purpose, update this test in the same commit so the new number is reviewed.", want)
+	}
+}
+
+// TestMaxBodySizeExceptLeavesTheExemptRouteToItsOwnLimit: the account import
+// takes files past the global limit (Export can write them), so its path must
+// get the body unwrapped; every other path still stops at the limit.
+func TestMaxBodySizeExceptLeavesTheExemptRouteToItsOwnLimit(t *testing.T) {
+	const limit = 1024
+	body := strings.Repeat("x", 4*limit)
+	for path, wantRead := range map[string]int{"/settings/import": 4 * limit, "/settings/macros": limit} {
+		var read int
+		var gotErr error
+		h := MaxBodySizeExcept(limit, "/settings/import")(readBodyHandler(&read, &gotErr))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		if read != wantRead {
+			t.Errorf("%s: handler read %d bytes (err %v), want %d", path, read, gotErr, wantRead)
+		}
 	}
 }

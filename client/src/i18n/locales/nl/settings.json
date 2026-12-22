@@ -202,10 +202,10 @@
   "data": {
     "heading": "Gegevens",
     "exportLabel": "Exporteren",
-    "exportDescription": "Download al je items als een JSON-back-up.",
+    "exportDescription": "Download al je gegevens als een JSON-back-up.",
     "exportButton": "Mijn gegevens downloaden",
     "importLabel": "Importeren",
-    "importDescription": "Herstellen vanuit een JSON-back-up. Dit vervangt alle bestaande items.",
+    "importDescription": "Herstellen vanuit een JSON-back-up. Dit vervangt alles wat het bestand bevat.",
     "chooseFile": "Kies een bestand…",
     "importButton": "Importeren",
     "importSuccess": "Gegevens succesvol geïmporteerd.",
@@ -261,7 +261,9 @@
   "confirmImport": {
     "title": "Alle items vervangen?",
     "descriptionPrefix": "Het importeren van",
-    "descriptionSuffix": " verwijdert al je bestaande items permanent en vervangt ze door de inhoud van dit bestand. Dit kan niet ongedaan worden gemaakt.",
+    "descriptionSuffix": " vervangt je bestaande gegevens permanent door de inhoud van dit bestand. Dit kan niet ongedaan worden gemaakt.",
+    "includeSettings": "Ook mijn instellingen vervangen",
+    "includeSettingsHint": "Calorie- en macrodoelen, ingeschakelde macro's, gewichtseenheid, tijdzone, taal, begin van de week, functies en lichaamsgegevens. Zonder vinkje blijven je huidige instellingen behouden.",
     "replaceAll": "Alle items vervangen",
     "cancel": "Annuleren"
   },

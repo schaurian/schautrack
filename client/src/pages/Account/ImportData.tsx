@@ -15,10 +15,15 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingButton } from '@/components/app/LoadingButton';
 
 /**
- * Restore from a JSON export. Import wipes every existing entry. Step-up has a
+ * Restore from a JSON export. Import replaces every list the file carries
+ * (entries, weights, todos, notes, saved foods, weight goals). Settings are
+ * replaced only when the user ticks the box in the confirmation, which names
+ * them: the file's goals, macros, unit and timezone used to overwrite the
+ * account's without a word (WEB-10). Step-up has a
  * grace window, so re-auth alone would let someone who just authenticated for
  * an unrelated setting replace their history with one mis-click: an explicit
  * AlertDialog confirmation is required independent of step-up state.
@@ -30,6 +35,7 @@ export default function ImportData({ onImported }: { onImported: () => void }) {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [includeSettings, setIncludeSettings] = useState(false);
 
   const handleFileChange = () => {
     const file = fileInputRef.current?.files?.[0];
@@ -43,7 +49,7 @@ export default function ImportData({ onImported }: { onImported: () => void }) {
     setLoading(true);
     setMessage(null);
     try {
-      const result = await importData(file);
+      const result = await importData(file, false, includeSettings);
       if (result.ok) {
         setMessage({ type: 'success', text: result.message || t('data.importSuccess') });
         onImported();
@@ -56,6 +62,7 @@ export default function ImportData({ onImported }: { onImported: () => void }) {
     setLoading(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     setFileName(null);
+    setIncludeSettings(false);
   };
 
   return (
@@ -90,6 +97,17 @@ export default function ImportData({ onImported }: { onImported: () => void }) {
               {fileName ? <> <span className="font-medium text-foreground">{fileName}</span></> : ''} {t('confirmImport.descriptionSuffix')}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <Checkbox
+              className="mt-0.5"
+              checked={includeSettings}
+              onCheckedChange={(v) => setIncludeSettings(v === true)}
+            />
+            <span className="flex flex-col gap-1">
+              <span>{t('confirmImport.includeSettings')}</span>
+              <span className="text-muted-foreground">{t('confirmImport.includeSettingsHint')}</span>
+            </span>
+          </label>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('confirmImport.cancel')}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleImport}>{t('confirmImport.replaceAll')}</AlertDialogAction>

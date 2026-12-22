@@ -202,10 +202,10 @@
   "data": {
     "heading": "Daten",
     "exportLabel": "Export",
-    "exportDescription": "Lade alle deine Einträge als JSON-Backup herunter.",
+    "exportDescription": "Lade alle deine Daten als JSON-Backup herunter.",
     "exportButton": "Meine Daten herunterladen",
     "importLabel": "Import",
-    "importDescription": "Aus einem JSON-Backup wiederherstellen. Dadurch werden alle vorhandenen Einträge ersetzt.",
+    "importDescription": "Aus einem JSON-Backup wiederherstellen. Dadurch wird alles ersetzt, was die Datei enthält.",
     "chooseFile": "Datei auswählen…",
     "importButton": "Importieren",
     "importSuccess": "Daten erfolgreich importiert.",
@@ -261,7 +261,9 @@
   "confirmImport": {
     "title": "Alle Einträge ersetzen?",
     "descriptionPrefix": "Der Import von",
-    "descriptionSuffix": "löscht dauerhaft alle deine vorhandenen Einträge und ersetzt sie durch den Inhalt dieser Datei. Dies kann nicht rückgängig gemacht werden.",
+    "descriptionSuffix": "ersetzt deine vorhandenen Daten dauerhaft durch den Inhalt dieser Datei. Dies kann nicht rückgängig gemacht werden.",
+    "includeSettings": "Auch meine Einstellungen ersetzen",
+    "includeSettingsHint": "Kalorien- und Makroziele, aktivierte Makros, Gewichtseinheit, Zeitzone, Sprache, Wochenbeginn, Funktionen und Körperdaten. Ohne Häkchen bleiben deine aktuellen Einstellungen erhalten.",
     "replaceAll": "Alle Einträge ersetzen",
     "cancel": "Abbrechen"
   },

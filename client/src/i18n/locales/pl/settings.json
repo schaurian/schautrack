@@ -206,10 +206,10 @@
   "data": {
     "heading": "Dane",
     "exportLabel": "Eksport",
-    "exportDescription": "Pobierz wszystkie swoje wpisy jako kopię zapasową JSON.",
+    "exportDescription": "Pobierz wszystkie swoje dane jako kopię zapasową JSON.",
     "exportButton": "Pobierz moje dane",
     "importLabel": "Import",
-    "importDescription": "Przywróć z kopii zapasowej JSON. To zastąpi wszystkie istniejące wpisy.",
+    "importDescription": "Przywróć z kopii zapasowej JSON. To zastąpi wszystko, co zawiera plik.",
     "chooseFile": "Wybierz plik…",
     "importButton": "Importuj",
     "importSuccess": "Dane zaimportowane pomyślnie.",
@@ -265,7 +265,9 @@
   "confirmImport": {
     "title": "Zastąpić wszystkie wpisy?",
     "descriptionPrefix": "Import",
-    "descriptionSuffix": "trwale usunie wszystkie Twoje istniejące wpisy i zastąpi je zawartością tego pliku. Tej operacji nie można cofnąć.",
+    "descriptionSuffix": "trwale zastąpi Twoje istniejące dane zawartością tego pliku. Tej operacji nie można cofnąć.",
+    "includeSettings": "Zastąp także moje ustawienia",
+    "includeSettingsHint": "Cele kalorii i makroskładników, włączone makroskładniki, jednostka wagi, strefa czasowa, język, początek tygodnia, funkcje i dane ciała. Bez zaznaczenia obecne ustawienia pozostaną bez zmian.",
     "replaceAll": "Zastąp wszystkie wpisy",
     "cancel": "Anuluj"
   },

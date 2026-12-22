@@ -202,10 +202,10 @@
   "data": {
     "heading": "Datos",
     "exportLabel": "Exportar",
-    "exportDescription": "Descarga todas tus entradas como una copia de seguridad JSON.",
+    "exportDescription": "Descarga todos tus datos como una copia de seguridad JSON.",
     "exportButton": "Descargar mis datos",
     "importLabel": "Importar",
-    "importDescription": "Restaura desde una copia de seguridad JSON. Esto reemplaza todas las entradas existentes.",
+    "importDescription": "Restaura desde una copia de seguridad JSON. Esto reemplaza todo lo que contiene el archivo.",
     "chooseFile": "Elige un archivo…",
     "importButton": "Importar",
     "importSuccess": "Datos importados correctamente.",
@@ -261,7 +261,9 @@
   "confirmImport": {
     "title": "¿Reemplazar todas las entradas?",
     "descriptionPrefix": "La importación de",
-    "descriptionSuffix": " eliminará permanentemente todas tus entradas existentes y las reemplazará con el contenido de este archivo. Esta acción no se puede deshacer.",
+    "descriptionSuffix": " reemplazará permanentemente tus datos existentes con el contenido de este archivo. Esta acción no se puede deshacer.",
+    "includeSettings": "Reemplazar también mis ajustes",
+    "includeSettingsHint": "Objetivos de calorías y macros, macros activados, unidad de peso, zona horaria, idioma, inicio de semana, funciones y datos corporales. Sin marcar, se mantienen tus ajustes actuales.",
     "replaceAll": "Reemplazar todas las entradas",
     "cancel": "Cancelar"
   },
