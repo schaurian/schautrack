@@ -66,7 +66,10 @@ describe('Dashboard day switch on a slow network', () => {
   it('keeps the old day visible but inert until the new day has loaded', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
-    const row = await screen.findByText('m5');
+    // Both of today's queries settled before the switch (the weight resolves
+    // separately; without this wait it is sometimes not on screen yet).
+    const row = await screen.findByText('m5', {}, { timeout: 5000 });
+    await screen.findByText(/82[.,]5/, {}, { timeout: 5000 });
     expect(row.closest('[data-stale]')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Previous day' }));
