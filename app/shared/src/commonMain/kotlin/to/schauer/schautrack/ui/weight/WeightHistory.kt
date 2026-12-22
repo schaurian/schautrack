@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,7 +24,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import to.schauer.schautrack.data.model.ServerEvent
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -67,6 +70,21 @@ class WeightHistoryViewModel(private val api: WeightApi, private val onChanged: 
         load()
     }
 
+    private var shown = false
+
+    /**
+     * The sheet was shown. The ViewModel outlives the sheet (it lives in the session's
+     * store), so every show after the first re-reads: a weight logged since is listed.
+     */
+    fun onShown() {
+        if (shown) load() else shown = true
+    }
+
+    /** A live event: a resync, or a weight change of [userId] (sent as `entry-change`). */
+    fun onEvent(e: ServerEvent, userId: Long) {
+        if (e.isResync || (e.name == "entry-change" && (e.sourceUserId == null || e.sourceUserId == userId))) load()
+    }
+
     fun load() {
         _state.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
@@ -104,8 +122,17 @@ class WeightHistoryViewModel(private val api: WeightApi, private val onChanged: 
 
 /** Plan → History: the list in a sheet. [onChanged] refetches the plan after a delete. */
 @Composable
-fun WeightHistorySheet(api: WeightApi, unit: String, onDismiss: () -> Unit, onChanged: () -> Unit) {
+fun WeightHistorySheet(
+    api: WeightApi,
+    unit: String,
+    userId: Long,
+    events: Flow<ServerEvent>,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
     val vm: WeightHistoryViewModel = viewModel(key = "weight-history") { WeightHistoryViewModel(api, onChanged) }
+    LaunchedEffect(vm) { vm.onShown() }
+    LaunchedEffect(vm, events, userId) { events.collect { vm.onEvent(it, userId) } }
     val s by vm.state.collectAsStateWithLifecycle()
     val c = LocalStColors.current
     StSheet(onDismissRequest = onDismiss, title = stringResource(Res.string.weight_history_title), testTag = "weight-history") {

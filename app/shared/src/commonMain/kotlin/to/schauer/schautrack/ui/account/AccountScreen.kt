@@ -1,5 +1,8 @@
 package to.schauer.schautrack.ui.account
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +73,7 @@ fun AccountScreen(
     onSessionExpired: () -> Unit,
     openInBrowser: (String) -> Unit,
     onAccountDeleted: () -> Unit = onSessionExpired,
+    events: Flow<ServerEvent> = emptyFlow(),
     modifier: Modifier = Modifier,
     store: SessionStore = rememberPrefsStore(),
 ) {
@@ -77,6 +81,8 @@ fun AccountScreen(
         AccountViewModel(apis, store, me.token.id, onStepUp, onSessionExpired)
     }
     val s by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.onShown() }
+    LaunchedEffect(vm, events) { events.collect { if (it.isResync) vm.onShown() } }
     LaunchedEffect(s.deleted) { if (s.deleted) onAccountDeleted() }
 
     // Outcomes of row actions (export) have no sheet to show them in: toast them.

@@ -91,7 +91,7 @@ fun AppShell(
                         )
                         Tab.Account -> AccountScreen(
                             apis, me, nav, services.serverUrl, services.oidc, signingOut, onSignOut, onStepUp,
-                            onSessionExpired, services.openInBrowser, onAccountDeleted,
+                            onSessionExpired, services.openInBrowser, onAccountDeleted, events = events,
                         )
                     }
                     is Route.Admin -> AdminScreen(apis, me, nav, r.section, services.serverUrl, onSessionExpired)
