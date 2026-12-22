@@ -2,6 +2,7 @@ package to.schauer.schautrack.ui.today
 
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import to.schauer.schautrack.data.isAfter
 import to.schauer.schautrack.data.minusDays
 import to.schauer.schautrack.data.plusDays
@@ -56,6 +57,8 @@ data class TodayState(
     val links: List<Link> = emptyList(),
     val entries: List<Entry> = emptyList(),
     val entriesLoaded: Boolean = false,
+    /** The selected day's entries came back at least once; a later failed refresh then keeps the day on screen. */
+    val dayShown: Boolean = false,
     val weight: Weight? = null,
     val lastWeight: Weight? = null,
     /** Bumped when the plan card's numbers may have changed (a resync, an own entry or weight change): it refetches. */
@@ -290,13 +293,15 @@ class TodayViewModel(
     }
 
     private fun refreshMe() {
-        viewModelScope.launch {
-            try {
-                val me = apis.me.me()
-                setMe(me)
-                onMeChanged(me)
-            } catch (_: IOException) {
-            }
+        viewModelScope.launch { fetchMe() }
+    }
+
+    private suspend fun fetchMe() {
+        try {
+            val me = apis.me.me()
+            setMe(me)
+            onMeChanged(me)
+        } catch (_: IOException) {
         }
     }
 
@@ -304,8 +309,33 @@ class TodayViewModel(
         while (true) {
             val zone = runCatching { kotlinx.datetime.TimeZone.of(_state.value.me.user.timezone) }.getOrDefault(kotlinx.datetime.TimeZone.UTC)
             delay(untilNextMidnight(clock.now(), zone).inWholeMilliseconds)
-            refreshMe()
+            rollOver()
         }
+    }
+
+    /**
+     * Midnight on the device: refetch `/me` until the server's day has moved too. A device
+     * clock a few seconds ahead got yesterday back, and the next check was a day away.
+     */
+    suspend fun rollOver() {
+        val before = _state.value.today
+        for (i in 0 until ROLLOVER_TRIES) {
+            if (i > 0) delay(ROLLOVER_RETRY_MS)
+            fetchMe()
+            if (_state.value.today != before) return
+        }
+    }
+
+    /**
+     * Today for the person on [userId]'s row: yours is the server's, a linked person's is
+     * the date in their own timezone (the web's `view.todayStr`), so their running day is
+     * not counted as settled in the week summary.
+     */
+    fun todayOf(userId: Long?): LocalDate {
+        val s = _state.value
+        if (userId == null) return s.today
+        val tz = s.links.firstOrNull { it.userId == userId }?.timezone ?: return s.today
+        return runCatching { clock.now().toLocalDateTime(TimeZone.of(tz)).date }.getOrDefault(s.today)
     }
 
     // --- day and view -------------------------------------------------------
@@ -315,7 +345,7 @@ class TodayViewModel(
         val day = if (d.isAfter(s.today)) s.today else d
         if (day == s.selected) return
         // The old day's rows must never show under the new date, even when its load fails.
-        _state.update { it.copy(selected = day, entries = emptyList(), entriesLoaded = false, weight = null, lastWeight = null, error = null) }
+        _state.update { it.copy(selected = day, entries = emptyList(), entriesLoaded = false, dayShown = false, weight = null, lastWeight = null, error = null) }
         refreshDay()
         // The Timeline follows the selected day to its week (web Dashboard).
         val offset = weekOffsetOf(day, s.today, s.firstDay)
@@ -340,7 +370,7 @@ class TodayViewModel(
         val s = _state.value
         val id = userId?.takeIf { it != s.me.user.id && s.links.any { l -> l.userId == it } }
         if (id == s.viewUserId) return
-        _state.update { it.copy(viewUserId = id, entries = emptyList(), entriesLoaded = false, weight = null, lastWeight = null) }
+        _state.update { it.copy(viewUserId = id, entries = emptyList(), entriesLoaded = false, dayShown = false, weight = null, lastWeight = null) }
         refreshDay()
     }
 
@@ -381,6 +411,7 @@ class TodayViewModel(
                 it.copy(
                     entries = (entries ?: it.entries).inLoggedOrder(),
                     entriesLoaded = true,
+                    dayShown = it.dayShown || entries != null,
                     error = if (entries != null) null else failure,
                     weight = weights?.firstOrNull { w -> w.date == key } ?: if (weights != null) null else it.weight,
                     lastWeight = weights?.filter { w -> w.date < key }?.maxByOrNull { w -> w.date }
@@ -583,5 +614,16 @@ class TodayViewModel(
         /** Events that change a day's entries, weight, todos or note. */
         val DAY_EVENTS = setOf("entry-change", "todo-change", "note-change")
         const val DEBOUNCE_MS = 300L
+
+        /** `/me` fetches at midnight until the server's day has moved, [ROLLOVER_RETRY_MS] apart. */
+        const val ROLLOVER_TRIES = 5
+        const val ROLLOVER_RETRY_MS = 30_000L
     }
 }
+
+/**
+ * The full-page error: the day failed and there is nothing of it to show (the web's
+ * `isError && !dashboard`). A failed refresh of a day already shown, even an empty one,
+ * keeps its rings and goals and only toasts.
+ */
+val TodayState.showsDayError: Boolean get() = error != null && entries.isEmpty() && !dayShown

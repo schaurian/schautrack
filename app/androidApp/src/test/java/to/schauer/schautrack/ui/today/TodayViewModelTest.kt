@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.today
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -255,6 +256,49 @@ class TodayViewModelTest {
         vm.saveWeight("80", "")
         settle()
         assertTrue(vm.state.value.planVersion > v)
+    }
+
+    // Sweep APP-26: one failed refresh replaced a loaded empty day (rings, goals) with the error page.
+    @Test
+    fun `a failed refresh keeps a day already shown, even an empty one`() {
+        val vm = vm()
+        settle()
+        assertTrue(vm.state.value.entries.isEmpty())
+        fake.entries.failNext(java.io.IOException("offline"))
+        vm.refreshDay()
+        settle()
+        assertEquals("offline", vm.state.value.error)
+        assertFalse(vm.state.value.showsDayError)
+
+        vm.selectDay(LocalDate.parse("2026-12-05")) // a new day that never loaded is the error page
+        fake.entries.failNext(java.io.IOException("offline"))
+        settle()
+        assertTrue(vm.state.value.showsDayError)
+    }
+
+    // Sweep APP-15: a device clock ahead of the server got yesterday back at midnight and waited a day.
+    @Test
+    fun `at midnight the day is refetched until the server has moved on`() {
+        val vm = vm()
+        settle()
+        val job = kotlinx.coroutines.CoroutineScope(dispatcher).launch { vm.rollOver() }
+        dispatcher.scheduler.runCurrent()
+        assertEquals(LocalDate.parse("2026-12-06"), vm.state.value.today)
+        fake.me.me = me(today = "2026-12-07")
+        dispatcher.scheduler.advanceTimeBy(TodayViewModel.ROLLOVER_RETRY_MS + 1)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(LocalDate.parse("2026-12-07"), vm.state.value.today)
+        assertTrue(job.isCompleted)
+    }
+
+    // Sweep APP-12: a linked person's running day counted as settled in their week summary.
+    @Test
+    fun `a linked person's today is the date in their timezone`() {
+        fake.links.links = Links(listOf(Link(userId = 99, email = "la@example.org", timezone = "America/Los_Angeles")))
+        val vm = vm(clock = fixedClock("2026-12-06T07:00:00Z")) // 23:00 on Dec 5 in Los Angeles
+        settle()
+        assertEquals(LocalDate.parse("2026-12-06"), vm.todayOf(null))
+        assertEquals(LocalDate.parse("2026-12-05"), vm.todayOf(99))
     }
 
     // 5 — live updates: another user's event does nothing while viewing self; your own refetches once after the debounce.
