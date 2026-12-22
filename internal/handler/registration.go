@@ -2,7 +2,9 @@ package handler
 
 import (
 	"context"
+	"log/slog"
 	"strings"
+	"sync"
 
 	"schautrack/internal/config"
 	"schautrack/internal/database"
@@ -16,21 +18,32 @@ const (
 )
 
 // registrationMode normalizes the raw enable_registration setting value into
-// one of three canonical modes. It fails safe in the security-sensitive
-// direction: only the explicit "false" value disables sign-up, and only the
-// explicit "invite" value gates on an invite code. Every other value —
-// "" (unset), "open", "true", or anything unrecognised — is treated as open
-// registration.
+// one of three canonical modes. "invite" gates on an invite code. "closed"
+// (the mode's own name) and every spelling config.IsFalse reads as off —
+// false, 0, no, off, disabled — disable sign-up; before, only "false" did, so
+// ENABLE_REGISTRATION=closed opened registration to everyone. "", "open",
+// "true", "1", "yes" and "on" are open. Anything else is still open, for
+// compatibility, but logged once per value so the typo is visible.
 func registrationMode(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "false":
-		return regModeClosed
-	case "invite":
+	v := strings.ToLower(strings.TrimSpace(value))
+	switch {
+	case v == "invite":
 		return regModeInvite
-	default:
+	case v == "closed" || config.IsFalse(v):
+		return regModeClosed
+	case v == "" || v == "open" || v == "true" || v == "1" || v == "yes" || v == "on":
 		return regModeOpen
 	}
+	if _, seen := warnedRegistrationValues.LoadOrStore(v, true); !seen {
+		slog.Warn("unrecognised enable_registration value; treating it as open registration",
+			"value", value, "valid", "open, invite, closed (or false)")
+	}
+	return regModeOpen
 }
+
+// warnedRegistrationValues holds the unrecognised enable_registration values
+// already logged, so a misconfigured instance warns once, not per request.
+var warnedRegistrationValues sync.Map
 
 // effectiveRegistrationMode resolves the active registration mode from the
 // admin settings cache (env var → DB → default), normalised via

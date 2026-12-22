@@ -534,6 +534,7 @@ func TestRegistrationValidatorAgreesWithMode(t *testing.T) {
 		"true":   regModeOpen, // documented synonym for "open"
 		"invite": regModeInvite,
 		"false":  regModeClosed,
+		"closed": regModeClosed,
 	}
 
 	for v, wantMode := range wantAccepted {
@@ -580,9 +581,9 @@ func TestRegistrationValidatorAgreesWithMode(t *testing.T) {
 		t.Errorf("registrationMode(%q) = %q, want %q", " false ", got, regModeClosed)
 	}
 
-	// Anything unrecognised is open registration — the documented fail-safe
-	// direction. Only "false" closes sign-up and only "invite" gates it.
-	for _, v := range []string{"garbage", "closed", "disabled", "0", "off"} {
+	// Anything unrecognised is still open registration (logged once); the
+	// off spellings close it (registration_test.go).
+	for _, v := range []string{"garbage", "maybe"} {
 		if got := registrationMode(v); got != regModeOpen {
 			t.Errorf("registrationMode(%q) = %q, want %q (unrecognised values must fail open)", v, got, regModeOpen)
 		}

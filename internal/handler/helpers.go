@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -31,7 +32,26 @@ func ReadJSONLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64)
 	if err != nil {
 		return err
 	}
+	if err := rejectNUL(body); err != nil {
+		return err
+	}
 	return json.Unmarshal(body, dst)
+}
+
+// errNULInBody: a JSON string in the body holds a NUL character.
+var errNULInBody = errors.New("request body contains a NUL character")
+
+// rejectNUL refuses a body carrying a NUL in any string, as decodeV1 does on
+// the v1 surface (#378). `"a\u0000b"` is valid JSON and decodes to a Go string
+// holding a NUL, which Postgres TEXT cannot store: the INSERT failed with
+// SQLSTATE 22021 and the handler answered 500 for the caller's fault. The
+// \u0000 escape is the only spelling that reaches a decoded string (a raw NUL
+// is invalid JSON), so one scan of the raw bytes covers every field.
+func rejectNUL(body []byte) error {
+	if bytes.Contains(body, []byte(`\u0000`)) {
+		return errNULInBody
+	}
+	return nil
 }
 
 // ReadOptionalJSON decodes a request body that the caller is allowed to omit.
@@ -53,6 +73,9 @@ func ReadOptionalJSON(r *http.Request, dst any) error {
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
 		return nil
+	}
+	if err := rejectNUL(body); err != nil {
+		return err
 	}
 	return json.Unmarshal(body, dst)
 }

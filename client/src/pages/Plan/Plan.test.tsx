@@ -23,7 +23,7 @@ vi.mock('@/api/plan', () => ({
   abandonGoal: vi.fn(),
 }));
 
-import { abandonGoal, getPlan, updateMetrics } from '@/api/plan';
+import { abandonGoal, applyBudget, getPlan, updateMetrics } from '@/api/plan';
 
 // The server sends its disclaimer in English and the projected date as a bare
 // ISO day. The page shows both in the UI language: the disclaimer from the
@@ -219,5 +219,26 @@ describe('Plan load failure', () => {
     renderPlan();
     expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
+// WEB-5: applying the budget changes a setting, so a cached Settings form
+// must be refetched; seeded from the old cache it autosaved the old goal back.
+describe('Plan apply budget', () => {
+  it('invalidates the cached settings', async () => {
+    const computed = { bmr: 1800, tdee: 2500, budgetKcal: 1907, budgetClamped: false, ratePerWeek: 0.5, etaWeeks: 15, etaDate: '2027-03-01', planCurve: [], bmrFormula: 'mifflin' };
+    vi.mocked(getPlan).mockResolvedValue({ ...PLAN, computed } as unknown as PlanResponse);
+    vi.mocked(applyBudget).mockResolvedValue({ ok: true, budget: 1907 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['settings'], { user: { macroGoals: { calories: 0 } } });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <Plan />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Apply as my calorie goal' }));
+    await waitFor(() => expect(client.getQueryState(['settings'])?.isInvalidated).toBe(true));
   });
 });

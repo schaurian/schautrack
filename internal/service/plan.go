@@ -173,7 +173,10 @@ func AdaptivePlanCurve(startW, targetW, budgetKcal float64, bmrAt BMRModel, a Ac
 		maxWeeks = 160
 	}
 	dir := GoalDirection(startW, targetW)
-	pts := []CurvePoint{{Week: 0, Weight: round1(startW)}}
+	// Weights stay at full precision: ConvertPlanResponseToDisplayUnit rounds
+	// them once, in the display unit. Rounding here in kg and again after a
+	// conversion to lb moved the curve's start off the current weight.
+	pts := []CurvePoint{{Week: 0, Weight: startW}}
 	w := startW
 	for wk := 1; wk <= maxWeeks; wk++ {
 		tdee := TDEE(bmrAt(w), a)
@@ -183,7 +186,7 @@ func AdaptivePlanCurve(startW, targetW, budgetKcal float64, bmrAt BMRModel, a Ac
 		if w < 30 {
 			w = 30
 		}
-		pts = append(pts, CurvePoint{Week: wk, Weight: round1(w)})
+		pts = append(pts, CurvePoint{Week: wk, Weight: w})
 		if (dir == DirLoss && w <= targetW) || (dir == DirGain && w >= targetW) {
 			break
 		}

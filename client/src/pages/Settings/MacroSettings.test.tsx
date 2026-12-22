@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 import type { User } from '@/types';
 import MacroSettings from './MacroSettings';
+import { saveMacros } from '@/api/settings';
 
 vi.mock('@/api/settings', () => ({ saveMacros: vi.fn() }));
 
@@ -70,5 +71,39 @@ describe('MacroSettings grid', () => {
     expect(screen.getByRole('switch', { name: 'Auto-calculate calories' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Fat' }));
     expect(screen.queryByRole('switch', { name: 'Auto-calculate calories' })).toBeNull();
+  });
+});
+
+// WEB-5: the form was seeded once; when the server's goal changed under it
+// (Plan "Apply as my calorie goal", or a stale cache refetched) the next
+// autosave posted the old goal back. Untouched fields now follow the server,
+// and an edit in progress is kept.
+describe('MacroSettings follows server changes', () => {
+  it('takes a new calorie goal for an untouched field and keeps an edited one', async () => {
+    const { rerender } = render(<MacroSettings user={user} onSave={() => {}} />);
+    const protein = screen.getByRole('spinbutton', { name: /Protein/ });
+    await userEvent.setup().type(protein, '150');
+    rerender(<MacroSettings user={{ ...user, macroGoals: { ...user.macroGoals, calories: 1907 } } as User} onSave={() => {}} />);
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toHaveValue(1907);
+    expect(screen.getByRole('spinbutton', { name: /Protein/ })).toHaveValue(150);
+  });
+
+  it('autosaves the applied goal, not the stale one, and does not save again on its own refetch', async () => {
+    vi.mocked(saveMacros).mockClear().mockResolvedValue(undefined as never);
+    const stale = { ...user, macroGoals: { ...user.macroGoals, calories: 0 } } as User;
+    const { rerender } = render(<MacroSettings user={stale} onSave={() => {}} />);
+    // Plan applied 1907 meanwhile; the settings refetch delivers it.
+    const applied = { ...stale, macroGoals: { ...stale.macroGoals, calories: 1907 } } as User;
+    rerender(<MacroSettings user={applied} onSave={() => {}} />);
+    await userEvent.setup().click(screen.getByRole('switch', { name: 'Fiber' }));
+    await waitFor(() => expect(saveMacros).toHaveBeenCalled(), { timeout: 3000 });
+    const calls = vi.mocked(saveMacros).mock.calls;
+    expect(calls.every(([p]) => (p as Record<string, unknown>).calorie_goal === '1907')).toBe(true);
+
+    // The form's own save comes back from the server unchanged: no new save.
+    const n = calls.length;
+    rerender(<MacroSettings user={{ ...applied, macrosEnabled: { ...applied.macrosEnabled, fiber: true } } as User} onSave={() => {}} />);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(vi.mocked(saveMacros).mock.calls.length).toBe(n);
   });
 });

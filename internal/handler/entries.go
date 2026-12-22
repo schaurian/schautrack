@@ -89,7 +89,7 @@ func (h *EntriesHandler) isBarcodeEnabled(ctx context.Context) bool {
 	if result.Value == nil {
 		return true // default enabled
 	}
-	return *result.Value != "false"
+	return !config.IsFalse(*result.Value)
 }
 
 // Dashboard handles GET /api/dashboard

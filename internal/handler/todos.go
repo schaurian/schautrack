@@ -80,6 +80,23 @@ func (h *TodosHandler) List(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "todos": todos})
 }
 
+// nextTodoSortOrder is the SQL for a new todo's sort_order ($1 = user id):
+// one past the highest active one. The active count, used before, collides
+// once a todo has been deleted ([t2(2) NEW(2) t3(3)]) and lands mid-list.
+const nextTodoSortOrder = "(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM todos WHERE user_id = $1 AND archived = FALSE)"
+
+// todoName validates a todo name from a decoded body: a non-blank string,
+// trimmed and capped at 100 characters. Anything else — absent, null, a number — is
+// not a name; formatting it with %v stored a missing name as "<nil>".
+func todoName(v any) (string, bool) {
+	s, ok := v.(string)
+	if !ok {
+		return "", false
+	}
+	name := truncateRunes(strings.TrimSpace(s), 100)
+	return name, name != ""
+}
+
 func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if err := ReadJSON(r, &body); err != nil {
@@ -87,8 +104,8 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", body["name"])), 100)
-	if name == "" {
+	name, ok := todoName(body["name"])
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Name is required")
 		return
 	}
@@ -110,10 +127,12 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var sortOrderOut int
 	var createdAtOut time.Time
 	err := withUserCap(r.Context(), h.Pool, service.LockTodos, user.ID, countActiveTodosSQL, service.MaxTodos,
-		func(tx pgx.Tx, count int) error {
+		func(tx pgx.Tx, _ int) error {
+			// A new todo goes last: one past the highest sort_order, not the
+			// count, which after a delete collided mid-list (nextTodoSortOrder).
 			return tx.QueryRow(r.Context(),
-				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id, schedule, time_of_day, sort_order, created_at",
-				user.ID, name, result.Schedule, timeOfDay, count,
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+") RETURNING id, schedule, time_of_day, sort_order, created_at",
+				user.ID, name, result.Schedule, timeOfDay,
 			).Scan(&id, &scheduleOut, &timeOfDayOut, &sortOrderOut, &createdAtOut)
 		})
 	if errors.Is(err, errAtCap) {
@@ -152,8 +171,8 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 	idx := 1
 
 	if v, ok := body["name"]; ok {
-		name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", v)), 100)
-		if name == "" {
+		name, ok := todoName(v)
+		if !ok {
 			ErrorJSON(w, http.StatusBadRequest, "Name is required")
 			return
 		}

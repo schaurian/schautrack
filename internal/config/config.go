@@ -176,9 +176,9 @@ func Load() (*Config, error) {
 		AIModel:            os.Getenv("AI_MODEL"),
 		AIDailyLimit:       aiDailyLimit,
 
-		EnableBarcode:      os.Getenv("ENABLE_BARCODE") != "false",
+		EnableBarcode:      !IsFalse(os.Getenv("ENABLE_BARCODE")),
 		EnableRegistration: os.Getenv("ENABLE_REGISTRATION"),
-		UpdateCheckEnabled: os.Getenv("UPDATE_CHECK_ENABLED") != "false",
+		UpdateCheckEnabled: !IsFalse(os.Getenv("UPDATE_CHECK_ENABLED")),
 
 		UpdateProvider: envOr("UPDATE_PROVIDER", "github"),
 		UpdateRepo:     envOr("UPDATE_REPO", "schaurian/schautrack"),
@@ -309,4 +309,16 @@ func (c *Config) PasskeysEnabled() bool {
 
 func (c *Config) OIDCEnabled() bool {
 	return c.OIDC != nil
+}
+
+// IsFalse reports whether a boolean setting's value switches it off: false,
+// 0, no, off or disabled, in any case and with surrounding space. Every other
+// value — unset included — leaves a default-on feature on. Comparing against
+// "false" alone left ENABLE_BARCODE=FALSE (or 0, or off) enabled.
+func IsFalse(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "false", "0", "no", "off", "disabled":
+		return true
+	}
+	return false
 }

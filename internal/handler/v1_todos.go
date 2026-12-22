@@ -280,11 +280,11 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 
 	var t *v1Todo
 	err := withUserCap(r.Context(), h.Pool, service.LockTodos, user.ID, countActiveTodosSQL, service.MaxTodos,
-		func(tx pgx.Tx, count int) error {
+		func(tx pgx.Tx, _ int) error {
 			var err error
 			t, err = scanTodo(tx.QueryRow(r.Context(),
-				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING "+todoSelect,
-				user.ID, name, sched.Schedule, timeOfDay, count))
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+") RETURNING "+todoSelect,
+				user.ID, name, sched.Schedule, timeOfDay))
 			return err
 		})
 	if errors.Is(err, errAtCap) {

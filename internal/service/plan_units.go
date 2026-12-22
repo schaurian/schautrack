@@ -53,7 +53,23 @@ func FromKg(v float64, unit string) float64 {
 func ConvertPlanResponseToDisplayUnit(r *PlanResponse, unit string) {
 	r.Unit = normUnit(unit)
 	if r.Unit == UnitKg {
-		return // identity fast-path
+		// No conversion, but the weights AssemblePlan leaves at full
+		// precision are rounded here, once, as the lb path below rounds
+		// them after converting.
+		if r.Composition != nil {
+			r.Composition.LeanMass = round1(r.Composition.LeanMass)
+			r.Composition.FatMass = round1(r.Composition.FatMass)
+		}
+		if r.HealthyRange != nil {
+			r.HealthyRange.Min = round1(r.HealthyRange.Min)
+			r.HealthyRange.Max = round1(r.HealthyRange.Max)
+		}
+		if r.Computed != nil {
+			for i := range r.Computed.PlanCurve {
+				r.Computed.PlanCurve[i].Weight = round1(r.Computed.PlanCurve[i].Weight)
+			}
+		}
+		return
 	}
 	conv := func(p *float64) {
 		if p != nil {

@@ -8,7 +8,7 @@ import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
 import { getSettings } from '@/api/settings';
 import { useDashboardStore } from '@/stores/dashboardStore';
-import { computeMacroStatus } from '@/lib/macros';
+import { MACRO_KEYS, computeMacroStatus } from '@/lib/macros';
 import { formatDay } from '@/lib/format';
 import { followToday } from '@/lib/date';
 import { resolveFirstDay, weekDates, weekOffsetOf } from '@/lib/weekGrid';
@@ -174,6 +174,15 @@ export default function Dashboard() {
     return totals;
   }, [dayData?.entries, dashboard?.todayMacroTotals]);
 
+  // The macros drawn are the VIEWED account's: yours on your day, the ones a
+  // friend tracks (and shares) on theirs. The viewer's own set put a "Not
+  // shared" chip on every macro the friend simply does not track, and hid the
+  // friend's macros the viewer does not track.
+  const viewMacros = useMemo<string[]>(
+    () => (isSelf ? (dashboard?.enabledMacros ?? []) : MACRO_KEYS.filter((k) => sharedMacros?.includes(k))),
+    [isSelf, dashboard?.enabledMacros, sharedMacros],
+  );
+
   // The ring measures the VIEWED account against its own goal: a friend's day
   // uses the goal and threshold their link carries (as the apps do), never yours.
   // Their macro goals do not travel with the link, so a friend's bars have none.
@@ -198,13 +207,13 @@ export default function Dashboard() {
   const selectedMacroStatuses = useMemo(() => {
     if (!dashboard) return {};
     const statuses: Record<string, { statusClass: string; statusText: string }> = {};
-    for (const key of dashboard.enabledMacros) {
+    for (const key of viewMacros) {
       const total = selectedMacroTotals[key] || 0;
       const goal = viewMacroGoals[key] ?? null;
       statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold, judged);
     }
     return statuses;
-  }, [selectedMacroTotals, dashboard, viewMacroGoals, judged]);
+  }, [selectedMacroTotals, dashboard, viewMacros, viewMacroGoals, judged]);
 
   if (isError && !dashboard) {
     return <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />;
@@ -261,7 +270,7 @@ export default function Dashboard() {
               todayTotal={selectedTotal}
               caloriesEnabled={dashboard.caloriesEnabled}
               calorieStatus={selectedCalorieStatus}
-              enabledMacros={dashboard.enabledMacros}
+              enabledMacros={viewMacros}
               macroGoals={viewMacroGoals}
               todayMacroTotals={selectedMacroTotals}
               macroStatuses={selectedMacroStatuses}
@@ -305,7 +314,7 @@ export default function Dashboard() {
                   entries={entries}
                   date={selectedDate}
                   canEdit={canEdit}
-                  enabledMacros={dashboard.enabledMacros}
+                  enabledMacros={viewMacros}
                   caloriesEnabled={dashboard.caloriesEnabled}
                   autoCalcCalories={dashboard.autoCalcCalories}
                   headingId="entries-heading"

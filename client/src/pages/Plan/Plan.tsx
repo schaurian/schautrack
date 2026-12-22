@@ -176,6 +176,9 @@ export default function Plan() {
       queryClient.invalidateQueries({ queryKey: ['plan'] });
       queryClient.invalidateQueries({ queryKey: ['weight'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      // The calorie goal is a setting: a cached Settings form must not
+      // reappear with (and autosave) the old one.
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
       addToast('success', t('plan.toastBudgetApplied'));
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('plan.toastBudgetApplyFailed'));

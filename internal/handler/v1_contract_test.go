@@ -501,10 +501,12 @@ func TestPlanIsSelfDescribingInPounds(t *testing.T) {
 		t.Errorf("an lb account's plan reports unit %q, want \"lb\"", lb.Unit)
 	}
 
-	// round1 in the converter means a converted value can sit half a display
-	// step off the exact ratio; 0.05 is that tolerance, well under the 2.2x
-	// error this test exists to catch.
-	const tol = 0.05
+	// Both payloads are rounded to one decimal in their own unit, so the lb
+	// value can sit half an lb step (0.05) off the exact ratio of the kg
+	// value, and the kg value itself half a kg step (0.05 kg, about 0.11 lb)
+	// off the exact weight. That tolerance is still far under the 2.2x error
+	// this test exists to catch.
+	tol := 0.05 + 0.05/service.KgPerLb
 	inPounds := func(t *testing.T, field string, gotLb, wantKg float64) {
 		t.Helper()
 		want := wantKg / service.KgPerLb

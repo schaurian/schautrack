@@ -186,8 +186,8 @@ Configuring SMTP enables all transactional email flows: password reset, registra
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ENABLE_BARCODE` | `true` | Enable barcode scanning via OpenFoodFacts. Set `false` to disable. |
-| `ENABLE_REGISTRATION` | `open` | `open` (anyone can register), `invite` (an invite code is required) or `false` (sign-up closed; invite codes do not work either). Also configurable via `/admin`. |
+| `ENABLE_BARCODE` | `true` | Enable barcode scanning via OpenFoodFacts. Set `false` (or `0` / `no` / `off`, any case) to disable. |
+| `ENABLE_REGISTRATION` | `open` | `open` (anyone can register), `invite` (an invite code is required) or `closed` / `false` (sign-up closed; invite codes do not work either). Also configurable via `/admin`. |
 | `UPDATE_CHECK_ENABLED` | `true` | Check GitHub (`api.github.com`) for a newer release so the footer can flag an outdated instance. Set `false` to opt out of the outbound request — recommended for privacy-sensitive or air-gapped self-hosts. |
 | `UPDATE_PROVIDER` | `github` | Which forge hosts the release feed the check reads. `github` or `gitlab`. |
 | `UPDATE_REPO` | `schaurian/schautrack` | The `owner/name` the check asks about. Point it at your own fork to track your releases rather than upstream's. |
