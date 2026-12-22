@@ -222,7 +222,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
 		return
 	}
-	if _, err := tx.Exec(r.Context(), "UPDATE users SET password_hash = $1 WHERE id = $2", hash, userID); err != nil {
+	if _, err := tx.Exec(r.Context(), "UPDATE users SET password_hash = $1, email_proven = TRUE WHERE id = $2", hash, userID); err != nil {
 		_ = tx.Rollback(r.Context())
 		ErrorJSON(w, http.StatusInternalServerError, "Could not reset password.")
 		return

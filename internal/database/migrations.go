@@ -1032,6 +1032,23 @@ func ensureAuthCodeAttemptsSchema(ctx context.Context, pool *pgxpool.Pool) error
 	})
 }
 
+// ensureEmailProvenSchema adds users.email_proven: TRUE only once the account
+// holder has shown they receive mail at users.email (an emailed code was
+// entered, or an SSO provider asserted email_verified when it created the
+// account). email_verified alone is not that: without SMTP a sign-up is
+// marked verified with no proof, and old accounts were grandfathered in.
+// SSO sign-in auto-links an identity to an existing account only when this is
+// TRUE (handler/oidc.go), so nobody can pre-register someone else's address
+// and wait for their first SSO login. Existing rows start FALSE on purpose:
+// there is no record of which of them were proven. Additive with a default,
+// so a rolling deploy is safe.
+func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_proven BOOLEAN NOT NULL DEFAULT FALSE`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1087,6 +1104,7 @@ func migrationSteps() []migrationStep {
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
 		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
+		{"email_proven", ensureEmailProvenSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},

@@ -231,6 +231,10 @@ func TestOIDCLoginRecordsLastLogin(t *testing.T) {
 
 	// Auto-link: an existing password account with the IdP's verified email.
 	linkedID := seedLoginUser(t, ctx, pool, "lastlogin-oidc-link@handler.test", "pw", "")
+	// Auto-link needs an address the account has proven (handler/oidc.go).
+	if _, err := pool.Exec(ctx, `UPDATE users SET email_proven = TRUE WHERE id = $1`, linkedID); err != nil {
+		t.Fatal(err)
+	}
 	call("sub-link", "lastlogin-oidc-link@handler.test")
 	requireFreshLogin(t, ctx, pool, linkedID, "OIDC auto-link")
 

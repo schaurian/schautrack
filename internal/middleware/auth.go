@@ -22,14 +22,14 @@ func GetUserByID(ctx context.Context, pool *pgxpool.Pool, id int) (*model.User, 
 	u := &model.User{}
 	var macrosEnabled, macroGoals []byte
 	err := pool.QueryRow(ctx, `
-		SELECT id, email, daily_goal, totp_enabled, totp_secret, timezone, weight_unit, timezone_manual, language,
+		SELECT id, email, COALESCE(email_verified, FALSE), daily_goal, totp_enabled, totp_secret, timezone, weight_unit, timezone_manual, language,
 			preferred_ai_provider, ai_key, ai_endpoint, ai_model, ai_daily_limit, ai_key_last4,
 			macros_enabled, macro_goals, goal_threshold, todos_enabled, notes_enabled,
 			height_cm, birth_year, sex, activity_level, body_fat_enabled, onboarding_completed_at, ai_photo_consent_provider,
 			week_start
 		FROM users WHERE id = $1`, id,
 	).Scan(
-		&u.ID, &u.Email, &u.DailyGoal, &u.TOTPEnabled, &u.TOTPSecret, &u.Timezone, &u.WeightUnit, &u.TimezoneManual, &u.Language,
+		&u.ID, &u.Email, &u.EmailVerified, &u.DailyGoal, &u.TOTPEnabled, &u.TOTPSecret, &u.Timezone, &u.WeightUnit, &u.TimezoneManual, &u.Language,
 		&u.PreferredAIProvider, &u.AIKey, &u.AIEndpoint, &u.AIModel, &u.AIDailyLimit, &u.AIKeyLast4,
 		&macrosEnabled, &macroGoals, &u.GoalThreshold, &u.TodosEnabled, &u.NotesEnabled,
 		&u.HeightCm, &u.BirthYear, &u.Sex, &u.ActivityLevel, &u.BodyFatEnabled, &u.OnboardedAt, &u.AIPhotoConsent,
@@ -59,9 +59,15 @@ func GetUserByID(ctx context.Context, pool *pgxpool.Pool, id int) (*model.User, 
 // lowercase-and-trimmed on every write path (registration, login, OIDC, email
 // change), so there is nothing to clean; trimming here would instead let an
 // account somehow stored as "admin@example.com " match ADMIN_EMAIL.
+//
+// The account's email must also be verified. Holding the address string is
+// not proof of owning it: an SSO identity whose provider never verified the
+// address, or a sign-up still waiting for its emailed code, would otherwise
+// get the admin panel just by naming ADMIN_EMAIL. Callers must pass a user
+// loaded by GetUserByID, which reads email_verified.
 func IsAdmin(user *model.User, adminEmail string) bool {
 	adminEmail = strings.TrimSpace(adminEmail)
-	if adminEmail == "" || user == nil {
+	if adminEmail == "" || user == nil || !user.EmailVerified {
 		return false
 	}
 	return strings.EqualFold(user.Email, adminEmail)

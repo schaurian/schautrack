@@ -5,12 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
@@ -81,23 +83,69 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Signed in already: this GET never links an identity (that is
+	// POST /auth/oidc/link, step-up and CSRF gated) and never switches the
+	// browser to another account. A top-level GET can be triggered by any
+	// site, so it must not do either.
+	if middleware.GetCurrentUser(r) != nil {
+		http.Redirect(w, r, "/account", http.StatusFound)
+		return
+	}
+
 	sess := session.GetSession(r)
 	sess.Set("oidc_state", state)
 	sess.Set("oidc_nonce", nonce)
+	sess.Set("oidc_intent", "login")
+	sess.Delete("oidc_link_user")
 	// A web flow supersedes any abandoned app flow in this browser, so its
 	// callback can never turn into an app-code redirect.
 	clearOIDCAppState(sess)
 
-	// Check if this is a link operation (user already logged in)
-	user := middleware.GetCurrentUser(r)
-	if user != nil {
-		sess.Set("oidc_intent", "link")
-	} else {
-		sess.Set("oidc_intent", "login")
-	}
-
 	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
 	http.Redirect(w, r, url, http.StatusFound)
+}
+
+// LinkInit handles POST /auth/oidc/link {next}: it starts the IdP round-trip
+// that links an SSO identity to the signed-in account and answers
+// {ok, url} for the client to navigate to.
+//
+// Linking adds a way to sign in, so it is gated like every other credential
+// change: RequireLogin, RequireLocalAuth, RequireStepUp and CSRF on the route
+// (cmd/server/main.go). The state is bound to this session and to this user,
+// and the callback checks the step-up again (handleLink).
+func (h *OIDCHandler) LinkInit(w http.ResponseWriter, r *http.Request) {
+	user := middleware.GetCurrentUser(r)
+	if user == nil {
+		ErrorJSON(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	var body struct {
+		Next string `json:"next"`
+	}
+	if err := ReadOptionalJSON(r, &body); err != nil {
+		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
+		return
+	}
+	state, err := generateRandomString(32)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Internal error")
+		return
+	}
+	nonce, err := generateRandomString(32)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Internal error")
+		return
+	}
+
+	sess := session.GetSession(r)
+	sess.Set("oidc_state", state)
+	sess.Set("oidc_nonce", nonce)
+	sess.Set("oidc_intent", "link")
+	sess.Set("oidc_link_user", user.ID)
+	sess.Set("oidc_link_next", safeNextPath(body.Next, "/settings"))
+	clearOIDCAppState(sess)
+
+	JSON(w, http.StatusOK, map[string]any{"ok": true, "url": h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))})
 }
 
 // safeNextPath returns next if it is a safe same-origin path to redirect the
@@ -159,6 +207,7 @@ func (h *OIDCHandler) StepUpInit(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_nonce", nonce)
 	sess.Set("oidc_intent", "step_up")
 	sess.Set("oidc_step_up_next", next)
+	sess.Delete("oidc_link_user")
 	clearOIDCAppState(sess)
 
 	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
@@ -171,11 +220,15 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	savedNonce := sess.GetString("oidc_nonce")
 	intent := sess.GetString("oidc_intent")
 	app := loadOIDCAppState(sess)
+	linkUser, _ := sess.GetInt("oidc_link_user")
+	linkNext := safeNextPath(sess.GetString("oidc_link_next"), "/settings")
 
 	// Clean up session
 	sess.Delete("oidc_state")
 	sess.Delete("oidc_nonce")
 	sess.Delete("oidc_intent")
+	sess.Delete("oidc_link_user")
+	sess.Delete("oidc_link_next")
 	clearOIDCAppState(sess)
 
 	if r.URL.Query().Get("state") != savedState || savedState == "" {
@@ -235,7 +288,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if intent == "link" {
-		h.handleLink(w, r, sess, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
+		h.handleLink(w, r, sess, linkUser, linkNext, h.providerSlug, claims.Sub, claims.Email, claims.EmailVerified)
 		return
 	}
 	if intent == "step_up" {
@@ -313,6 +366,10 @@ func loginErrorPath(code string) string {
 		return "/login?error=invalid_claims"
 	case "create_failed":
 		return "/login?error=create_failed"
+	case "account_exists":
+		return "/login?error=account_exists"
+	case "email_unverified":
+		return "/login?error=email_unverified"
 	default:
 		return "/login?error=internal"
 	}
@@ -333,29 +390,53 @@ func (h *OIDCHandler) resolveLoginUser(r *http.Request, provider, subject, email
 
 	// 2. Look up by email → auto-link existing account.
 	//
-	// SECURITY: only follow this path if the IdP asserts email_verified=true.
-	// Otherwise an attacker can register at the IdP with a victim's email
-	// address (without proving they own it), click "Sign in with OIDC" on
-	// schautrack, and we'd silently link their attacker-controlled OIDC
-	// identity to the victim's account.
-	if email != "" && emailVerified {
+	// SECURITY: only when BOTH sides have proven the address. The IdP must
+	// assert email_verified=true, or an attacker registers at the IdP with a
+	// victim's address and is linked into the victim's account. And the local
+	// account must have proven it too (email_proven: an emailed code was
+	// entered, or an IdP verified it at creation), or an attacker
+	// pre-registers the victim's address (no SMTP means no proof) and the
+	// victim's first SSO sign-in lands in the attacker's account. An account
+	// that already has an identity from this provider is never joined by a
+	// different subject either. When the address exists but cannot be
+	// auto-linked, refuse: the owner signs in and links from settings.
+	if email != "" {
 		var userID int
-		err := h.Pool.QueryRow(ctx, "SELECT id FROM users WHERE email = $1", email).Scan(&userID)
-		if err == nil {
+		var proven, hasProviderIdentity bool
+		err := h.Pool.QueryRow(ctx, `
+			SELECT u.id, u.email_proven,
+				EXISTS (SELECT 1 FROM user_oidc_accounts o WHERE o.user_id = u.id AND o.provider = $2)
+			FROM users u WHERE u.email = $1`, email, provider).Scan(&userID, &proven, &hasProviderIdentity)
+		switch {
+		case err == nil && emailVerified && proven && !hasProviderIdentity:
 			if err := service.CreateOIDCAccount(ctx, h.Pool, userID, provider, subject, email); err != nil {
 				slog.Error("OIDC auto-link failed", "email", email, "error", err)
 				return 0, "link_failed"
 			}
 			return userID, ""
+		case err == nil:
+			slog.Warn("OIDC: not auto-linking to an existing account",
+				"provider", provider, "subject", subject, "idp_email_verified", emailVerified,
+				"account_email_proven", proven, "account_has_provider_identity", hasProviderIdentity)
+			return 0, "account_exists"
+		case !errors.Is(err, pgx.ErrNoRows):
+			slog.Error("OIDC account lookup failed", "error", err)
+			return 0, "internal"
 		}
-	} else if email != "" && !emailVerified {
-		slog.Warn("OIDC: skipping email-based auto-link because email_verified=false",
-			"provider", provider, "subject", subject, "email", email)
 	}
 
 	// 3. Auto-create new user.
 	if !h.canAutoCreate(r) {
 		return 0, "registration_disabled"
+	}
+
+	// A new account is keyed by its email, so the IdP must vouch for it.
+	// An unverified address would squat it: the real owner could then never
+	// register or sign in with it, and admin rights follow the address.
+	if email != "" && !emailVerified {
+		slog.Warn("OIDC auto-create refused: email_verified=false",
+			"provider", provider, "subject", subject)
+		return 0, "email_unverified"
 	}
 
 	if email == "" {
@@ -393,12 +474,11 @@ func (h *OIDCHandler) resolveLoginUser(r *http.Request, provider, subject, email
 	if clientTz != "" {
 		tzArg = clientTz
 	}
-	// Mirror the IdP's email_verified flag — if the IdP doesn't trust the
-	// email yet, neither do we. The next login attempt with a verified email
-	// can complete normal verification.
+	// Only reached with email_verified=true from the IdP (checked above), so
+	// the address is both verified and proven.
 	err = tx.QueryRow(ctx,
-		`INSERT INTO users (email, email_verified, macros_enabled, timezone) VALUES ($1, $2, $3, $4) RETURNING id`,
-		email, emailVerified, defaultMacros, tzArg).Scan(&userID)
+		`INSERT INTO users (email, email_verified, email_proven, macros_enabled, timezone) VALUES ($1, TRUE, TRUE, $2, $3) RETURNING id`,
+		email, defaultMacros, tzArg).Scan(&userID)
 	if err != nil {
 		slog.Error("OIDC auto-create user failed", "email", email, "error", err)
 		return 0, "create_failed"
@@ -421,10 +501,22 @@ func (h *OIDCHandler) resolveLoginUser(r *http.Request, provider, subject, email
 	return userID, ""
 }
 
-func (h *OIDCHandler) handleLink(w http.ResponseWriter, r *http.Request, sess *session.Session, provider, subject, email string, emailVerified bool) {
+// handleLink finishes POST /auth/oidc/link. linkUser is the account that
+// started the flow and next where it returns to (both from the session).
+func (h *OIDCHandler) handleLink(w http.ResponseWriter, r *http.Request, sess *session.Session, linkUser int, next, provider, subject, email string, emailVerified bool) {
 	user := middleware.GetCurrentUser(r)
 	if user == nil {
 		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+
+	// The route that starts a link is step-up gated; check again here, so
+	// the callback can only finish a link that this same signed-in user
+	// began while elevated.
+	if linkUser != user.ID || !sess.HasRecentStepUp() {
+		slog.Warn("OIDC link rejected: not started by this elevated session",
+			"user_id", user.ID, "link_user", linkUser, "provider", provider)
+		http.Redirect(w, r, next+"?error=oidc_link_failed", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 
@@ -437,25 +529,25 @@ func (h *OIDCHandler) handleLink(w http.ResponseWriter, r *http.Request, sess *s
 		slog.Warn("OIDC link rejected: email missing or unverified",
 			"provider", provider, "subject", subject,
 			"email", email, "verified", emailVerified)
-		http.Redirect(w, r, "/settings?error=oidc_email_unverified", http.StatusFound)
+		http.Redirect(w, r, next+"?error=oidc_email_unverified", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 
 	// Check if already linked by another user.
 	existing, err := service.FindOIDCAccount(r.Context(), h.Pool, provider, subject)
 	if err == nil && existing != nil && existing.UserID != user.ID {
-		http.Redirect(w, r, "/settings?error=oidc_already_linked", http.StatusFound)
+		http.Redirect(w, r, next+"?error=oidc_already_linked", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 
 	if err := service.CreateOIDCAccount(r.Context(), h.Pool, user.ID, provider, subject, email); err != nil {
 		slog.Error("OIDC link failed", "user_id", user.ID, "error", err)
-		http.Redirect(w, r, "/settings?error=oidc_link_failed", http.StatusFound)
+		http.Redirect(w, r, next+"?error=oidc_link_failed", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 		return
 	}
 	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditOIDCLinked, r,
 		map[string]any{"provider": provider, "subject": subject, "email": email})
-	http.Redirect(w, r, "/settings?success=oidc_linked", http.StatusFound)
+	http.Redirect(w, r, next+"?success=oidc_linked", http.StatusFound) //nolint:gosec // G710: next is safeNextPath-validated
 }
 
 func (h *OIDCHandler) Unlink(w http.ResponseWriter, r *http.Request) {

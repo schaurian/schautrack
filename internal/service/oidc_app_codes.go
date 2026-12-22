@@ -153,6 +153,25 @@ func CreateOIDCAppCode(ctx context.Context, pool *pgxpool.Pool, userID *int, ide
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
+// PeekOIDCAppCodePurpose returns the purpose of a live (unused, unexpired)
+// code without spending it, or "" when there is none. The exchange uses it to
+// ask for step-up before a link code is burned.
+func PeekOIDCAppCodePurpose(ctx context.Context, pool *pgxpool.Pool, code string) (string, error) {
+	hash, ok := hashOIDCAppCode(code)
+	if !ok {
+		return "", nil
+	}
+	var purpose string
+	err := pool.QueryRow(ctx, `
+		SELECT purpose FROM oidc_app_codes
+		WHERE code_hash = $1 AND used_at IS NULL AND expires_at > NOW()`, hash,
+	).Scan(&purpose)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return purpose, err
+}
+
 // ConsumeOIDCAppCode redeems code: in one statement it marks the row used,
 // provided it is unused and unexpired, and returns it. Any caller that loses
 // a race, replays, or arrives late gets (nil, nil). The PKCE check is the

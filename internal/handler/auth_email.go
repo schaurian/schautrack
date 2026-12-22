@@ -110,7 +110,7 @@ func (h *AuthHandler) consumeVerificationCode(ctx context.Context, userID int, c
 	if tag.RowsAffected() == 0 {
 		return "Invalid or expired code.", http.StatusBadRequest
 	}
-	if _, err := tx.Exec(ctx, "UPDATE users SET email_verified = TRUE WHERE id = $1", userID); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET email_verified = TRUE, email_proven = TRUE WHERE id = $1", userID); err != nil {
 		return "Could not verify email.", http.StatusInternalServerError
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -373,7 +373,7 @@ func (h *AuthHandler) consumeEmailChangeCode(ctx context.Context, userID int, co
 	if err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError
 	}
-	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1 WHERE id = $2", newEmail, userID); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1, email_proven = TRUE WHERE id = $2", newEmail, userID); err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError
 	}
 	if err := tx.Commit(ctx); err != nil {

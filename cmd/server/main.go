@@ -229,6 +229,9 @@ func main() {
 		// Step-up via OIDC re-auth — only path that doesn't need RequireLocalAuth
 		// because it's literally for users whose only auth method is OIDC.
 		r.With(middleware.RequireLogin).Get("/auth/oidc/step-up", oidcHandler.StepUpInit)
+		// Linking an SSO identity adds a way to sign in: gated like passkey
+		// registration. GET /auth/oidc/login never links.
+		r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/auth/oidc/link", oidcHandler.LinkInit)
 		r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/settings/oidc/unlink", oidcHandler.Unlink)
 	}
 
