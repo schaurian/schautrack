@@ -75,7 +75,8 @@
       "overThreshold": "largement au-dessus de l'objectif",
       "pending": "en cours",
       "under": "sous l'objectif",
-      "zero": "aucune entrée"
+      "zero": "aucune entrée",
+      "logged": "enregistré"
     },
     "reason": {
       "over": "{{metric}} {{pct}} % au-dessus",
@@ -409,7 +410,7 @@
     "photo": "Photo",
     "saved": "Aliments enregistrés",
     "backToForm": "Retour au formulaire",
-    "trackHint": "Saisissez un nom ou des calories pour enregistrer.",
+    "trackHint": "Saisissez des calories ou des macros pour enregistrer.",
     "date": "Date"
   },
   "emptyDay": {

@@ -230,7 +230,7 @@
     </plurals>
     <string name="dashboard__addfood_saved">Alimentos guardados</string>
     <string name="dashboard__addfood_scan">Ler código de barras</string>
-    <string name="dashboard__addfood_trackhint">Introduza um nome ou calorias para registar.</string>
+    <string name="dashboard__addfood_trackhint">Introduza calorias ou macros para registar.</string>
     <string name="dashboard__aiphoto_analyzingtext">A analisar comida...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Capturar fotografia</string>
     <string name="dashboard__aiphoto_consentaccept">Concordar e continuar</string>

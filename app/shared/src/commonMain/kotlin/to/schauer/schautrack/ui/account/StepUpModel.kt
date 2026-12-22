@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.account
 
+import to.schauer.schautrack.data.http.SessionExpired
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,8 @@ data class StepUpState(
     val failed: Boolean = false,
     /** Confirmed: the sheet closes and the caller retries once. */
     val done: Boolean = false,
+    /** The session ended under the sheet (or the attempts ran out): the sheet closes and re-auth starts. */
+    val sessionExpired: Boolean = false,
 )
 
 /**
@@ -94,6 +97,9 @@ class StepUpModel(
                 _state.update { it.copy(busy = null, done = true) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SessionExpired) {
+                // No password can fix this; showing it as "That didn't match" left the user stuck.
+                _state.update { it.copy(busy = null, sessionExpired = true) }
             } catch (e: ApiException) {
                 _state.update { it.copy(busy = null, error = e.message?.takeIf { m -> m.isNotBlank() }, failed = true) }
             } catch (e: Exception) {

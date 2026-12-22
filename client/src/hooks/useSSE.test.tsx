@@ -143,6 +143,33 @@ describe('useSSE revalidation during an initial fetch', () => {
     queryClient.clear();
   });
 
+  it('refreshes the plan on entry-change (a weight or an entry logged elsewhere moves it)', async () => {
+    const queryFn = vi.fn().mockResolvedValueOnce('plan v1').mockResolvedValueOnce('plan v2');
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+
+    function PlanCard() {
+      useSSE();
+      const { data } = useQuery({ queryKey: ['plan'], queryFn });
+      return <div data-testid="value">{data ?? 'loading'}</div>;
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PlanCard />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('plan v1'));
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+
+    FakeEventSource.last!.emit('entry-change');
+
+    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('plan v2'));
+    queryClient.clear();
+  });
+
   it('closes the stream on unmount', async () => {
     const queryClient = new QueryClient();
     const { unmount } = render(

@@ -77,6 +77,8 @@ data class SharingState(
     /** The link awaiting the Unlink confirmation. */
     val confirmUnlink: Link? = null,
     val unlinking: Boolean = false,
+    /** Link requests with an Accept, Decline or Cancel in flight: their buttons are off. */
+    val busyRequests: Set<Long> = emptySet(),
 ) {
     /** The web hides the invite form when every slot is taken. */
     val canInvite: Boolean get() = links.availableSlots > 0
@@ -141,11 +143,25 @@ class SharingViewModel(
         }
     }
 
-    fun accept(requestId: Long) = act(Res.string.settings__link_respondfailed) { api.accept(requestId, newKey()) }
+    fun accept(requestId: Long) = respond(requestId, Res.string.settings__link_respondfailed) { api.accept(requestId, newKey()) }
 
-    fun decline(requestId: Long) = act(Res.string.settings__link_respondfailed) { api.dismiss(requestId) }
+    fun decline(requestId: Long) = respond(requestId, Res.string.settings__link_respondfailed) { api.dismiss(requestId) }
 
-    fun cancel(requestId: Long) = act(Res.string.settings__link_removefailed) { api.dismiss(requestId) }
+    fun cancel(requestId: Long) = respond(requestId, Res.string.settings__link_removefailed) { api.dismiss(requestId) }
+
+    /** One answer per request at a time: a double tap sent a second POST that 404'd and toasted an error. */
+    private fun respond(requestId: Long, fallback: StringResource, block: suspend () -> Unit) {
+        if (requestId in _state.value.busyRequests) return
+        _state.update { it.copy(busyRequests = it.busyRequests + requestId) }
+        viewModelScope.launch {
+            try {
+                guarded(fallback, block)
+                refresh()
+            } finally {
+                _state.update { it.copy(busyRequests = it.busyRequests - requestId) }
+            }
+        }
+    }
 
     /**
      * Turns one category of what I share with [userId] on or off. Optimistic,

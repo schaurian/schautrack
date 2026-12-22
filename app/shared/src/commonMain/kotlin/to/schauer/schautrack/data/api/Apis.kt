@@ -77,7 +77,8 @@ interface EntriesApi {
 }
 
 interface WeightApi {
-    suspend fun list(user: Long? = null, limit: Int = 120): List<Weight>
+    /** Newest first; [to] bounds it to readings on or before that day. */
+    suspend fun list(user: Long? = null, limit: Int = 120, to: LocalDate? = null): List<Weight>
 
     /** [bodyFat] Absent leaves a stored reading alone; Value(null) clears it. */
     suspend fun put(date: LocalDate, weight: Double, bodyFat: Optional<Double> = Optional.Absent): Weight

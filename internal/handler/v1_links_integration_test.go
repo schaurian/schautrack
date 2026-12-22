@@ -314,3 +314,30 @@ func containsAny(s string, subs ...string) bool {
 	}
 	return false
 }
+
+// A friend who switched todos off has no todos to show, as the web dashboard
+// already answers (TodosHandler: enabled false, no todos). The v1 reads
+// returned their todos anyway, so the app showed a list its owner had hidden.
+func TestV1LinkedTodosHiddenWhenTheFriendDisabledTodos(t *testing.T) {
+	e := newV1Env(t)
+	friendID, _ := e.seedUser("-friend")
+	e.link(friendID, e.UserID, allShares(), allShares())
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET todos_enabled = FALSE WHERE id = $1`, friendID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO todos (user_id, name, schedule, sort_order)
+		VALUES ($1, 'hidden', '{"type":"daily"}'::jsonb, 0)`, friendID); err != nil {
+		t.Fatal(err)
+	}
+
+	token := e.token(service.ScopeTodosRead, service.ScopeLinksRead)
+	for _, path := range []string{"/api/v1/todos", "/api/v1/todos/day/2026-08-05"} {
+		rec := e.get(fmt.Sprintf("%s?user=%d", path, friendID), token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d, body %s", path, rec.Code, rec.Body.String())
+		}
+		if strings.Contains(rec.Body.String(), "hidden") {
+			t.Errorf("%s returned the todos of a friend who switched todos off: %s", path, rec.Body.String())
+		}
+	}
+}

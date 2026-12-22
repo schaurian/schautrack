@@ -14,6 +14,7 @@ import to.schauer.schautrack.data.ApiJson
 import to.schauer.schautrack.data.MintedToken
 import to.schauer.schautrack.data.http.JSON_MEDIA
 import to.schauer.schautrack.data.http.SessionHttp
+import to.schauer.schautrack.data.http.Timeouts
 import to.schauer.schautrack.data.model.AccountSettings
 import to.schauer.schautrack.data.model.AiSettingsInput
 import to.schauer.schautrack.data.model.ImportReport
@@ -111,7 +112,7 @@ class AccountClient(private val http: SessionHttp) : AccountApi {
     }
 
     override suspend fun export(sink: ExportSink) {
-        val bytes = http.stream("POST", http.url("settings/export"), "{}".toRequestBody(JSON_MEDIA)) { r -> r.body }
+        val bytes = http.stream("POST", http.url("settings/export"), "{}".toRequestBody(JSON_MEDIA), Timeouts.LONG_READ_MS) { r -> r.body }
         var i = 0
         while (i < bytes.size) {
             val end = minOf(bytes.size, i + CHUNK)
@@ -125,7 +126,7 @@ class AccountClient(private val http: SessionHttp) : AccountApi {
             .file("import_file", "schautrack-import.json", "application/json", file)
             .apply { if (dryRun) field("dry_run", "true") }
             .build()
-        val r = http.call("POST", http.url("settings/import"), body)
+        val r = http.call("POST", http.url("settings/import"), body, Timeouts.LONG_READ_MS)
         return ApiJson.decodeFromJsonElement(ImportReport.serializer(), r.json ?: JsonObject(emptyMap()))
     }
 

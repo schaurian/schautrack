@@ -29,6 +29,10 @@ interface Props {
   autoCalcCalories: boolean;
   enabledMacros: string[];
   onSubmit: () => void;
+  /** The latest day the Date field offers (the account's today): no logging ahead. */
+  maxDate?: string;
+  /** Told the form's day whenever it changes, so Add food's saved-food chips log to it too. */
+  onDateChange?: (date: string) => void;
   /** Add food fills the form from its scan and photo views through this. */
   ref?: Ref<EntryFormHandle>;
 }
@@ -45,7 +49,7 @@ const SERVER_COMPUTED = /^Calories computed from macros exceed the maximum of (\
 type FormError = FieldError & { computed?: boolean };
 type FormErrors = Record<string, FormError>;
 
-export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalories, enabledMacros, onSubmit, ref }: Props) {
+export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalories, enabledMacros, onSubmit, maxDate, onDateChange, ref }: Props) {
   const { t, i18n } = useTranslation('dashboard');
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -66,6 +70,13 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
   useEffect(() => {
     if (!dateTouched.current) setDate(selectedDate);
   }, [selectedDate]);
+  // The day this form logs to: never past maxDate. The field itself is pulled
+  // back on blur, not while typing — a native date field passes through
+  // in-between days as it is typed, and clamping one of those would rewrite it.
+  const entryDate = maxDate && date > maxDate ? maxDate : date;
+  useEffect(() => {
+    onDateChange?.(entryDate);
+  }, [entryDate, onDateChange]);
 
   const lang = i18n.resolvedLanguage || i18n.language || 'en';
   const qty = Math.max(1, Math.trunc(quantity));
@@ -248,7 +259,7 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
 
-    const data: Parameters<typeof createEntry>[0] = { entry_date: date };
+    const data: Parameters<typeof createEntry>[0] = { entry_date: entryDate };
     if (name.trim()) data.entry_name = name.trim();
     const { found, totals } = validateAll(qty);
     if (Object.keys(found).length > 0) {
@@ -423,10 +434,13 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
             aria-label={t('entries.entryDateAriaLabel')}
             className="w-auto"
             value={date}
+            max={maxDate}
             onChange={(e) => {
               dateTouched.current = true;
               setDate(e.target.value);
             }}
+            // `max` limits the picker; a typed day past it is pulled back here.
+            onBlur={() => setDate(entryDate)}
           />
         </div>
         <LoadingButton

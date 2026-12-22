@@ -148,10 +148,23 @@ test.describe('Two-factor authentication', () => {
     // Step 2: the code from the app
     await expect(dialog.locator('[aria-current="step"]')).toHaveText(/Enter the code from your app/);
 
-    // Generate a TOTP code and fill in the verification input
-    const totpCode = generateTOTP(capturedSecret);
     const verificationInput = dialog.getByLabel(/verification code/i);
     await expect(verificationInput).toBeVisible({ timeout: 10000 });
+
+    // A wrong code is a typo, not a dead session: the server answers 401, and
+    // the app used to treat every 401 as a logout and jump to /login (WEB-8).
+    // The dialog must stay open with the error, still signed in.
+    const wrong = page.waitForResponse((r) => r.url().endsWith('/2fa/enable') && r.request().method() === 'POST');
+    const current = generateTOTP(capturedSecret);
+    await verificationInput.fill(current === '000000' ? '111111' : '000000');
+    await dialog.getByRole('button', { name: /activate/i }).click();
+    expect((await wrong).status()).toBe(401);
+    await expect(dialog.getByText('Invalid 2FA code.')).toBeVisible({ timeout: 5000 });
+    await expect(page).toHaveURL(/\/account/);
+    await expect(dialog.locator('[aria-current="step"]')).toHaveText(/Enter the code from your app/);
+
+    // Generate a TOTP code and fill in the verification input
+    const totpCode = generateTOTP(capturedSecret);
     await verificationInput.fill(totpCode);
 
     // Intercept enable response to capture backup codes

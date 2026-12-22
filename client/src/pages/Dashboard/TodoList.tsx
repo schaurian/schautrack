@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -134,20 +134,22 @@ export default function TodoList({ date, userId, canEdit, timezone }: Props) {
   const queryClient = useQueryClient();
   const [managing, setManaging] = useState(false);
   const [addOnOpen, setAddOnOpen] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` is deliberately extra: it forces the per-minute recompute driven by the interval below
-  const todayStr = useMemo(() => getTodayStr(timezone), [timezone, tick]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- same: `tick` drives the per-minute recompute
-  const currentTime = useMemo(() => getCurrentTime(timezone), [timezone, tick]);
-  const isToday = date === todayStr;
+  // Read from the clock on every render, never memoised: a value kept from an
+  // earlier render went stale across midnight, and the new today's todos were
+  // judged against yesterday's date (and stopped ticking).
+  const todayStr = getTodayStr(timezone);
+  const currentTime = getCurrentTime(timezone);
+  // A past day never changes state; today, or a day that becomes today, does.
+  const canChange = date >= todayStr;
 
-  // Re-render every 60s when viewing today so overdue/upcoming flips as time passes
+  // Re-render every 60s while that can happen, so overdue/upcoming flips as time passes.
   useEffect(() => {
-    if (!isToday) return;
+    if (!canChange) return;
     const interval = setInterval(() => setTick((t) => t + 1), 60_000);
     return () => clearInterval(interval);
-  }, [isToday]);
+  }, [canChange]);
 
   const { data } = useQuery({
     queryKey: ['todos-day', userId, date],
@@ -208,7 +210,9 @@ export default function TodoList({ date, userId, canEdit, timezone }: Props) {
             const missedLabel = getMissedLabel(todo.missed_since, date, t);
             return (
               <li key={todo.id} className="flex min-h-11 items-center gap-3 py-1" data-state={state}>
-                <div className="min-w-0 flex-1">
+                {/* overflow-wrap:anywhere: a pasted URL is one unbroken word and
+                    used to run over the time and the checkbox. */}
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span
                     className={cn(
                       'text-base',

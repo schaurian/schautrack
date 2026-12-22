@@ -65,7 +65,8 @@
     "failedToSave": "Opslaan mislukt",
     "forbidden": "Toegang geweigerd",
     "requestFailed": "Verzoek mislukt",
-    "unauthorized": "Niet ingelogd"
+    "unauthorized": "Niet ingelogd",
+    "sessionChanged": "Je bent in een ander tabblad met een ander account ingelogd. De pagina wordt opnieuw geladen."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} wil koppelen met jou"
@@ -159,5 +160,40 @@
     "title": "Over",
     "version": "Versie {{version}}",
     "source": "Broncode"
+  },
+  "serverErrors": {
+    "linkSelf": "Je kunt niet met je eigen account koppelen.",
+    "linkAlreadyLinked": "Je bent al met dit account gekoppeld.",
+    "linkNoAccount": "Geen account gevonden voor dat e-mailadres.",
+    "linkAlreadyRequested": "Verzoek al verstuurd en wacht op goedkeuring.",
+    "linkIncomingExists": "Die persoon heeft je al een verzoek gestuurd. Bekijk de inkomende verzoeken hieronder.",
+    "linkOtherAtLimit": "Het andere account heeft de koppellimiet al bereikt.",
+    "linkRequesterAtLimit": "De aanvrager heeft de koppellimiet al bereikt.",
+    "invalidCredentials": "Ongeldige inloggegevens.",
+    "invalid2faCode": "Ongeldige 2FA-code.",
+    "twoFactorRequired": "Een 2FA-code is vereist.",
+    "tooManyAttempts": "Te veel pogingen.",
+    "tooManyAttemptsStartOver": "Te veel mislukte pogingen. Begin opnieuw.",
+    "invalidOrExpiredCode": "Ongeldige of verlopen code.",
+    "sessionExpired": "Je sessie is verlopen. Log opnieuw in.",
+    "accountExists": "Dit account bestaat al.",
+    "inviteRequired": "Registreren vereist een uitnodigingscode.",
+    "inviteInvalid": "Ongeldige uitnodigingscode.",
+    "inviteExpired": "Deze uitnodigingscode is verlopen.",
+    "inviteUsed": "Deze uitnodigingscode is al gebruikt.",
+    "inviteOtherEmail": "Deze uitnodigingscode is voor een ander e-mailadres.",
+    "passwordsDoNotMatch": "De wachtwoorden komen niet overeen.",
+    "emailInUse": "Dit e-mailadres is al in gebruik.",
+    "emailUnchanged": "Het nieuwe e-mailadres is hetzelfde als het huidige.",
+    "lastLoginMethod": "Je hebt minstens één inlogmethode nodig.",
+    "importInvalidJson": "Ongeldig JSON-bestand.",
+    "importNoEntries": "Geen geldige items gevonden in het importbestand.",
+    "importInvalidTimezone": "Ongeldige tijdzone in het importbestand.",
+    "importFailed": "Importeren mislukt — het bestand bevat mogelijk ongeldige gegevens.",
+    "savedFoodExists": "Er bestaat al een opgeslagen voedingsmiddel met die naam.",
+    "weightFirst": "Leg eerst een gewicht vast voor die datum.",
+    "weightBeforeGoal": "Leg een gewicht vast voordat je een doel instelt.",
+    "imageTooLarge": "Afbeelding te groot. Maximaal 10 MB.",
+    "invalidBarcode": "Ongeldig barcodeformaat."
   }
 }

@@ -59,8 +59,9 @@ export function useSSE() {
       sourceRef.current = source;
 
       source.addEventListener('entry-change', () => {
-        // The server broadcasts entry-change for weight upserts too.
-        revalidate(['dashboard'], ['day-entries'], ['weight']);
+        // The server broadcasts entry-change for weight upserts too, and the
+        // plan (the dashboard's plan card) is computed from both.
+        revalidate(['dashboard'], ['day-entries'], ['weight'], ['plan']);
       });
 
       source.addEventListener('settings-change', () => {

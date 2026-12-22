@@ -65,7 +65,8 @@
     "failedToSave": "Falha ao guardar",
     "forbidden": "Acesso negado",
     "requestFailed": "O pedido falhou",
-    "unauthorized": "Sessão não iniciada"
+    "unauthorized": "Sessão não iniciada",
+    "sessionChanged": "Iniciou sessão com outra conta noutro separador. A recarregar."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} quer associar-se a si"
@@ -159,5 +160,40 @@
     "title": "Sobre",
     "version": "Versão {{version}}",
     "source": "Código-fonte"
+  },
+  "serverErrors": {
+    "linkSelf": "Não pode ligar-se à sua própria conta.",
+    "linkAlreadyLinked": "Já está ligado a esta conta.",
+    "linkNoAccount": "Nenhuma conta encontrada para esse e-mail.",
+    "linkAlreadyRequested": "Pedido já enviado e a aguardar aprovação.",
+    "linkIncomingExists": "Essa pessoa já lhe enviou um pedido. Veja os pedidos recebidos abaixo.",
+    "linkOtherAtLimit": "A outra conta já atingiu o limite de ligações.",
+    "linkRequesterAtLimit": "Quem enviou o pedido já atingiu o limite de ligações.",
+    "invalidCredentials": "Credenciais inválidas.",
+    "invalid2faCode": "Código 2FA inválido.",
+    "twoFactorRequired": "O código 2FA é obrigatório.",
+    "tooManyAttempts": "Demasiadas tentativas.",
+    "tooManyAttemptsStartOver": "Demasiadas tentativas falhadas. Recomece.",
+    "invalidOrExpiredCode": "Código inválido ou expirado.",
+    "sessionExpired": "A sua sessão expirou. Inicie sessão novamente.",
+    "accountExists": "A conta já existe.",
+    "inviteRequired": "O registo requer um código de convite.",
+    "inviteInvalid": "Código de convite inválido.",
+    "inviteExpired": "Este código de convite expirou.",
+    "inviteUsed": "Este código de convite já foi usado.",
+    "inviteOtherEmail": "Este código de convite é para outro endereço de e-mail.",
+    "passwordsDoNotMatch": "As palavras-passe não coincidem.",
+    "emailInUse": "Este endereço de e-mail já está a ser usado.",
+    "emailUnchanged": "O novo e-mail é igual ao atual.",
+    "lastLoginMethod": "Precisa de pelo menos um método de início de sessão.",
+    "importInvalidJson": "Ficheiro JSON inválido.",
+    "importNoEntries": "Nenhuma entrada válida no ficheiro de importação.",
+    "importInvalidTimezone": "Fuso horário inválido no ficheiro de importação.",
+    "importFailed": "A importação falhou — o ficheiro pode conter dados inválidos.",
+    "savedFoodExists": "Já existe um alimento guardado com esse nome.",
+    "weightFirst": "Registe primeiro um peso para essa data.",
+    "weightBeforeGoal": "Registe um peso antes de definir um objetivo.",
+    "imageTooLarge": "Imagem demasiado grande. O máximo é 10 MB.",
+    "invalidBarcode": "Formato de código de barras inválido."
   }
 }

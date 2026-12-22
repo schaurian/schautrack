@@ -6,6 +6,8 @@
  * of round-tripping to the server just to come back as a generic error toast.
  */
 
+import { parseDecimalInput } from '@/lib/decimal';
+
 /** Mirror of `service.MaxBodyFatPct`. Deliberately loose — the highest values
  *  ever recorded are around 70 — and the bound is inclusive on both sides:
  *  0 < pct <= 75. */
@@ -21,12 +23,9 @@ export type BodyFatInput =
   | { ok: false };
 
 export function parseBodyFatInput(raw: string): BodyFatInput {
-  const trimmed = raw.trim();
-  if (trimmed === '') return { ok: true, value: null };
-  // Same comma-decimal tolerance as the server, and the same length guard so a
-  // pasted essay never reaches parseFloat.
-  if (trimmed.length > 12) return { ok: false };
-  const num = Number(trimmed.replace(',', '.'));
-  if (!Number.isFinite(num) || num <= 0 || num > MAX_BODY_FAT_PCT) return { ok: false };
+  if (raw.trim() === '') return { ok: true, value: null };
+  // Same comma-decimal tolerance and length guard as the server.
+  const num = parseDecimalInput(raw);
+  if (num === null || num <= 0 || num > MAX_BODY_FAT_PCT) return { ok: false };
   return { ok: true, value: num };
 }

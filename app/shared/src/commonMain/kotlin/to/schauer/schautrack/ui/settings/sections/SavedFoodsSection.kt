@@ -150,6 +150,7 @@ internal fun SavedFoodsMessages(vm: SavedFoodsViewModel, me: Me, events: SharedF
 @Composable
 internal fun SavedFoodsManager(apis: Apis, me: Me, onSessionExpired: () -> Unit, key: String) {
     val vm: SavedFoodsViewModel = viewModel(key = key) { SavedFoodsViewModel(apis) }
+    LaunchedEffect(vm) { vm.onShown() }
     val s by vm.state.collectAsStateWithLifecycle()
     val enabledMacros = remember(me) { Metric.macros.filter { me.user.enabled[it] } }
     SavedFoodsMessages(vm, me, null, onSessionExpired)

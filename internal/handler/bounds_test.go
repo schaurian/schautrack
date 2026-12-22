@@ -238,13 +238,13 @@ func goBounds(t *testing.T) []bound {
 			what: "handler.MaxEntryMacro (multiplyMacro)", kind: upperLimit,
 			goLimit: MaxEntryMacro, sqlLimit: 999, exact: true,
 			probe: probeMacro, probeStep: 1,
-			site: inlineCheck, anchor: "ALTER TABLE calorie_entries ADD CONSTRAINT %s", literal: "<= 999",
+			site: inlineCheck, anchor: `addConstraint(ctx, tx, "calorie_entries", c.name,`, literal: "<= 999",
 		},
 		{
 			what: "handler macro floor (multiplyMacro)", kind: lowerLimit,
 			goLimit: 0, sqlLimit: 0, exact: true,
 			probe: probeMacro, probeStep: 1,
-			site: inlineCheck, anchor: "ALTER TABLE calorie_entries ADD CONSTRAINT %s", literal: ">= 0",
+			site: inlineCheck, anchor: `addConstraint(ctx, tx, "calorie_entries", c.name,`, literal: ">= 0",
 		},
 
 		// ---- saved_foods.amount / saved_foods.<macro> --------------------

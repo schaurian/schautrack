@@ -77,13 +77,19 @@ func ensureAccountLinksSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				created_at TIMESTAMPTZ DEFAULT NOW(),
 				updated_at TIMESTAMPTZ DEFAULT NOW(),
 				CONSTRAINT account_links_not_self CHECK (requester_id <> target_id)
-			);
-			ALTER TABLE account_links
-				ADD COLUMN IF NOT EXISTS label TEXT,
-				ADD COLUMN IF NOT EXISTS requester_label TEXT,
-				ADD COLUMN IF NOT EXISTS target_label TEXT,
-				ADD COLUMN IF NOT EXISTS requester_shares JSONB NOT NULL DEFAULT '{}'::jsonb,
-				ADD COLUMN IF NOT EXISTS target_shares    JSONB NOT NULL DEFAULT '{}'::jsonb;
+			)`)
+		if err != nil {
+			return err
+		}
+		if err := addColumns(ctx, tx, "account_links",
+			"label TEXT",
+			"requester_label TEXT",
+			"target_label TEXT",
+			"requester_shares JSONB NOT NULL DEFAULT '{}'::jsonb",
+			"target_shares    JSONB NOT NULL DEFAULT '{}'::jsonb"); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
 			CREATE UNIQUE INDEX IF NOT EXISTS account_links_pair_idx
 				ON account_links (LEAST(requester_id, target_id), GREATEST(requester_id, target_id));
 			CREATE INDEX IF NOT EXISTS account_links_requester_idx ON account_links (requester_id);
@@ -116,31 +122,39 @@ func ensureWeightEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureUserPrefsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS timezone TEXT,
-				ADD COLUMN IF NOT EXISTS weight_unit TEXT,
-				ADD COLUMN IF NOT EXISTS timezone_manual BOOLEAN DEFAULT FALSE,
-				ADD COLUMN IF NOT EXISTS language TEXT;
-			ALTER TABLE users
-				ALTER COLUMN weight_unit SET DEFAULT 'kg';
-			UPDATE users SET weight_unit = 'kg' WHERE weight_unit IS NULL`)
+		if err := addColumns(ctx, tx, "users",
+			"timezone TEXT",
+			"weight_unit TEXT",
+			"timezone_manual BOOLEAN DEFAULT FALSE",
+			"language TEXT"); err != nil {
+			return err
+		}
+		if err := execIf(ctx, tx, `
+			SELECT NOT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'users'
+					AND column_name = 'weight_unit' AND column_default = '''kg''::text'
+			)`, `ALTER TABLE users ALTER COLUMN weight_unit SET DEFAULT 'kg'`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE users SET weight_unit = 'kg' WHERE weight_unit IS NULL`)
 		return err
 	})
 }
 
 func ensureCalorieEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE calorie_entries
-				ADD COLUMN IF NOT EXISTS entry_name TEXT,
-				ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
-			CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date);
-			DO $$ BEGIN
-				ALTER TABLE calorie_entries ADD CONSTRAINT calorie_entries_amount_range CHECK (amount >= -9999 AND amount <= 9999);
-			EXCEPTION WHEN duplicate_object THEN NULL;
-			END $$`)
-		return err
+		if err := addColumns(ctx, tx, "calorie_entries",
+			"entry_name TEXT",
+			"created_at TIMESTAMPTZ NOT NULL DEFAULT now()"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date)`); err != nil {
+			return err
+		}
+		return addConstraint(ctx, tx, "calorie_entries", "calorie_entries_amount_range",
+			"CHECK (amount >= -9999 AND amount <= 9999)")
 	})
 }
 
@@ -164,11 +178,9 @@ func ensurePasswordResetSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureEmailVerificationSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()`)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE`)
+		err := addColumns(ctx, tx, "users",
+			"created_at TIMESTAMPTZ DEFAULT NOW()",
+			"email_verified BOOLEAN DEFAULT FALSE")
 		if err != nil {
 			return err
 		}
@@ -187,7 +199,7 @@ func ensureEmailVerificationSchema(ctx context.Context, pool *pgxpool.Pool) erro
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `ALTER TABLE email_verification_tokens ADD COLUMN IF NOT EXISTS new_email TEXT`)
+		err = addColumns(ctx, tx, "email_verification_tokens", "new_email TEXT")
 		if err != nil {
 			return err
 		}
@@ -268,19 +280,15 @@ func ensureAdminSettingsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureAIKeysSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS openai_api_key TEXT,
-				ADD COLUMN IF NOT EXISTS claude_api_key TEXT,
-				ADD COLUMN IF NOT EXISTS preferred_ai_provider TEXT DEFAULT 'openai',
-				ADD COLUMN IF NOT EXISTS ai_key TEXT,
-				ADD COLUMN IF NOT EXISTS ai_endpoint TEXT,
-				ADD COLUMN IF NOT EXISTS ai_model TEXT,
-				ADD COLUMN IF NOT EXISTS ai_daily_limit INTEGER`)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_key_last4 TEXT`)
+		err := addColumns(ctx, tx, "users",
+			"openai_api_key TEXT",
+			"claude_api_key TEXT",
+			"preferred_ai_provider TEXT DEFAULT 'openai'",
+			"ai_key TEXT",
+			"ai_endpoint TEXT",
+			"ai_model TEXT",
+			"ai_daily_limit INTEGER",
+			"ai_key_last4 TEXT")
 		if err != nil {
 			return err
 		}
@@ -313,22 +321,18 @@ func ensureAIUsageSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureMacroSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS macros_enabled JSONB DEFAULT '{}',
-				ADD COLUMN IF NOT EXISTS macro_goals JSONB DEFAULT '{}',
-				ADD COLUMN IF NOT EXISTS goal_threshold INTEGER DEFAULT 10`)
-		if err != nil {
+		if err := addColumns(ctx, tx, "users",
+			"macros_enabled JSONB DEFAULT '{}'",
+			"macro_goals JSONB DEFAULT '{}'",
+			"goal_threshold INTEGER DEFAULT 10"); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `
-			ALTER TABLE calorie_entries
-				ADD COLUMN IF NOT EXISTS protein_g INTEGER,
-				ADD COLUMN IF NOT EXISTS carbs_g INTEGER,
-				ADD COLUMN IF NOT EXISTS fat_g INTEGER,
-				ADD COLUMN IF NOT EXISTS fiber_g INTEGER,
-				ADD COLUMN IF NOT EXISTS sugar_g INTEGER`)
-		if err != nil {
+		if err := addColumns(ctx, tx, "calorie_entries",
+			"protein_g INTEGER",
+			"carbs_g INTEGER",
+			"fat_g INTEGER",
+			"fiber_g INTEGER",
+			"sugar_g INTEGER"); err != nil {
 			return err
 		}
 
@@ -341,12 +345,8 @@ func ensureMacroSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			{"calorie_entries_sugar_g_range", "sugar_g"},
 		}
 		for _, c := range macroChecks {
-			_, err = tx.Exec(ctx, fmt.Sprintf(`
-				DO $$ BEGIN
-					ALTER TABLE calorie_entries ADD CONSTRAINT %s CHECK (%s >= 0 AND %s <= 999);
-				EXCEPTION WHEN duplicate_object THEN NULL;
-				END $$`, c.name, c.col, c.col))
-			if err != nil {
+			if err := addConstraint(ctx, tx, "calorie_entries", c.name,
+				fmt.Sprintf("CHECK (%s >= 0 AND %s <= 999)", c.col, c.col)); err != nil {
 				return err
 			}
 		}
@@ -354,6 +354,35 @@ func ensureMacroSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// repairMacroSettingsJSON turns a macros_enabled or macro_goals that is not a
+// JSON object back into '{}'. An account import used to store both columns as
+// JSON null when the file lacked them, and every jsonb_set on such a row fails
+// with "cannot set path in scalar" — including the calorie-goal migration
+// below, which then kept the server from starting at all. A non-object has no
+// settings to lose: the app reads every key through the object accessors, so
+// '{}' is exactly what such a row already meant.
+func repairMacroSettingsJSON(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE users
+				SET macros_enabled = CASE WHEN jsonb_typeof(macros_enabled) = 'object'
+						THEN macros_enabled ELSE '{}'::jsonb END,
+					macro_goals = CASE WHEN jsonb_typeof(macro_goals) = 'object'
+						THEN macro_goals ELSE '{}'::jsonb END
+				WHERE jsonb_typeof(macros_enabled) <> 'object'
+					OR jsonb_typeof(macro_goals) <> 'object'`)
+		return err
+	})
+}
+
+// migrateCalorieGoalToMacroGoals moves the legacy users.daily_goal into
+// macro_goals.calories, the calorie goal's home, and clears the column. A row
+// that has both keeps macro_goals.calories (service.GetCalorieGoal reads it
+// first, so that is the goal the person sees) and loses the stale column,
+// which would otherwise come back the moment the goal is cleared.
+//
+// The jsonb_typeof guard keeps a non-object macro_goals (repaired by the step
+// before this one) from failing jsonb_set and with it every boot.
 func migrateCalorieGoalToMacroGoals(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
@@ -361,7 +390,16 @@ func migrateCalorieGoalToMacroGoals(ctx context.Context, pool *pgxpool.Pool) err
 				SET macro_goals = jsonb_set(COALESCE(macro_goals, '{}'::jsonb), '{calories}', to_jsonb(daily_goal)),
 					daily_goal = NULL
 				WHERE daily_goal IS NOT NULL
+					AND jsonb_typeof(COALESCE(macro_goals, '{}'::jsonb)) = 'object'
 					AND NOT (COALESCE(macro_goals, '{}'::jsonb) ? 'calories')`)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE users SET daily_goal = NULL
+				WHERE daily_goal IS NOT NULL
+					AND jsonb_typeof(macro_goals) = 'object'
+					AND macro_goals ? 'calories'`)
 		return err
 	})
 }
@@ -410,7 +448,7 @@ func ensureTodosSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 		}
 
-		_, err = tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS todos_enabled BOOLEAN DEFAULT FALSE`)
+		err = addColumns(ctx, tx, "users", "todos_enabled BOOLEAN DEFAULT FALSE")
 		if err != nil {
 			return err
 		}
@@ -431,7 +469,7 @@ func ensureTodosSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			return err
 		}
 
-		_, err = tx.Exec(ctx, `ALTER TABLE todos ADD COLUMN IF NOT EXISTS time_of_day TEXT`)
+		err = addColumns(ctx, tx, "todos", "time_of_day TEXT")
 		if err != nil {
 			return err
 		}
@@ -504,7 +542,7 @@ func ensureBackupCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureDailyNotesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS notes_enabled BOOLEAN DEFAULT FALSE`)
+		err := addColumns(ctx, tx, "users", "notes_enabled BOOLEAN DEFAULT FALSE")
 		if err != nil {
 			return err
 		}
@@ -576,9 +614,12 @@ func ensureOIDCAccountsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			return err
 		}
 		// Allow OIDC-only users without a password
-		_, err = tx.Exec(ctx, `
-			ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`)
-		return err
+		return execIf(ctx, tx, `
+			SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'users'
+					AND column_name = 'password_hash' AND is_nullable = 'NO'
+			)`, `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`)
 	})
 }
 
@@ -603,11 +644,9 @@ func ensurePasskeysSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		// Backup Eligible / Backup State flags (WebAuthn L3). Stored at registration
 		// and re-applied to the Credential at login so go-webauthn's flag-consistency
 		// check passes (otherwise login fails with "Backup Eligible flag inconsistency").
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE user_passkeys
-				ADD COLUMN IF NOT EXISTS backup_eligible BOOLEAN NOT NULL DEFAULT FALSE,
-				ADD COLUMN IF NOT EXISTS backup_state    BOOLEAN NOT NULL DEFAULT FALSE`)
-		return err
+		return addColumns(ctx, tx, "user_passkeys",
+			"backup_eligible BOOLEAN NOT NULL DEFAULT FALSE",
+			"backup_state    BOOLEAN NOT NULL DEFAULT FALSE")
 	})
 }
 
@@ -642,11 +681,7 @@ func ensureSavedFoodsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			{"saved_foods_sugar_range", "sugar_g IS NULL OR (sugar_g >= 0 AND sugar_g <= 999)"},
 		}
 		for _, c := range checks {
-			if _, err := tx.Exec(ctx, fmt.Sprintf(`
-				DO $$ BEGIN
-					ALTER TABLE saved_foods ADD CONSTRAINT %s CHECK (%s);
-				EXCEPTION WHEN duplicate_object THEN NULL;
-				END $$`, c.name, c.expr)); err != nil {
+			if err := addConstraint(ctx, tx, "saved_foods", c.name, "CHECK ("+c.expr+")"); err != nil {
 				return err
 			}
 		}
@@ -671,11 +706,12 @@ func ensureSavedFoodsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		// the index statements would let a re-run recreate the index against a
 		// column that no longer exists. The index goes with the column
 		// automatically.
-		if _, err := tx.Exec(ctx, `
-			ALTER TABLE saved_foods DROP COLUMN IF EXISTS shared`); err != nil {
+		shared, err := columnExists(ctx, tx, "saved_foods", "shared")
+		if err != nil || !shared {
 			return err
 		}
-		return nil
+		_, err = tx.Exec(ctx, `ALTER TABLE saved_foods DROP COLUMN IF EXISTS shared`)
+		return err
 	})
 }
 
@@ -702,12 +738,8 @@ func ensureAPITokensSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			)`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-			DO $$ BEGIN
-				ALTER TABLE api_tokens ADD CONSTRAINT api_tokens_scopes_not_empty
-					CHECK (cardinality(scopes) > 0);
-			EXCEPTION WHEN duplicate_object THEN NULL;
-			END $$`); err != nil {
+		if err := addConstraint(ctx, tx, "api_tokens", "api_tokens_scopes_not_empty",
+			"CHECK (cardinality(scopes) > 0)"); err != nil {
 			return err
 		}
 		// Partial index over live tokens only — the management list and the
@@ -788,12 +820,11 @@ func ensureAuditLogSchema(ctx context.Context, pool *pgxpool.Pool) error {
 
 func ensureBodyProfileSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS height_cm      NUMERIC(5,1),
-				ADD COLUMN IF NOT EXISTS birth_year     SMALLINT,
-				ADD COLUMN IF NOT EXISTS sex            TEXT,
-				ADD COLUMN IF NOT EXISTS activity_level TEXT`); err != nil {
+		if err := addColumns(ctx, tx, "users",
+			"height_cm      NUMERIC(5,1)",
+			"birth_year     SMALLINT",
+			"sex            TEXT",
+			"activity_level TEXT"); err != nil {
 			return err
 		}
 		checks := []struct{ name, expr string }{
@@ -803,11 +834,7 @@ func ensureBodyProfileSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			{"users_activity_valid", "activity_level IS NULL OR activity_level IN ('sedentary','light','moderate','active','very_active')"},
 		}
 		for _, c := range checks {
-			if _, err := tx.Exec(ctx, fmt.Sprintf(`
-				DO $$ BEGIN
-					ALTER TABLE users ADD CONSTRAINT %s CHECK (%s);
-				EXCEPTION WHEN duplicate_object THEN NULL;
-				END $$`, c.name, c.expr)); err != nil {
+			if err := addConstraint(ctx, tx, "users", c.name, "CHECK ("+c.expr+")"); err != nil {
 				return err
 			}
 		}
@@ -857,18 +884,14 @@ func ensureWeightGoalsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // value is a clean 400 rather than a 500 from this constraint.
 func ensureBodyFatSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			ALTER TABLE weight_entries ADD COLUMN IF NOT EXISTS body_fat NUMERIC(4,1);
-			ALTER TABLE users ADD COLUMN IF NOT EXISTS body_fat_enabled BOOLEAN DEFAULT FALSE`); err != nil {
+		if err := addColumns(ctx, tx, "weight_entries", "body_fat NUMERIC(4,1)"); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `
-			DO $$ BEGIN
-				ALTER TABLE weight_entries ADD CONSTRAINT weight_entries_body_fat_range
-					CHECK (body_fat IS NULL OR (body_fat > 0 AND body_fat <= 75));
-			EXCEPTION WHEN duplicate_object THEN NULL;
-			END $$`)
-		return err
+		if err := addColumns(ctx, tx, "users", "body_fat_enabled BOOLEAN DEFAULT FALSE"); err != nil {
+			return err
+		}
+		return addConstraint(ctx, tx, "weight_entries", "weight_entries_body_fat_range",
+			"CHECK (body_fat IS NULL OR (body_fat > 0 AND body_fat <= 75))")
 	})
 }
 
@@ -884,11 +907,9 @@ func ensureBodyFatSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // dropped) so the consent already recorded for existing accounts survives.
 func ensureConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS legal_accepted_at TIMESTAMPTZ,
-				ADD COLUMN IF NOT EXISTS health_consent_at TIMESTAMPTZ`)
-		return err
+		return addColumns(ctx, tx, "users",
+			"legal_accepted_at TIMESTAMPTZ",
+			"health_consent_at TIMESTAMPTZ")
 	})
 }
 
@@ -904,23 +925,17 @@ func ensureConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // afterwards keep their NULL and do get the tour.
 func ensureOnboardingSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS (
-				SELECT 1 FROM information_schema.columns
-				WHERE table_name = 'users' AND column_name = 'onboarding_completed_at'
-			)`).Scan(&exists); err != nil {
+		exists, err := columnExists(ctx, tx, "users", "onboarding_completed_at")
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ`); err != nil {
+		if err := addColumns(ctx, tx, "users", "onboarding_completed_at TIMESTAMPTZ"); err != nil {
 			return err
 		}
 		if exists {
 			return nil
 		}
-		_, err := tx.Exec(ctx, `UPDATE users SET onboarding_completed_at = NOW()`)
+		_, err = tx.Exec(ctx, `UPDATE users SET onboarding_completed_at = NOW()`)
 		return err
 	})
 }
@@ -938,8 +953,7 @@ func ensureOnboardingSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // since this was introduced" rather than claiming the user never logged in.
 func ensureLastLoginSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ`)
-		return err
+		return addColumns(ctx, tx, "users", "last_login_at TIMESTAMPTZ")
 	})
 }
 
@@ -964,8 +978,7 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 		// The app's state (OIDC app handoff, review finding 22), for a
 		// table created before it existed.
-		if _, err := tx.Exec(ctx, `
-			ALTER TABLE oidc_app_codes ADD COLUMN IF NOT EXISTS app_state TEXT NOT NULL DEFAULT ''`); err != nil {
+		if err := addColumns(ctx, tx, "oidc_app_codes", "app_state TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `
@@ -983,11 +996,9 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // must be asked once.
 func ensureAIPhotoConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			ALTER TABLE users
-				ADD COLUMN IF NOT EXISTS ai_photo_consent_provider TEXT,
-				ADD COLUMN IF NOT EXISTS ai_photo_consent_at TIMESTAMPTZ`)
-		return err
+		return addColumns(ctx, tx, "users",
+			"ai_photo_consent_provider TEXT",
+			"ai_photo_consent_at TIMESTAMPTZ")
 	})
 }
 
@@ -998,16 +1009,30 @@ func ensureAIPhotoConsentSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // a column every client switches on.
 func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS week_start TEXT`); err != nil {
+		if err := addColumns(ctx, tx, "users", "week_start TEXT"); err != nil {
 			return err
 		}
+		return addConstraint(ctx, tx, "users", "users_week_start_check",
+			"CHECK (week_start IN ('monday', 'sunday', 'saturday'))")
+	})
+}
+
+// ensureAuthCodeAttemptsSchema creates auth_code_attempts: the per-account,
+// per-purpose counter of wrong one-time-code guesses (email verification,
+// email change, password and 2FA reset, login 2FA). It lives in the database,
+// not the session, so parallel requests on one cookie, or many fresh cookies,
+// cannot each start from zero (service/code_attempts.go). New table only, so a
+// rolling deploy is safe: old pods simply never touch it.
+func ensureAuthCodeAttemptsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_week_start_check') THEN
-					ALTER TABLE users ADD CONSTRAINT users_week_start_check
-						CHECK (week_start IN ('monday', 'sunday', 'saturday'));
-				END IF;
-			END $$`)
+			CREATE TABLE IF NOT EXISTS auth_code_attempts (
+				user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+				purpose TEXT NOT NULL,
+				attempts INTEGER NOT NULL DEFAULT 0,
+				window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+				PRIMARY KEY (user_id, purpose)
+			)`)
 		return err
 	})
 }
@@ -1066,7 +1091,9 @@ func migrationSteps() []migrationStep {
 		{"oidc_app_codes", ensureOIDCAppCodesSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
+		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		// Data migrations (depend on columns created by "macros")
+		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},
 		{"auto_calc_calories", migrateAutoCalcCalories},
 	}

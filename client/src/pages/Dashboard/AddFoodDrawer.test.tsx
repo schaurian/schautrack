@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +38,7 @@ vi.mock('./AIPhotoModal', () => ({
   ),
 }));
 
-import { listSavedFoods, listSavedFoodsWithShared } from '@/api/savedFoods';
+import { listSavedFoods, listSavedFoodsWithShared, trackSavedFood } from '@/api/savedFoods';
 
 const oats: SavedFood = {
   id: 3, name: 'Oats', emoji: null, amount: 150,
@@ -72,11 +72,11 @@ function stubWidth(desktop: boolean) {
 
 // `open` lives in state, as on the Dashboard: a dialog that closes must
 // actually go away, or an Escape that closes it would pass unnoticed.
-function Harness({ config = CONFIG }: { config?: AddFoodDrawerProps['config'] }) {
+function Harness({ config = CONFIG, maxDate }: { config?: AddFoodDrawerProps['config']; maxDate?: string }) {
   const [open, setOpen] = useState(true);
   return (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AddFoodDrawer open={open} onOpenChange={setOpen} selectedDate="2026-12-06" config={config} onTracked={() => setOpen(false)} />
+      <AddFoodDrawer open={open} onOpenChange={setOpen} selectedDate="2026-12-06" maxDate={maxDate} config={config} onTracked={() => setOpen(false)} />
     </QueryClientProvider>
   );
 }
@@ -191,7 +191,7 @@ describe.each([
   it('(d) a disabled Track says what is missing', () => {
     render(<Harness />);
     expect(screen.getByRole('button', { name: 'Track' })).toBeDisabled();
-    expect(screen.getByText('Enter a name or calories to track.')).toBeVisible();
+    expect(screen.getByText('Enter calories or macros to track.')).toBeVisible();
   });
 
   it('counts an AI estimate against the daily limit on the Photo button', async () => {
@@ -220,5 +220,42 @@ describe.each([
     // Back to the form, so the unmount below pops a single entry.
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
+  });
+});
+
+describe('Add food date', () => {
+  beforeEach(() => stubWidth(true));
+
+  it("a saved-food chip logs to the form's Date, not the dashboard's day", async () => {
+    vi.mocked(listSavedFoodsWithShared).mockResolvedValue({ ok: true, savedFoods: [oats] });
+    vi.mocked(trackSavedFood).mockReset().mockResolvedValue({ ok: true, entry: { id: 9 } as never });
+    const user = userEvent.setup();
+    render(<Harness />);
+    fireEvent.change(screen.getByLabelText('Entry date'), { target: { value: '2026-12-04' } });
+    const [chip] = await screen.findAllByRole('button', { name: 'Oats' });
+    await user.click(chip);
+    await waitFor(() => expect(trackSavedFood).toHaveBeenCalledWith(3, '2026-12-04', 1));
+  });
+
+  it('offers no day after today, and pulls a typed one back on leaving the field', () => {
+    render(<Harness maxDate="2026-12-06" />);
+    const date = screen.getByLabelText('Entry date');
+    expect(date).toHaveAttribute('max', '2026-12-06');
+    fireEvent.change(date, { target: { value: '2026-12-09' } });
+    // Not rewritten mid-typing (a native field passes through in-between days).
+    expect(date).toHaveValue('2026-12-09');
+    fireEvent.blur(date);
+    expect(date).toHaveValue('2026-12-06');
+  });
+
+  it('logs nothing to a future day typed into the field', async () => {
+    vi.mocked(listSavedFoodsWithShared).mockResolvedValue({ ok: true, savedFoods: [oats] });
+    vi.mocked(trackSavedFood).mockReset().mockResolvedValue({ ok: true, entry: { id: 9 } as never });
+    const user = userEvent.setup();
+    render(<Harness maxDate="2026-12-06" />);
+    fireEvent.change(screen.getByLabelText('Entry date'), { target: { value: '2026-12-09' } });
+    const [chip] = await screen.findAllByRole('button', { name: 'Oats' });
+    await user.click(chip);
+    await waitFor(() => expect(trackSavedFood).toHaveBeenCalledWith(3, '2026-12-06', 1));
   });
 });

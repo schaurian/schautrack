@@ -229,7 +229,7 @@
     </plurals>
     <string name="dashboard__addfood_saved">Opgeslagen voeding</string>
     <string name="dashboard__addfood_scan">Barcode scannen</string>
-    <string name="dashboard__addfood_trackhint">Vul een naam of calorieën in om te registreren.</string>
+    <string name="dashboard__addfood_trackhint">Vul calorieën of macro's in om te registreren.</string>
     <string name="dashboard__aiphoto_analyzingtext">Eten wordt geanalyseerd...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Foto maken</string>
     <string name="dashboard__aiphoto_consentaccept">Akkoord en doorgaan</string>

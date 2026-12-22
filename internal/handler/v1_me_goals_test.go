@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"schautrack/internal/config"
 	"schautrack/internal/database"
+	"schautrack/internal/middleware"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -344,5 +346,80 @@ func TestMeReportsAIUsage(t *testing.T) {
 	}
 	if u = e.me(tok).User; u.AI.DailyLimit != nil || u.AI.Remaining != nil {
 		t.Errorf("own key, no cap: limit %v remaining %v, want null (unlimited)", u.AI.DailyLimit, u.AI.Remaining)
+	}
+}
+
+// legacyDailyGoal reads the users.daily_goal column itself, which
+// service.GetCalorieGoal falls back to when macro_goals has no calories.
+func (e *v1Env) legacyDailyGoal() *int {
+	e.t.Helper()
+	var g *int
+	if err := e.Pool.QueryRow(e.Ctx, `SELECT daily_goal FROM users WHERE id = $1`, e.UserID).Scan(&g); err != nil {
+		e.t.Fatal(err)
+	}
+	return g
+}
+
+// postSettingsMacros sends the web Settings -> Goals form.
+func (e *v1Env) postSettingsMacros(body string) {
+	e.t.Helper()
+	user, err := middleware.GetUserByID(e.Ctx, e.Pool, e.UserID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	sh := &SettingsHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}
+	req := httptest.NewRequest(http.MethodPost, "/settings/macros", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(middleware.WithTestUser(e.Ctx, user))
+	rec := httptest.NewRecorder()
+	sh.Macros(rec, req)
+	if rec.Code != http.StatusOK {
+		e.t.Fatalf("POST /settings/macros: status %d, body %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A calorie goal set through PATCH /api/v1/me {"goals":{"calories":N}} and
+// then cleared in the web Settings must stay cleared. The v1 write also stored
+// N in the legacy daily_goal column; Settings rewrites macro_goals only, so
+// GetCalorieGoal fell back to the column and the goal was back at once.
+func TestCalorieGoalClearedInSettingsStaysCleared(t *testing.T) {
+	e := newV1Env(t)
+	if rec := e.patch("/api/v1/me", e.allScopesToken(), `{"goals":{"calories":2000}}`); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH goals.calories: status %d, body %s", rec.Code, rec.Body.String())
+	}
+	e.postSettingsMacros(`{"calories_enabled":true}`)
+
+	after, err := middleware.GetUserByID(e.Ctx, e.Pool, e.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu := service.ParseMacroUser(after.MacrosEnabled, after.MacroGoals, after.DailyGoal, after.GoalThreshold)
+	if g := service.GetCalorieGoal(mu); g != nil {
+		t.Errorf("calorie goal after clearing it in Settings = %d, want none", *g)
+	}
+}
+
+// Each half of the fix on its own. The v1 write keeps the goal in macro_goals
+// only ...
+func TestPatchMeGoalsCaloriesLeavesTheLegacyColumnEmpty(t *testing.T) {
+	e := newV1Env(t)
+	u := e.patchMe(e.token(service.ScopeSettingsWrite), `{"goals":{"calories":2000}}`).User
+	if !intIs(u.Goals.Calories, 2000) {
+		t.Fatalf("goals.calories = %v, want 2000", u.Goals.Calories)
+	}
+	if g := e.legacyDailyGoal(); g != nil {
+		t.Errorf("users.daily_goal = %d after a goals.calories write; want NULL (the goal lives in macro_goals)", *g)
+	}
+}
+
+// ... and Settings clears a legacy value a row already carries.
+func TestSettingsMacrosClearsTheLegacyDailyGoal(t *testing.T) {
+	e := newV1Env(t)
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET daily_goal = 1800, macro_goals = '{}'::jsonb WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	e.postSettingsMacros(`{"calories_enabled":true,"calorie_goal":"2100"}`)
+	if g := e.legacyDailyGoal(); g != nil {
+		t.Errorf("users.daily_goal = %d after saving Settings -> Goals; want NULL", *g)
 	}
 }

@@ -127,15 +127,20 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
           ) : canEditLabel ? (
             <button
               type="button"
-              className="-ml-1.5 -my-0.5 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 hover:underline"
+              // The inner span truncates: a long label (the server allows 120
+              // characters) ran out of the card. The ::after reaches 44px tall
+              // below lg; the box itself stays put, so the inline editor lines
+              // up with it. (Not truncate on the button: its overflow would
+              // clip the ::after.)
+              className="relative -ml-1.5 -my-0.5 inline-flex min-w-11 max-w-full cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
               onClick={(e) => { e.stopPropagation(); setEditing(true); }}
               aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
               title={t('dashboard.clickToEditLabelTitle')}
             >
-              {view.label}
+              <span className="truncate">{view.label}</span>
             </button>
           ) : (
-            <span className="text-foreground">
+            <span className="truncate text-foreground">
               {viewLabel(view, t)}
             </span>
           )}

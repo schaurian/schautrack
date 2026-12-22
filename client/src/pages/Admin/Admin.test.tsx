@@ -221,3 +221,16 @@ describe('Admin delete user', () => {
     expect(deleteUser).toHaveBeenCalledWith(alice.id);
   });
 });
+
+// WEB-18: in the stacked (phone) layout `flex-1` gave the invite email field a
+// 0 basis in a column and collapsed it to 32px; it keeps the Input's 44px.
+describe('Admin invites at phone width', () => {
+  it('does not let the email field shrink below the Input height', async () => {
+    renderAdmin('/admin#invites');
+    const input = await screen.findByRole('textbox', { name: 'Email (optional)' });
+    const classes = input.className.split(/\s+/);
+    expect(classes).toContain('h-11');
+    expect(classes).not.toContain('flex-1');
+    expect(classes).toContain('sm:flex-1');
+  });
+});

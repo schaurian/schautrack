@@ -106,6 +106,17 @@ class AccountViewModel(
         }
     }
 
+    private var shown = false
+
+    /**
+     * Account was shown (tab switch) or the app came back (resync). The ViewModel outlives
+     * the tab, so after the first show the settings are re-read quietly, as the web refetches
+     * on focus: a password, 2FA or email changed elsewhere shows.
+     */
+    fun onShown() {
+        if (shown) refreshSettings() else shown = true
+    }
+
     private fun refreshSettings() {
         viewModelScope.launch {
             runCatching { apis.account.settings() }.onSuccess { s -> _state.update { it.copy(settings = s) } }
@@ -141,6 +152,8 @@ class AccountViewModel(
             op = op,
             onError = { e -> fail(e, fallback) },
             onPaused = { _state.update { it.copy(busy = null) } },
+            // The retry after step-up is busy again: without it 2FA Activate or Import could be sent twice.
+            onResumed = { _state.update { it.copy(busy = busy) } },
         )
     }
 

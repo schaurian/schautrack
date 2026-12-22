@@ -29,6 +29,8 @@ func (h *NotesHandler) ToggleEnabled(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetCurrentUser(r)
 	if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET notes_enabled = $1 WHERE id = $2", enabled, user.ID); err != nil {
 		slog.Error("failed to toggle notes enabled", "error", err)
+		ErrorJSON(w, http.StatusInternalServerError, "Could not save the setting.")
+		return
 	}
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled})
 }
@@ -85,7 +87,7 @@ func (h *NotesHandler) Save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := middleware.GetCurrentUser(r)
-	content := truncateUTF8(strings.TrimSpace(body.Content), 10000)
+	content := truncateRunes(strings.TrimSpace(body.Content), 10000)
 
 	if content == "" {
 		// Delete the note

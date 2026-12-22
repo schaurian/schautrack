@@ -1348,7 +1348,7 @@ The desired completion state.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `completed` | `boolean` | yes | `true` marks it done on this date, `false` clears it. |
+| `completed` | `boolean` | yes | `true` marks it done on this date, `false` clears it. Required: a body without it, or with `null`, is refused with 422 rather than read as `false`. |
 
 ### CurvePoint
 
@@ -1786,7 +1786,7 @@ The note's full content. Writing an empty string deletes it.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `content` | `string` | yes | Up to 10000 characters. |
+| `content` | `string` | yes | Up to 10000 characters (Unicode code points). Required: a body without it, or with `null`, is refused with 422 — only an explicit `""` deletes the note. |
 
 ### PendingLinks
 
@@ -1963,8 +1963,8 @@ When a todo recurs.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `days` | array of `integer` |  | Required when `type` is `weekly`. |
-| `type` | `daily` \| `weekly` | yes | `daily` every day; `weekly` on the listed days. |
+| `days` | array of `integer` |  | Required, and not empty, when `type` is `weekdays`; any other value is refused with 422. Duplicates are ignored. Absent for `daily`. |
+| `type` | `daily` \| `weekdays` | yes | `daily` every day; `weekdays` on the listed days of the week. |
 
 ### SeriesPoint
 
@@ -2036,7 +2036,7 @@ A new todo.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | `string` | yes | What to do. Up to 100 bytes. |
+| `name` | `string` | yes | What to do. Up to 100 characters; a longer name is refused, not truncated. |
 | `schedule` | [`Schedule`](#schedule) | yes |  |
 | `time_of_day` | `string` or `null` |  | Optional HH:MM. |
 
@@ -2054,7 +2054,7 @@ Fields to change.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | `string` |  | What to do. |
+| `name` | `string` |  | What to do. Up to 100 characters. |
 | `schedule` | [`Schedule`](#schedule) |  |  |
 | `time_of_day` | `string` or `null` |  | `null` clears the time. |
 

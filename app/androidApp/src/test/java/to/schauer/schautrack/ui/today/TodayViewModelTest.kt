@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.today
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -171,6 +172,35 @@ class TodayViewModelTest {
 
     // 3 lives in TodayScreenFriendTest (Robolectric, composed tree).
 
+    // Sweep APP-9: only the newest 120 readings were fetched, so an older day showed "No weigh-in".
+    @Test
+    fun `a day older than the newest 120 readings still shows its weigh-in and the one before`() {
+        var d = java.time.LocalDate.parse("2026-12-06")
+        repeat(200) { i -> fake.weight.weights += Weight(d.toString(), 70.0 + i / 10.0); d = d.minusDays(1) }
+        val vm = vm()
+        settle()
+        val old = LocalDate.parse("2026-06-01") // reading #188
+        vm.selectDay(old)
+        settle()
+        assertEquals("2026-06-01", vm.state.value.weight?.date)
+        assertEquals("2026-05-31", vm.state.value.lastWeight?.date)
+    }
+
+    // Sweep APP-10: the sheet shows one decimal, and re-sent 80.25 as 80.2 when only body fat was added.
+    @Test
+    fun `an untouched weight keeps its stored decimals when body fat is added`() {
+        fake.weight.weights += Weight("2026-12-06", 80.25)
+        val vm = vm()
+        settle()
+        vm.saveWeight(formatDecimal(80.25), "20")
+        settle()
+        assertEquals(80.25, fake.weight.calls("put").last().args[1])
+
+        vm.saveWeight("80.3", "20")
+        settle()
+        assertEquals(80.3, fake.weight.calls("put").last().args[1])
+    }
+
     // 4 — body fat: leave sends no key, clear sends null, a new number sets it.
     @Test
     fun `body fat is absent when left, null when cleared, a value when set`() {
@@ -197,6 +227,99 @@ class TodayViewModelTest {
         vm.saveWeight("80.5", "90")
         settle()
         assertEquals(3, fake.weight.calls("put").size)
+    }
+
+    // Sweep APP-22: the plan card refetched only when the goal or unit changed, never on a new weight.
+    @Test
+    fun `the plan card refetches on a resync, an own change and a saved weight, not a friend's`() {
+        val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+        val vm = vm()
+        settle()
+        vm.watch(events)
+        dispatcher.scheduler.runCurrent()
+        var v = vm.state.value.planVersion
+
+        events.tryEmit(ServerEvent("entry-change", 99))
+        settle()
+        assertEquals(v, vm.state.value.planVersion)
+
+        events.tryEmit(ServerEvent("entry-change", 7))
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+        v = vm.state.value.planVersion
+
+        events.tryEmit(ServerEvent.Resync)
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+        v = vm.state.value.planVersion
+
+        vm.saveWeight("80", "")
+        settle()
+        assertTrue(vm.state.value.planVersion > v)
+    }
+
+    // Sweep APP-26: one failed refresh replaced a loaded empty day (rings, goals) with the error page.
+    @Test
+    fun `a failed refresh keeps a day already shown, even an empty one`() {
+        val vm = vm()
+        settle()
+        assertTrue(vm.state.value.entries.isEmpty())
+        fake.entries.failNext(java.io.IOException("offline"))
+        vm.refreshDay()
+        settle()
+        assertEquals("offline", vm.state.value.error)
+        assertFalse(vm.state.value.showsDayError)
+
+        vm.selectDay(LocalDate.parse("2026-12-05")) // a new day that never loaded is the error page
+        fake.entries.failNext(java.io.IOException("offline"))
+        settle()
+        assertTrue(vm.state.value.showsDayError)
+    }
+
+    // Sweep APP-15: a device clock ahead of the server got yesterday back at midnight and waited a day.
+    @Test
+    fun `at midnight the day is refetched until the server has moved on`() {
+        val vm = vm()
+        settle()
+        val job = kotlinx.coroutines.CoroutineScope(dispatcher).launch { vm.rollOver() }
+        dispatcher.scheduler.runCurrent()
+        assertEquals(LocalDate.parse("2026-12-06"), vm.state.value.today)
+        fake.me.me = me(today = "2026-12-07")
+        dispatcher.scheduler.advanceTimeBy(TodayViewModel.ROLLOVER_RETRY_MS + 1)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(LocalDate.parse("2026-12-07"), vm.state.value.today)
+        assertTrue(job.isCompleted)
+    }
+
+    // Sweep APP-12: a linked person's running day counted as settled in their week summary.
+    @Test
+    fun `a linked person's today is the date in their timezone`() {
+        fake.links.links = Links(listOf(Link(userId = 99, email = "la@example.org", timezone = "America/Los_Angeles")))
+        val vm = vm(clock = fixedClock("2026-12-06T07:00:00Z")) // 23:00 on Dec 5 in Los Angeles
+        settle()
+        assertEquals(LocalDate.parse("2026-12-06"), vm.todayOf(null))
+        assertEquals(LocalDate.parse("2026-12-05"), vm.todayOf(99))
+    }
+
+    // Sweep APP-25: past midnight yesterday's entries showed under the new day until it loaded.
+    @Test
+    fun `a midnight rollover starts the new day empty instead of showing yesterday's entries`() {
+        fake.entries.entries += Entry(id = 1, date = "2026-12-06", calories = 300)
+        val vm = vm()
+        settle()
+        assertEquals(1, vm.state.value.entries.size)
+        vm.setMe(me(today = "2026-12-07"))
+        assertEquals(LocalDate.parse("2026-12-07"), vm.state.value.selected)
+        assertTrue(vm.state.value.entries.isEmpty())
+    }
+
+    // Sweep APP-25: a linked account's reading showed in the viewer's unit.
+    @Test
+    fun `the weight row shows the reading's own unit`() {
+        val s = TodayState(me = me(), today = LocalDate.parse("2026-12-06"), selected = LocalDate.parse("2026-12-06"))
+        assertEquals(s.me.user.weightUnit, s.shownWeightUnit)
+        assertEquals("lb", s.copy(weight = Weight("2026-12-06", 176.0, unit = "lb")).shownWeightUnit)
+        assertEquals("lb", s.copy(lastWeight = Weight("2026-12-01", 176.0, unit = "lb")).shownWeightUnit)
     }
 
     // 5 — live updates: another user's event does nothing while viewing self; your own refetches once after the debounce.
@@ -455,6 +578,19 @@ class TodayViewModelTest {
         settle()
         assertEquals("the row is back where it was", shown, vm.state.value.entries.map { it.id })
         assertEquals(TodayNotice.DeleteFailed, vm.state.value.notice)
+    }
+
+    // Sweep finding: after process death Today reopened on today, not the day being viewed.
+    @Test
+    fun `a restored day is shown again, and a day past today falls back to today`() {
+        val back = TodayViewModel(fake.apis, me(), fixedClock("2026-12-06T10:00:00Z"), rollover = false, initialDay = LocalDate.parse("2026-11-29"))
+        settle()
+        assertEquals(LocalDate.parse("2026-11-29"), back.state.value.selected)
+        assertEquals("the timeline follows it to its week", -1, back.state.value.weekOffset)
+        assertTrue(fake.entries.calls("list").any { it.args[0] == LocalDate.parse("2026-11-29") })
+
+        val future = TodayViewModel(fake.apis, me(), fixedClock("2026-12-06T10:00:00Z"), rollover = false, initialDay = LocalDate.parse("2026-12-09"))
+        assertEquals(LocalDate.parse("2026-12-06"), future.state.value.selected)
     }
 }
 

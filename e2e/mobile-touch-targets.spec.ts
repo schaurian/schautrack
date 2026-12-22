@@ -216,3 +216,83 @@ test.describe('Mobile touch targets and Add food placement', () => {
     await close();
   });
 });
+
+// WEB-17 and WEB-18 (sweep): long unbroken text stays inside its card, and the
+// small inline-edit buttons reach 44px through an ::after (their own box stays
+// the size of the inline editor, see inline-edit-typography.spec).
+test.describe('Mobile overflow and small targets at 390px', () => {
+  let u: { email: string; password: string; id: string };
+  const LONG = 'https://example.org/' + 'x'.repeat(100);
+
+  test.beforeAll(() => {
+    u = createIsolatedUser('touch-overflow');
+    psql(`UPDATE users SET onboarding_completed_at = NOW() WHERE id = ${u.id}`);
+    psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name) VALUES (${u.id}, CURRENT_DATE, 250, 'Toast')`);
+    psql(`INSERT INTO todos (user_id, name, sort_order) VALUES (${u.id}, :'name', 1)`, { name: LONG });
+    psql(`INSERT INTO saved_foods (user_id, name, amount, protein_g) VALUES (${u.id}, 'Summary Oats', 150, 5)`);
+  });
+
+  // Soft assertions: each guarantee reports on its own, so one run shows every
+  // regression rather than the first.
+  test('todo names wrap, entry and saved-food targets are 44px, settings chips and the delete checkbox are 44px', async ({ browser }) => {
+    const { context, page } = await loginUser(browser, u.email, u.password);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/dashboard');
+
+    // A 120-character URL as a todo name stays inside the card.
+    const todo = page.locator('li[data-state]').first();
+    await expect(todo).toBeVisible({ timeout: 15000 });
+    const fit = await todo.evaluate((li) => {
+      const card = li.closest('section')!.getBoundingClientRect();
+      const text = li.firstElementChild!.firstElementChild!.getBoundingClientRect();
+      const controls = li.lastElementChild!.getBoundingClientRect();
+      const box = li.querySelector('button[role="checkbox"]')!.getBoundingClientRect();
+      // The name ends before the time/checkbox group starts, and the checkbox
+      // stays inside the card.
+      return { textClearOfControls: text.right <= controls.left + 0.5, checkboxInside: box.right <= card.right + 0.5 };
+    });
+    expect.soft(fit, 'todo overflow').toEqual({ textClearOfControls: true, checkboxInside: true });
+
+    // The entry's name and kcal buttons answer 21px above and below their
+    // centre: a 44px target around a 30px box.
+    for (const field of ['name', 'amount']) {
+      const btn = page.locator(`[data-entry-row] button[data-edit-field="${field}"]`).first();
+      const misses = await btn.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        return [cy - 21, cy + 21].flatMap((y) => (el.contains(document.elementFromPoint(cx, y)) ? [] : [Math.round(y - cy)]));
+      });
+      expect.soft(misses, `${field} button hit area`).toEqual([]);
+    }
+
+    // The saved food's values line (the only way into its values) is 44px tall.
+    await page.getByRole('button', { name: 'Add food' }).click();
+    await page.getByRole('dialog', { name: 'Add food' }).getByRole('button', { name: 'Manage', exact: true }).click();
+    const summary = page.getByTestId('saved-food-summary').first();
+    await expect(summary).toBeVisible();
+    expect.soft((await summary.boundingBox())!.height, 'saved-food summary height').toBeGreaterThanOrEqual(MIN_TARGET);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    // Settings section chips, the short "AI" one included.
+    await page.goto('/settings');
+    const chips = page.getByTestId('settings-nav-chips').getByRole('link');
+    await expect(chips.first()).toBeVisible({ timeout: 15000 });
+    for (const b of await chips.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; height: number }))) {
+      expect.soft(b.width, 'settings chip width').toBeGreaterThanOrEqual(MIN_TARGET);
+      expect.soft(b.height, 'settings chip height').toBeGreaterThanOrEqual(MIN_TARGET);
+    }
+
+    // The delete-account confirmation: the whole 44px row toggles the box.
+    await page.goto('/delete');
+    const box = page.getByRole('checkbox');
+    await expect(box).toBeVisible({ timeout: 15000 });
+    const row = box.locator('xpath=..');
+    expect.soft((await row.boundingBox())!.height, 'delete confirm row height').toBeGreaterThanOrEqual(MIN_TARGET);
+    await row.click({ position: { x: 5, y: (await row.boundingBox())!.height - 3 } });
+    await expect(box).toBeChecked();
+
+    await context.close();
+  });
+});

@@ -23,7 +23,7 @@ function parseId(value: string | null): number | undefined {
 }
 
 export interface DashboardParams {
-  /** ?date when it is a real calendar day, else todayStr ('' until the dashboard has loaded). */
+  /** ?date when it is a real calendar day (on your own view, no later than todayStr), else todayStr ('' until the dashboard has loaded). */
   date: string;
   /** ?user when it is self or a linked user, else selfId. Unknown and foreign ids fall back silently. */
   userId: number | undefined;
@@ -49,13 +49,17 @@ export function useDashboardParams(
 ): DashboardParams {
   const [params, setParams] = useSearchParams();
 
-  const rawDate = params.get('date');
-  const date = isCalendarDate(rawDate) ? rawDate : (todayStr ?? '');
-
   const requested = parseId(params.get('user'));
   const allowed = requested !== undefined && (requested === selfId || sharedUserIds.includes(requested));
   const userId = allowed ? requested : selfId;
   const isSelf = userId === undefined || userId === selfId;
+
+  // Your own day never lies ahead of your today: everything else in the UI
+  // stops there, and a future ?date opened Add food on a day not yet begun. A
+  // linked person's day is read-only, and their today may run ahead of yours.
+  const rawDate = params.get('date');
+  const future = isSelf && !!todayStr && !!rawDate && rawDate > todayStr;
+  const date = isCalendarDate(rawDate) && !future ? rawDate : (todayStr ?? '');
 
   const update = useCallback(
     (next: { user?: number; date?: string }) => {

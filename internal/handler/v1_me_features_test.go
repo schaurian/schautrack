@@ -6,13 +6,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"schautrack/internal/database"
+	"schautrack/internal/middleware"
 	"schautrack/internal/model"
 	"schautrack/internal/openapi"
 	"schautrack/internal/service"
+	"schautrack/internal/sse"
 )
 
 // The features block on GET /api/v1/me (#344).
@@ -267,5 +271,45 @@ func TestMeFeaturesRoundTripFromDatabase(t *testing.T) {
 				t.Errorf("features.body_fat = %v but users.body_fat_enabled = %v", got.Features.BodyFat, dbBodyFat)
 			}
 		})
+	}
+}
+
+// POST /api/todos/toggle-enabled and /api/notes/toggle-enabled logged a failed
+// UPDATE and still answered 200 {"ok":true,"enabled":...}: the client showed
+// the feature switched while nothing was stored. A cancelled request context
+// makes the UPDATE fail deterministically.
+func TestFeatureTogglesFailWhenTheWriteFails(t *testing.T) {
+	e := newV1Env(t)
+	ctx, cancel := context.WithCancel(e.Ctx)
+	cancel()
+
+	cases := []struct {
+		name string
+		path string
+		fn   http.HandlerFunc
+		col  string
+		want bool // seedUser starts todos off and notes on, so each case flips it
+	}{
+		{"todos", "/api/todos/toggle-enabled", (&TodosHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}).ToggleEnabled, "todos_enabled", true},
+		{"notes", "/api/notes/toggle-enabled", (&NotesHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}).ToggleEnabled, "notes_enabled", false},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodPost, c.path, strings.NewReader(`{"enabled":`+strconv.FormatBool(c.want)+`}`))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(middleware.WithTestUser(ctx, &model.User{ID: e.UserID}))
+		rec := httptest.NewRecorder()
+		c.fn(rec, req)
+
+		var stored bool
+		if err := e.Pool.QueryRow(e.Ctx, "SELECT "+c.col+" FROM users WHERE id = $1", e.UserID).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if stored == c.want {
+			t.Fatalf("%s: the cancelled write went through; the test proves nothing", c.name)
+		}
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("%s: answered %d %s but %s is still %v in the database; want 500",
+				c.name, rec.Code, rec.Body.String(), c.col, stored)
+		}
 	}
 }

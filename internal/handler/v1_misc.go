@@ -2,9 +2,11 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -179,8 +181,12 @@ func (h *V1Handler) GetNoteV1(w http.ResponseWriter, r *http.Request) {
 	writeV1(w, http.StatusOK, out)
 }
 
+// v1NoteInput is the PUT body. Content is a pointer so that a body without it
+// — `{}`, `{"content": null}` — is refused instead of being read as "", which
+// is the delete instruction: a client that renamed or omitted the field
+// silently wiped the note.
 type v1NoteInput struct {
-	Content string `json:"content"`
+	Content *string `json:"content"`
 }
 
 // PutNoteV1 handles PUT /api/v1/notes/{date} — an idempotent whole-content
@@ -200,14 +206,21 @@ func (h *V1Handler) PutNoteV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, prob)
 		return
 	}
-	if len(in.Content) > maxNoteLen {
+	if in.Content == nil {
+		apierr.Write(w, r, apierr.Unprocessable("The body must carry the note's content.",
+			apierr.InvalidParam{Name: "content", Reason: `required: a string; "" deletes the note`}))
+		return
+	}
+	// Characters, not bytes: the spec's maxLength counts code points, and the
+	// web and the app cap their editors in characters too.
+	if utf8.RuneCountInString(*in.Content) > maxNoteLen {
 		apierr.Write(w, r, apierr.Unprocessable("The note is too long.",
-			apierr.InvalidParam{Name: "content", Reason: "must be at most 10000 characters"}))
+			apierr.InvalidParam{Name: "content", Reason: fmt.Sprintf("must be at most %d characters", maxNoteLen)}))
 		return
 	}
 
 	user := v1User(r)
-	content := strings.TrimSpace(in.Content)
+	content := strings.TrimSpace(*in.Content)
 	if content == "" {
 		if _, err := h.Pool.Exec(r.Context(),
 			"DELETE FROM daily_notes WHERE user_id = $1 AND note_date = $2", user.ID, date); err != nil {

@@ -22,11 +22,12 @@ object LucideIcons {
     val Minus by lazy { icon("minus", "M5 12h14") }
     val ListChecks by lazy { icon("list-checks", "m3 17 2 2 4-4", "m3 7 2 2 4-4", "M13 6h8", "M13 12h8", "M13 18h8") }
     val Bookmark by lazy { icon("bookmark", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z") }
-    val ChevronLeft by lazy { icon("chevron-left", "m15 18-6-6 6-6") }
-    val ChevronRight by lazy { icon("chevron-right", "m9 18 6-6-6-6") }
+    // Direction icons mirror in a right-to-left layout (Previous day sits on the right there).
+    val ChevronLeft by lazy { icon("chevron-left", "m15 18-6-6 6-6", autoMirror = true) }
+    val ChevronRight by lazy { icon("chevron-right", "m9 18 6-6-6-6", autoMirror = true) }
     val ChevronDown by lazy { icon("chevron-down", "m6 9 6 6 6-6") }
     val ChevronUp by lazy { icon("chevron-up", "m18 15-6-6-6 6") }
-    val ArrowLeft by lazy { icon("arrow-left", "m12 19-7-7 7-7", "M19 12H5") }
+    val ArrowLeft by lazy { icon("arrow-left", "m12 19-7-7 7-7", "M19 12H5", autoMirror = true) }
     val TriangleAlert by lazy {
         icon("triangle-alert", "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01")
     }
@@ -157,8 +158,11 @@ fun rect(x: Float, y: Float, w: Float, h: Float, rx: Float): String =
     "M${x + rx} ${y}h${w - 2 * rx}a$rx $rx 0 0 1 $rx ${rx}v${h - 2 * rx}a$rx $rx 0 0 1 ${-rx} ${rx}" +
         "h${-(w - 2 * rx)}a$rx $rx 0 0 1 ${-rx} ${-rx}v${-(h - 2 * rx)}a$rx $rx 0 0 1 $rx ${-rx}z"
 
-fun icon(name: String, vararg paths: String, strokeWidth: Float = 2f, viewport: Float = 24f): ImageVector {
-    val b = ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = viewport, viewportHeight = viewport)
+fun icon(name: String, vararg paths: String, strokeWidth: Float = 2f, viewport: Float = 24f, autoMirror: Boolean = false): ImageVector {
+    val b = ImageVector.Builder(
+        name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = viewport, viewportHeight = viewport,
+        autoMirror = autoMirror,
+    )
     for (d in paths) {
         b.addPath(
             pathData = addPathNodes(d),

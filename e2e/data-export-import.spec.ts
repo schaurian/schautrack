@@ -33,6 +33,9 @@ test.describe('Data Export / Import', () => {
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Import' });
     await expect(dialog).toBeVisible({ timeout: 10000 });
+    // Focus moves into the dialog (WEB-11: its first tabbable is a display:none
+    // file input, and focus used to stay on the page behind the modal).
+    await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     return dialog;
   }
 

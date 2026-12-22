@@ -120,16 +120,14 @@ class NoteViewModel(
         }
     }
 
-    /** Leaving: saves pending text now instead of waiting for the debounce. */
-    fun flush() {
+    /** Leaving: saves pending text now instead of waiting for the debounce; the save's job, null when nothing was pending. */
+    fun flush(): Job? {
         debounce?.cancel()
         debounce = null
-        if (dirty) save(_state.value.text)
+        return if (dirty) save(_state.value.text) else null
     }
 
-    private fun save(content: String) {
-        saveScope.launch { write(content) }
-    }
+    private fun save(content: String): Job = saveScope.launch { write(content) }
 
     /**
      * The note sheet's Save (design review r1 #10: one "Add a note" sheet on

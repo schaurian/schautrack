@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.account
 
+import to.schauer.schautrack.data.http.SessionExpired
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,6 +37,17 @@ class StepUpModelTest {
         m.password("bad", null)
         assertFalse(m.state.value.done)
         assertEquals("Incorrect password.", m.state.value.error)
+    }
+
+    // Sweep APP-7: no password fixes an ended session; the sheet hands over to re-auth.
+    @Test
+    fun `an ended session closes the sheet for re-auth instead of showing an error`() {
+        val m = StepUpModel(f.apis, StepUpRequired(setOf(StepUpMethod.Password), false), scope, 36)
+        f.stepUp.failNext(SessionExpired("Authentication required"))
+        m.password("right", null)
+        assertTrue(m.state.value.sessionExpired)
+        assertEquals(null, m.state.value.error)
+        assertFalse(m.state.value.failed)
     }
 
     @Test

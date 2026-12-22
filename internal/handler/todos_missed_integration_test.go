@@ -4,12 +4,17 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"schautrack/internal/middleware"
 	"schautrack/internal/model"
 	"schautrack/internal/service"
+	"schautrack/internal/sse"
 )
 
 // A todo must never be reported as missed on days before it existed. The bug
@@ -142,4 +147,66 @@ func deref(s *string) string {
 		return "<null>"
 	}
 	return *s
+}
+
+// The session todo toggle was DELETE-then-INSERT on two autocommit statements.
+// Two toggles of the same todo and day that overlap (a double tap, two
+// devices) both deleted nothing, both inserted, and the loser hit
+// todo_completions_unique_idx and answered 500 "Failed to toggle todo".
+func TestConcurrentTodoTogglesDoNotFail(t *testing.T) {
+	e := newV1Env(t)
+	var todoID int
+	if err := e.Pool.QueryRow(e.Ctx, `INSERT INTO todos (user_id, name, schedule, sort_order)
+		VALUES ($1, 'double tap', '{"type":"daily"}'::jsonb, 0) RETURNING id`, e.UserID).Scan(&todoID); err != nil {
+		t.Fatal(err)
+	}
+	h := &TodosHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}
+	router := chi.NewRouter()
+	router.Post("/api/todos/{id}/toggle", h.Toggle)
+
+	toggle := func(date string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/todos/"+strconv.Itoa(todoID)+"/toggle",
+			strings.NewReader(`{"date":"`+date+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(middleware.WithTestUser(e.Ctx, &model.User{ID: e.UserID}))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Logf("toggle %s: %d %s", date, rec.Code, rec.Body.String())
+		}
+		return rec.Code
+	}
+
+	// Control: one toggle at a time works (on, then off).
+	if a, b := toggle("2025-06-01"), toggle("2025-06-01"); a != http.StatusOK || b != http.StatusOK {
+		t.Fatalf("sequential toggles: %d, %d; want 200, 200", a, b)
+	}
+
+	failures := 0
+	for i := 0; i < 40; i++ {
+		date := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format("2006-01-02")
+		codes := make(chan int, 2)
+		start := make(chan struct{})
+		for j := 0; j < 2; j++ {
+			go func() { <-start; codes <- toggle(date) }()
+		}
+		close(start)
+		for j := 0; j < 2; j++ {
+			if c := <-codes; c != http.StatusOK {
+				failures++
+			}
+		}
+	}
+	if failures > 0 {
+		t.Errorf("%d toggles of 40 overlapping pairs failed", failures)
+	}
+
+	// Two toggles are an on and an off, whichever order they ran in.
+	var left int
+	if err := e.Pool.QueryRow(e.Ctx, `SELECT COUNT(*)::int FROM todo_completions WHERE todo_id = $1`, todoID).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Errorf("%d completions remain after 40 pairs of toggles; each pair should cancel out", left)
+	}
 }

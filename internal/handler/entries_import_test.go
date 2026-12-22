@@ -2,13 +2,24 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
+
+	"github.com/go-chi/chi/v5"
+
+	"schautrack/internal/database"
+	"schautrack/internal/dbtest"
+	"schautrack/internal/middleware"
+	"schautrack/internal/model"
+	"schautrack/internal/service"
+	"schautrack/internal/sse"
 )
 
 // mustParseImportJSON decodes a JSON literal the same way the Import handler
@@ -520,5 +531,115 @@ func TestImport_RejectsBadInputBeforeAnyDBAccess(t *testing.T) {
 				t.Errorf("error = %q, want %q", msg, tt.wantMsg)
 			}
 		})
+	}
+}
+
+// importAs runs a real (not dry-run) import of file as userID.
+func importAs(t *testing.T, ctx context.Context, h *EntriesHandler, userID int, file string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := buildImportRequest(t, "import_file", file)
+	req = req.WithContext(middleware.WithTestUser(ctx, &model.User{ID: userID}))
+	rec := httptest.NewRecorder()
+	h.Import(rec, req)
+	return rec
+}
+
+// A file whose user object carries only the legacy daily_goal (no macro_goals,
+// no macros_enabled) used to overwrite both JSON columns with JSON null: the
+// goal in the file was never written, the account's enabled macros were wiped,
+// and every later jsonb_set on the column failed ("cannot set path in
+// scalar"), so PATCH /api/v1/me answered 500. Absent fields stay untouched;
+// the file's goal lands in macro_goals.calories.
+func TestImportLegacyDailyGoalKeepsMacroSettings(t *testing.T) {
+	e := newV1Env(t)
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users
+		SET macros_enabled = '{"protein": true}'::jsonb,
+		    macro_goals = '{"calories": 2000, "protein": 150}'::jsonb
+		WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+
+	h := &EntriesHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}
+	rec := importAs(t, e.Ctx, h, e.UserID,
+		`{"user":{"daily_goal":1800},"entries":[{"date":"2026-12-01","amount":500}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("import: status %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	var goalsType, enabledType string
+	var calories, protein *int
+	var proteinOn *bool
+	if err := e.Pool.QueryRow(e.Ctx, `SELECT jsonb_typeof(macro_goals), jsonb_typeof(macros_enabled),
+		(macro_goals ->> 'calories')::int, (macro_goals ->> 'protein')::int, (macros_enabled ->> 'protein')::boolean
+		FROM users WHERE id = $1`, e.UserID).
+		Scan(&goalsType, &enabledType, &calories, &protein, &proteinOn); err != nil {
+		t.Fatal(err)
+	}
+	if goalsType != "object" || enabledType != "object" {
+		t.Fatalf("after import macro_goals is JSON %s and macros_enabled is JSON %s; want objects", goalsType, enabledType)
+	}
+	if calories == nil || *calories != 1800 {
+		t.Errorf("calorie goal after import = %v, want 1800 (the file's daily_goal)", calories)
+	}
+	if protein == nil || *protein != 150 || proteinOn == nil || !*proteinOn {
+		t.Errorf("protein goal %v, enabled %v after import; want 150 and true untouched (the file has neither)", protein, proteinOn)
+	}
+
+	patch := e.patch("/api/v1/me", e.allScopesToken(), `{"daily_goal":2000}`)
+	if patch.Code != http.StatusOK {
+		t.Errorf("PATCH /api/v1/me daily_goal after the import: status %d, want 200; body %s", patch.Code, patch.Body.String())
+	}
+}
+
+// The end-to-end shape of the boot failure: a v1 goals.calories write left
+// users.daily_goal set, a legacy-format import then stored macro_goals as JSON
+// null, and the calorie-goal migration re-run on the next pod start called
+// jsonb_set on that null — InitSchemaWithRetry failed and the pod never became
+// ready. (The migration's own guard and repair are pinned in
+// internal/database: TestMigrationsHealJSONNullMacroSettings.)
+func TestImportThenRestartMigratesCleanly(t *testing.T) {
+	url := dbtest.FreshDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool, err := database.NewPool(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := database.InitSchemaWithRetry(ctx, pool, 3); err != nil {
+		t.Fatalf("first schema init: %v", err)
+	}
+
+	var userID int
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, password_hash, email_verified, timezone)
+		VALUES ('import-restart@example.test', 'x', true, 'UTC') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := service.CreateAPIToken(ctx, pool, userID, "import-restart", service.AllScopes(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := &V1Handler{Pool: pool, BuildVersion: "test"}
+	router := chi.NewRouter()
+	router.Mount("/api/v1", v1.MountAPIV1(pool))
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/me", strings.NewReader(`{"goals":{"calories":2000}}`)).WithContext(ctx)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH goals.calories: status %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	h := &EntriesHandler{Pool: pool, Broker: sse.NewBroker(pool)}
+	if rec := importAs(t, ctx, h, userID,
+		`{"user":{"daily_goal":1800},"entries":[{"date":"2026-12-01","amount":500}]}`); rec.Code != http.StatusOK {
+		t.Fatalf("import: status %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	// The next pod start.
+	if err := database.InitSchemaWithRetry(ctx, pool, 1); err != nil {
+		t.Errorf("schema init after the import fails, so the server cannot start: %v", err)
 	}
 }

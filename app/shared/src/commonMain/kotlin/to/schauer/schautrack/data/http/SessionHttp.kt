@@ -10,10 +10,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import to.schauer.schautrack.data.http.HttpUrl.Companion.toHttpUrl
 import to.schauer.schautrack.data.http.RequestBody.Companion.toRequestBody
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.NetworkMessage
+import to.schauer.schautrack.data.NoServer
 import to.schauer.schautrack.data.ApiJson
 
 /** One way to confirm identity again, as the server's step-up 403 lists them. */
@@ -71,7 +71,7 @@ class SessionCookieJar(
     /** Applies a response's `Set-Cookie` headers. */
     fun saveFromResponse(setCookies: List<String>) {
         if (setCookies.isEmpty()) return
-        val parsed = setCookies.mapNotNull(::parseSetCookie)
+        val parsed = setCookies.flatMap(::splitSetCookies).mapNotNull(::parseSetCookie)
         if (parsed.isEmpty()) return
         while (true) {
             val before = cookies.load()
@@ -144,13 +144,14 @@ class SessionHttp(
     private val transport: HttpTransport,
     val cookies: SessionCookieJar,
 ) {
-    val base: HttpUrl = baseUrl.trimEnd('/').toHttpUrl()
+    /** Null when [baseUrl] is no http(s) URL: calls then fail, construction never does. */
+    private val base: HttpUrl? = serverBase(baseUrl)
 
     @Volatile
     private var csrf: String? = null
 
     fun url(path: String, build: HttpUrl.Builder.() -> Unit = {}): HttpUrl =
-        base.newBuilder().addPathSegments(path.trimStart('/')).apply(build).build()
+        (base ?: throw NoServer.exception()).newBuilder().addPathSegments(path.trimStart('/')).apply(build).build()
 
     /** GET, mapped: returns the JSON object of a 2xx. */
     suspend fun getJson(path: String, build: HttpUrl.Builder.() -> Unit = {}): JsonObject =
@@ -169,15 +170,15 @@ class SessionHttp(
         exchange("GET", url(path), null, mapped = false) { it.readJson() }
 
     /** A mapped call with any body. */
-    suspend fun call(method: String, url: HttpUrl, body: RequestBody?): SessionResponse =
-        exchange(method, url, body, mapped = true) { it.readJson() }
+    suspend fun call(method: String, url: HttpUrl, body: RequestBody?, readTimeoutMs: Long? = null): SessionResponse =
+        exchange(method, url, body, mapped = true, readTimeoutMs) { it.readJson() }
 
     /**
      * A mapped call whose successful response is handed to [consume] unread,
      * so a large body (the export) can be streamed.
      */
-    suspend fun <T> stream(method: String, url: HttpUrl, body: RequestBody?, consume: (HttpReply) -> T): T =
-        exchange(method, url, body, mapped = true, consume)
+    suspend fun <T> stream(method: String, url: HttpUrl, body: RequestBody?, readTimeoutMs: Long? = null, consume: (HttpReply) -> T): T =
+        exchange(method, url, body, mapped = true, readTimeoutMs, consume)
 
     /** Fetches a fresh CSRF token (and with it, if needed, a fresh anonymous session). */
     suspend fun refreshCsrf(): String {
@@ -195,6 +196,7 @@ class SessionHttp(
         url: HttpUrl,
         body: RequestBody?,
         mapped: Boolean,
+        readTimeoutMs: Long? = null,
         consume: (HttpReply) -> T,
     ): T {
         val write = method != "GET" && method != "HEAD"
@@ -206,7 +208,7 @@ class SessionHttp(
                 token?.let { add("X-CSRF-Token" to it) }
             }
             val outcome: Outcome<T> = run {
-                val response = execute(HttpCall(method, url, headers, body))
+                val response = execute(HttpCall(method, url, headers, body, readTimeoutMs))
                 val code = response.code
                 val peek = if (code in 200..299 && !mapped) null else peekJson(response)
                 val error = peek.str("error")
@@ -238,7 +240,9 @@ class SessionHttp(
                             else ApiException(code, null, GENERIC),
                         )
                     }
-                    code == 401 && isStepUpPath(url) && !flag("lockout") ->
+                    // A step-up 401 is a wrong password, unless the session itself is gone
+                    // (RequireLogin's and the step-up handler's own "no session" answers).
+                    code == 401 && isStepUpPath(url) && !flag("lockout") && error !in NO_SESSION ->
                         Outcome.Fail(ApiException(401, null, error ?: "That didn't match. Please try again."))
                     code == 401 -> Outcome.Fail(error?.let { SessionExpired(it) } ?: SessionExpired())
                     else -> Outcome.Fail(ApiException(code, null, error ?: defaultMessage(code)))
@@ -270,7 +274,7 @@ class SessionHttp(
         response.header("Content-Type")?.lowercase()?.startsWith("text/html") == true
 
     private suspend fun execute(call: HttpCall): HttpReply {
-        val withCookie = cookies.cookieHeader()?.let { HttpCall(call.method, call.url, call.headers + ("Cookie" to it), call.body) } ?: call
+        val withCookie = cookies.cookieHeader()?.let { HttpCall(call.method, call.url, call.headers + ("Cookie" to it), call.body, call.readTimeoutMs) } ?: call
         val reply = try {
             transport.execute(withCookie)
         } catch (e: TransportFailure) {
@@ -283,6 +287,9 @@ class SessionHttp(
     private fun isStepUpPath(url: HttpUrl) = url.encodedPath.startsWith("/api/auth/step-up")
 
     companion object {
+        /** The server's 401 texts for "no signed-in session" (middleware.RequireLogin, handler.stepup). */
+        val NO_SESSION = setOf("Authentication required", "Not authenticated")
+
         const val OLD_SERVER = "This server does not offer the API the app needs. Update the server, or use the web version."
         private const val GENERIC = "The request failed."
         private const val PEEK_LIMIT = 64 * 1024
@@ -298,3 +305,14 @@ class SessionHttp(
             SessionResponse(code, runCatching { ApiJson.parseToJsonElement(string()).jsonObject }.getOrNull())
     }
 }
+
+/**
+ * One `Set-Cookie` value per cookie. Foundation (the iOS transport) folds repeated
+ * `Set-Cookie` headers into one comma-joined value, and only the first cookie was read,
+ * so a proxy's affinity cookie in front hid `schautrack.sid`. A comma starts a new cookie
+ * only where `name=` follows, never inside `Expires=Wed, 21 Oct …`.
+ */
+fun splitSetCookies(header: String): List<String> =
+    header.split(SET_COOKIE_BOUNDARY).map { it.trim() }.filter { it.isNotEmpty() }
+
+private val SET_COOKIE_BOUNDARY = Regex(",(?=\\s*[^;,=\\s]+=)")

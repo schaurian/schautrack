@@ -183,6 +183,12 @@ describe('Dashboard URL state and view switcher', () => {
     expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument();
   });
 
+  it('opens your own day no later than today, whatever ?date says', async () => {
+    renderAt('/dashboard?date=2026-11-09');
+    await waitFor(() => expect(getDayEntries).toHaveBeenCalledWith(1, '2026-11-03'));
+    expect(getDayEntries).not.toHaveBeenCalledWith(1, '2026-11-09');
+  });
+
   it('shows the empty state with its own Add action on an empty own day', async () => {
     renderAt('/dashboard');
     expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
@@ -256,6 +262,14 @@ describe('Dashboard day status', () => {
     const today = await screen.findByTestId('calorie-delta');
     await waitFor(() => expect(today).toHaveTextContent('2287 left'));
     expect(today).toHaveAttribute('data-status', 'none');
+  });
+
+  it('leaves a finished day with nothing logged neutral, saying so', async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({ entries: [] } as never);
+    renderAt('/dashboard?date=2026-11-02', { ...DASHBOARD, dailyGoal: 2000, sharedViews: [self] } as DashboardData);
+    const delta = await screen.findByTestId('calorie-delta');
+    await waitFor(() => expect(delta).toHaveTextContent('Nothing logged'));
+    expect(delta).toHaveAttribute('data-status', 'none');
   });
 
   it('colours a finished day under its limit as on goal', async () => {

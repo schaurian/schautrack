@@ -8,7 +8,7 @@
     "photoEstimatesLeft_other": "{{count}} photo estimates left today",
     "saved": "Saved foods",
     "scan": "Scan barcode",
-    "trackHint": "Enter a name or calories to track."
+    "trackHint": "Enter calories or macros to track."
   },
   "aiPhoto": {
     "analyzingText": "Analyzing food...",

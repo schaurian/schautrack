@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
@@ -36,6 +38,8 @@ func (h *TodosHandler) ToggleEnabled(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetCurrentUser(r)
 	if _, err := h.Pool.Exec(r.Context(), "UPDATE users SET todos_enabled = $1 WHERE id = $2", enabled, user.ID); err != nil {
 		slog.Error("failed to toggle todos enabled", "error", err)
+		ErrorJSON(w, http.StatusInternalServerError, "Could not save the setting.")
+		return
 	}
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": enabled})
 }
@@ -83,7 +87,7 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := truncateUTF8(strings.TrimSpace(fmt.Sprintf("%v", body["name"])), 100)
+	name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", body["name"])), 100)
 	if name == "" {
 		ErrorJSON(w, http.StatusBadRequest, "Name is required")
 		return
@@ -149,7 +153,7 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 	idx := 1
 
 	if v, ok := body["name"]; ok {
-		name := truncateUTF8(strings.TrimSpace(fmt.Sprintf("%v", v)), 100)
+		name := truncateRunes(strings.TrimSpace(fmt.Sprintf("%v", v)), 100)
 		if name == "" {
 			ErrorJSON(w, http.StatusBadRequest, "Name is required")
 			return
@@ -394,29 +398,48 @@ func (h *TodosHandler) Toggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verify ownership
-	var exists bool
-	if err := h.Pool.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM todos WHERE id = $1 AND user_id = $2 AND archived = FALSE)", todoID, user.ID).Scan(&exists); err != nil {
-		slog.Error("failed to verify todo ownership", "error", err)
+	// One transaction that locks the todo's row first. DELETE-then-INSERT as
+	// two autocommit statements let two overlapping toggles of the same day
+	// (a double tap, two devices) both delete nothing and both insert; the
+	// loser hit todo_completions_unique_idx and answered 500. With the row
+	// lock the second toggle waits for the first and undoes it, as two
+	// sequential taps would. The locking read is also the ownership check.
+	tx, err := h.Pool.Begin(r.Context())
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
+		return
 	}
-	if !exists {
-		ErrorJSON(w, http.StatusNotFound, "Todo not found")
+	defer tx.Rollback(r.Context())
+
+	var owned bool
+	if err := tx.QueryRow(r.Context(),
+		"SELECT TRUE FROM todos WHERE id = $1 AND user_id = $2 AND archived = FALSE FOR UPDATE",
+		todoID, user.ID).Scan(&owned); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			ErrorJSON(w, http.StatusNotFound, "Todo not found")
+			return
+		}
+		slog.Error("failed to verify todo ownership", "error", err)
+		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
 		return
 	}
 
-	// Toggle: try delete first
-	tag, err := h.Pool.Exec(r.Context(), "DELETE FROM todo_completions WHERE todo_id = $1 AND completion_date = $2", todoID, dateStr)
+	tag, err := tx.Exec(r.Context(), "DELETE FROM todo_completions WHERE todo_id = $1 AND completion_date = $2", todoID, dateStr)
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
 		return
 	}
 	completed := false
 	if tag.RowsAffected() == 0 {
-		if _, err := h.Pool.Exec(r.Context(), "INSERT INTO todo_completions (todo_id, user_id, completion_date) VALUES ($1, $2, $3)", todoID, user.ID, dateStr); err != nil {
+		if _, err := tx.Exec(r.Context(), "INSERT INTO todo_completions (todo_id, user_id, completion_date) VALUES ($1, $2, $3)", todoID, user.ID, dateStr); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
 			return
 		}
 		completed = true
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Failed to toggle todo")
+		return
 	}
 
 	h.Broker.BroadcastTodoChange(user.ID)

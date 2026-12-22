@@ -88,6 +88,13 @@ class SavedFoodsViewModel(
         load()
     }
 
+    private var shown = false
+
+    /** The manager was shown again (it outlives the sheet): re-read, so foods saved elsewhere since are listed. */
+    fun onShown() {
+        if (shown) load() else shown = true
+    }
+
     fun load() {
         viewModelScope.launch {
             try {

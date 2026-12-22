@@ -54,16 +54,24 @@ export function useAutosave<T>(
   // eslint-disable-next-line react-hooks/immutability -- latest-ref pattern: the armed timer must call the newest save without re-arming on every render
   saveRef.current = save;
 
+  // A change is waiting on the debounce timer and has not been saved yet.
+  const dirtyRef = useRef(false);
+
   useEffect(() => {
     // Skip the initial render (don't save on mount)
     if (initialRef.current) {
       initialRef.current = false;
       return;
     }
+    dirtyRef.current = false;
     if (!enabled) return;
 
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => saveRef.current(), delay);
+    dirtyRef.current = true;
+    timerRef.current = setTimeout(() => {
+      dirtyRef.current = false;
+      void saveRef.current();
+    }, delay);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -71,10 +79,19 @@ export function useAutosave<T>(
 
   }, [data, delay, enabled]);
 
+  // Leaving the page (unmount) within the debounce window must not drop the
+  // last change: flush it now, with the latest data, instead of cancelling it.
+  useEffect(() => () => {
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
+    void saveRef.current();
+  }, []);
+
   // Save immediately (for blur events etc)
   const saveNow = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    save();
+    dirtyRef.current = false;
+    void save();
   }, [save]);
 
   return { saveNow, status };

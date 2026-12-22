@@ -16,9 +16,9 @@ actual fun roundSignificant12(n: Double): Double = BigDecimal(n).round(MathConte
 
 actual fun plainDecimalString(v: Double): String = BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
 
-actual fun deviceUsesDecimalComma(): Boolean = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator == ','
+actual fun inputUsesDecimalComma(): Boolean = DecimalFormatSymbols.getInstance(formatLocale()).decimalSeparator == ','
 
-/** The app language's locale for output (see formatLanguage); input parsing keeps the device's separator. */
+/** The app language's locale for output and input (see formatLanguage). */
 private fun formatLocale(): Locale = Locale.forLanguageTag(formatLocaleTag())
 
 actual fun uiLocaleTag(): String = Locale.getDefault().toLanguageTag()
@@ -40,7 +40,7 @@ actual fun qrMatrix(content: String): QrMatrix? = runCatching {
 actual fun formatMaxOneDecimal(v: Double): String =
     NumberFormat.getNumberInstance(formatLocale()).apply { maximumFractionDigits = 1; isGroupingUsed = false }.format(v)
 
-actual fun formatGroupedInt(v: Int): String = NumberFormat.getIntegerInstance().apply { isGroupingUsed = true }.format(v)
+actual fun formatGroupedInt(v: Int): String = NumberFormat.getIntegerInstance(formatLocale()).apply { isGroupingUsed = true }.format(v)
 
 actual fun logWarning(tag: String, message: String) {
     android.util.Log.w(tag, message)

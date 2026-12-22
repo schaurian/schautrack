@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.weight
 
+import to.schauer.schautrack.data.model.ServerEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,6 +32,29 @@ class WeightHistoryViewModelTest {
         runCurrent()
         assertEquals(listOf(null, 120), api.calls("list").single().args)
         assertEquals(listOf("2026-12-06", "2026-12-05", "2026-12-04"), vm.state.value.readings.map { it.date })
+    }
+
+    // Sweep APP-21: the list loaded once per session, so a weight logged since never showed.
+    @Test
+    fun `every later show and a resync or own weight change re-read the list`() = runTest {
+        val api = api()
+        val vm = WeightHistoryViewModel(api)
+        vm.onShown()
+        runCurrent()
+        assertEquals(1, api.calls("list").size)
+
+        api.weights += Weight("2026-12-07", 78.5)
+        vm.onShown()
+        runCurrent()
+        assertEquals("2026-12-07", vm.state.value.readings.first().date)
+
+        vm.onEvent(ServerEvent("entry-change", 99), userId = 7)
+        runCurrent()
+        assertEquals("a friend's change does not reload", 2, api.calls("list").size)
+        vm.onEvent(ServerEvent("entry-change", 7), userId = 7)
+        vm.onEvent(ServerEvent.Resync, userId = 7)
+        runCurrent()
+        assertEquals(4, api.calls("list").size)
     }
 
     @Test

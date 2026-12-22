@@ -91,7 +91,7 @@ fun AppShell(
                         )
                         Tab.Account -> AccountScreen(
                             apis, me, nav, services.serverUrl, services.oidc, signingOut, onSignOut, onStepUp,
-                            onSessionExpired, services.openInBrowser, onAccountDeleted,
+                            onSessionExpired, services.openInBrowser, onAccountDeleted, events = events,
                         )
                     }
                     is Route.Admin -> AdminScreen(apis, me, nav, r.section, services.serverUrl, onSessionExpired)
@@ -107,7 +107,7 @@ fun AppShell(
         }
         when (val o = nav.overlay) {
             is AddFoodOverlay -> AddFoodSheet(apis, me, nav, o.date, onDismiss = { nav.close(o) }, onSaved = {}, onSessionExpired = onSessionExpired)
-            is StepUpOverlay -> StepUpSheet(apis, me, nav, o.required, services.oidc) { ok ->
+            is StepUpOverlay -> StepUpSheet(apis, me, nav, o.required, services.oidc, onSessionExpired) { ok ->
                 nav.close(o)
                 o.onDone(ok)
             }

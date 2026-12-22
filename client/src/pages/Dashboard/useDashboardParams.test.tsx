@@ -34,6 +34,14 @@ describe('useDashboardParams', () => {
     expect(setup('/dashboard?date=2026-12-01').result.current.date).toBe('2026-12-01');
   });
 
+  it('pulls a future date on your own view back to today', () => {
+    expect(setup('/dashboard?date=2026-12-09').result.current.date).toBe(TODAY);
+  });
+
+  it("keeps a linked user's day ahead of yours (their today can be)", () => {
+    expect(setup(`/dashboard?date=2026-12-07&user=${LINKED}`).result.current.date).toBe('2026-12-07');
+  });
+
   it('ignores a user who is not linked and stays on self', () => {
     const { result } = setup('/dashboard?user=999');
     expect(result.current.userId).toBe(SELF);

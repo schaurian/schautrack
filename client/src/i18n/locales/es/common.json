@@ -65,7 +65,8 @@
     "failedToSave": "Error al guardar",
     "forbidden": "Acceso denegado",
     "requestFailed": "La solicitud ha fallado",
-    "unauthorized": "Sesión no iniciada"
+    "unauthorized": "Sesión no iniciada",
+    "sessionChanged": "Has iniciado sesión con otra cuenta en otra pestaña. Recargando."
   },
   "notifications": {
     "linkRequestWantsToLink": "{{email}} quiere vincularse contigo"
@@ -159,5 +160,40 @@
     "title": "Acerca de",
     "version": "Versión {{version}}",
     "source": "Código fuente"
+  },
+  "serverErrors": {
+    "linkSelf": "No puedes vincularte con tu propia cuenta.",
+    "linkAlreadyLinked": "Ya estás vinculado con esta cuenta.",
+    "linkNoAccount": "No se encontró ninguna cuenta con ese correo.",
+    "linkAlreadyRequested": "La solicitud ya se envió y está pendiente de aprobación.",
+    "linkIncomingExists": "Esa persona ya te envió una solicitud. Revisa las solicitudes recibidas abajo.",
+    "linkOtherAtLimit": "La otra cuenta ya alcanzó el límite de vínculos.",
+    "linkRequesterAtLimit": "Quien envió la solicitud ya alcanzó el límite de vínculos.",
+    "invalidCredentials": "Credenciales no válidas.",
+    "invalid2faCode": "Código 2FA no válido.",
+    "twoFactorRequired": "Se requiere el código 2FA.",
+    "tooManyAttempts": "Demasiados intentos.",
+    "tooManyAttemptsStartOver": "Demasiados intentos fallidos. Vuelve a empezar.",
+    "invalidOrExpiredCode": "Código no válido o caducado.",
+    "sessionExpired": "Tu sesión caducó. Vuelve a iniciar sesión.",
+    "accountExists": "La cuenta ya existe.",
+    "inviteRequired": "El registro requiere un código de invitación.",
+    "inviteInvalid": "Código de invitación no válido.",
+    "inviteExpired": "Este código de invitación ha caducado.",
+    "inviteUsed": "Este código de invitación ya se ha usado.",
+    "inviteOtherEmail": "Este código de invitación es para otra dirección de correo.",
+    "passwordsDoNotMatch": "Las contraseñas no coinciden.",
+    "emailInUse": "Esta dirección de correo ya está en uso.",
+    "emailUnchanged": "El nuevo correo es igual al actual.",
+    "lastLoginMethod": "Necesitas al menos un método para iniciar sesión.",
+    "importInvalidJson": "Archivo JSON no válido.",
+    "importNoEntries": "El archivo de importación no contiene entradas válidas.",
+    "importInvalidTimezone": "Zona horaria no válida en el archivo de importación.",
+    "importFailed": "La importación falló: puede que el archivo contenga datos no válidos.",
+    "savedFoodExists": "Ya existe un alimento guardado con ese nombre.",
+    "weightFirst": "Registra primero un peso para esa fecha.",
+    "weightBeforeGoal": "Registra un peso antes de fijar un objetivo.",
+    "imageTooLarge": "Imagen demasiado grande. El máximo es 10 MB.",
+    "invalidBarcode": "Formato de código de barras no válido."
   }
 }

@@ -71,4 +71,40 @@ class NavStateTest {
         nav.select(Tab.Account)
         assertEquals(Route.Root, nav.route)
     }
+
+    @Test
+    fun `every change is saved, and the saved text restores tab, routes, the Add food sheet and kept values`() {
+        var saved: String? = null
+        val nav = NavState { saved = it }
+        nav.select(Tab.Account)
+        nav.push(Route.Admin(AdminSection.Invites))
+        nav.keep(VIEWED_DAY_KEY_FOR_TEST, "2026-12-18")
+        nav.open(AddFoodOverlay("2026-12-18"))
+        nav.open(StepUpOverlay(to.schauer.schautrack.data.http.StepUpRequired(emptySet(), false)) {})
+
+        val back = NavState.restore(saved)
+        assertEquals(Tab.Account, back.tab)
+        assertEquals(Route.Admin(AdminSection.Invites), back.route)
+        assertEquals("the step-up sheet (a callback into a dead ViewModel) is dropped", AddFoodOverlay("2026-12-18"), back.overlay)
+        assertEquals("2026-12-18", back.kept(VIEWED_DAY_KEY_FOR_TEST))
+
+        nav.close()
+        nav.close()
+        assertNull("closing the sheet is saved too", NavState.restore(saved).overlay)
+    }
+
+    @Test
+    fun `reset forgets kept values, and unreadable saved text starts fresh`() {
+        var saved: String? = null
+        val nav = NavState { saved = it }
+        nav.keep("addfood.draft.2026-12-18", "{}")
+        nav.reset()
+        assertNull(NavState.restore(saved).kept("addfood.draft.2026-12-18"))
+        assertEquals(Tab.Today, NavState.restore("not json").tab)
+        assertEquals(Tab.Today, NavState.restore(null).tab)
+    }
+
+    private companion object {
+        const val VIEWED_DAY_KEY_FOR_TEST = "today.day"
+    }
 }

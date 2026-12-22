@@ -69,7 +69,9 @@ export default function AdminInvites() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t('admin.emailOptionalPlaceholder')}
             aria-label={t('admin.emailOptionalPlaceholder')}
-            className="flex-1"
+            // sm:flex-1, not flex-1: in the stacked (column) layout a 0 basis
+            // collapsed the input to 32px.
+            className="sm:flex-1"
           />
           <LoadingButton type="submit" loading={creating}>
             {!creating && <Plus aria-hidden="true" />}

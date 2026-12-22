@@ -3,6 +3,7 @@
 // out of the entry chunk into a shared one (tests/i18nBundleSplit.test.ts).
 import i18n from 'i18next';
 import { useStepUpStore } from '@/stores/stepUpStore';
+import { localizeServerError } from './serverErrors';
 
 let csrfToken: string | null = null;
 let on401Callback: (() => void) | null = null;
@@ -11,7 +12,75 @@ export function setOn401(callback: () => void) {
   on401Callback = callback;
 }
 
+// The account this tab believes it is signed in as, and what to do when the
+// browser's session turns out to belong to someone else. Wired in App.tsx; the
+// client cannot import the auth store directly (the store imports the client).
+let sessionUserId: () => number | null = () => null;
+let onSessionChangedCallback: () => void = () => window.location.reload();
+
+export function setSessionGuard(guard: { currentUserId: () => number | null; onSessionChanged?: () => void }) {
+  sessionUserId = guard.currentUserId;
+  if (guard.onSessionChanged) onSessionChangedCallback = guard.onSessionChanged;
+}
+
+// A 401 from these is a wrong password or code the user just typed, not a dead
+// session: the dialog stays open with an inline error. A body with lockout:true
+// means the server did end the session, and that still goes to on401.
+const CREDENTIAL_CHECK_ENDPOINTS = ['/api/auth/step-up', '/2fa/enable'];
+
+function errorMessage(err: { error?: string } | null | undefined, fallbackKey: string): string {
+  if (err?.error) return localizeServerError(err.error);
+  return i18n.t(fallbackKey, { ns: 'common' });
+}
+
+/**
+ * Who does the browser's session cookie belong to right now? A tab that has
+ * been open a while may find its session replaced: signed out and back in,
+ * perhaps as another account, in a different tab. Its old CSRF token then gets
+ * a 403, and a blind retry with a fresh token would write this tab's
+ * (account A's) form into account B.
+ */
+async function sessionOwner(expected: number): Promise<'same' | 'changed' | 'signedOut' | 'unknown'> {
+  let res: Response;
+  try {
+    res = await fetch('/api/me', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+  } catch {
+    return 'unknown';
+  }
+  if (res.status === 401) return 'signedOut';
+  if (!res.ok) return 'unknown';
+  const body = await res.json().catch(() => null) as { user?: { id?: number } } | null;
+  const id = body?.user?.id;
+  if (typeof id !== 'number') return 'unknown';
+  return id === expected ? 'same' : 'changed';
+}
+
+async function assertSessionIsOurs(expected: number): Promise<void> {
+  const owner = await sessionOwner(expected);
+  if (owner === 'same') return;
+  if (owner === 'signedOut') {
+    if (on401Callback) on401Callback();
+    throw new ApiError(401, i18n.t('errors.unauthorized', { ns: 'common' }), {});
+  }
+  if (owner === 'changed') {
+    notifySessionChanged();
+    throw new ApiError(409, i18n.t('errors.sessionChanged', { ns: 'common' }), { sessionChanged: true });
+  }
+  // Could not tell (network, 5xx): do not write blind.
+  throw new ApiError(503, i18n.t('errors.requestFailed', { ns: 'common' }), {});
+}
+
+/** The browser's session now belongs to another account than this tab shows. */
+export function notifySessionChanged(): void {
+  onSessionChangedCallback();
+}
+
 async function fetchCsrfToken(): Promise<string> {
+  // A token is minted for whichever session the browser holds now. If that is
+  // no longer the account this tab was rendered for, every write made with it
+  // would land in the other account, so check before taking one.
+  const expected = sessionUserId();
+  if (expected !== null) await assertSessionIsOurs(expected);
   const res = await fetch('/api/csrf');
   if (!res.ok) throw new Error('Failed to fetch CSRF token');
   const data = await res.json() as { token: string };
@@ -19,15 +88,24 @@ async function fetchCsrfToken(): Promise<string> {
   return data.token;
 }
 
+/** Forget the cached token, e.g. after signing out; the next write fetches a fresh one. */
+export function clearCsrfToken(): void {
+  csrfToken = null;
+}
+
 export async function getCsrfToken(): Promise<string> {
   if (csrfToken) return csrfToken;
   return fetchCsrfToken();
 }
 
-export async function api<T = unknown>(
+export function api<T = unknown>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
+  return request<T>(url, options, false);
+}
+
+async function request<T>(url: string, options: RequestInit, csrfRetried: boolean): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
 
@@ -72,22 +150,20 @@ export async function api<T = unknown>(
     }
 
     // Only mutating requests carry a CSRF token, so only they can hit a
-    // stale-token 403. A 403 on GET/HEAD is a real authorization failure.
+    // stale-token 403. A 403 on GET/HEAD is a real authorization failure, and
+    // so is a second 403 after one refresh.
     const method = (options.method || 'GET').toUpperCase();
-    if (method === 'GET' || method === 'HEAD') {
-      throw new ApiError(403, body?.error || i18n.t('errors.forbidden', { ns: 'common' }), (body ?? {}));
+    if (method === 'GET' || method === 'HEAD' || csrfRetried) {
+      throw new ApiError(403, errorMessage(body, 'errors.forbidden'), (body ?? {}));
     }
 
-    // CSRF failure — refresh token and retry once.
+    // CSRF failure: the token is stale, usually because the session was
+    // replaced. Drop it and go round once more. Fetching the new token checks
+    // the session still belongs to this tab's user (fetchCsrfToken), and the
+    // retry runs through the whole response handling, so a 401 or a step-up
+    // demand on it is treated like any other.
     csrfToken = null;
-    const freshToken = await fetchCsrfToken();
-    headers.set('X-CSRF-Token', freshToken);
-    const retry = await fetch(url, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
-    if (!retry.ok) {
-      const err = await retry.json().catch(() => ({})) as { error?: string };
-      throw new ApiError(retry.status, err.error || i18n.t('errors.requestFailed', { ns: 'common' }), err);
-    }
-    return parseBody<T>(retry);
+    return request<T>(url, options, true);
   }
 
   if (res.status === 401) {
@@ -96,20 +172,20 @@ export async function api<T = unknown>(
     // an inline error. EXCEPTION: if the body has lockout:true, the server
     // destroyed the session after too many failed attempts; in that case we
     // do want the on401 redirect path (clear user, kick to /login).
-    const isStepUpEndpoint = url.startsWith('/api/auth/step-up');
+    const isCredentialCheck = CREDENTIAL_CHECK_ENDPOINTS.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
     const err = await res.json().catch(() => ({})) as
       { error?: string; lockout?: boolean };
-    const sessionKilled = !isStepUpEndpoint || err.lockout === true;
+    const sessionKilled = !isCredentialCheck || err.lockout === true;
     if (sessionKilled) {
       csrfToken = null;
       if (on401Callback) on401Callback();
     }
-    throw new ApiError(401, err.error || i18n.t('errors.unauthorized', { ns: 'common' }), err);
+    throw new ApiError(401, errorMessage(err, 'errors.unauthorized'), err);
   }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({})) as { error?: string };
-    throw new ApiError(res.status, err.error || i18n.t('errors.requestFailed', { ns: 'common' }), err);
+    throw new ApiError(res.status, errorMessage(err, 'errors.requestFailed'), err);
   }
 
   return parseBody<T>(res);

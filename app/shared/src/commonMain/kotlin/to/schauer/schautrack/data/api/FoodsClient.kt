@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.http.Timeouts
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.BarcodeFood
 import to.schauer.schautrack.data.model.Entry
@@ -26,14 +27,14 @@ import kotlin.math.roundToInt
 class FoodsClient(private val http: V1Http) : FoodsApi {
     override suspend fun saved(user: Long?): List<SavedFood> {
         val u = http.url("saved-foods") { user?.let { addQueryParameter("user", it.toString()) } }
-        return ApiJson.decodeFromString<SavedFoodList>(http.get(u)).data
+        return http.decode<SavedFoodList>(http.get(u)).data
     }
 
     override suspend fun create(body: SavedFoodInput, idempotencyKey: String): SavedFood =
-        ApiJson.decodeFromString(http.send("POST", http.url("saved-foods"), encodeBody(body), idempotencyKey))
+        http.decode(http.send("POST", http.url("saved-foods"), encodeBody(body), idempotencyKey))
 
     override suspend fun update(id: Long, patch: SavedFoodPatch): SavedFood =
-        ApiJson.decodeFromString(http.send("PATCH", http.url("saved-foods/$id"), encodeBody(patch)))
+        http.decode(http.send("PATCH", http.url("saved-foods/$id"), encodeBody(patch)))
 
     override suspend fun delete(id: Long) {
         http.send("DELETE", http.url("saved-foods/$id"), null)
@@ -41,7 +42,7 @@ class FoodsClient(private val http: V1Http) : FoodsApi {
 
     override suspend fun track(id: Long, date: LocalDate, idempotencyKey: String, quantity: Int): Entry {
         val body = TrackInput(date = Optional.Value(date.toString()), quantity = Optional.Value(quantity))
-        return ApiJson.decodeFromString(http.send("POST", http.url("saved-foods/$id/track"), encodeBody(body), idempotencyKey))
+        return http.decode(http.send("POST", http.url("saved-foods/$id/track"), encodeBody(body), idempotencyKey))
     }
 
     override suspend fun barcode(code: String): BarcodeFood {
@@ -54,7 +55,8 @@ class FoodsClient(private val http: V1Http) : FoodsApi {
             put("image", JsonPrimitive(imageDataUri))
             context?.trim()?.takeIf { it.isNotEmpty() }?.let { put("context", JsonPrimitive(it)) }
         }
-        val text = http.send("POST", http.url("ai/estimate"), body.toString(), idempotencyKey)
+        // The model can take most of a minute: the one v1 call allowed the long timeout.
+        val text = http.send("POST", http.url("ai/estimate"), body.toString(), idempotencyKey, readTimeoutMs = Timeouts.LONG_READ_MS)
         return parseEstimate(ApiJson.parseToJsonElement(text).jsonObject)
     }
 
