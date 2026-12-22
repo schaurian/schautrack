@@ -42,7 +42,7 @@ class V1Http(
     /** Reports a 401 seen outside [send] (the event stream). */
     fun unauthorized() = onUnauthorized()
 
-    suspend fun send(method: String, url: HttpUrl, json: String?, idempotencyKey: String? = null): String {
+    suspend fun send(method: String, url: HttpUrl, json: String?, idempotencyKey: String? = null, readTimeoutMs: Long? = null): String {
         val body: RequestBody? = json?.toRequestBody(JSON_MEDIA)
             ?: if (method == "POST" || method == "PUT" || method == "PATCH") ByteArray(0).toRequestBody(JSON_MEDIA) else null
         val headers = buildList {
@@ -50,7 +50,7 @@ class V1Http(
             add("Accept" to "application/json")
             if (idempotencyKey != null) add("Idempotency-Key" to idempotencyKey)
         }
-        val request = HttpCall(method, url, headers, body)
+        val request = HttpCall(method, url, headers, body, readTimeoutMs)
         val attempts = if (idempotencyKey != null) 1 + KEYED_RETRIES else 1
         for (attempt in 0 until attempts) {
             try {

@@ -9,7 +9,8 @@ fun OkHttpClient.asTransport(): HttpTransport = KtorTransport(OkHttp.create { pr
 
 actual fun platformTransport(): HttpTransport = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
-    .readTimeout(90, TimeUnit.SECONDS) // AI estimates can take a while
+    // The fallback only: KtorTransport sets each call's own (Timeouts; 90 s only for the AI estimate, export, import).
+    .readTimeout(Timeouts.DEFAULT_READ_MS, TimeUnit.MILLISECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
     .build()
     .asTransport()

@@ -25,6 +25,16 @@ actual fun formatDateSkeleton(date: LocalDate, skeleton: String, localeTag: Stri
     return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(date.toJavaLocalDate())
 }
 
+// ICU's DateIntervalFormat rather than DateUtils.formatDateRange: the latter formats in the process
+// default locale (not the app language) and reads an end at midnight as exclusive.
+actual fun formatDateRange(first: LocalDate, last: LocalDate, skeleton: String, localeTag: String): String {
+    val locale = android.icu.util.ULocale.forLanguageTag(formatLanguage(localeTag))
+    val utc = android.icu.util.TimeZone.getTimeZone("UTC")
+    val fmt = android.icu.text.DateIntervalFormat.getInstance(skeleton, locale).apply { timeZone = utc }
+    fun millis(d: LocalDate) = d.toEpochDays().toLong() * 86_400_000L
+    return fmt.format(android.icu.util.DateInterval(millis(first), millis(last)))
+}
+
 actual fun formatDecimalFixed(value: Double, fractionDigits: Int): String =
     NumberFormat.getNumberInstance(formatLocale()).apply {
         maximumFractionDigits = fractionDigits

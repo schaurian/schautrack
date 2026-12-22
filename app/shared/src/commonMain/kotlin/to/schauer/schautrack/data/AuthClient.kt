@@ -210,7 +210,7 @@ class AuthClient(baseUrl: String, private val transport: HttpTransport) : AuthAp
     private suspend fun send(call: HttpCall): Response {
         val headers = call.headers + ("Accept" to "application/json") + listOfNotNull(jar.cookieHeader()?.let { "Cookie" to it })
         val r = try {
-            transport.execute(HttpCall(call.method, call.url, headers, call.body))
+            transport.execute(HttpCall(call.method, call.url, headers, call.body, call.readTimeoutMs))
         } catch (e: TransportFailure) {
             throw NetworkMessage.exception()
         }

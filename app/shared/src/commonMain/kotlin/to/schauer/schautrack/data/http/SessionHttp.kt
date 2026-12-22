@@ -169,15 +169,15 @@ class SessionHttp(
         exchange("GET", url(path), null, mapped = false) { it.readJson() }
 
     /** A mapped call with any body. */
-    suspend fun call(method: String, url: HttpUrl, body: RequestBody?): SessionResponse =
-        exchange(method, url, body, mapped = true) { it.readJson() }
+    suspend fun call(method: String, url: HttpUrl, body: RequestBody?, readTimeoutMs: Long? = null): SessionResponse =
+        exchange(method, url, body, mapped = true, readTimeoutMs) { it.readJson() }
 
     /**
      * A mapped call whose successful response is handed to [consume] unread,
      * so a large body (the export) can be streamed.
      */
-    suspend fun <T> stream(method: String, url: HttpUrl, body: RequestBody?, consume: (HttpReply) -> T): T =
-        exchange(method, url, body, mapped = true, consume)
+    suspend fun <T> stream(method: String, url: HttpUrl, body: RequestBody?, readTimeoutMs: Long? = null, consume: (HttpReply) -> T): T =
+        exchange(method, url, body, mapped = true, readTimeoutMs, consume)
 
     /** Fetches a fresh CSRF token (and with it, if needed, a fresh anonymous session). */
     suspend fun refreshCsrf(): String {
@@ -195,6 +195,7 @@ class SessionHttp(
         url: HttpUrl,
         body: RequestBody?,
         mapped: Boolean,
+        readTimeoutMs: Long? = null,
         consume: (HttpReply) -> T,
     ): T {
         val write = method != "GET" && method != "HEAD"
@@ -206,7 +207,7 @@ class SessionHttp(
                 token?.let { add("X-CSRF-Token" to it) }
             }
             val outcome: Outcome<T> = run {
-                val response = execute(HttpCall(method, url, headers, body))
+                val response = execute(HttpCall(method, url, headers, body, readTimeoutMs))
                 val code = response.code
                 val peek = if (code in 200..299 && !mapped) null else peekJson(response)
                 val error = peek.str("error")
@@ -270,7 +271,7 @@ class SessionHttp(
         response.header("Content-Type")?.lowercase()?.startsWith("text/html") == true
 
     private suspend fun execute(call: HttpCall): HttpReply {
-        val withCookie = cookies.cookieHeader()?.let { HttpCall(call.method, call.url, call.headers + ("Cookie" to it), call.body) } ?: call
+        val withCookie = cookies.cookieHeader()?.let { HttpCall(call.method, call.url, call.headers + ("Cookie" to it), call.body, call.readTimeoutMs) } ?: call
         val reply = try {
             transport.execute(withCookie)
         } catch (e: TransportFailure) {

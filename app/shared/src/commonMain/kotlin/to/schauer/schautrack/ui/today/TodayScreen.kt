@@ -1,5 +1,6 @@
 package to.schauer.schautrack.ui.today
 
+import kotlinx.datetime.LocalDate
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,9 @@ import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.todos.TodosCard
 
+/** [NavState.keep] key of the day Today shows (absent = today). */
+const val VIEWED_DAY_KEY = "today.day"
+
 /**
  * The Today tab (L1), laid out as the redesigned web Today on a phone: header
  * with the `‹ date ›` control and the view switcher, goal prompt, summary,
@@ -88,7 +92,9 @@ fun TodayScreen(
     onMeChanged: (Me) -> Unit,
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: TodayViewModel = viewModel(key = "today-${me.user.id}") { TodayViewModel(apis, me) },
+    viewModel: TodayViewModel = viewModel(key = "today-${me.user.id}") {
+        TodayViewModel(apis, me, initialDay = nav.kept(VIEWED_DAY_KEY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() })
+    },
 ) {
     val vm = viewModel
     SideEffect { vm.onMeChanged = onMeChanged }
@@ -110,6 +116,8 @@ fun TodayScreen(
     }
 
     val s by vm.state.collectAsStateWithLifecycle()
+    // The viewed day survives process death; today is not kept, so a restore after midnight opens the new today.
+    LaunchedEffect(s.selected, s.today) { nav.keep(VIEWED_DAY_KEY, s.selected.takeIf { it != s.today }?.toString()) }
     val scope = rememberCoroutineScope()
     val saveAsFood = rememberSaveEntryAsFood(apis) { nav.select(Tab.Settings) }
 

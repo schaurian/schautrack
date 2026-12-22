@@ -49,6 +49,24 @@ class AddFoodViewModelTest {
 
     // ---- manual ----
 
+    // Sweep finding: the typed Add food draft was lost when the process was killed with the sheet open.
+    @Test
+    fun `the draft round-trips through its saved text, and an empty form keeps nothing`() {
+        val f = FakeApis()
+        val first = vm(f)
+        assertEquals(null, first.draft())
+        first.onForm(ManualForm(name = "Soup", calories = "250", macros = mapOf(Metric.Protein to "12"), quantity = "2"))
+        first.setDate(LocalDate.parse("2026-10-30"))
+        val text = first.draft()!!
+
+        val second = vm(f)
+        second.restoreDraft(text)
+        assertEquals(ManualForm(name = "Soup", calories = "250", macros = mapOf(Metric.Protein to "12"), quantity = "2"), second.state.value.form)
+        assertEquals(LocalDate.parse("2026-10-30"), second.date.value)
+        second.restoreDraft("not json")
+        assertEquals("250", second.state.value.form.calories)
+    }
+
     // Review round 1 (row 22): a friend's chip opens the quantity picker too, and remembers whose food it is.
     @Test
     fun `the quantity picker keeps the owner of a shared food`() {

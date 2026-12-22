@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.http.Timeouts
 import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.BarcodeFood
 import to.schauer.schautrack.data.model.Entry
@@ -54,7 +55,8 @@ class FoodsClient(private val http: V1Http) : FoodsApi {
             put("image", JsonPrimitive(imageDataUri))
             context?.trim()?.takeIf { it.isNotEmpty() }?.let { put("context", JsonPrimitive(it)) }
         }
-        val text = http.send("POST", http.url("ai/estimate"), body.toString(), idempotencyKey)
+        // The model can take most of a minute: the one v1 call allowed the long timeout.
+        val text = http.send("POST", http.url("ai/estimate"), body.toString(), idempotencyKey, readTimeoutMs = Timeouts.LONG_READ_MS)
         return parseEstimate(ApiJson.parseToJsonElement(text).jsonObject)
     }
 

@@ -47,6 +47,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import to.schauer.schautrack.data.formatDateRange
 import to.schauer.schautrack.data.formatDateSkeleton
 import to.schauer.schautrack.data.model.DayStat
 import to.schauer.schautrack.data.model.Metric
@@ -151,11 +152,8 @@ private fun WeekNav(s: TodayState, vm: TodayViewModel, dates: List<LocalDate>, l
     }
 }
 
-/** "Dec 7 – 13", "Nov 30 – Dec 6" (web weekTitle). */
-fun weekTitle(first: LocalDate, last: LocalDate, localeTag: String): String {
-    val end = if (first.month == last.month) formatDateSkeleton(last, "d", localeTag) else formatDateSkeleton(last, "MMMd", localeTag)
-    return "${formatDateSkeleton(first, "MMMd", localeTag)} – $end"
-}
+/** "Dec 7 – 13", "Nov 30 – Dec 6", "7.–13. Dez." (web weekTitle: the locale's own range format). */
+fun weekTitle(first: LocalDate, last: LocalDate, localeTag: String): String = formatDateRange(first, last, "MMMd", localeTag)
 
 /**
  * Lets the seven day cells reach 16dp into the card's padding, so each is at

@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import to.schauer.schautrack.data.ApiException
+import to.schauer.schautrack.data.InvalidParam
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.MePatch
 import to.schauer.schautrack.data.model.Metric
@@ -80,15 +81,62 @@ class GoalsViewModelTest {
         val vm = GoalsViewModel(api, api.me)
         vm.setGoal(Metric.Protein, "abc")
         advanceTimeBy(1_001)
+        assertTrue(api.calls("patch").isEmpty())
+        // An invalid threshold no longer holds back the valid goal beside it.
         vm.setGoal(Metric.Protein, "150")
         vm.setThreshold("150")
         advanceTimeBy(1_001)
         runCurrent()
-        assertTrue(api.calls("patch").isEmpty())
+        assertEquals("""{"goals":{"protein":150}}""", body(api))
+        assertEquals("150", vm.state.value.form.threshold)
+        assertTrue(vm.state.value.thresholdInvalid)
         vm.setThreshold("20")
         advanceTimeBy(1_001)
         runCurrent()
-        assertEquals("""{"goal_threshold":20}""", body(api))
+        assertEquals("""{"goal_threshold":20}""", body(api, 1))
+    }
+
+    @Test
+    fun `a goal above the server's 9999 is an error on its field, and a valid edit beside it still saves`() = runTest {
+        val api = FakeMeApi()
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Calories, "99999")
+        vm.setGoal(Metric.Protein, "160")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"protein":160}}""", body(api))
+        assertTrue("99999 is past the server's limit", vm.state.value.invalid(Metric.Calories))
+        assertEquals("the typed value stays visible, not the old goal", "99999", vm.state.value.form.row(Metric.Calories).goal)
+        assertFalse(vm.state.value.invalid(Metric.Protein))
+        vm.setGoal(Metric.Calories, "9999")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"calories":9999}}""", body(api, 1))
+    }
+
+    @Test
+    fun `a 422 marks the rejected goal on its field and saves the other edits without it`() = runTest {
+        val api = FakeMeApi()
+        val reason = "must be between 1 and 500, or null to clear"
+        api.failNext(ApiException(422, null, "One or more goal settings are invalid.", listOf(InvalidParam("goals.fat", reason))))
+        val vm = GoalsViewModel(api, api.me)
+        vm.setGoal(Metric.Fat, "800")
+        vm.setGoal(Metric.Protein, "160")
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"protein":160,"fat":800}}""", body(api, 0))
+        assertEquals("the valid edit is sent again without the rejected one", """{"goals":{"protein":160}}""", body(api, 1))
+        assertEquals(reason, vm.state.value.serverError("goals.fat"))
+        assertTrue(vm.state.value.invalid(Metric.Fat))
+        assertEquals("no card-level message: the field says it", null, vm.state.value.error)
+        assertEquals("800", vm.state.value.form.row(Metric.Fat).goal)
+        // Editing the field clears its error and sends it again.
+        vm.setGoal(Metric.Fat, "80")
+        assertFalse(vm.state.value.invalid(Metric.Fat))
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("""{"goals":{"fat":80}}""", body(api, 2))
+        assertEquals(3, api.calls("patch").size)
     }
 
     @Test

@@ -231,7 +231,7 @@
     </plurals>
     <string name="dashboard__addfood_saved">Zapisane produkty</string>
     <string name="dashboard__addfood_scan">Skanuj kod kreskowy</string>
-    <string name="dashboard__addfood_trackhint">Wpisz nazwę lub kalorie, aby zapisać.</string>
+    <string name="dashboard__addfood_trackhint">Wpisz kalorie lub makroskładniki, aby zapisać.</string>
     <string name="dashboard__aiphoto_analyzingtext">Analizowanie jedzenia...</string>
     <string name="dashboard__aiphoto_capturephotoarialabel">Zrób zdjęcie</string>
     <string name="dashboard__aiphoto_consentaccept">Zgadzam się i dalej</string>

@@ -59,6 +59,17 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StSize
 
+/** [this] (the echo) with the fields [sent] could not carry (invalid or [blocked]) as they were typed. */
+private fun GoalsForm.keepUnsent(sent: GoalsForm, blocked: Map<String, String>): GoalsForm {
+    fun unsent(field: String, text: String, valid: Boolean) = !valid || blocked[field] == text
+    val rows = rows.mapValues { (m, r) ->
+        val typed = sent.row(m).goal
+        if (unsent(goalField(m), typed, ParsedGoal.parse(typed) is ParsedGoal.Ok)) r.copy(goal = typed) else r
+    }
+    val t = if (unsent(goalField(null), sent.threshold, parseThreshold(sent.threshold) != null)) sent.threshold else threshold
+    return copy(rows = rows, threshold = t)
+}
+
 /** One metric's row in the goals form: on/off, the typed goal, limit|target. */
 data class GoalRow(val enabled: Boolean, val goal: String, val mode: String)
 
@@ -90,29 +101,46 @@ sealed interface ParsedGoal {
     data object Invalid : ParsedGoal
 
     companion object {
-        const val MAX_GOAL = 100_000
+        const val MIN_GOAL = 1
+
+        /**
+         * The server's bound for EVERY goal, calories and macros alike (`MaxEntryCalories`,
+         * internal/handler/v1_me_goals.go validateMeGoals). A larger one is a 422.
+         */
+        const val MAX_GOAL = 9_999
 
         fun parse(s: String): ParsedGoal {
             val t = s.trim()
             if (t.isEmpty()) return Ok(null)
             val v = t.toIntOrNull() ?: return Invalid
-            return if (v in 1..MAX_GOAL) Ok(v) else Invalid
+            return if (v in MIN_GOAL..MAX_GOAL) Ok(v) else Invalid
         }
     }
 }
 
-/** A threshold typed into the field: 0..99, else null (not sent: v1 rejects rather than clamps). */
-fun parseThreshold(s: String): Int? = s.trim().toIntOrNull()?.takeIf { it in 0..99 }
+const val MAX_THRESHOLD = 99
+
+/** A threshold typed into the field: 0..[MAX_THRESHOLD], else null (not sent: v1 rejects rather than clamps). */
+fun parseThreshold(s: String): Int? = s.trim().toIntOrNull()?.takeIf { it in 0..MAX_THRESHOLD }
+
+/** The PATCH /me field name of a goal ([Metric]) or of the threshold (null): the 422's `invalid_params` name. */
+fun goalField(m: Metric?): String = if (m == null) "goal_threshold" else "goals.${m.key}"
+
+/** The text of [field] in [form] (see [goalField]). */
+private fun GoalsForm.text(field: String): String? =
+    if (field == goalField(null)) threshold else Metric.entries.firstOrNull { goalField(it) == field }?.let { row(it).goal }
 
 /**
  * The PATCH /me that turns [base] (the last server state) into [form], with
  * ONLY the leaves that differ (plan L4 test 1): a stale form value must never
  * overwrite a goal changed elsewhere meanwhile. A cleared goal is sent as
- * `null`. Returns null when nothing differs or a changed field is invalid.
+ * `null`. A field that is invalid as typed, or whose text the server already
+ * rejected ([rejected]: field name to that text), is left out so the valid
+ * edits beside it still save. Returns null when nothing is left to send.
  */
-fun goalsPatch(base: GoalsForm, form: GoalsForm): MePatch? {
-    var invalid = false
+fun goalsPatch(base: GoalsForm, form: GoalsForm, rejected: Map<String, String> = emptyMap()): MePatch? {
     fun <T> leaf(changed: Boolean, v: () -> T?): Optional<T> = if (changed) Optional.Value(v()) else Optional.Absent
+    fun blocked(field: String, text: String) = rejected[field] == text
 
     val goals = HashMap<Metric, Optional<Int>>()
     val modes = HashMap<Metric, Optional<String>>()
@@ -122,21 +150,19 @@ fun goalsPatch(base: GoalsForm, form: GoalsForm): MePatch? {
         val f = form.row(m)
         val pf = ParsedGoal.parse(f.goal)
         val pb = ParsedGoal.parse(b.goal)
-        if (pf != pb) {
-            if (pf is ParsedGoal.Ok) goals[m] = Optional.Value(pf.v) else invalid = true
-        }
+        if (pf != pb && pf is ParsedGoal.Ok && !blocked(goalField(m), f.goal)) goals[m] = Optional.Value(pf.v)
         // Modes and toggles cannot be unset on the server (422 on null): only values are sent.
         if (f.mode != b.mode && f.mode.isNotEmpty()) modes[m] = Optional.Value(f.mode)
         if (f.enabled != b.enabled) enabled[m] = Optional.Value(f.enabled)
     }
-    val threshold: Optional<Int> = if (form.threshold.trim() != base.threshold.trim()) {
-        parseThreshold(form.threshold)?.let { Optional.Value(it) } ?: run { invalid = true; Optional.Absent }
-    } else Optional.Absent
+    val threshold: Optional<Int> =
+        if (form.threshold.trim() != base.threshold.trim() && !blocked(goalField(null), form.threshold)) {
+            parseThreshold(form.threshold)?.let { Optional.Value(it) } ?: Optional.Absent
+        } else Optional.Absent
     // Auto-calc on is only sent while it can hold; turning a macro off turns it off on the server.
     val autoCalc: Optional<Boolean> =
         leaf(form.autoCalc != base.autoCalc && (!form.autoCalc || form.canAutoCalc)) { form.autoCalc }
 
-    if (invalid) return null
     fun <T> macroPatch(m: Map<Metric, Optional<T>>): Optional<MacroPatch<T>> =
         if (m.isEmpty()) Optional.Absent else Optional.Value(
             MacroPatch(
@@ -164,14 +190,26 @@ data class GoalsState(
     val base: GoalsForm,
     val bodyFat: Boolean,
     val saving: Boolean = false,
+    /** A failure that belongs to no single field. */
     val error: String? = null,
+    /** 422 `invalid_params` by field name ([goalField]): the text the server rejected and its reason. */
+    val rejected: Map<String, Rejection> = emptyMap(),
 ) {
     val canAutoCalc: Boolean get() = form.canAutoCalc
 
     /** Fields whose text cannot be sent as typed (shown in error state, not saved). */
-    fun invalid(m: Metric): Boolean = ParsedGoal.parse(form.row(m).goal) == ParsedGoal.Invalid
-    val thresholdInvalid: Boolean get() = parseThreshold(form.threshold) == null
+    fun invalid(m: Metric): Boolean = ParsedGoal.parse(form.row(m).goal) == ParsedGoal.Invalid || serverError(goalField(m)) != null
+    val thresholdInvalid: Boolean get() = parseThreshold(form.threshold) == null || serverError(goalField(null)) != null
+
+    /** The server's reason for rejecting [field], while it still holds the rejected text. */
+    fun serverError(field: String): String? = rejected[field]?.takeIf { form.text(field) == it.text }?.reason
+
+    /** The rejected texts that are still typed, for [goalsPatch]. */
+    val blocked: Map<String, String> get() = rejected.filter { (f, r) -> form.text(f) == r.text }.mapValues { it.value.text }
 }
+
+/** A field value the server refused (422), and why. */
+data class Rejection(val text: String, val reason: String)
 
 /**
  * Settings → Goals & tracking. Autosaves like the web (1 s after the last
@@ -220,25 +258,34 @@ class GoalsViewModel(
     suspend fun save() {
         if (inFlight) return
         val sent = _state.value.form
-        val patch = goalsPatch(_state.value.base, sent) ?: return
+        val patch = goalsPatch(_state.value.base, sent, _state.value.blocked) ?: return
         inFlight = true
+        var again = false
         _state.update { it.copy(saving = true) }
         try {
             val echo = api.patch(patch)
             val echoed = GoalsForm.from(echo)
             _state.update { s ->
                 // Untouched since the send: show what the server made of it (e.g. auto-calc
-                // switched off with a macro). Edited meanwhile: keep the typing; it diffs
-                // against the new base on the next save.
-                s.copy(form = if (s.form == sent) echoed else s.form, base = echoed, saving = false, bodyFat = echo.features.bodyFat)
+                // switched off with a macro), except fields that were not sent because they
+                // are invalid or were rejected: those keep their text and their error.
+                // Edited meanwhile: keep the typing; it diffs against the new base next save.
+                val shown = if (s.form == sent) echoed.keepUnsent(sent, s.blocked) else s.form
+                s.copy(form = shown, base = echoed, saving = false, error = null, bodyFat = echo.features.bodyFat)
             }
             _echoes.tryEmit(echo)
         } catch (e: ApiException) {
-            _state.update { it.copy(saving = false, error = e.message) }
+            // A 422 names its fields: mark each on its own field and save the rest without them
+            // (the server rejects the whole body, so the valid leaves beside them did not land).
+            val fields = e.invalidParams.mapNotNull { p -> sent.text(p.name)?.let { p.name to Rejection(it, p.reason) } }.toMap()
+            _state.update { s ->
+                s.copy(saving = false, rejected = s.rejected + fields, error = if (fields.isEmpty() || fields.size < e.invalidParams.size) e.message else null)
+            }
+            again = fields.isNotEmpty()
         } finally {
             inFlight = false
         }
-        if (_state.value.form != sent && pending?.isActive != true) save()
+        if ((again || _state.value.form != sent) && pending?.isActive != true) save()
     }
 
     fun setBodyFat(on: Boolean) {
@@ -340,6 +387,13 @@ fun GoalsSection(
                                 testTagPrefix = "macro-mode-${m.key}",
                             )
                         }
+                        // On the field's own row, not at the bottom of the card: which goal is wrong, and the range.
+                        if (row.enabled && s.invalid(m)) {
+                            StHelperText(
+                                s.serverError(goalField(m)) ?: stringResource(Res.string.dashboard__entries_fieldrange, ParsedGoal.MIN_GOAL, ParsedGoal.MAX_GOAL),
+                                isError = true, modifier = Modifier.testTag("macro-goal-error-${m.key}"),
+                            )
+                        }
                     }
                 }
             }
@@ -367,6 +421,12 @@ fun GoalsSection(
                         textAlign = TextAlign.Start,
                         fieldModifier = Modifier.testTag("macro-threshold"),
                         trailing = { Text("%", style = MaterialTheme.typography.bodyMedium, color = c.mutedFg) },
+                    )
+                }
+                if (s.thresholdInvalid) {
+                    StHelperText(
+                        s.serverError(goalField(null)) ?: stringResource(Res.string.dashboard__entries_fieldrange, 0, MAX_THRESHOLD),
+                        isError = true, modifier = Modifier.testTag("macro-threshold-error"),
                     )
                 }
                 Text(stringResource(Res.string.settings__macro_thresholdhelp), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)

@@ -38,7 +38,10 @@ class KtorTransport(engine: HttpClientEngine) : HttpTransport {
     }
 
     override suspend fun execute(call: HttpCall): HttpReply = guarded {
-        client.prepareRequest { build(call) }.execute { r -> HttpReply(r.status.value, r.headerMap(), r.readRawBytes()) }
+        client.prepareRequest {
+            build(call)
+            timeout { socketTimeoutMillis = call.readTimeoutMs ?: Timeouts.DEFAULT_READ_MS }
+        }.execute { r -> HttpReply(r.status.value, r.headerMap(), r.readRawBytes()) }
     }
 
     /**
