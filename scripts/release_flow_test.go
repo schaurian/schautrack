@@ -23,7 +23,7 @@ func TestNextVersionBreakingChangeFooter(t *testing.T) {
 		{"BREAKING CHANGE footer is major", "refactor: remove IMPRINT_NAME", "The imprint page is gone.\n\nBREAKING CHANGE: IMPRINT_NAME is no longer read.", "2.0.0"},
 		{"BREAKING-CHANGE footer is major", "fix: drop v0 alias", "BREAKING-CHANGE: /v0 is gone.", "2.0.0"},
 		{"a mention mid-line is not a footer", "fix: wording", "Mentions BREAKING CHANGE: in prose only.", "1.2.4"},
-		{"body lines never decide the type", "fix: squash", "* feat: something from the branch\n* feat(ai): another", "1.2.4"},
+		{"body lines never decide the type", "fix: squash", "* feat: something from the branch\nfeat(ai): a line without the bullet", "1.2.4"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
