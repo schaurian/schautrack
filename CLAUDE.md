@@ -324,6 +324,8 @@ nothing for a KDF to slow down, and argon2 would add ~50 ms of CPU to every requ
 
 ## Environment Variables
 
+> Admin-panel settings: an env var always wins; otherwise the `admin_settings` row applies. *Hot* ones are read per request (`GetEffectiveSetting`); *restart* ones are exported into the env at startup by `handler.ApplyAdminSettingsToEnv` and then read by `config.Load` (`TestEveryRestartSettingReachesTheConfig` fails for a restart setting nothing reads). `AI_KEY_ENCRYPTION_SECRET` is deliberately env-only.
+>
 > Canonical, exhaustive table with all defaults lives in `README.md`. `internal/config/config.go` is the source of truth for what the process reads; a few knobs (`STEP_UP_TTL`, `CAPTCHA_BYPASS`) are read outside the config package and are noted below.
 
 Required:

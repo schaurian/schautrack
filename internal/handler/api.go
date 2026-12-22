@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
@@ -396,7 +395,7 @@ func AdminData(pool *pgxpool.Pool, settingsCache *database.SettingsCache, adminE
 		settings := map[string]any{}
 		for i := range adminSettings {
 			s := &adminSettings[i]
-			effective := settingsCache.GetEffectiveSetting(r.Context(), s.Key, os.Getenv(s.Env))
+			effective := settingsCache.GetEffectiveSetting(r.Context(), s.Key, operatorEnv(s))
 			settings[s.Key] = adminSettingResponse(s, effective)
 		}
 
