@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/subtle"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -21,7 +22,11 @@ const (
 // MatchTOTPStep reports which 30-second time step code belongs to, checking
 // the current step and one either side. totp.Validate only says yes or no;
 // the step is what lets a used code be refused the second time.
+//
+// Surrounding whitespace is ignored, as totp.Validate did: a pasted code
+// often carries a trailing space or newline.
 func MatchTOTPStep(secret, code string, now time.Time) (int64, bool) {
+	code = strings.TrimSpace(code)
 	if len(code) != 6 {
 		return 0, false
 	}
