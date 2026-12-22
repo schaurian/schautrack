@@ -20,7 +20,9 @@
     "threshold": "Próg",
     "thresholdHelp": "O ile możesz odbiec od celu, zanim zmieni kolor z żółtego na czerwony: przy 10% limit 2000 kcal staje się czerwony powyżej 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Wpisz liczbę całkowitą od 0 do {{max}} albo zostaw puste.",
+    "thresholdInvalid": "Wpisz liczbę całkowitą od 0 do {{max}}."
   },
   "preferences": {
     "heading": "Internacjonalizacja",
@@ -193,6 +195,11 @@
       "notes": "Notatki",
       "updateFailed": "Nie udało się zaktualizować udostępniania",
       "savedfoods": "Zapisane produkty"
+    },
+    "confirmRemove": {
+      "title": "Usunąć {{name}}?",
+      "body": "Przestaniecie widzieć swoje dane. Aby połączyć się ponownie, jedno z was musi wysłać nową prośbę, a drugie ją zaakceptować.",
+      "confirm": "Usuń połączenie"
     }
   },
   "data": {

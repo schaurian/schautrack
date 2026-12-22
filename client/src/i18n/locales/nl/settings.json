@@ -20,7 +20,9 @@
     "threshold": "Drempel",
     "thresholdHelp": "Hoeveel je van een doel mag afwijken voordat het rood in plaats van geel wordt: bij 10% wordt een limiet van 2000 kcal rood boven 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Vul een geheel getal van 0 tot {{max}} in, of laat het leeg.",
+    "thresholdInvalid": "Vul een geheel getal van 0 tot {{max}} in."
   },
   "preferences": {
     "heading": "Internationalisering",
@@ -189,6 +191,11 @@
       "notes": "Notities",
       "updateFailed": "Bijwerken van delen mislukt",
       "savedfoods": "Opgeslagen voeding"
+    },
+    "confirmRemove": {
+      "title": "{{name}} verwijderen?",
+      "body": "Jullie zien elkaars gegevens dan niet meer. Om opnieuw te koppelen moet een van jullie een nieuw verzoek sturen en de ander het accepteren.",
+      "confirm": "Koppeling verwijderen"
     }
   },
   "data": {

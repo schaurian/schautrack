@@ -20,7 +20,9 @@
     "threshold": "Seuil",
     "thresholdHelp": "Marge tolérée avant qu’un objectif passe du jaune au rouge : à 10 %, une limite de 2000 kcal devient rouge au-delà de 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Saisissez un nombre entier de 0 à {{max}}, ou laissez vide.",
+    "thresholdInvalid": "Saisissez un nombre entier de 0 à {{max}}."
   },
   "preferences": {
     "heading": "Internationalisation",
@@ -189,6 +191,11 @@
       "notes": "Notes",
       "updateFailed": "Échec de la mise à jour du partage",
       "savedfoods": "Aliments enregistrés"
+    },
+    "confirmRemove": {
+      "title": "Retirer {{name}} ?",
+      "body": "Vous ne verrez plus les données l'un de l'autre. Pour vous lier à nouveau, l'un de vous devra envoyer une nouvelle demande et l'autre l'accepter.",
+      "confirm": "Retirer le lien"
     }
   },
   "data": {

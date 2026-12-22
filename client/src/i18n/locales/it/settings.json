@@ -20,7 +20,9 @@
     "threshold": "Soglia",
     "thresholdHelp": "Di quanto puoi scostarti da un obiettivo prima che diventi rosso anziché giallo: con il 10 %, un limite di 2000 kcal diventa rosso oltre 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Inserisci un numero intero da 0 a {{max}} oppure lascia vuoto.",
+    "thresholdInvalid": "Inserisci un numero intero da 0 a {{max}}."
   },
   "preferences": {
     "heading": "Internazionalizzazione",
@@ -189,6 +191,11 @@
       "notes": "Note",
       "updateFailed": "Impossibile aggiornare la condivisione",
       "savedfoods": "Alimenti salvati"
+    },
+    "confirmRemove": {
+      "title": "Rimuovere {{name}}?",
+      "body": "Non vedrete più i dati l'uno dell'altro. Per collegarvi di nuovo, uno di voi dovrà inviare una nuova richiesta e l'altro accettarla.",
+      "confirm": "Rimuovi collegamento"
     }
   },
   "data": {
