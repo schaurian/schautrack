@@ -5,6 +5,16 @@ import { savePassword } from '@/api/settings';
 
 vi.mock('@/api/settings', () => ({ savePassword: vi.fn() }));
 
+// The Radix checkbox measures itself with ResizeObserver, which jsdom lacks.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 describe('PasswordSettings', () => {
   it('states the password rule under the new password', () => {
     render(<PasswordSettings />);
