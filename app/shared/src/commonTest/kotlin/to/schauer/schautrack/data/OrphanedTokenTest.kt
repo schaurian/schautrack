@@ -51,6 +51,16 @@ class OrphanedTokenTest {
     }
 
     @Test
+    fun aStoredServerThatIsNoUrlIsWipedToo() {
+        val s = orphan()
+        s.prefs.putString(KeyedSessionStore.KEY_SERVER_URL, "https://bad host")
+        val store = KeyedSessionStore(s.prefs, s.secure) { "" }
+
+        assertNull(store.load())
+        assertNull(s.secure.read(KeyedSessionStore.KEY_TOKEN))
+    }
+
+    @Test
     fun aStoredServerKeepsItsSession() {
         val s = Stores()
         val store = KeyedSessionStore(s.prefs, s.secure) { "" }
@@ -79,7 +89,7 @@ class OrphanedTokenTest {
 
         runCatching { apis.me.me() }
         runCatching { apis.account.settings() }
-        runCatching { AuthClient("https://st.test/", transport).login("a@example.org", "pw", null) }
+        runCatching { AuthClient("https://st.test/sub", transport).login("a@example.org", "pw", null) }
 
         assertEquals("/sub/api/v1/me", paths[0])
         assertEquals("/sub/api/settings", paths[1])
