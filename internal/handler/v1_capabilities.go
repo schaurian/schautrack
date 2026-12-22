@@ -477,6 +477,8 @@ func (h *V1Handler) EstimateV1(w http.ResponseWriter, r *http.Request) {
 	case cap.status == http.StatusRequestEntityTooLarge:
 		apierr.Write(w, r, apierr.New(cap.status, "body-too-large",
 			"Image too large", detail))
+	case cap.status == http.StatusRequestTimeout:
+		apierr.Write(w, r, apierr.RequestTimeout(detail))
 	case cap.status == http.StatusBadRequest:
 		apierr.Write(w, r, apierr.BadRequest(detail))
 	case cap.status >= 500:

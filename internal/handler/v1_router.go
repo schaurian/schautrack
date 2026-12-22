@@ -214,7 +214,13 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		// The limiter sits inside withIdempotency so a replay is free
 		// (limitedBy), and the wrapper buffers under the estimate's own body
 		// limit, not the generic 1 MB one.
-		r.With(middleware.RequireScope(service.ScopeAIEstimate)).
+		//
+		// UploadDeadline gives the photo longer than the server's 15 s
+		// ReadTimeout to arrive. It runs after the scope check, so a token
+		// that may not estimate never gets the long window, and OUTSIDE
+		// withIdempotencyLimit, which is the first thing to read the body.
+		r.With(middleware.RequireScope(service.ScopeAIEstimate),
+			middleware.UploadDeadline(UploadReadTimeout, UploadWriteTimeout)).
 			Post("/ai/estimate", h.withIdempotencyLimit(maxAIRequestBytes, limitedBy(h.AILimiter, h.EstimateV1)))
 
 		r.Route("/entries", func(r chi.Router) {

@@ -125,6 +125,10 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 			ErrorJSON(w, http.StatusRequestEntityTooLarge, "Image too large. Maximum size is 10MB.")
 			return
 		}
+		if isReadTimeout(err) {
+			ErrorJSON(w, http.StatusRequestTimeout, UploadTimeoutMessage)
+			return
+		}
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}

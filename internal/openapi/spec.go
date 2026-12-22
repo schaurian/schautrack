@@ -1410,6 +1410,9 @@ func paths() map[string]*PathItem {
 			Responses: merge(map[string]*Response{
 				"200": ok200("The estimate.", ref("Estimate")),
 				"400": respRef("BadRequest"), "404": respRef("NotFound"),
+				"408": {Description: "The image did not finish uploading within the route's upload window " +
+					"(several minutes): the connection is too slow (type `.../problems/request-timeout`).",
+					Content: problemBody()},
 				"413": {Description: "The image exceeds the 10 MB limit.", Content: problemBody()},
 				"429": {
 					Description: "Rate limited, or the account's daily AI allowance is used up " +

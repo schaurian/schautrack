@@ -165,6 +165,11 @@ func (h *V1Handler) withIdempotencyLimit(limit int64, next http.HandlerFunc) htt
 					fmt.Sprintf("The request body exceeds the %d byte limit.", limit)))
 				return
 			}
+			if isReadTimeout(err) {
+				apierr.Write(w, r, apierr.RequestTimeout(
+					"The request body did not arrive in time. Check the connection and retry with the same key."))
+				return
+			}
 			apierr.Write(w, r, apierr.BadRequest("The request body could not be read."))
 			return
 		}

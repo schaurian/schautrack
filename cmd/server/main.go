@@ -146,6 +146,9 @@ func main() {
 
 	// Router
 	r := newRouter()
+	// Longer read/write deadlines for the routes that take a file (AI photo
+	// estimate, account import); everything else keeps newHTTPServer's.
+	uploadDeadline := middleware.UploadDeadline(handler.UploadReadTimeout, handler.UploadWriteTimeout)
 	// AccessLog is outermost so it observes the final committed status (including
 	// Recovery's 500s) and emits one structured request log — the only source of
 	// request rates, latencies and error counts this deployment has.
@@ -290,7 +293,11 @@ func main() {
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/entries/{id}/delete", entriesHandler.DeleteEntry)
 	// Export and import both move whole-account data — gate them with step-up.
 	r.With(middleware.RequireLogin, stepUp, session.CsrfProtection).Post("/settings/export", entriesHandler.Export)
-	r.With(middleware.RequireLogin, stepUp, session.CsrfProtection).Post("/settings/import", entriesHandler.Import)
+	// The import takes a file up to handler.MaxImportBytes: on a slow uplink
+	// that outlasts the server's 15 s ReadTimeout, so the route gets an upload
+	// window of its own — after the login, step-up and CSRF checks, so only a
+	// caller who may import gets it.
+	r.With(middleware.RequireLogin, stepUp, session.CsrfProtection, uploadDeadline).Post("/settings/import", entriesHandler.Import)
 
 	// Weight routes
 	weightHandler := &handler.WeightHandler{Pool: pool, Broker: sseBroker}
@@ -382,7 +389,9 @@ func main() {
 	// estimates used up the password-reset and email-change budget of
 	// everyone behind the same address, and the reverse.
 	aiEstimateLimiter := middleware.NewAccountRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy)
-	r.With(middleware.RequireLogin, aiEstimateLimiter.Middleware, session.CsrfProtection).Post("/api/ai/estimate", aiHandler.Estimate)
+	// A photo of up to 10 MB (~14 MB of base64) on a slow uplink outlasts the
+	// server's 15 s ReadTimeout; uploadDeadline gives the route its own window.
+	r.With(middleware.RequireLogin, aiEstimateLimiter.Middleware, session.CsrfProtection, uploadDeadline).Post("/api/ai/estimate", aiHandler.Estimate)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/api/ai/consent", entriesHandler.AIPhotoConsent)
 	warnUncappedAIKey(ctx, cfg, settingsCache)
 
@@ -487,19 +496,7 @@ func main() {
 	}
 
 	// Start server with BaseContext for clean shutdown propagation
-	srv := &http.Server{
-		Addr:        ":" + cfg.Port,
-		Handler:     r,
-		ReadTimeout: 15 * time.Second,
-		// Absolute per-response write deadline for slow-loris protection. The
-		// SSE handler clears this deadline for its own connection (via
-		// http.ResponseController) so long-lived streams are not force-closed.
-		WriteTimeout: 60 * time.Second,
-		IdleTimeout:  60 * time.Second,
-		BaseContext: func(_ net.Listener) context.Context {
-			return ctx
-		},
-	}
+	srv := newHTTPServer(ctx, ":"+cfg.Port, r)
 
 	go func() {
 		slog.Info("server started", "port", cfg.Port, "version", cfg.BuildVersion)
@@ -529,6 +526,40 @@ func main() {
 // newRouter returns the root router with headAsGet installed first, so every
 // GET route also answers HEAD. It must be registered before any route, which is
 // why it lives here and not among the r.Use calls in main.
+// Server-wide timeouts. They are the default for every route; the upload
+// routes extend theirs per request (middleware.UploadDeadline).
+const (
+	// serverReadHeaderTimeout bounds the request line and headers: the
+	// slowloris guard, and the only limit before the router runs.
+	serverReadHeaderTimeout = 10 * time.Second
+	// serverReadTimeout bounds the whole request, body included, counted from
+	// its first byte. Ample for any JSON body; too short for a photo or a
+	// backup file on a slow uplink, which is why those routes extend it.
+	serverReadTimeout = 15 * time.Second
+	// serverWriteTimeout is an absolute per-response write deadline, armed
+	// when the headers have been read. The SSE handler clears it for its own
+	// connection (via http.ResponseController) so long-lived streams are not
+	// force-closed.
+	serverWriteTimeout = 60 * time.Second
+	serverIdleTimeout  = 60 * time.Second
+)
+
+// newHTTPServer builds the app's http.Server. ctx becomes every request's
+// base context, so shutdown cancels in-flight work.
+func newHTTPServer(ctx context.Context, addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: serverReadHeaderTimeout,
+		ReadTimeout:       serverReadTimeout,
+		WriteTimeout:      serverWriteTimeout,
+		IdleTimeout:       serverIdleTimeout,
+		BaseContext: func(_ net.Listener) context.Context {
+			return ctx
+		},
+	}
+}
+
 func newRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(headAsGet)
