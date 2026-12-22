@@ -9,6 +9,7 @@ import to.schauer.schautrack.platform.currentLocaleTag
 import to.schauer.schautrack.resources.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,8 +67,10 @@ fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
     StCard(Modifier.testTag("today-summary")) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Large text on a small display left the bars a few dp: one letter per line, the
-            // ring pushed out. Below [STACK_BELOW] the ring goes above the bars.
-            if (s.caloriesEnabled && s.enabledMacros.isNotEmpty() && maxWidth < STACK_BELOW) {
+            // ring pushed out. When the bars would get less than their minimum (which grows
+            // with the font scale), the ring goes above them.
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            if (s.caloriesEnabled && s.enabledMacros.isNotEmpty() && maxWidth < RING_COLUMN + MIN_BARS_WIDTH * fontScale) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     CalorieColumn(s)
                     MacroColumn(s, Modifier.fillMaxWidth())
@@ -86,8 +89,11 @@ fun TodayPanel(s: TodayState, onOpenSettings: () -> Unit) {
     }
 }
 
-/** The card's width below which the ring stacks above the macro bars. */
-val STACK_BELOW = 300.dp
+/** The ring's column and the gap beside it. */
+private val RING_COLUMN = 132.dp
+
+/** The narrowest the macro bars may get at font scale 1 (a 360dp phone keeps them beside the ring). */
+private val MIN_BARS_WIDTH = 140.dp
 
 @Composable
 private fun CalorieColumn(s: TodayState) {
