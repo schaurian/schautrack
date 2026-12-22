@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,10 @@ type Broker struct {
 	// afterCacheClear, when set, runs right after clearLinkCache — a seam for
 	// tests that check what the instance can still hear at that moment.
 	afterCacheClear func()
+
+	// listenedBefore is set by the first successful LISTEN; every later one
+	// is a reconnect after a gap.
+	listenedBefore atomic.Bool
 }
 
 // linkStamp is the cache version a lookup started from. storeLinks only keeps
@@ -105,7 +110,7 @@ func (b *Broker) Unsubscribe(userID int, ch chan []byte) {
 // ServeFiltered loop then returns, and its client reconnects — which is the
 // one signal every client already treats as "refetch everything": the web app
 // revalidates its queries when its EventSource reopens, and the native apps
-// emit their resync. It runs once LISTEN is (re)established: an event
+// emit their resync. It runs once LISTEN is re-established: an event
 // published while this instance was not listening never reached its streams,
 // and nothing else would tell them.
 func (b *Broker) endLocalStreams() {
@@ -253,10 +258,13 @@ func (b *Broker) listenOnce(ctx context.Context, dsn string) (listened bool, err
 	if _, err := conn.Exec(ctx, "LISTEN "+notifyChannel); err != nil {
 		return false, err
 	}
-	// Events published while this instance was not listening — before the
-	// first connect, or during a reconnect gap — never reached the streams it
-	// holds. Ending them makes every client reconnect and refetch.
-	b.endLocalStreams()
+	// Events published during a reconnect gap never reached the streams this
+	// instance holds. Ending them makes every client reconnect and refetch.
+	// Not on the first LISTEN: the process has only just started, and its
+	// streams have had no gap to miss anything in.
+	if b.listenedBefore.Swap(true) {
+		b.endLocalStreams()
+	}
 	// Invalidations from that gap are lost the same way, so nothing in the
 	// cache can be trusted any more. Both happen only now that LISTEN is in
 	// place: every event and invalidation from here on will be heard.
