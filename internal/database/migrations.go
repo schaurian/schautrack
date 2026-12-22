@@ -1138,8 +1138,7 @@ func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
 // by the new one; it expires in 15 minutes and can be requested again.
 func ensureResetTokenPurposeSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `ALTER TABLE password_reset_tokens ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'password'`)
-		return err
+		return addColumns(ctx, tx, "password_reset_tokens", "purpose TEXT NOT NULL DEFAULT 'password'")
 	})
 }
 
