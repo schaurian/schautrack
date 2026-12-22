@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -267,33 +268,124 @@ func TestRateLimiter_XForwardedFor(t *testing.T) {
 	}
 }
 
-func TestRateLimiter_MaxEntriesCap(t *testing.T) {
+// TestRateLimiter_FullTableEvictsInsteadOfRefusing pins the cap's failure
+// mode. It used to refuse every key it had not seen once the table was full,
+// so whoever filled it locked all new clients out for a whole window. At the
+// cap the table must make room (expired entries first, then the oldest) and
+// keep counting the keys it still holds.
+func TestRateLimiter_FullTableEvictsInsteadOfRefusing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rl := &RateLimiter{
+			entries:    make(map[string]*rateLimitEntry),
+			max:        1,
+			window:     time.Minute,
+			maxEntries: 3,
+		}
+		handler := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		do := func(addr string) int {
+			r := httptest.NewRequest("GET", "/", nil)
+			r.RemoteAddr = addr + ":12345"
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			return w.Code
+		}
+
+		// Fill the table, oldest first.
+		for _, a := range []string{"10.0.0.1", "10.0.0.2", "10.0.0.3"} {
+			if got := do(a); got != http.StatusOK {
+				t.Fatalf("filling request from %s: status %d", a, got)
+			}
+			time.Sleep(time.Second)
+		}
+
+		// A client the table has never seen gets through.
+		if got := do("198.51.100.7"); got != http.StatusOK {
+			t.Fatalf("new client at a full table: status = %d, want 200 (a full table must not lock new clients out)", got)
+		}
+		rl.mu.Lock()
+		n := len(rl.entries)
+		_, oldestKept := rl.entries["10.0.0.1"]
+		_, newestKept := rl.entries["10.0.0.3"]
+		rl.mu.Unlock()
+		if n > 3 {
+			t.Fatalf("table grew to %d entries past its cap of 3", n)
+		}
+		if oldestKept || !newestKept {
+			t.Fatalf("evicted the wrong entry: oldest kept=%v newest kept=%v, want the oldest evicted", oldestKept, newestKept)
+		}
+		// Entries that are still tracked keep their count.
+		if got := do("10.0.0.3"); got != http.StatusTooManyRequests {
+			t.Fatalf("tracked client over its limit: status = %d, want 429", got)
+		}
+
+		// Once windows have elapsed they are dropped in bulk, not one at a time.
+		time.Sleep(2 * time.Minute)
+		if got := do("203.0.113.9"); got != http.StatusOK {
+			t.Fatalf("new client after the windows elapsed: status = %d", got)
+		}
+		rl.mu.Lock()
+		n = len(rl.entries)
+		rl.mu.Unlock()
+		if n != 1 {
+			t.Fatalf("after the windows elapsed the table holds %d entries, want 1 (expired entries swept)", n)
+		}
+	})
+}
+
+// TestRateLimiter_IPv6SharesSlash64 is the address-rotation bypass: one
+// client holds a whole /64 and could send each request from a fresh address.
+// Every address in a /64 must land in one bucket; a different /64 must not.
+func TestRateLimiter_IPv6SharesSlash64(t *testing.T) {
 	rl := &RateLimiter{
 		entries:    make(map[string]*rateLimitEntry),
-		max:        100,
+		max:        10,
 		window:     time.Minute,
-		maxEntries: 2, // very low cap
+		maxEntries: defaultMaxEntries,
 	}
-
 	handler := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-
-	// Fill up the entries
-	for i := 0; i < 2; i++ {
+	passed := 0
+	for i := 1; i <= 100; i++ {
 		r := httptest.NewRequest("GET", "/", nil)
-		r.RemoteAddr = "10.0.0." + string(rune('1'+i)) + ":12345"
+		r.RemoteAddr = fmt.Sprintf("[2001:db8:1:2::%x]:443", i)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
+		if w.Code == http.StatusOK {
+			passed++
+		}
+	}
+	if passed != 10 {
+		t.Fatalf("one /64 got %d of 100 requests through a limit of 10, want exactly 10", passed)
 	}
 
-	// New IP should be rejected when entries map is full
 	r := httptest.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "10.0.0.99:12345"
+	r.RemoteAddr = "[2001:db8:1:3::1]:443"
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, r)
-	if w.Code != http.StatusTooManyRequests {
-		t.Errorf("over-cap request: status = %d, want %d", w.Code, http.StatusTooManyRequests)
+	if w.Code != http.StatusOK {
+		t.Fatalf("a different /64 shared the bucket: status = %d", w.Code)
+	}
+}
+
+// TestKeyedLimitersMaskIPv6Fallback covers the "ip:" fallback of the token,
+// user and account limiters: unauthenticated requests are bucketed by address
+// there too, and must collapse to the /64 the same way.
+func TestKeyedLimitersMaskIPv6Fallback(t *testing.T) {
+	for name, rl := range map[string]*RateLimiter{
+		"token":   NewTokenRateLimiter(1, time.Minute, false),
+		"user":    NewUserRateLimiter(1, time.Minute, false),
+		"account": NewAccountRateLimiter(1, time.Minute, false),
+	} {
+		a := httptest.NewRequest("GET", "/", nil)
+		a.RemoteAddr = "[2001:db8:5:6::1]:443"
+		b := httptest.NewRequest("GET", "/", nil)
+		b.RemoteAddr = "[2001:db8:5:6:ffff::2]:443"
+		if ka, kb := rl.bucketKey(a), rl.bucketKey(b); ka != kb {
+			t.Errorf("%s limiter: addresses in one /64 got keys %q and %q", name, ka, kb)
+		}
 	}
 }
 

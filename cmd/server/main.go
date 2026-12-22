@@ -171,6 +171,14 @@ func main() {
 	r.Head("/.well-known/apple-app-site-association", handler.AppleAppSiteAssociation(cfg))
 
 	// API routes
+	// sessionStartLimiter throttles the unauthenticated routes that create a
+	// session row for a cookie-less caller (a CSRF token, a captcha, a passkey
+	// challenge). The session store skips persisting pristine sessions so a
+	// scanner cannot grow the table at line rate; these routes write one row
+	// each, so they need their own ceiling. Generous on purpose (RATE_LIMIT_API
+	// per minute): a page load calls /api/csrf once.
+	sessionStartLimiter := middleware.NewRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
+
 	r.Route("/api", func(r chi.Router) {
 		// /livez is the liveness probe (process alive, no dependency check);
 		// /health is readiness (also pings the database). Keep them split —
@@ -178,7 +186,7 @@ func main() {
 		r.Get("/livez", handler.Livez)
 		r.Get("/health", handler.Health(pool, cfg.BuildVersion))
 		r.Get("/latest-version", handler.LatestVersion(updateProvider, cfg.UpdateCheckEnabled))
-		r.Get("/csrf", handler.CsrfToken)
+		r.With(sessionStartLimiter.Middleware).Get("/csrf", handler.CsrfToken)
 		r.Get("/me", handler.Me(pool, cfg.AdminEmail, settingsCache, cfg))
 
 		// Registration info (public)
@@ -192,7 +200,7 @@ func main() {
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-password", authHandler.ResetPassword)
 		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email", authHandler.VerifyEmail)
 		r.With(codeLimiter.Middleware, session.CsrfProtection).Post("/auth/verify-email/resend", authHandler.VerifyEmailResend)
-		r.Get("/auth/captcha", authHandler.Captcha)
+		r.With(sessionStartLimiter.Middleware).Get("/auth/captcha", authHandler.Captcha)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-2fa", authHandler.Reset2FA)
 		r.Get("/auth/info", handler.AuthInfo(cfg))
 		// OIDC app handoff: POST /api/auth/oidc/exchange (login limiter +
@@ -242,8 +250,8 @@ func main() {
 
 	// Passkey routes
 	if passkeyHandler != nil {
-		r.Post("/passkeys/login/begin", passkeyHandler.LoginBegin)
-		r.Post("/passkeys/login/finish", passkeyHandler.LoginFinish)
+		r.With(sessionStartLimiter.Middleware).Post("/passkeys/login/begin", passkeyHandler.LoginBegin)
+		r.With(sessionStartLimiter.Middleware).Post("/passkeys/login/finish", passkeyHandler.LoginFinish)
 		// Only /begin needs step-up. /finish is authenticated by the signed
 		// WebAuthn challenge issued from the session in /begin — no additional
 		// re-prompt required, and skipping it avoids a second modal when the
@@ -362,7 +370,11 @@ func main() {
 
 	// AI estimation
 	aiHandler := &handler.AIHandler{Pool: pool, Cfg: cfg, Settings: settingsCache}
-	r.With(strictLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/api/ai/estimate", aiHandler.Estimate)
+	// Its own limiter, per account: sharing strictLimiter meant five photo
+	// estimates used up the password-reset and email-change budget of
+	// everyone behind the same address, and the reverse.
+	aiEstimateLimiter := middleware.NewAccountRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy)
+	r.With(middleware.RequireLogin, aiEstimateLimiter.Middleware, session.CsrfProtection).Post("/api/ai/estimate", aiHandler.Estimate)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/api/ai/consent", entriesHandler.AIPhotoConsent)
 	warnUncappedAIKey(ctx, cfg, settingsCache)
 
