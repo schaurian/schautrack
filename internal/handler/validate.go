@@ -215,6 +215,25 @@ func truncateUTF8(s string, maxBytes int) string {
 	return s[:cut]
 }
 
+// truncateRunes caps s at maxRunes characters (Unicode code points), the unit
+// every client limits these fields in: the web's maxLength and the app's
+// String.take both count characters, and JSON Schema's maxLength counts code
+// points. A byte cap (truncateUTF8) silently cut a non-ASCII name the client
+// had accepted in full — 100 bytes is only 50 characters of "ä".
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	n := 0
+	for i := range s {
+		if n == maxRunes {
+			return s[:i]
+		}
+		n++
+	}
+	return s
+}
+
 // isValidDate reports whether s is a real calendar date in strict
 // YYYY-MM-DD form within a sane year range. Unlike dateRe (a shape-only
 // regex), the time.Parse round-trip rejects impossible dates such as

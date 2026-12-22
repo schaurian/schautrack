@@ -496,16 +496,18 @@ func schemas() map[string]*Schema {
 			"created_at":  dateTime("When it was created (UTC)."),
 		}, "id", "name", "schedule", "time_of_day", "sort_order", "created_at"),
 		"Schedule": object("When a todo recurs.", map[string]*Schema{
-			"type": {Type: "string", Enum: []any{"daily", "weekly"}, Description: "`daily` every day; `weekly` on the listed days."},
-			"days": array(withRange(integer("Day of week, 0 = Sunday."), 0, 6), "Required when `type` is `weekly`."),
+			"type": {Type: "string", Enum: []any{"daily", "weekdays"}, Description: "`daily` every day; `weekdays` on the listed days of the week."},
+			"days": array(withRange(integer("ISO day of the week: 1 = Monday … 7 = Sunday."), 1, 7),
+				"Required, and not empty, when `type` is `weekdays`; any other value is refused with 422. "+
+					"Duplicates are ignored. Absent for `daily`."),
 		}, "type"),
 		"TodoInput": object("A new todo.", map[string]*Schema{
-			"name":        str("What to do. Up to 100 bytes."),
+			"name":        {Type: "string", Description: "What to do. Up to 100 characters; a longer name is refused, not truncated.", MaxLength: intp(100)},
 			"schedule":    ref("Schedule"),
 			"time_of_day": nullStr("Optional HH:MM."),
 		}, "name", "schedule"),
 		"TodoPatch": object("Fields to change.", map[string]*Schema{
-			"name":        str("What to do."),
+			"name":        {Type: "string", Description: "What to do. Up to 100 characters.", MaxLength: intp(100)},
 			"schedule":    ref("Schedule"),
 			"time_of_day": nullStr("`null` clears the time."),
 		}),
@@ -524,7 +526,8 @@ func schemas() map[string]*Schema {
 			"data": array(ref("TodoDay"), "Timed todos first, in time order, then untimed."),
 		}, "data"),
 		"CompletionInput": object("The desired completion state.", map[string]*Schema{
-			"completed": boolean("`true` marks it done on this date, `false` clears it."),
+			"completed": boolean("`true` marks it done on this date, `false` clears it. Required: a body " +
+				"without it, or with `null`, is refused with 422 rather than read as `false`."),
 		}, "completed"),
 		"Completion": object("A todo's completion state on a date.", map[string]*Schema{
 			"todo_id":   integer("The todo."),
@@ -560,7 +563,9 @@ func schemas() map[string]*Schema {
 			"updated_at": nullable(dateTime("When it was last written (UTC). `null` when there is no note.")),
 		}, "date", "content", "updated_at"),
 		"NoteInput": object("The note's full content. Writing an empty string deletes it.", map[string]*Schema{
-			"content": {Type: "string", Description: "Up to 10000 characters.", MaxLength: intp(10000)},
+			"content": {Type: "string", Description: "Up to 10000 characters (Unicode code points). Required: " +
+				"a body without it, or with `null`, is refused with 422 — only an explicit `\"\"` deletes the note.",
+				MaxLength: intp(10000)},
 		}, "content"),
 
 		"Me": object("The authenticated account, the token, and the account's enabled features.", map[string]*Schema{
