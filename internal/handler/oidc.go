@@ -579,6 +579,12 @@ func (h *OIDCHandler) Unlink(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to unlink.")
 		return
 	}
+	// A session opened through the unlinked identity must not outlive it.
+	// Which session it opened is not recorded, so every other session of the
+	// account ends; the one the user is acting from stays.
+	if err := invalidateUserSessions(r.Context(), h.Pool, user.ID, session.GetSession(r).ID); err != nil {
+		slog.Error("failed to sign out other sessions after SSO unlink", "error", err, "user_id", user.ID)
+	}
 
 	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditOIDCUnlinked, r,
 		map[string]any{"oidc_account_id": body.ID})

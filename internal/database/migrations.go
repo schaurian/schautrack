@@ -1130,6 +1130,19 @@ func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureResetTokenPurposeSchema adds password_reset_tokens.purpose. Password
+// reset and 2FA reset codes share the table; without the column each flow
+// accepted the other's code, and requesting a password reset deleted a
+// pending 2FA-reset code. Existing rows default to 'password'. A 2FA-reset
+// code issued by an old pod during a rolling deploy is therefore not accepted
+// by the new one; it expires in 15 minutes and can be requested again.
+func ensureResetTokenPurposeSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `ALTER TABLE password_reset_tokens ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'password'`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1188,6 +1201,7 @@ func migrationSteps() []migrationStep {
 		{"week_start", ensureWeekStartSchema},
 		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		{"email_proven", ensureEmailProvenSchema},
+		{"reset_token_purpose", ensureResetTokenPurposeSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

@@ -75,7 +75,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	err := h.Pool.QueryRow(r.Context(), "SELECT id, email, language FROM users WHERE email = $1", email).Scan(&userID, &userEmail, &userLanguage)
 	if err == nil {
 		// Delete old unused tokens
-		if _, err := h.Pool.Exec(r.Context(), "DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE", userID); err != nil {
+		if _, err := h.Pool.Exec(r.Context(), "DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE AND purpose = $2", userID, service.ResetTokenPassword); err != nil {
 			slog.Error("failed to delete old password reset tokens", "error", err)
 		}
 		// The old codes are gone, so the new one starts a fresh counter.
@@ -84,14 +84,21 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		}
 		code := service.GenerateResetCode()
 		if _, err := h.Pool.Exec(r.Context(),
-			"INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)",
-			userID, code, time.Now().Add(30*time.Minute)); err != nil {
+			"INSERT INTO password_reset_tokens (user_id, token, expires_at, purpose) VALUES ($1, $2, $3, $4)",
+			userID, code, time.Now().Add(30*time.Minute), service.ResetTokenPassword); err != nil {
 			slog.Error("failed to insert password reset token", "error", err)
-		} else if err := h.Email.SendPasswordResetEmail(userEmail, code, derefLang(userLanguage)); err != nil {
-			// Deliberately NOT surfaced to the client: this endpoint must
-			// stay non-enumerating, and a send-failure response would reveal
-			// that the account exists. Log it and return the generic success.
-			slog.Error("failed to send password reset email", "error", err)
+		} else {
+			// Sent in the background. The SMTP exchange takes from a few
+			// hundred milliseconds to the 30 s deadline, and only an existing
+			// account pays it, so replying after it made the response time
+			// say whether the address is registered. A send failure is
+			// logged, never surfaced, for the same reason.
+			lang := derefLang(userLanguage)
+			go func() {
+				if err := h.Email.SendPasswordResetEmail(userEmail, code, lang); err != nil {
+					slog.Error("failed to send password reset email", "error", err)
+				}
+			}()
 		}
 	}
 	// Always return success (don't reveal if email exists)
@@ -154,9 +161,9 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		err = h.Pool.QueryRow(ctx, `
 			SELECT id, user_id, expires_at
 			FROM password_reset_tokens
-			WHERE user_id = $1 AND token = $2 AND used = FALSE
+			WHERE user_id = $1 AND token = $2 AND used = FALSE AND purpose = $3
 			ORDER BY created_at DESC LIMIT 1`,
-			acctID, body.Code).Scan(&tokenID, &userID, &expiresAt)
+			acctID, body.Code, service.ResetTokenPassword).Scan(&tokenID, &userID, &expiresAt)
 		if err != nil || time.Now().After(expiresAt) {
 			ErrorJSON(w, http.StatusBadRequest, "Invalid or expired code.")
 			return

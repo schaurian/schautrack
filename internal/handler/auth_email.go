@@ -339,6 +339,11 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 		ErrorJSON(w, status, errMsg)
 		return
 	}
+	// Every other session of the account ends with the old address; the one
+	// the change is made from stays.
+	if err := invalidateUserSessions(ctx, h.Pool, user.ID, sess.ID); err != nil {
+		slog.Error("failed to sign out other sessions after email change", "error", err, "user_id", user.ID)
+	}
 	_ = service.ResetCodeAttempts(ctx, h.Pool, user.ID, service.CodePurposeEmailChange)
 
 	sess.Delete("pendingEmailChange")
@@ -351,6 +356,10 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 
 // consumeEmailChangeCode spends an email-change code and moves the account to
 // its new address in one transaction, closed before it returns.
+//
+// Moving the account to a new address also voids what was mailed to the old
+// one: unused password-reset and verification codes, and with them a reset
+// already verified in another browser (it holds the token's id).
 func (h *AuthHandler) consumeEmailChangeCode(ctx context.Context, userID int, code string) (string, string, int) {
 	tx, err := h.Pool.Begin(ctx)
 	if err != nil {
@@ -375,6 +384,14 @@ func (h *AuthHandler) consumeEmailChangeCode(ctx context.Context, userID int, co
 	}
 	if _, err := tx.Exec(ctx, "UPDATE users SET email = $1, email_proven = TRUE WHERE id = $2", newEmail, userID); err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError
+	}
+	for _, q := range []string{
+		"DELETE FROM password_reset_tokens WHERE user_id = $1 AND used = FALSE",
+		"DELETE FROM email_verification_tokens WHERE user_id = $1 AND used = FALSE",
+	} {
+		if _, err := tx.Exec(ctx, q, userID); err != nil {
+			return "", "Could not change email.", http.StatusInternalServerError
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", "Could not change email.", http.StatusInternalServerError

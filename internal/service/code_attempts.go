@@ -24,13 +24,22 @@ import (
 // older unused codes of that purpose, so each code gets at most
 // MaxCodeAttempts guesses. Code issuance is rate limited per IP.
 
-// Code purposes. CodePurposeReset covers password reset and 2FA reset, which
-// share password_reset_tokens and therefore one pool of live codes.
+// Code purposes. Password reset and 2FA reset keep their codes in one table
+// (password_reset_tokens) but tell them apart by its purpose column, and each
+// has its own counter, so requesting one kind of code never resets the
+// guesses spent on the other.
 const (
 	CodePurposeVerifyEmail = "verify_email"
 	CodePurposeEmailChange = "email_change"
 	CodePurposeReset       = "reset"
+	CodePurposeTOTPReset   = "totp_reset"
 	CodePurposeLogin2FA    = "login_2fa"
+)
+
+// Values of password_reset_tokens.purpose.
+const (
+	ResetTokenPassword = "password"
+	ResetTokenTOTP     = "totp_reset"
 )
 
 // MaxCodeAttempts is how many guesses one account gets per purpose and window.

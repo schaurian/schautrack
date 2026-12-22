@@ -337,16 +337,9 @@ func (h *AuthHandler) registerCredentials(w http.ResponseWriter, r *http.Request
 		sess.Set("pendingInviteCode", inviteCode)
 	}
 
-	var exists bool
-	err = h.Pool.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)", emailClean).Scan(&exists)
-	if err != nil {
-		ErrorJSON(w, http.StatusInternalServerError, "Could not register.")
-		return
-	}
-	if exists {
-		ErrorJSON(w, http.StatusConflict, "Account already exists.")
-		return
-	}
+	// No "account already exists" here: answering it before the captcha
+	// let anyone test addresses for an account at the rate limit, with no
+	// challenge and a cheap, fast reply. The captcha step checks it.
 
 	timezone = registrationTimezone(timezone, middleware.GetClientTimezone(r))
 
