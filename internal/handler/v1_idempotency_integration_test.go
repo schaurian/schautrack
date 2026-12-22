@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -323,5 +325,76 @@ func TestV1IdempotencyAppliesToCreatingATodo(t *testing.T) {
 	}
 	if second.Header().Get("Idempotency-Replayed") != "true" {
 		t.Error("the retried create was not marked as a replay; a client cannot tell it from a second create")
+	}
+}
+
+// cancelOnWrite stands in for a client that gives up (timeout, dropped
+// connection) once the response is on its way: net/http cancels r.Context()
+// when the connection goes away.
+type cancelOnWrite struct {
+	http.ResponseWriter
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnWrite) Write(b []byte) (int, error) {
+	n, err := c.ResponseWriter.Write(b)
+	c.cancel()
+	return n, err
+}
+
+// postDisconnecting sends an idempotent POST whose client disconnects as soon
+// as the response starts.
+func (e *v1Env) postDisconnecting(path, token, key, body string) *httptest.ResponseRecorder {
+	e.t.Helper()
+	ctx, cancel := context.WithCancel(e.Ctx)
+	defer cancel()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)).WithContext(ctx)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", key)
+	rec := httptest.NewRecorder()
+	e.Router.ServeHTTP(&cancelOnWrite{ResponseWriter: rec, cancel: cancel}, req)
+	return rec
+}
+
+// The stored response must survive a client that disconnected — the exact
+// case an Idempotency-Key exists for. The bookkeeping used r.Context(), already
+// cancelled by then, so the UPDATE failed and the claim stayed "in flight":
+// every retry with the key got 409 for the whole TTL although the entry was
+// created.
+func TestV1IdempotencyReplaysAfterClientDisconnect(t *testing.T) {
+	e := newV1Env(t)
+	tok := e.allScopesToken()
+	const body = `{"date":"2026-12-01","calories":321}`
+	const key = "disconnect-key-1"
+
+	if first := e.postDisconnecting("/api/v1/entries", tok, key, body); first.Code != http.StatusCreated {
+		t.Fatalf("first request: status %d, body %s", first.Code, first.Body.String())
+	}
+	retry := e.do(call{Method: http.MethodPost, Path: "/api/v1/entries", Token: tok, Body: body, Headers: idempotent(key)})
+	if retry.Code != http.StatusCreated {
+		t.Errorf("retry with the same key after a disconnect: status %d, want the stored 201 replayed; body %s",
+			retry.Code, retry.Body.String())
+	}
+	if n := e.entryCount(); n != 1 {
+		t.Errorf("entries created = %d, want 1", n)
+	}
+}
+
+// The release half: a rejected request whose client disconnected must still
+// free the key, or the corrected retry 409s for the whole TTL.
+func TestV1IdempotencyReleasesTheClaimAfterClientDisconnect(t *testing.T) {
+	e := newV1Env(t)
+	tok := e.allScopesToken()
+	const key = "disconnect-key-2"
+
+	bad := e.postDisconnecting("/api/v1/entries", tok, key, fmt.Sprintf(`{"calories":%d}`, MaxEntryCalories+1))
+	if bad.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("first request: status %d, want 422; body %s", bad.Code, bad.Body.String())
+	}
+	good := e.do(call{Method: http.MethodPost, Path: "/api/v1/entries", Token: tok,
+		Body: `{"calories":450}`, Headers: idempotent(key)})
+	if good.Code != http.StatusCreated {
+		t.Errorf("corrected retry after a disconnected 422: status %d, want 201; body %s", good.Code, good.Body.String())
 	}
 }

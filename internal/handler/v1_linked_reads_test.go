@@ -339,8 +339,8 @@ func newLinkedFixture(t *testing.T) *linkedFixture {
 		t.Helper()
 		var id int
 		if err := pool.QueryRow(ctx,
-			`INSERT INTO users (email, password_hash, email_verified, timezone, weight_unit, notes_enabled)
-			 VALUES ($1, 'x', true, $2, $3, true) RETURNING id`, email, tz, unit).Scan(&id); err != nil {
+			`INSERT INTO users (email, password_hash, email_verified, timezone, weight_unit, notes_enabled, todos_enabled)
+			 VALUES ($1, 'x', true, $2, $3, true, true) RETURNING id`, email, tz, unit).Scan(&id); err != nil {
 			t.Fatalf("seeding %s failed: %v", email, err)
 		}
 		return &model.User{ID: id, Email: email, Timezone: &tz, WeightUnit: unit}

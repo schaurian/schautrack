@@ -1021,3 +1021,27 @@ func TestClassifyAmountZeroIsNotAnError(t *testing.T) {
 		}
 	}
 }
+
+// A day AFTER today has not happened yet, so it is judged like today
+// ("pending"), not as a finished day. dayOver was dateStr != today, which gave
+// a pre-logged future day whose protein target is not yet met an amber dot and
+// a reason.
+func TestBuildDailyStatsFutureDayIsNotFinished(t *testing.T) {
+	goal := 2000
+	const today, future = "2026-12-22", "2026-12-25"
+	stats := buildDailyStats(
+		[]string{future, today},
+		map[string]int{future: 500, today: 500},
+		&goal, []string{"protein"},
+		map[string]int{"protein": 150},
+		map[string]string{"calories": "limit", "protein": "target"},
+		map[string]map[string]int{future: {"protein": 20}, today: {"protein": 20}},
+		10, today)
+	if stats[1].Status != "pending" {
+		t.Fatalf("control: today status = %q, want pending", stats[1].Status)
+	}
+	if stats[0].Status != stats[1].Status {
+		t.Errorf("future day %s status = %q (reason %+v), want %q like today",
+			future, stats[0].Status, stats[0].Reason, stats[1].Status)
+	}
+}

@@ -55,6 +55,10 @@ func (h *V1Handler) ListTodosV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, prob)
 		return
 	}
+	if hiddenTodos(tgt) {
+		writeV1(w, http.StatusOK, v1List[v1Todo]{Data: []v1Todo{}})
+		return
+	}
 	rows, err := h.Pool.Query(r.Context(),
 		"SELECT "+todoSelect+" FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
 		tgt.User.ID)
@@ -91,6 +95,13 @@ type v1TodoDay struct {
 	MissedSince *string `json:"missed_since"`
 }
 
+// hiddenTodos: a linked account that switched todos off has none to show, as
+// the session read (TodosHandler) already answers. Your own list stays
+// readable either way — the switch hides the feature, it does not delete.
+func hiddenTodos(tgt target) bool {
+	return !tgt.IsSelf && !tgt.User.TodosEnabled
+}
+
 // TodosForDayV1 handles GET /api/v1/todos/day/{date}: the todos actually
 // scheduled for that date, with completion, streak, and missed-since.
 //
@@ -105,6 +116,10 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 	tgt, prob := h.resolveTarget(r, service.ShareTodos)
 	if prob != nil {
 		apierr.Write(w, r, prob)
+		return
+	}
+	if hiddenTodos(tgt) {
+		writeV1(w, http.StatusOK, v1List[v1TodoDay]{Data: []v1TodoDay{}})
 		return
 	}
 

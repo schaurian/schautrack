@@ -213,6 +213,15 @@ func TestValidateRateKgPerWeek(t *testing.T) {
 	if !validateRateKgPerWeek("rate", &max) {
 		t.Error("rate at the accepted upper bound should be valid in rate mode")
 	}
+	// The column keeps two decimals: 0.004 would be stored as 0.00, a rate
+	// of zero that silently dropped the plan's pace section.
+	tiny, smallest := 0.004, 0.005
+	if validateRateKgPerWeek("rate", &tiny) {
+		t.Error("a rate that rounds to 0.00 in NUMERIC(4,2) should be invalid in rate mode")
+	}
+	if !validateRateKgPerWeek("rate", &smallest) {
+		t.Error("0.005 is stored as 0.01 and should be valid in rate mode")
+	}
 }
 
 func TestValidateTargetDate(t *testing.T) {

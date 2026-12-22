@@ -640,18 +640,54 @@ func (h *EntriesHandler) Import(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Import user settings
-	if userObj, ok := parsed["user"].(map[string]any); ok {
-		importedMacrosEnabled, _ := userObj["macros_enabled"].(map[string]any)
-		importedMacroGoals, _ := userObj["macro_goals"].(map[string]any)
-		if importedMacrosEnabled != nil || importedMacroGoals != nil || goalCandidate != nil {
-			meJSON, _ := json.Marshal(importedMacrosEnabled)
-			mgJSON, _ := json.Marshal(importedMacroGoals)
-			if _, err := tx.Exec(r.Context(), "UPDATE users SET macros_enabled = $1, macro_goals = $2 WHERE id = $3", meJSON, mgJSON, user.ID); err != nil {
+	// Import user settings.
+	//
+	// Only what the file carries is written, and never as JSON null: a legacy
+	// file has neither object, and json.Marshal of the absent map is "null" —
+	// which wiped the account's macro settings and broke every later jsonb_set
+	// on the column (including the boot migration). The file's calorie goal,
+	// under whichever name it came, goes to its home in macro_goals.calories;
+	// the legacy daily_goal column is cleared so it cannot resurface as the
+	// goal (service.GetCalorieGoal falls back to it).
+	userObj, hasUserObj := parsed["user"].(map[string]any)
+	var importedMacrosEnabled, importedMacroGoals map[string]any
+	if hasUserObj {
+		importedMacrosEnabled, _ = userObj["macros_enabled"].(map[string]any)
+		importedMacroGoals, _ = userObj["macro_goals"].(map[string]any)
+	}
+	if importedMacrosEnabled != nil {
+		meJSON, _ := json.Marshal(importedMacrosEnabled)
+		if _, err := tx.Exec(r.Context(), "UPDATE users SET macros_enabled = $1 WHERE id = $2", meJSON, user.ID); err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Import failed.")
+			return
+		}
+	}
+	if importedMacroGoals != nil || goalCandidate != nil {
+		goals := importedMacroGoals
+		if goals == nil {
+			var current []byte
+			if err := tx.QueryRow(r.Context(), "SELECT macro_goals FROM users WHERE id = $1", user.ID).Scan(&current); err != nil {
 				ErrorJSON(w, http.StatusInternalServerError, "Import failed.")
 				return
 			}
+			// SQL NULL, or JSON null from an older import, starts from {}.
+			_ = json.Unmarshal(current, &goals)
+			if goals == nil {
+				goals = map[string]any{}
+			}
 		}
+		if goalCandidate != nil {
+			if g := int(*goalCandidate); g >= 1 && g <= MaxEntryCalories {
+				goals["calories"] = g
+			}
+		}
+		mgJSON, _ := json.Marshal(goals)
+		if _, err := tx.Exec(r.Context(), "UPDATE users SET macro_goals = $1, daily_goal = NULL WHERE id = $2", mgJSON, user.ID); err != nil {
+			ErrorJSON(w, http.StatusInternalServerError, "Import failed.")
+			return
+		}
+	}
+	if hasUserObj {
 		if wu, ok := userObj["weight_unit"].(string); ok && (wu == "kg" || wu == "lb") {
 			if _, err := tx.Exec(r.Context(), "UPDATE users SET weight_unit = $1 WHERE id = $2", wu, user.ID); err != nil {
 				ErrorJSON(w, http.StatusInternalServerError, "Import failed.")

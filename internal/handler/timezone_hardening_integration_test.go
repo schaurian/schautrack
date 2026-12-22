@@ -5,14 +5,17 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"schautrack/internal/config"
 	"schautrack/internal/database"
 	"schautrack/internal/middleware"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
+	"schautrack/internal/sse"
 )
 
 // A users.timezone value the server cannot load can exist from before
@@ -204,5 +207,68 @@ func TestImportEmptyTimezoneIsAbsent(t *testing.T) {
 	h.Import(rec, only)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("import of {timezone:\"\"} only = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// GET /overview?user=<friend> clamped the range to the VIEWER's today but
+// reported todayStr/todayTotal for the FRIEND's today. With the friend's zone
+// ahead, their today was never loaded: todayTotal 0 and goalStatus "under"
+// although they had logged a day over their goal. UTC-11 vs UTC+14 keeps the
+// two calendars a day apart at any wall-clock time.
+func TestOverviewOfAFriendAheadIncludesTheirToday(t *testing.T) {
+	e := newV1Env(t)
+	friendID, _ := e.seedUser("-friend")
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET timezone = 'Pacific/Pago_Pago' WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET timezone = 'Pacific/Kiritimati',
+		macro_goals = '{"calories": 2000}'::jsonb WHERE id = $1`, friendID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO account_links (requester_id, target_id, status, requester_shares, target_shares)
+		VALUES ($1, $2, 'accepted', '{"nutrition": true}'::jsonb, '{}'::jsonb)`, friendID, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	friendToday := service.FormatDateInTz(time.Now(), "Pacific/Kiritimati")
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO calorie_entries (user_id, entry_date, amount) VALUES ($1, $2, 2500)`,
+		friendID, friendToday); err != nil {
+		t.Fatal(err)
+	}
+
+	viewer, err := middleware.GetUserByID(e.Ctx, e.Pool, e.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &EntriesHandler{Pool: e.Pool, Broker: sse.NewBroker(e.Pool)}
+	handler := middleware.RequireLinkAuth(e.Pool, service.ShareNutrition)(http.HandlerFunc(h.Overview))
+	// The default range, and an explicit one in the past: todayTotal is
+	// today's either way.
+	for _, query := range []string{"", "&start=2020-01-01&end=2020-01-07"} {
+		req := httptest.NewRequest(http.MethodGet, "/overview?user="+strconv.Itoa(friendID)+query, nil)
+		req = req.WithContext(middleware.WithTestUser(e.Ctx, viewer))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("overview%s: status %d, body %s", query, rec.Code, rec.Body.String())
+		}
+		var out struct {
+			TodayStr   string `json:"todayStr"`
+			TodayTotal int    `json:"todayTotal"`
+			GoalStatus string `json:"goalStatus"`
+			Range      struct {
+				End string `json:"end"`
+			} `json:"range"`
+		}
+		decodeJSON(t, rec, &out)
+		if query == "" && out.Range.End != friendToday {
+			t.Errorf("default range ends %s, want the friend's today %s (their calendar, not the viewer's)", out.Range.End, friendToday)
+		}
+		if out.TodayStr != friendToday {
+			t.Fatalf("overview%s: todayStr = %s, want the friend's today %s", query, out.TodayStr, friendToday)
+		}
+		if out.TodayTotal != 2500 || out.GoalStatus == "under" {
+			t.Errorf("overview%s: friend's today %s: todayTotal = %d, goalStatus = %q; want 2500 and over",
+				query, friendToday, out.TodayTotal, out.GoalStatus)
+		}
 	}
 }

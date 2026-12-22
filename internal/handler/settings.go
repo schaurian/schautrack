@@ -189,7 +189,10 @@ func (h *SettingsHandler) Macros(w http.ResponseWriter, r *http.Request) {
 	enabledJSON, _ := json.Marshal(enabledMacros)
 	goalsJSON, _ := json.Marshal(macroGoals)
 	if _, err := h.Pool.Exec(r.Context(),
-		"UPDATE users SET macros_enabled = $1, macro_goals = $2, goal_threshold = $3 WHERE id = $4",
+		// daily_goal is the calorie goal's legacy column, which
+		// service.GetCalorieGoal falls back to: left set, a goal cleared
+		// here would come straight back.
+		"UPDATE users SET macros_enabled = $1, macro_goals = $2, goal_threshold = $3, daily_goal = NULL WHERE id = $4",
 		enabledJSON, goalsJSON, goalThreshold, user.ID); err != nil {
 		slog.Error("failed to update macro settings", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Could not save macro settings.")
