@@ -75,7 +75,7 @@ func TestSessionTimersSurviveTheStoreRoundTrip(t *testing.T) {
 			"pendingEmailChangeCreatedAt": time.Now().Add(-2 * time.Hour).Unix(),
 		})
 		w := serve(ah.EmailChangeVerify, "/settings/email/verify", sid, `{"code":"123456"}`, &model.User{ID: 1, Email: "old@handler.test"})
-		if !strings.Contains(w.Body.String(), "expired") {
+		if !strings.Contains(w.Body.String(), "Email change request expired") {
 			t.Fatalf("2-hour-old email change = %d %s, want the expired answer", w.Code, w.Body.String())
 		}
 	})
