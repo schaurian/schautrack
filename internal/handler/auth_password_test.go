@@ -165,7 +165,7 @@ func TestForgotPasswordRestartsTheAttemptCount(t *testing.T) {
 
 	r, sess := newRequestWithSessionData("/api/auth/forgot-password",
 		`{"email":"nobody@reset.test","captcha":"42"}`, map[string]any{
-			resetCaptchaKey:    "42",
+			resetCaptchaKey:     "42",
 			"resetEmail":        "nobody@reset.test",
 			"resetCodeVerified": false,
 			"resetAttempts":     5,
