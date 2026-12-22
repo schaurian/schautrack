@@ -89,6 +89,22 @@ Then copy the changed files back **by name** (`docs/screenshots/*.png`,
 gh-pages PR), look at every one, and tear down with
 `COMPOSE_PROJECT_NAME=schautrack-pics docker compose -f compose.test.yml down -v`.
 
+**Without w0** (the v2.11.3 set was made this way, on the NixOS laptop): run
+the emulator in the Playwright image with `--network host --device /dev/kvm`,
+the SDK mounted at its host path, a scratch `ANDROID_AVD_HOME` holding a copy
+of a Pixel 6 AVD set to `hw.lcd.height = 2340`, and **both**
+`~/.android/adbkey` and `adbkey.pub` mounted into the container's
+`$HOME/.android` (with only the public key, or none, the device stays
+`unauthorized`). Before capturing, run
+`adb -s emulator-5584 shell cmd overlay enable-exclusive --category com.android.internal.emulation.pixel_7a`:
+the bare `google_apis_playstore` image has a 24dp status bar, which moves every
+frame up and leaves a clipped card above the week strip and the plan chart; the
+`pixel_7a` overlay matches w0's inset. Use the host's adb (the one that runs the
+5037 server) and export `ANDROID_SERIAL=emulator-5584` for `android-shots.sh`:
+a phone on wireless adb is often attached too. Gradle runs in the same image
+with the host JDK (`-v /nix:/nix:ro`, `JAVA_HOME` set to the Temurin store
+path), since AGP's aapt2 does not run on NixOS either.
+
 The `schautrack` AVD is 1080x2340, not the Pixel 6's 1080x2400; the Play
 frames scale to width and `site-shots.sh` picks the crop by height, so both
 work. On gh-pages, the Android `<img>`s are then 540x1085.
