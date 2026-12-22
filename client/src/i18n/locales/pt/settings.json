@@ -20,7 +20,9 @@
     "threshold": "Limiar",
     "thresholdHelp": "Quanto pode desviar-se de um objetivo antes de este ficar vermelho em vez de amarelo: com 10%, um limite de 2000 kcal fica vermelho acima de 2200 kcal.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Introduza um número inteiro de 0 a {{max}} ou deixe vazio.",
+    "thresholdInvalid": "Introduza um número inteiro de 0 a {{max}}."
   },
   "preferences": {
     "heading": "Internacionalização",
@@ -189,6 +191,11 @@
       "notes": "Notas",
       "updateFailed": "Falha ao atualizar a partilha",
       "savedfoods": "Alimentos guardados"
+    },
+    "confirmRemove": {
+      "title": "Remover {{name}}?",
+      "body": "Deixam de ver os dados um do outro. Para voltarem a ligar-se, um de vocês tem de enviar um novo pedido e o outro aceitá-lo.",
+      "confirm": "Remover ligação"
     }
   },
   "data": {

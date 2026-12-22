@@ -154,6 +154,8 @@ test.describe('Account Linking', () => {
     const removeButton = page.getByRole('button', { name: 'Remove' });
     await removeButton.scrollIntoViewIfNeeded({ timeout: 5000 });
     await removeButton.click();
+    // Removing asks first: relinking takes a new request and an acceptance.
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove link' }).click();
     await page.waitForTimeout(500);
 
     await expect(page.getByText('My Test Partner')).not.toBeVisible({ timeout: 5000 });

@@ -133,7 +133,9 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
               // up with it. (Not truncate on the button: its overflow would
               // clip the ::after.)
               className="relative -ml-1.5 -my-0.5 inline-flex min-w-11 max-w-full cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
-              onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+              // Seed from the current label each time: a value captured at mount
+              // would write an older label back over a rename made elsewhere.
+              onClick={(e) => { e.stopPropagation(); setLabel(view.label); setEditing(true); }}
               aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
               title={t('dashboard.clickToEditLabelTitle')}
             >

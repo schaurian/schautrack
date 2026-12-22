@@ -20,7 +20,9 @@
     "threshold": "Schwellenwert",
     "thresholdHelp": "Wie weit du ein Ziel verfehlen darfst, bevor es rot statt gelb angezeigt wird – bei 10 % wird ein Limit von 2000 kcal ab 2200 kcal rot.",
     "unitKcal": "kcal",
-    "unitGram": "g"
+    "unitGram": "g",
+    "goalInvalid": "Gib eine ganze Zahl von 0 bis {{max}} ein oder lass das Feld leer.",
+    "thresholdInvalid": "Gib eine ganze Zahl von 0 bis {{max}} ein."
   },
   "preferences": {
     "heading": "Internationalisierung",
@@ -189,6 +191,11 @@
       "notes": "Notizen",
       "updateFailed": "Freigabe konnte nicht aktualisiert werden",
       "savedfoods": "Gespeicherte Lebensmittel"
+    },
+    "confirmRemove": {
+      "title": "{{name}} entfernen?",
+      "body": "Ihr seht dann die Daten des anderen nicht mehr. Um euch wieder zu verknüpfen, muss einer von euch eine neue Anfrage senden und der andere sie annehmen.",
+      "confirm": "Verknüpfung entfernen"
     }
   },
   "data": {

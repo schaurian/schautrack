@@ -294,4 +294,34 @@ test.describe.serial('Macro Settings', () => {
 
     await ctx.close();
   });
+
+  // WEB-7: the server drops a calorie goal it cannot read as a whole number
+  // >= 0 but still answers 200, so "-500" used to delete the goal under a
+  // "Saved" toast. Now the field is flagged and nothing is sent.
+  test('an invalid calorie goal is flagged, not saved, and the old goal survives a reload', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await ctx.newPage();
+    await loginAndGo(page, '/settings');
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
+
+    const goal = page.getByTestId('macro-row-calories').locator('input[type="number"][placeholder="Goal"]');
+    const before = await goal.inputValue();
+    expect(before).not.toBe('');
+
+    const posts: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().endsWith('/settings/macros') && r.method() === 'POST') posts.push(r.postData() ?? '');
+    });
+    await goal.fill('-500');
+    await expect(goal).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('macro-row-calories').getByText('Enter a whole number from 0 to 9999, or leave it empty.')).toBeVisible();
+    // Well past the 1 s autosave debounce.
+    await page.waitForTimeout(2500);
+    expect(posts).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByText('Nutrition goals')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('macro-row-calories').locator('input[type="number"][placeholder="Goal"]')).toHaveValue(before);
+    await ctx.close();
+  });
 });

@@ -14,6 +14,21 @@ import { SettingsCard } from './SettingsSection';
 
 const MACRO_KEYS = ['protein', 'carbs', 'fat', 'fiber', 'sugar'];
 
+// The server keeps a goal only when it is a whole number >= 0, and treats
+// anything else as "no goal" (and clamps the threshold to 0..99) while still
+// answering 200, so the client is the only place a typo can be caught before
+// it silently deletes a goal. The upper bounds match what an entry may hold.
+export const GOAL_MAX = { calories: 9999, macro: 999 } as const;
+export const THRESHOLD_MAX = 99;
+
+/** '' (no goal) or a whole number in 0..max. A bad typed value arrives as '' with badInput set. */
+export function isValidWholeNumber(value: string, max: number): boolean {
+  const v = value.trim();
+  if (v === '') return true;
+  if (!/^\d+$/.test(v)) return false;
+  return Number(v) <= max;
+}
+
 interface Props {
   user: User;
   onSave: () => void;
@@ -49,6 +64,16 @@ export default function MacroSettings({ user, onSave }: Props) {
     ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[`${k}_mode`] || ''])),
   });
   const [threshold, setThreshold] = useState(String(user.goalThreshold ?? 10));
+  // A number input reports text it cannot parse ("72,5" in an English UI, "1e")
+  // as value '' plus validity.badInput, which would otherwise read as "cleared".
+  const [badInput, setBadInput] = useState<Record<string, boolean>>({});
+
+  const goalMax = (key: string) => (key === 'calories' ? GOAL_MAX.calories : GOAL_MAX.macro);
+  const invalid: Record<string, boolean> = Object.fromEntries(
+    ['calories', ...MACRO_KEYS].map((k) => [k, !!badInput[k] || !isValidWholeNumber(goals[k] ?? '', goalMax(k))]),
+  );
+  const thresholdInvalid = !!badInput.threshold || threshold.trim() === '' || !isValidWholeNumber(threshold, THRESHOLD_MAX);
+  const allValid = !thresholdInvalid && !Object.values(invalid).some(Boolean);
 
   const canAutoCalc = enabled.calories && enabled.protein && enabled.carbs && enabled.fat;
 
@@ -71,7 +96,8 @@ export default function MacroSettings({ user, onSave }: Props) {
     onSave();
   }, [onSave]);
 
-  useAutosave(data, saveFn, { delay: 1000 });
+  // Nothing is saved while a field holds a value the server would drop or clamp.
+  useAutosave(data, saveFn, { delay: 1000, enabled: allValid });
 
   const allKeys = ['calories', ...MACRO_KEYS];
   const helpId = `${idBase}-threshold-help`;
@@ -101,10 +127,18 @@ export default function MacroSettings({ user, onSave }: Props) {
               <div className={cn('flex items-center gap-2', !isOn && 'opacity-50')}>
                 <UnitInput
                   unit={unit}
+                  min="0"
+                  max={goalMax(key)}
+                  step="1"
                   value={goals[key]}
-                  onChange={(e) => setGoals({ ...goals, [key]: e.target.value })}
+                  onChange={(e) => {
+                    setBadInput({ ...badInput, [key]: e.target.validity?.badInput ?? false });
+                    setGoals({ ...goals, [key]: e.target.value });
+                  }}
                   placeholder={t('macro.goalPlaceholder')}
                   aria-label={`${label} — ${t('macro.goalPlaceholder')}`}
+                  aria-invalid={invalid[key] || undefined}
+                  aria-describedby={invalid[key] ? `${idBase}-${key}-error` : undefined}
                   disabled={!isOn}
                 />
                 <ToggleGroup
@@ -121,6 +155,11 @@ export default function MacroSettings({ user, onSave }: Props) {
                   <ToggleGroupItem value="target" className="h-11 px-3 lg:h-9">{t('macro.modeTarget')}</ToggleGroupItem>
                 </ToggleGroup>
               </div>
+              {invalid[key] && (
+                <p id={`${idBase}-${key}-error`} className="w-full text-sm text-destructive">
+                  {t('macro.goalInvalid', { max: goalMax(key) })}
+                </p>
+              )}
             </div>
           );
         })}
@@ -153,11 +192,21 @@ export default function MacroSettings({ user, onSave }: Props) {
             unit="%"
             min="0"
             max="99"
+            step="1"
             value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
-            aria-describedby={helpId}
+            onChange={(e) => {
+              setBadInput({ ...badInput, threshold: e.target.validity?.badInput ?? false });
+              setThreshold(e.target.value);
+            }}
+            aria-invalid={thresholdInvalid || undefined}
+            aria-describedby={thresholdInvalid ? `${helpId} ${idBase}-threshold-error` : helpId}
           />
         </div>
+        {thresholdInvalid && (
+          <p id={`${idBase}-threshold-error`} className="text-sm text-destructive">
+            {t('macro.thresholdInvalid', { max: THRESHOLD_MAX })}
+          </p>
+        )}
         <p id={helpId} className="text-sm text-muted-foreground">{t('macro.thresholdHelp')}</p>
       </div>
     </SettingsCard>
