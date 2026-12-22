@@ -44,7 +44,9 @@ func TestCredentialChangesRevokeStaleState(t *testing.T) {
 		t.Cleanup(func() {
 			pool.Exec(context.Background(), `DELETE FROM "session" WHERE sid = ANY($1)`, []string{f.current, f.peer})
 		})
-		if _, err := pool.Exec(ctx, `INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, '424242', NOW() + INTERVAL '30 minutes')`, id); err != nil {
+		// Tokens are globally unique, so each fixture gets its own.
+		if _, err := pool.Exec(ctx, `INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES ($1, $2, NOW() + INTERVAL '30 minutes')`,
+			id, strconv.Itoa(400000+id%100000)); err != nil {
 			t.Fatal(err)
 		}
 		return f
