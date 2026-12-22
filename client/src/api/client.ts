@@ -34,14 +34,13 @@ function errorMessage(err: { error?: string } | null | undefined, fallbackKey: s
 }
 
 /**
- * Who does the browser's session cookie belong to right now? A CSRF 403 in a
- * tab that has been open a while usually means the session was replaced: signed
- * out and back in, perhaps as another account, in a different tab. A blind retry
- * with a freshly fetched token would then write this tab's (account A's) form
- * into account B. So before retrying, check the session's user against the one
- * this tab was rendered for.
+ * Who does the browser's session cookie belong to right now? A tab that has
+ * been open a while may find its session replaced: signed out and back in,
+ * perhaps as another account, in a different tab. Its old CSRF token then gets
+ * a 403, and a blind retry with a fresh token would write this tab's
+ * (account A's) form into account B.
  */
-async function sessionStillOurs(expected: number): Promise<'same' | 'changed' | 'signedOut' | 'unknown'> {
+async function sessionOwner(expected: number): Promise<'same' | 'changed' | 'signedOut' | 'unknown'> {
   let res: Response;
   try {
     res = await fetch('/api/me', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
@@ -56,12 +55,42 @@ async function sessionStillOurs(expected: number): Promise<'same' | 'changed' | 
   return id === expected ? 'same' : 'changed';
 }
 
+async function assertSessionIsOurs(expected: number): Promise<void> {
+  const owner = await sessionOwner(expected);
+  if (owner === 'same') return;
+  if (owner === 'signedOut') {
+    if (on401Callback) on401Callback();
+    throw new ApiError(401, i18n.t('errors.unauthorized', { ns: 'common' }), {});
+  }
+  if (owner === 'changed') {
+    notifySessionChanged();
+    throw new ApiError(409, i18n.t('errors.sessionChanged', { ns: 'common' }), { sessionChanged: true });
+  }
+  // Could not tell (network, 5xx): do not write blind.
+  throw new ApiError(503, i18n.t('errors.requestFailed', { ns: 'common' }), {});
+}
+
+/** The browser's session now belongs to another account than this tab shows. */
+export function notifySessionChanged(): void {
+  onSessionChangedCallback();
+}
+
 async function fetchCsrfToken(): Promise<string> {
+  // A token is minted for whichever session the browser holds now. If that is
+  // no longer the account this tab was rendered for, every write made with it
+  // would land in the other account, so check before taking one.
+  const expected = sessionUserId();
+  if (expected !== null) await assertSessionIsOurs(expected);
   const res = await fetch('/api/csrf');
   if (!res.ok) throw new Error('Failed to fetch CSRF token');
   const data = await res.json() as { token: string };
   csrfToken = data.token;
   return data.token;
+}
+
+/** Forget the cached token, e.g. after signing out; the next write fetches a fresh one. */
+export function clearCsrfToken(): void {
+  csrfToken = null;
 }
 
 export async function getCsrfToken(): Promise<string> {
@@ -128,27 +157,12 @@ async function request<T>(url: string, options: RequestInit, csrfRetried: boolea
       throw new ApiError(403, errorMessage(body, 'errors.forbidden'), (body ?? {}));
     }
 
-    // CSRF failure. Never replay into a session that is not this tab's.
+    // CSRF failure: the token is stale, usually because the session was
+    // replaced. Drop it and go round once more. Fetching the new token checks
+    // the session still belongs to this tab's user (fetchCsrfToken), and the
+    // retry runs through the whole response handling, so a 401 or a step-up
+    // demand on it is treated like any other.
     csrfToken = null;
-    const expected = sessionUserId();
-    if (expected !== null) {
-      const owner = await sessionStillOurs(expected);
-      if (owner === 'signedOut') {
-        if (on401Callback) on401Callback();
-        throw new ApiError(401, i18n.t('errors.unauthorized', { ns: 'common' }), {});
-      }
-      if (owner === 'changed') {
-        onSessionChangedCallback();
-        throw new ApiError(409, i18n.t('errors.sessionChanged', { ns: 'common' }), { sessionChanged: true });
-      }
-      if (owner === 'unknown') {
-        throw new ApiError(403, errorMessage(body, 'errors.forbidden'), (body ?? {}));
-      }
-    }
-    // Same account (or a signed-out page such as login): refresh the token
-    // and go through the whole response handling once more, so a 401 or a
-    // step-up demand on the retry is treated like any other.
-    await fetchCsrfToken();
     return request<T>(url, options, true);
   }
 

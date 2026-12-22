@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n, { i18nReady } from '@/i18n';
-import { ApiError, api, setOn401, setSessionGuard } from './client';
+import { ApiError, api, clearCsrfToken, getCsrfToken, setOn401, setSessionGuard } from './client';
 import { KNOWN_SERVER_ERRORS } from './serverErrors';
 
 type Route = (init?: RequestInit) => Response;
@@ -34,11 +34,17 @@ describe('CSRF retry never crosses into another account (WEB-1)', () => {
   const on401 = vi.fn();
   const onSessionChanged = vi.fn();
 
-  beforeEach(() => {
+  beforeEach(async () => {
     on401.mockReset();
     onSessionChanged.mockReset();
     setOn401(on401);
     setSessionGuard({ currentUserId: () => 7, onSessionChanged });
+    // The tab already holds a token from account 7's session, as a tab that
+    // has saved something before does.
+    clearCsrfToken();
+    stubFetch({ '/api/csrf': csrf, '/api/me': () => json(200, { user: { id: 7 } }) });
+    await getCsrfToken();
+    vi.unstubAllGlobals();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -105,8 +111,23 @@ describe('CSRF retry never crosses into another account (WEB-1)', () => {
       '/api/me': () => json(502, {}),
     });
 
-    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 403 });
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 503 });
     expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(1);
+  });
+
+  it('checks the session owner before taking a first token, so a tab that never wrote cannot write into the new account', async () => {
+    // No 403 at all here: a tab with no token cached fetches one from the new
+    // session, and without the check its POST would simply succeed.
+    clearCsrfToken();
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/settings/macros': () => json(200, { ok: true }),
+      '/api/me': () => json(200, { user: { id: 8 }, isAdmin: false }),
+    });
+
+    await expect(api('/settings/macros', { method: 'POST', body: '{}' })).rejects.toMatchObject({ status: 409 });
+    expect(calls.filter((c) => c.url === '/settings/macros')).toHaveLength(0);
+    expect(onSessionChanged).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -171,4 +192,5 @@ describe('known server errors are shown in the UI language (WEB-15)', () => {
       }
     }
   });
+
 });

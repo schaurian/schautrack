@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { User } from '@/types';
 import { getMe } from '@/api/auth';
-import { ApiError } from '@/api/client';
+import { ApiError, notifySessionChanged } from '@/api/client';
 
 interface AuthState {
   user: User | null;
@@ -29,6 +29,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!get().user) set({ isLoading: true });
     try {
       const data = await getMe();
+      // Signed in as someone else in another tab. Do not swap the user under
+      // this tab's mounted forms (they hold the old account's values and would
+      // autosave them into the new one); reload onto the new account instead.
+      const prev = get().user;
+      if (prev && data.user && data.user.id !== prev.id) {
+        notifySessionChanged();
+        return;
+      }
       set({ user: data.user, isAdmin: data.isAdmin, pendingLinkRequests: data.pendingLinkRequests || 0, isLoading: false, isInitialized: true });
     } catch (err) {
       // Only a 401 means "not signed in". A 502 during a rolling deploy or a

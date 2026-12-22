@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/api/client';
+import { ApiError, setSessionGuard } from '@/api/client';
 import type { User } from '@/types';
 
 const getMe = vi.fn();
@@ -38,5 +38,14 @@ describe('authStore.fetchUser (WEB-14)', () => {
     getMe.mockRejectedValueOnce(new ApiError(502, 'Bad Gateway'));
     await useAuthStore.getState().fetchUser();
     expect(useAuthStore.getState()).toMatchObject({ user: null, isInitialized: true, isLoading: false });
+  });
+
+  it('does not swap in another account behind mounted forms; it signals a session change instead', async () => {
+    const onSessionChanged = vi.fn();
+    setSessionGuard({ currentUserId: () => null, onSessionChanged });
+    getMe.mockResolvedValueOnce({ user: { id: 2, email: 'bob@example.org' }, isAdmin: false, pendingLinkRequests: 0 });
+    await useAuthStore.getState().fetchUser();
+    expect(onSessionChanged).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().user).toBe(alice);
   });
 });
