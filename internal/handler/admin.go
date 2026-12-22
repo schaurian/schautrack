@@ -108,6 +108,12 @@ func (h *AdminHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// auditTrustProxy is cfg.TrustProxy for the audit rows' client IP, tolerating
+// a handler built without a Cfg.
+func (h *AdminHandler) auditTrustProxy() bool {
+	return h.Cfg != nil && h.Cfg.TrustProxy
+}
+
 // DeleteUser handles POST /admin/users/:id/delete
 func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -160,7 +166,7 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	// The deleted user's own audit rows lose their user_id (ON DELETE SET
 	// NULL), so this row, on the admin, is the record of who removed whom.
-	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &currentUser.ID, service.AuditAdminUserDeleted, r,
+	service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &currentUser.ID, service.AuditAdminUserDeleted, r,
 		map[string]any{"target_user_id": userID, "target_email": deletedEmail})
 	JSON(w, http.StatusOK, map[string]any{"ok": true, "message": "User deleted completely."})
 }
@@ -231,7 +237,7 @@ func (h *AdminHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditAdminInviteCreated, r,
+	service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &user.ID, service.AuditAdminInviteCreated, r,
 		map[string]any{"invite_id": id, "email": emailPtr})
 
 	JSON(w, http.StatusOK, map[string]any{
@@ -311,7 +317,7 @@ func (h *AdminHandler) DeleteInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if actor := middleware.GetCurrentUser(r); actor != nil {
-		service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &actor.ID, service.AuditAdminInviteDeleted, r,
+		service.WriteAudit(r.Context(), h.Pool, h.auditTrustProxy(), &actor.ID, service.AuditAdminInviteDeleted, r,
 			map[string]any{"invite_id": inviteID})
 	}
 	OkJSON(w)
