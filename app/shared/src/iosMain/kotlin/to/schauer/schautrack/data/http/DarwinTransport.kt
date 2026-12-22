@@ -22,4 +22,5 @@ actual fun platformTransport(): HttpTransport = KtorTransport(
     Darwin.create {
         configureSession { configureDarwinSession(this) }
     },
+    Timeouts.DEFAULT_READ_MS,
 )

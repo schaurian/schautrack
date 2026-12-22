@@ -285,7 +285,9 @@ class GoalsViewModel(
         } finally {
             inFlight = false
         }
-        if ((again || _state.value.form != sent) && pending?.isActive != true) save()
+        // Straight away, not behind the autosave delay: this save may be running inside that job.
+        if (again) return save()
+        if (_state.value.form != sent && pending?.isActive != true) save()
     }
 
     fun setBodyFat(on: Boolean) {

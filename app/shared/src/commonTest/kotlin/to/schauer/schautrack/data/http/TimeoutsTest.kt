@@ -25,13 +25,18 @@ class TimeoutsTest {
         asked[request.url.encodedPath] = request.getCapabilityOrNull(HttpTimeoutCapability)?.socketTimeoutMillis
         respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
     }
-    private val transport = KtorTransport(engine)
+    private val transport = KtorTransport(engine, Timeouts.DEFAULT_READ_MS)
+
+    @Test
+    fun theAppsTransportDefaultsToTheShortLimit() {
+        assertEquals(20_000L, Timeouts.DEFAULT_READ_MS)
+        assertEquals(Timeouts.DEFAULT_READ_MS, (platformTransport() as KtorTransport).defaultReadTimeoutMs)
+    }
 
     @Test
     fun aCallWithoutItsOwnLimitWaitsTheShortDefault() = runTest {
         transport.execute(HttpCall("GET", "https://st.test/api/v1/me".toHttpUrl()))
         assertEquals(Timeouts.DEFAULT_READ_MS, asked["/api/v1/me"])
-        assertEquals(20_000L, Timeouts.DEFAULT_READ_MS)
     }
 
     @Test

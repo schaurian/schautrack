@@ -17,7 +17,8 @@ import org.robolectric.annotation.Config
 class WeekTitleTest {
     private fun title(a: LocalDate, b: LocalDate, tag: String) = weekTitle(a, b, tag)
 
-    private fun assertMatches(re: String, s: String) = assertTrue("\"$s\" !~ /$re/", Regex(re).matches(s))
+    // (?U): \s also matches the thin and narrow no-break spaces CLDR puts around the dash, as JS's \s does.
+    private fun assertMatches(re: String, s: String) = assertTrue("\"$s\" !~ /$re/", Regex("(?U)$re").matches(s))
 
     @Test
     fun `German writes the month once, after the range`() {

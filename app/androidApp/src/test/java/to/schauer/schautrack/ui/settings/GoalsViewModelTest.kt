@@ -83,11 +83,11 @@ class GoalsViewModelTest {
         advanceTimeBy(1_001)
         assertTrue(api.calls("patch").isEmpty())
         // An invalid threshold no longer holds back the valid goal beside it.
-        vm.setGoal(Metric.Protein, "150")
+        vm.setGoal(Metric.Protein, "151")
         vm.setThreshold("150")
         advanceTimeBy(1_001)
         runCurrent()
-        assertEquals("""{"goals":{"protein":150}}""", body(api))
+        assertEquals("""{"goals":{"protein":151}}""", body(api))
         assertEquals("150", vm.state.value.form.threshold)
         assertTrue(vm.state.value.thresholdInvalid)
         vm.setThreshold("20")

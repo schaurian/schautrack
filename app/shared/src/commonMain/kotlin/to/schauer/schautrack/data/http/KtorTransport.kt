@@ -30,7 +30,11 @@ import kotlinx.coroutines.launch
  * cookies are handled by the callers (SessionCookieJar), and every status
  * comes back as a reply rather than an exception.
  */
-class KtorTransport(engine: HttpClientEngine) : HttpTransport {
+class KtorTransport(
+    engine: HttpClientEngine,
+    /** The read timeout of a call that names none ([HttpCall.readTimeoutMs]); null keeps the engine's own. */
+    val defaultReadTimeoutMs: Long? = null,
+) : HttpTransport {
     private val client = HttpClient(engine) {
         followRedirects = false
         expectSuccess = false
@@ -40,7 +44,7 @@ class KtorTransport(engine: HttpClientEngine) : HttpTransport {
     override suspend fun execute(call: HttpCall): HttpReply = guarded {
         client.prepareRequest {
             build(call)
-            timeout { socketTimeoutMillis = call.readTimeoutMs ?: Timeouts.DEFAULT_READ_MS }
+            (call.readTimeoutMs ?: defaultReadTimeoutMs)?.let { ms -> timeout { socketTimeoutMillis = ms } }
         }.execute { r -> HttpReply(r.status.value, r.headerMap(), r.readRawBytes()) }
     }
 
