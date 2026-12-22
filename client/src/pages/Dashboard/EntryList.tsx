@@ -233,6 +233,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
 
   const handleSave = async () => {
     if (!editing) return;
+    const field = editing;
 
     const data: Record<string, unknown> = {};
     if (editing === 'name') {
@@ -265,7 +266,9 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('entries.toastUpdateFailed'));
     }
-    setEditing(null);
+    // Close only the field this save was for: the user may have moved on to
+    // another pill while it was in flight, and that edit stays open.
+    setEditing((cur) => (cur === field ? null : cur));
   };
 
   const handleDelete = async () => {

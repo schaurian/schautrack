@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
@@ -157,5 +157,21 @@ describe('SavedFoodsModal value editing', () => {
     // Re-opening the pill starts clean.
     await user.click(await screen.findByRole('button', { name: /Calories/ }));
     expect(document.activeElement).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('a save that returns late leaves the field opened since it started open', async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    vi.mocked(updateSavedFood).mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }) as never);
+    const user = userEvent.setup();
+    renderModal();
+    await editPill(user, /Calories/, '200');
+    // Straight on to protein while the calories save is still in flight.
+    await user.click(screen.getByRole('button', { name: /Protein/ }));
+    const protein = document.activeElement as HTMLInputElement;
+    await user.clear(protein);
+    await user.type(protein, '9');
+    await act(async () => { resolveFirst({ ok: true, savedFood: food }); });
+    expect(protein).toBeInTheDocument();
+    expect(protein).toHaveValue('9');
   });
 });
