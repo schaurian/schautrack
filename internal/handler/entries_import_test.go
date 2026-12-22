@@ -112,11 +112,25 @@ func TestParseImportData(t *testing.T) {
 			},
 		},
 		{
-			name:  "zero amount skips the entry",
-			input: `{"entries":[{"date":"2025-01-15","amount":0}]}`,
+			// Zero is a real amount: the app stores it for a macro-only entry
+			// and v1 accepts calories:0, and Export writes both (DATA-2).
+			name:  "zero amount is kept, with or without macros",
+			input: `{"entries":[{"date":"2025-01-15","amount":0},{"date":"2025-01-15","amount":0,"protein_g":30}]}`,
 			check: func(t *testing.T, d importData) {
-				if len(d.entries) != 0 {
-					t.Fatalf("entries = %+v, want none (amount 0)", d.entries)
+				if len(d.entries) != 2 || d.skippedEntries != 0 {
+					t.Fatalf("entries = %+v skipped %d, want both kept", d.entries, d.skippedEntries)
+				}
+				if p := d.entries[1].macros["protein"]; d.entries[1].amount != 0 || p == nil || *p != 30 {
+					t.Errorf("macro-only entry = %+v", d.entries[1])
+				}
+			},
+		},
+		{
+			name:  "absent amount is kept only when a macro carries the entry",
+			input: `{"entries":[{"date":"2025-01-15","fat_g":12},{"date":"2025-01-15"}]}`,
+			check: func(t *testing.T, d importData) {
+				if len(d.entries) != 1 || d.entries[0].amount != 0 || d.skippedEntries != 1 {
+					t.Fatalf("entries = %+v skipped %d, want the fat-only one kept", d.entries, d.skippedEntries)
 				}
 			},
 		},
@@ -230,14 +244,10 @@ func TestParseImportData(t *testing.T) {
 				if d.goalCandidate == nil || *d.goalCandidate != 1900 {
 					t.Errorf("goalCandidate = %v, want 1900", d.goalCandidate)
 				}
-				// No "user" object present, so this is not counted as user
-				// settings — a file with only a top-level daily_goal and no
-				// entries is empty and must be rejected with 400.
-				if d.hasUserSettings {
-					t.Errorf("hasUserSettings = true, want false (no user object)")
-				}
-				if !d.isEmpty() {
-					t.Errorf("isEmpty = false, want true")
+				// The legacy top-level goal is applied: it used to be parsed
+				// and then ignored (DATA-1).
+				if !d.hasUserSettings || d.settings.calorieGoal == nil || *d.settings.calorieGoal != 1900 {
+					t.Errorf("hasUserSettings = %v, calorieGoal = %v, want the goal applied", d.hasUserSettings, d.settings.calorieGoal)
 				}
 			},
 		},
@@ -279,7 +289,7 @@ func TestParseImportData(t *testing.T) {
 		},
 		{
 			name:  "all-invalid entries produce an empty import",
-			input: `{"entries":[{"date":"bad","amount":"x"},{"amount":100},{"date":"2025-01-15","amount":0}]}`,
+			input: `{"entries":[{"date":"bad","amount":"x"},{"amount":100},{"date":"2025-01-15","amount":"zero"}]}`,
 			check: func(t *testing.T, d importData) {
 				if !d.isEmpty() {
 					t.Errorf("isEmpty = false, want true for all-invalid input: %+v", d)
@@ -322,21 +332,24 @@ func TestParseImportData_NameTruncatedOnMultibyte(t *testing.T) {
 	}
 }
 
-// TestParseImportData_CapsAtTenThousand verifies each collection is capped so a
-// hostile file cannot force an unbounded batch after wiping existing rows.
-func TestParseImportData_CapsAtTenThousand(t *testing.T) {
-	entries := make([]any, 10001)
-	weights := make([]any, 10001)
-	for i := range entries {
-		entries[i] = map[string]any{"date": "2025-01-15", "amount": float64(100)}
-		weights[i] = map[string]any{"date": "2025-01-15", "weight": float64(80)}
-	}
-	d := parseImportData(map[string]any{"entries": entries, "weights": weights})
-	if len(d.entries) != 10000 {
-		t.Errorf("entries = %d, want 10000", len(d.entries))
-	}
-	if len(d.weights) != 10000 {
-		t.Errorf("weights = %d, want 10000", len(d.weights))
+// TestParseImportDataRefusesFilesOverTheRowCap: a list longer than
+// maxImportRows refuses the whole file instead of importing the first part.
+// Export and Import share the cap, so Export never writes such a file; the old
+// import kept the first 10,000 rows after deleting the account's own (DATA-16).
+func TestParseImportDataRefusesFilesOverTheRowCap(t *testing.T) {
+	for _, key := range []string{"entries", "weights", "todos", "notes", "saved_foods", "weight_goals"} {
+		list := make([]any, maxImportRows+1)
+		for i := range list {
+			list[i] = map[string]any{"date": "2025-01-15", "amount": float64(100), "weight": float64(80)}
+		}
+		d := parseImportData(map[string]any{key: list})
+		if d.rejected == "" {
+			t.Errorf("%s: %d rows accepted, want the file refused", key, len(list))
+		}
+		atCap := parseImportData(map[string]any{key: list[:maxImportRows]})
+		if atCap.rejected != "" {
+			t.Errorf("%s: %d rows refused (%s), want accepted", key, maxImportRows, atCap.rejected)
+		}
 	}
 }
 
@@ -372,8 +385,8 @@ func TestParseImportDataCountsSkippedRows(t *testing.T) {
 			wantSkippedE: 0,
 		},
 		{
-			name:         "bad date, non-object row and zero amount all count",
-			input:        `{"entries":[{"date":"bad","amount":100},"nope",{"date":"2025-01-15","amount":0},{"date":"2025-01-15","amount":50}]}`,
+			name:         "bad date, non-object row and missing amount all count",
+			input:        `{"entries":[{"date":"bad","amount":100},"nope",{"date":"2025-01-15"},{"date":"2025-01-15","amount":50}]}`,
 			wantEntries:  1,
 			wantSkippedE: 3,
 		},
@@ -403,23 +416,6 @@ func TestParseImportDataCountsSkippedRows(t *testing.T) {
 					len(d.weights), d.skippedWeights, tt.wantWeights, tt.wantSkippedW)
 			}
 		})
-	}
-}
-
-// TestParseImportDataCountsRowsPastTheCap verifies the 10,000-row cap is
-// reported too. Truncating a file is the same silent data loss as dropping a
-// bad row, it just happens to a valid one.
-func TestParseImportDataCountsRowsPastTheCap(t *testing.T) {
-	entries := make([]any, 10005)
-	for i := range entries {
-		entries[i] = map[string]any{"date": "2025-01-15", "amount": float64(100)}
-	}
-	d := parseImportData(map[string]any{"entries": entries})
-	if len(d.entries) != 10000 {
-		t.Fatalf("entries = %d, want 10000", len(d.entries))
-	}
-	if d.skippedEntries != 5 {
-		t.Errorf("skippedEntries = %d, want 5", d.skippedEntries)
 	}
 }
 
@@ -490,8 +486,17 @@ func TestImport_RejectsBadInputBeforeAnyDBAccess(t *testing.T) {
 		{"no file uploaded", "", "", "No file uploaded."},
 		{"malformed json", "import_file", "{not valid json", "Invalid JSON file."},
 		{"all-invalid entries deletes nothing", "import_file",
-			`{"entries":[{"date":"bad","amount":"x"},{"date":"2025-01-15","amount":0}]}`,
+			`{"entries":[{"date":"bad","amount":"x"},{"date":"2025-01-15"}]}`,
 			"No valid entries found in import file."},
+		{"newer format version deletes nothing", "import_file",
+			`{"version":99,"entries":[{"date":"2025-01-15","amount":100}]}`,
+			"This file was exported by a newer version of Schautrack and cannot be imported here."},
+		{"NUL character deletes nothing", "import_file",
+			`{"entries":[{"date":"2025-01-15","amount":100,"name":"a\u0000b"}]}`,
+			"Invalid import file: it contains a NUL character."},
+		{"a list that is not a list deletes nothing", "import_file",
+			`{"version":2,"todos":{"name":"x"},"entries":[{"date":"2025-01-15","amount":100}]}`,
+			"Invalid import file: \"todos\" must be a list."},
 		{"empty object deletes nothing", "import_file", `{}`,
 			"No valid entries found in import file."},
 		{"invalid timezone deletes nothing", "import_file",

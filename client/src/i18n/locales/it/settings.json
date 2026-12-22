@@ -201,10 +201,10 @@
   "data": {
     "heading": "Dati",
     "exportLabel": "Esporta",
-    "exportDescription": "Scarica tutte le tue voci come backup JSON.",
+    "exportDescription": "Scarica tutti i tuoi dati come backup JSON.",
     "exportButton": "Scarica i miei dati",
     "importLabel": "Importa",
-    "importDescription": "Ripristina da un backup JSON. Questo sostituisce tutte le voci esistenti.",
+    "importDescription": "Ripristina da un backup JSON. Questo sostituisce tutto ciò che il file contiene.",
     "chooseFile": "Scegli un file…",
     "importButton": "Importa",
     "importSuccess": "Dati importati con successo.",
@@ -260,7 +260,7 @@
   "confirmImport": {
     "title": "Sostituire tutte le voci?",
     "descriptionPrefix": "L'importazione di",
-    "descriptionSuffix": "eliminerà permanentemente tutte le tue voci esistenti e le sostituirà con il contenuto di questo file. Questa azione non può essere annullata.",
+    "descriptionSuffix": "sostituirà definitivamente i tuoi dati esistenti con il contenuto di questo file. Questa azione non può essere annullata.",
     "replaceAll": "Sostituisci tutte le voci",
     "cancel": "Annulla"
   },

@@ -201,10 +201,10 @@
   "data": {
     "heading": "Données",
     "exportLabel": "Exporter",
-    "exportDescription": "Téléchargez toutes vos entrées sous forme de sauvegarde JSON.",
+    "exportDescription": "Téléchargez toutes vos données sous forme de sauvegarde JSON.",
     "exportButton": "Télécharger mes données",
     "importLabel": "Importer",
-    "importDescription": "Restaurez à partir d'une sauvegarde JSON. Cela remplace toutes les entrées existantes.",
+    "importDescription": "Restaurez à partir d'une sauvegarde JSON. Cela remplace tout ce que contient le fichier.",
     "chooseFile": "Choisir un fichier…",
     "importButton": "Importer",
     "importSuccess": "Données importées avec succès.",
@@ -260,7 +260,7 @@
   "confirmImport": {
     "title": "Remplacer toutes les entrées ?",
     "descriptionPrefix": "L'importation de",
-    "descriptionSuffix": "supprimera définitivement toutes vos entrées existantes et les remplacera par le contenu de ce fichier. Cette action est irréversible.",
+    "descriptionSuffix": "remplacera définitivement vos données existantes par le contenu de ce fichier. Cette action est irréversible.",
     "replaceAll": "Remplacer toutes les entrées",
     "cancel": "Annuler"
   },

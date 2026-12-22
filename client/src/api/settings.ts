@@ -82,13 +82,13 @@ export function cancelEmailChange() {
 // Content-Type for string bodies, so the multipart boundary stays intact).
 /** One row the server could not read, and why. `reason` is a stable code. */
 export interface ImportSkippedRow {
-  /** `entry` or `weight` — the two arrays are indexed separately. */
+  /** `entry`, `weight`, `todo`, `note`, `saved_food` or `weight_goal` — each array is indexed separately. */
   kind: string;
   /** Position in that array in the uploaded file. */
   index: number;
   /** The row's date when it had a readable one; absent when the date is why it failed. */
   date?: string;
-  /** `not_an_object` | `invalid_date` | `invalid_amount` | `invalid_weight` | `row_limit` */
+  /** `not_an_object` | `invalid_date` | `invalid_amount` | `invalid_weight` | `invalid_name` | `invalid_schedule` | `invalid_content` | `invalid_value` | `duplicate_active` */
   reason: string;
 }
 
@@ -125,9 +125,13 @@ export function importData(file: File, dryRun = false): Promise<ImportResult> {
 // Server returns the full export as JSON. The browser turns that into a
 // download via a Blob URL; routing through api() is what lets the step-up
 // modal intercept the 403 and retry on success.
+//
+// Saved compact, as the server wrote it: the server holds the export to the
+// size the import accepts, and re-indenting it here could double the file
+// past that limit.
 export async function exportData(): Promise<void> {
   const data = await api('/settings/export', { method: 'POST' });
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

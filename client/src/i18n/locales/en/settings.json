@@ -196,7 +196,7 @@
   "confirmImport": {
     "cancel": "Cancel",
     "descriptionPrefix": "Importing",
-    "descriptionSuffix": "will permanently delete all of your existing entries and replace them with the contents of this file. This cannot be undone.",
+    "descriptionSuffix": "will permanently replace your existing data with the contents of this file. This cannot be undone.",
     "replaceAll": "Replace all entries",
     "title": "Replace all entries?"
   },
@@ -213,11 +213,11 @@
   "data": {
     "chooseFile": "Choose a file…",
     "exportButton": "Download my data",
-    "exportDescription": "Download all your entries as a JSON backup.",
+    "exportDescription": "Download all your data as a JSON backup: entries, weights, todos, notes, saved foods and settings.",
     "exportLabel": "Export",
     "heading": "Data",
     "importButton": "Import",
-    "importDescription": "Restore from a JSON backup. This replaces all existing entries.",
+    "importDescription": "Restore from a JSON backup. This replaces everything the file contains.",
     "importFailed": "Import failed.",
     "importLabel": "Import",
     "importSuccess": "Data imported successfully."

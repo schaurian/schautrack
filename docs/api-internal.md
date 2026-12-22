@@ -323,8 +323,8 @@ returns `401` when unauthenticated.
 | POST | `/settings/email/request` | Session +Local +StepUp +CSRF (strict) | Request an email-address change. |
 | POST | `/settings/email/verify` | Session +Local +CSRF | Verify the new email with a code. |
 | POST | `/settings/email/cancel` | Session +Local +CSRF | Cancel a pending email change. |
-| POST | `/settings/export` | Session +StepUp +CSRF | Export all account data. |
-| POST | `/settings/import` | Session +StepUp +CSRF | Import account data. Send `dry_run=true` to parse and report without writing — the real import DELETEs existing entries first. Responds `{ok, dry_run, message, skipped:{total, reported, rows:[{kind, index, date?, reason}]}}`; `reason` is one of `not_an_object`, `invalid_date`, `invalid_amount`, `invalid_weight`, `row_limit`, and `rows` is capped while `total` is not. |
+| POST | `/settings/export` | Session +StepUp +CSRF | Export all account data as format `version` 2: settings, entries, weights, todos with completions, notes, saved foods and weight goals (no credentials, no links). 413 when the account exceeds what one import file holds. |
+| POST | `/settings/import` | Session +StepUp +CSRF | Import account data, up to 32 MB (the route is exempt from the 15 MB global body limit). One transaction: each list the file carries (entries, weights, todos, notes, saved foods, weight goals) replaces the account's, lists it lacks are left alone, and a file over 100,000 rows in a list, with a NUL character or from a newer format `version` is refused with 400 before anything is written. Send `dry_run=true` to parse and report without writing. Responds `{ok, dry_run, message, skipped:{total, reported, rows:[{kind, index, date?, reason}]}}`; `kind` is `entry`, `weight`, `todo`, `note`, `saved_food` or `weight_goal`, `reason` is one of `not_an_object`, `invalid_date`, `invalid_amount`, `invalid_weight`, `invalid_name`, `invalid_schedule`, `invalid_content`, `invalid_value`, `duplicate_active`, and `rows` is capped while `total` is not. |
 | POST | `/delete` | Session +StepUp +CSRF | Delete the account. |
 
 ### Account links

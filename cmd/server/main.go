@@ -149,7 +149,10 @@ func main() {
 	// request rates, latencies and error counts this deployment has.
 	r.Use(middleware.AccessLog(cfg.TrustProxy))
 	r.Use(middleware.Recovery)
-	r.Use(middleware.MaxBodySize(15 << 20)) // 15MB global limit
+	// 15MB global limit. The account import sets its own, larger one
+	// (handler.MaxImportBytes): Export can write a file past 15MB, and a
+	// backup the server writes but will not read back is not a backup.
+	r.Use(middleware.MaxBodySizeExcept(15<<20, "/settings/import"))
 	r.Use(middleware.SecurityHeaders)
 	// Static asset requests (Vite build output, favicons, logos, fonts) never
 	// read the session or the current user, so skip the session load + full

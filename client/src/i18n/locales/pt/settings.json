@@ -201,10 +201,10 @@
   "data": {
     "heading": "Dados",
     "exportLabel": "Exportar",
-    "exportDescription": "Descarregue todos os seus registos como uma cópia de segurança JSON.",
+    "exportDescription": "Descarregue todos os seus dados como uma cópia de segurança JSON.",
     "exportButton": "Transferir os meus dados",
     "importLabel": "Importar",
-    "importDescription": "Restaure a partir de uma cópia de segurança JSON. Isto substitui todos os registos existentes.",
+    "importDescription": "Restaure a partir de uma cópia de segurança JSON. Isto substitui tudo o que o ficheiro contém.",
     "chooseFile": "Escolher um ficheiro…",
     "importButton": "Importar",
     "importSuccess": "Dados importados com sucesso.",
@@ -260,7 +260,7 @@
   "confirmImport": {
     "title": "Substituir todos os registos?",
     "descriptionPrefix": "A importação de",
-    "descriptionSuffix": "irá eliminar permanentemente todos os seus registos existentes e substituí-los pelo conteúdo deste ficheiro. Esta ação não pode ser desfeita.",
+    "descriptionSuffix": "irá substituir permanentemente os seus dados existentes pelo conteúdo deste ficheiro. Esta ação não pode ser desfeita.",
     "replaceAll": "Substituir todos os registos",
     "cancel": "Cancelar"
   },
