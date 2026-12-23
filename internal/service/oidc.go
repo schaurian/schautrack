@@ -6,13 +6,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// OIDCAccount is one linked SSO identity. GET /api/settings sends these as
+// `oidcAccounts`, and the client unlinks by `id` — without the tags the keys
+// were "ID", "Provider", …, the client read `id` as undefined, and every web
+// unlink failed with 400 "Invalid request."
 type OIDCAccount struct {
-	ID        int
-	UserID    int
-	Provider  string
-	Subject   string
-	Email     string
-	CreatedAt string
+	ID        int    `json:"id"`
+	UserID    int    `json:"userId"`
+	Provider  string `json:"provider"`
+	Subject   string `json:"subject"`
+	Email     string `json:"email"`
+	CreatedAt string `json:"createdAt,omitempty"`
 }
 
 func FindOIDCAccount(ctx context.Context, pool *pgxpool.Pool, provider, subject string) (*OIDCAccount, error) {
