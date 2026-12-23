@@ -82,6 +82,10 @@ spec:
                   name: {{ include "schautrack.postgresql.appSecretName" . }}
                   key: uri
           {{- end }}
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- include "schautrack.renderProbe" (dict "block" . "indent" 12 "name" "startupProbe") }}
+          {{- end }}
           livenessProbe:
             {{- include "schautrack.renderProbe" (dict "block" .Values.livenessProbe "indent" 12 "name" "livenessProbe") }}
           readinessProbe:

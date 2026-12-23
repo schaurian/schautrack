@@ -43,6 +43,31 @@ ready="$(render deployment.yaml "${PW[@]}" | awk '/readinessProbe:/{f=1} /lifecy
 [[ "$live" == "/api/livez" ]] && pass "liveness block path is /api/livez" || fail "liveness block path is '$live'"
 [[ "$ready" == "/api/health" ]] && pass "readiness stays on /api/health" || fail "readiness path is '$ready'"
 
+# --- Backlog 18: a startup probe shields slow migrations from liveness ---
+# The app retries InitSchemaWithRetry (10 attempts, backoff 1 s doubling) before
+# it listens: 511 s of sleep alone. The startup window must exceed that, or
+# liveness kills the pod mid-retry.
+dep="$(render deployment.yaml "${PW[@]}")"
+start_path="$(awk '/startupProbe:/{f=1} /livenessProbe:/{f=0} f && /path:/{print $2}' <<<"$dep")"
+[[ "$start_path" == "/api/livez" ]] && pass "startup probe renders on /api/livez" \
+  || fail "startup probe path is '$start_path'"
+period="$(awk '/startupProbe:/{f=1} /livenessProbe:/{f=0} f && /periodSeconds:/{print $2}' <<<"$dep")"
+thresh="$(awk '/startupProbe:/{f=1} /livenessProbe:/{f=0} f && /failureThreshold:/{print $2}' <<<"$dep")"
+if [[ "$period" =~ ^[0-9]+$ && "$thresh" =~ ^[0-9]+$ ]] && (( period * thresh > 511 )); then
+  pass "startup window ${period}s x ${thresh} exceeds the 511 s migration backoff"
+else
+  fail "startup window '${period}' x '${thresh}' does not exceed the 511 s migration backoff"
+fi
+expect_no "startupProbe=null renders no startup probe" "startupProbe:" \
+  deployment.yaml "${PW[@]}" --set startupProbe=null
+if err="$(helm template t "$CHART" "${PW[@]}" --set startupProbe.tcpSocket.port=http 2>&1)"; then
+  fail "startup probe with two handlers fails render"
+elif grep -q "startupProbe: more than one probe handler" <<<"$err"; then
+  pass "startup probe with two handlers fails render"
+else
+  fail "startup probe with two handlers failed for another reason: $err"
+fi
+
 # --- INFRA-3: boolean false must reach the ConfigMap ----------------------
 for kv in enableRegistration:ENABLE_REGISTRATION trustProxy:TRUST_PROXY enableBarcode:ENABLE_BARCODE; do
   key="${kv%%:*}"; env="${kv##*:}"

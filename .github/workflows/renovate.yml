@@ -28,7 +28,9 @@ jobs:
   renovate:
     runs-on: main-ha-schautrack
     container:
-      image: renovate/renovate:44
+      # Pinned by digest: this job holds RENOVATE_TOKEN, a PAT that can push.
+      # The tag stays in the reference so Renovate keeps updating tag and digest.
+      image: renovate/renovate:44@sha256:35777dd4aa87beee05ba64c7728a2c5e3c70687fdb654909710bac93c697efd1
     steps:
       - name: Run Renovate
         env:

@@ -499,13 +499,14 @@ upgrade to take effect.
 
 ### Probes
 
-Both blocks are rendered into the container's `livenessProbe`/
-`readinessProbe`, so any valid Pod probe shape works — `httpGet` (the
+All three blocks are rendered into the container's `startupProbe`/
+`livenessProbe`/`readinessProbe`, so any valid Pod probe shape works — `httpGet` (the
 default), `tcpSocket`, `exec`, or `grpc` — plus the usual timing fields
 (`timeoutSeconds`, `failureThreshold`, `successThreshold`).
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
+| `startupProbe` | Startup probe for the app container; liveness and readiness wait until it passes. `null` renders none | `httpGet /api/livez` on port `http`, `periodSeconds: 10`, `failureThreshold: 60` (600 s) |
 | `livenessProbe` | Liveness probe for the app container | `httpGet /api/livez` on port `http`, `initialDelaySeconds: 10`, `periodSeconds: 30` |
 | `readinessProbe` | Readiness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 5`, `periodSeconds: 10`, `timeoutSeconds: 3` |
 
@@ -514,6 +515,16 @@ Liveness uses `/api/livez`, which never touches the database; readiness uses
 replica at once during a database outage, and kubelet then restarts them all
 together. `/api/livez` exists since app v2.5.0; on an older image set
 `livenessProbe.httpGet.path: /api/health`.
+
+The startup probe exists because the app runs its schema migrations, with
+retries, before it starts listening: ten attempts with exponential backoff
+from 1 s sleep 1+2+…+256 = 511 s when the database is not reachable yet (a
+CloudNativePG failover, a cluster cold start). Liveness alone (10 s delay,
+30 s period, 3 failures) killed the container after about 100 s, before the
+retries could finish. 60 × 10 s = 600 s covers the backoff plus about 89 s
+for the attempts themselves; after the tenth failed attempt the app exits by
+itself. If you raise the migration retries, raise `startupProbe.failureThreshold`
+with them.
 
 **Setting a value merges with the default, it does not replace it.** Helm
 deep-merges a values file on top of the chart's defaults key by key, so
@@ -563,6 +574,14 @@ possibly mid-rollout.
 
 The chart is versioned with the application. `helm upgrade` in place is safe
 unless a section below says otherwise.
+
+### Next release
+
+- **New `startupProbe`** on the app container (`/api/livez`, 10 s period,
+  60 failures = 600 s). Liveness no longer kills a pod whose startup
+  migrations are still retrying against a database that is not up yet.
+  Adding it changes the pod template, so the upgrade rolls the pods once.
+  Set `startupProbe: null` to keep the old behaviour.
 
 ### First release after 2.11.1
 

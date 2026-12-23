@@ -84,6 +84,28 @@ resources: {}
   #   cpu: 100m
   #   memory: 128Mi
 
+# Startup probe for the app container. Until it succeeds, Kubernetes runs
+# neither the liveness nor the readiness probe, so a slow start is not
+# mistaken for a wedged process. Same override shape as livenessProbe below;
+# set `startupProbe: null` to render none.
+#
+# Why it exists: the app retries its schema migrations (InitSchemaWithRetry,
+# 10 attempts, exponential backoff from 1 s) BEFORE it starts listening. The
+# backoff alone sleeps 1+2+4+...+256 = 511 s (~8.5 min) when the database is
+# not reachable yet, e.g. during a CloudNativePG failover or a cluster cold
+# start. Without a startup probe, liveness (10 s delay, 30 s period, 3
+# failures) killed the container after ~100 s, so it never got through the
+# retries. 60 x 10 s = 600 s covers the 511 s of backoff plus ~89 s for the
+# ten attempts themselves; after the tenth failed attempt the app exits on
+# its own. /api/livez answers as soon as the listener is up and never touches
+# the database.
+startupProbe:
+  httpGet:
+    path: /api/livez
+    port: http
+  periodSeconds: 10
+  failureThreshold: 60
+
 # Liveness probe for the app container — restarts it if the process stops
 # responding. Rendered as-is via toYaml, so any valid Pod probe (httpGet,
 # tcpSocket, exec) plus the usual timing fields (initialDelaySeconds,
