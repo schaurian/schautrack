@@ -1,59 +1,14 @@
-import { test, expect, type Page } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-import { psql, createIsolatedUser, loginUser, openAddFood } from './fixtures/helpers';
+import { test, expect } from '@playwright/test';
+import { psql, createIsolatedUser, loginUser } from './fixtures/helpers';
 
 /**
- * Accessibility regressions: an axe pass over the main screens, plus the
- * keyboard/focus behaviour axe cannot see (where focus goes after a delete, the
- * add-food dialog's focus handling, the date pill, inline-edit feedback).
- *
- * Rules switched off below are known, open findings rather than accepted ones —
- * each has a reason next to it. Everything else must stay at zero.
+ * Keyboard and focus behaviour axe cannot see: where focus goes after a
+ * delete, the add-food dialog's focus handling, the date pill, inline-edit
+ * feedback. The axe passes themselves, over every screen in both themes and
+ * both sizes, live in a11y-matrix.spec.ts and a11y-register.spec.ts.
  */
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'UTC' });
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
-
-// Known, open findings that live only inside the timeline's share cards:
-// nested-interactive / label-content-name-mismatch — the card is a
-// role="button" that contains the day-dot and label-edit buttons; untangling
-// it is a structural change of that card. The dots are reachable and labeled.
-// They are waived for the share card only. The rest of the page is checked
-// with every rule, and the card itself with every rule but these.
-// (target-size used to be waived here too, until the dots became 44px.)
-const SHARE_CARD = '[data-testid="share-card"]';
-const SHARE_CARD_WAIVED = ['nested-interactive', 'label-content-name-mismatch'];
-
-// Settings and Plan are built from cards headed <h3>, with no h1/h2 above them.
-// Adding only an h1 trades this finding for heading-order; the real fix is
-// moving every card heading to h2, a sweep across ~20 files.
-const NO_H1_YET = ['page-has-heading-one'];
-
-/**
- * Let finite animations (a dialog's fade/zoom-in) finish first: axe measures
- * colour contrast on the rendered pixels, so a half-faded dialog reads as low
- * contrast. Infinite ones (skeleton pulse) are skipped, they never finish.
- */
-async function settleAnimations(page: Page) {
-  await page.evaluate(() => Promise.all(document.getAnimations()
-    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-    .map((a) => a.finished.catch(() => undefined))));
-}
-
-async function expectNoViolations(page: Page, extraDisabled: string[] = []) {
-  await settleAnimations(page);
-  const summarize = (vs: { id: string; nodes: { target: unknown[] }[] }[]) =>
-    vs.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-
-  const page_ = await new AxeBuilder({ page }).withTags(TAGS).disableRules(extraDisabled).exclude(SHARE_CARD).analyze();
-  expect(summarize(page_.violations)).toEqual([]);
-
-  if ((await page.locator(SHARE_CARD).count()) > 0) {
-    const card = await new AxeBuilder({ page }).withTags(TAGS).disableRules([...SHARE_CARD_WAIVED, ...extraDisabled]).include(SHARE_CARD).analyze();
-    expect(summarize(card.violations)).toEqual([]);
-  }
-}
 
 let user: { email: string; password: string; id: string };
 
@@ -75,34 +30,6 @@ test.describe('Accessibility', () => {
 
   test.afterAll(() => {
     psql(`DELETE FROM calorie_entries WHERE user_id = ${user.id}`);
-  });
-
-  test('axe: login page has no violations', async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const page = await ctx.newPage();
-    await page.goto('/login');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expectNoViolations(page);
-    await ctx.close();
-  });
-
-  test('axe: dashboard, add-food dialog, settings and plan have no violations', async ({ browser }) => {
-    seedEntries(['Apple', 'Oatmeal']);
-    const { context: ctx, page } = await loginUser(browser, user.email, user.password);
-    await page.goto('/dashboard');
-    await expect(page.getByRole('button', { name: 'Apple' })).toBeVisible({ timeout: 15000 });
-    await expectNoViolations(page);
-
-    await openAddFood(page);
-    await expectNoViolations(page);
-    await page.keyboard.press('Escape');
-
-    for (const path of ['/settings', '/plan']) {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-      await expectNoViolations(page, NO_H1_YET);
-    }
-    await ctx.close();
   });
 
   test('day picker is a named, focus-ringed button and Tab never lands on a hidden date input', async ({ browser }) => {

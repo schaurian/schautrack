@@ -43,7 +43,7 @@ describe('SavedFoodsModal value editing', () => {
     expect(within(row).getByTestId('saved-food-emoji-slot')).toBeInTheDocument();
     expect(within(row).getByTestId('saved-food-summary')).toHaveTextContent('150 kcal · Protein 5 g · Carbs 27 g · Fat 3 g');
     expect(within(row).queryByRole('button', { name: /^Calories/ })).toBeNull();
-    await user.click(within(row).getByRole('button', { name: 'Edit values of Oats' }));
+    await user.click(within(row).getByRole('button', { name: /^Edit values of Oats,/ }));
     expect(within(row).getByRole('button', { name: /^Calories/ })).toBeInTheDocument();
   });
 

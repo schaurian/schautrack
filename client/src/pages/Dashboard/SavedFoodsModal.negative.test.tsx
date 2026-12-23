@@ -38,7 +38,7 @@ describe('SavedFoodsModal negative values', () => {
       </QueryClientProvider>,
     );
     const row = await screen.findByTestId('saved-food-row');
-    await user.click(within(row).getByRole('button', { name: 'Edit values of Oats' }));
+    await user.click(within(row).getByRole('button', { name: /^Edit values of Oats,/ }));
     await user.click(within(row).getByRole('button', { name: /^Calories/ }));
     const input = document.activeElement as HTMLInputElement;
     await user.clear(input);

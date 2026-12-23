@@ -22,6 +22,7 @@ export default function NotFound() {
       <EmptyState
         icon={FileQuestion}
         title={t('notFound.title')}
+        titleAs="h1"
         body={t('notFound.body')}
         action={
           <Button asChild>

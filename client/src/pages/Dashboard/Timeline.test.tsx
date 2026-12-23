@@ -62,6 +62,8 @@ function renderTimeline(props: Partial<React.ComponentProps<typeof Timeline>> = 
 
 const cards = () => screen.getAllByTestId('share-card');
 const rings = (card: HTMLElement) => Array.from(within(card).getByTestId('week-grid').querySelectorAll('button'));
+/** The card's "switch person" control: a button laid over the card, not the card itself. */
+const selectButton = (card: HTMLElement) => card.querySelector<HTMLButtonElement>(':scope > [data-card-select]');
 
 describe('Timeline self label', () => {
   beforeEach(async () => {
@@ -82,7 +84,7 @@ describe('Timeline self label', () => {
 
   it('switches back to self when the self card is selected', async () => {
     const { onSelectUser } = renderTimeline({ viewedUserId: 2 });
-    await userEvent.click(cards()[0]);
+    await userEvent.click(selectButton(cards()[0])!);
     expect(onSelectUser).toHaveBeenCalledWith(1);
   });
 });
@@ -147,13 +149,13 @@ describe('Timeline week strip', () => {
     const card = cards()[0];
     expect(card).not.toHaveAttribute('role');
     expect(card).not.toHaveAttribute('tabindex');
-    expect(card).not.toHaveAttribute('aria-pressed');
+    expect(selectButton(card)).toBeNull();
     expect(card.querySelector('.border-b-2')).toBeNull();
-    // With a second person the rows are tabs again.
+    // With a second person the rows are tabs again: a pressed toggle per card.
     cleanup();
     renderTimeline();
-    expect(cards()[0]).toHaveAttribute('role', 'button');
-    expect(cards()[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton(cards()[0])).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton(cards()[1])).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('lines seven days up under the weekday header, today outlined and the rest of the week not pickable', () => {
@@ -187,6 +189,31 @@ describe('Timeline week strip', () => {
     expect(mine[0].querySelectorAll('[data-arc]')).toHaveLength(1);
     expect(mine[0].querySelector('[data-arc]')).toHaveAttribute('data-fraction', '1.00');
     expect(mine[1].querySelector('[data-arc]')).toBeNull();
+  });
+
+  it('nests no control inside another (axe nested-interactive): the card is no button, its select button is empty', () => {
+    renderTimeline();
+    for (const card of cards()) {
+      expect(card).not.toHaveAttribute('role');
+      expect(card).not.toHaveAttribute('tabindex');
+      const select = selectButton(card)!;
+      expect(select).not.toBeNull();
+      expect(select.children).toHaveLength(0);
+      // Every other control of the card is outside the select button.
+      const others = [...card.querySelectorAll('button, input, [role="button"], [tabindex]')].filter((el) => el !== select);
+      expect(others.length).toBeGreaterThan(0);
+      for (const el of others) {
+        expect(select.contains(el)).toBe(false);
+        expect(el.parentElement?.closest('button, [role="button"]')).toBeNull();
+      }
+    }
+  });
+
+  it("names a friend's card select button after the friend, with no visible text to mismatch", () => {
+    renderTimeline();
+    const anna = screen.getByRole('button', { name: "View Anna's day" });
+    expect(anna).toHaveAttribute('data-card-select');
+    expect(anna.textContent).toBe('');
   });
 
   it("picks a linked user's day without also switching person on the card", async () => {

@@ -47,10 +47,30 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
 }) {
+  // Radix hands focus back to an AlertDialogTrigger on close. Every caller
+  // here opens it from its own button (open={...}), so there is no trigger
+  // and focus fell to <body>. Remember what had focus as it opens (Radix asks
+  // onOpenAutoFocus before it moves focus in) and give it back on close.
+  const returnFocus = React.useRef<HTMLElement | null>(null)
+  const rememberFocus = (e: Event) => {
+    returnFocus.current = document.activeElement as HTMLElement | null
+    onOpenAutoFocus?.(e)
+  }
+  const restoreFocus = (e: Event) => {
+    onCloseAutoFocus?.(e)
+    if (e.defaultPrevented) return
+    e.preventDefault()
+    const el = returnFocus.current
+    returnFocus.current = null
+    if (el?.isConnected) el.focus()
+  }
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -61,6 +81,8 @@ function AlertDialogContent({
           "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 data-[size=sm]:max-w-xs data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[size=default]:sm:max-w-lg",
           className
         )}
+        onOpenAutoFocus={rememberFocus}
+        onCloseAutoFocus={restoreFocus}
         {...props}
       />
     </AlertDialogPortal>
