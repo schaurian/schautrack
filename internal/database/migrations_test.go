@@ -242,16 +242,19 @@ func TestMigrationsHealJSONNullMacroSettings(t *testing.T) {
 	}
 }
 
-// TestRerunMigrationsTakeNoExclusiveTableLock: every pod start, and every test
-// package in CI, re-runs the migrations against a schema that is already
-// complete. ALTER TABLE ... ADD COLUMN IF NOT EXISTS (and ADD CONSTRAINT caught
-// as duplicate_object, SET DEFAULT, DROP NOT NULL) take ACCESS EXCLUSIVE on the
+// TestRerunMigrationsBlockNoWriter: every pod start, and every test package in
+// CI, re-runs the migrations against a schema that is already complete.
+// ALTER TABLE ... ADD COLUMN IF NOT EXISTS (and ADD CONSTRAINT caught as
+// duplicate_object, SET DEFAULT, DROP NOT NULL) take ACCESS EXCLUSIVE on the
 // table before finding nothing to do, so the no-op re-run queued behind — and
-// deadlocked with — ordinary queries: CI run 50684876998 failed with
-// "migration body_fat: ERROR: deadlock detected". Here another session holds
-// ACCESS SHARE (what any SELECT takes) on every table while the migrations
-// re-run under a lock_timeout; a single ACCESS EXCLUSIVE request fails it.
-func TestRerunMigrationsTakeNoExclusiveTableLock(t *testing.T) {
+// deadlocked with — ordinary queries: CI runs 50684876998, 50928917813 and
+// 50991012329 failed with "migration body_fat: ERROR: deadlock detected"
+// against a cascading DELETE FROM users. CREATE INDEX IF NOT EXISTS likewise
+// locks the table SHARE, which conflicts with every INSERT, UPDATE and DELETE.
+// Here another session holds ROW EXCLUSIVE (what any write takes) on every
+// table while the migrations re-run under a lock_timeout; a single lock that
+// would make a writer wait — SHARE or stronger — fails it.
+func TestRerunMigrationsBlockNoWriter(t *testing.T) {
 	url := dbtest.FreshDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -285,7 +288,7 @@ func TestRerunMigrationsTakeNoExclusiveTableLock(t *testing.T) {
 	if len(tables) < 10 {
 		t.Fatalf("found %d tables after migrating; the lock below would prove nothing", len(tables))
 	}
-	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tables, ", ")+" IN ACCESS SHARE MODE"); err != nil {
+	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tables, ", ")+" IN ROW EXCLUSIVE MODE"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -300,6 +303,62 @@ func TestRerunMigrationsTakeNoExclusiveTableLock(t *testing.T) {
 	}
 	defer rerun.Close()
 	if err := runAllMigrations(ctx, rerun); err != nil {
-		t.Errorf("re-running the migrations while another session reads every table: %v", err)
+		t.Errorf("re-running the migrations while another session writes every table: %v", err)
+	}
+}
+
+// TestCreateIndexesRecreatesAMissingIndex: createIndexes skips an index that
+// already exists, so it must still find the ones that do not — including a
+// quoted mixed-case name ("IDX_session_expire"), which the catalog stores
+// verbatim, and an unquoted one, which it stores folded to lower case.
+func TestCreateIndexesRecreatesAMissingIndex(t *testing.T) {
+	url := dbtest.FreshDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool, err := NewPool(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := runAllMigrations(ctx, pool); err != nil {
+		t.Fatalf("first run: %v", err)
+	}
+	indexes := []string{"IDX_session_expire", "account_links_pair_idx", "weight_unique_per_day_idx"}
+	if _, err := pool.Exec(ctx, `DROP INDEX "IDX_session_expire", account_links_pair_idx, weight_unique_per_day_idx`); err != nil {
+		t.Fatal(err)
+	}
+	if err := runAllMigrations(ctx, pool); err != nil {
+		t.Fatalf("re-run: %v", err)
+	}
+	for _, name := range indexes {
+		var exists bool
+		if err := pool.QueryRow(ctx, `SELECT to_regclass(quote_ident($1)) IS NOT NULL`, name).Scan(&exists); err != nil {
+			t.Fatal(err)
+		}
+		if !exists {
+			t.Errorf("index %s was dropped and the re-run did not recreate it", name)
+		}
+	}
+}
+
+func TestIndexName(t *testing.T) {
+	for stmt, want := range map[string]string{
+		`CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire")`:        "IDX_session_expire",
+		"\n\t\t\tCREATE UNIQUE INDEX IF NOT EXISTS Account_Links_Pair_Idx\n\t\t\t\tON x": "account_links_pair_idx",
+		`create index if not exists todos_user_idx on todos (user_id)`:                   "todos_user_idx",
+	} {
+		got, err := indexName(stmt)
+		if err != nil || got != want {
+			t.Errorf("indexName(%q) = %q, %v; want %q", stmt, got, err, want)
+		}
+	}
+	for _, stmt := range []string{
+		`CREATE INDEX todos_user_idx ON todos (user_id)`,
+		`CREATE INDEX CONCURRENTLY IF NOT EXISTS x ON t (c)`,
+		`ALTER TABLE t ADD COLUMN c INT`,
+	} {
+		if _, err := indexName(stmt); err == nil {
+			t.Errorf("indexName(%q) accepted a statement createIndexes cannot gate", stmt)
+		}
 	}
 }

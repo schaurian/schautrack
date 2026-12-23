@@ -2,9 +2,10 @@ package database
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
+
+	"schautrack/internal/dbtest"
 )
 
 // TestOnboardingBackfillRunsOnlyOnColumnCreation pins the one thing
@@ -18,15 +19,13 @@ import (
 // needle by backfilling only when it is the one that created the column, so
 // both halves are asserted here.
 //
-// Skipped unless TEST_DATABASE_URL is set, matching the other integration
-// tests in this package. Run locally with, e.g.:
-//
-//	TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' go test ./internal/database/ -run TestOnboardingBackfill -v
+// It runs in a database of its own. Dropping users.onboarding_completed_at on
+// the shared one took ACCESS EXCLUSIVE on users while other packages' tests
+// queried it, failed their queries on the missing column, made the next
+// package's migration re-add it for real (ACCESS EXCLUSIVE again), and the
+// re-add's backfill marked every other test's user as onboarded.
 func TestOnboardingBackfillRunsOnlyOnColumnCreation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
-	}
+	url := dbtest.FreshDatabase(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -43,12 +42,6 @@ func TestOnboardingBackfillRunsOnlyOnColumnCreation(t *testing.T) {
 
 	const legacyEmail = "onboarding-legacy@migration.test"
 	const freshEmail = "onboarding-fresh@migration.test"
-	cleanup := func() {
-		pool.Exec(ctx, `DELETE FROM users WHERE email = ANY($1)`, []string{legacyEmail, freshEmail})
-	}
-	cleanup()
-	t.Cleanup(cleanup)
-
 	// Rewind to a pre-feature schema so the migration has to create the column.
 	if _, err := pool.Exec(ctx, `ALTER TABLE users DROP COLUMN IF EXISTS onboarding_completed_at`); err != nil {
 		t.Fatalf("dropping the column to simulate an old schema failed: %v", err)
