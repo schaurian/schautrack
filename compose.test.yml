@@ -41,6 +41,9 @@ services:
       - CAPTCHA_BYPASS=true
       - AI_PROVIDER=openai
       - AI_KEY=test-fake-key-for-e2e
+      # openai needs a model too: without one the estimate is unavailable and
+      # the dashboard hides the AI button (the specs mock the estimate itself).
+      - AI_MODEL=gpt-4o-mini
       # Test-only value: without a valid secret the server refuses personal AI keys.
       - AI_KEY_ENCRYPTION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       - SUPPORT_EMAIL=support@test.com

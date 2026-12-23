@@ -420,22 +420,24 @@ func main() {
 	// one CGNAT would otherwise share a single bucket.
 	// The barcode and AI handlers are the app's own, injected rather than
 	// reimplemented: one lookup path, one billing path, no chance of the API
-	// and the UI disagreeing. Left nil when the feature is off, which makes the
-	// v1 route answer 404 instead of 500.
-	var v1Barcode http.HandlerFunc
-	if cfg.EnableBarcode {
-		v1Barcode = handler.Barcode(cfg)
-	}
+	// and the UI disagreeing. Whether each is on is decided per request
+	// (BarcodeEnabled, AIAvailable) from the same functions the session route
+	// and the dashboard use, so the admin panel's hot settings reach every
+	// surface without a restart; when off, the v1 routes answer 404
+	// feature-disabled.
+	barcodeLookup := handler.Barcode(cfg)
 	v1Handler := &handler.V1Handler{
-		Pool:         pool,
-		Broker:       sseBroker,
-		BuildVersion: cfg.BuildVersion,
-		BaseURL:      cfg.BaseURL,
-		Barcode:      v1Barcode,
-		AIEstimate:   aiHandler.Estimate,
-		AIUsage:      entriesHandler.AIUsageV1,
-		AIProvider:   entriesHandler.AIProviderKey,
-		TokenLimiter: middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
+		Pool:           pool,
+		Broker:         sseBroker,
+		BuildVersion:   cfg.BuildVersion,
+		BaseURL:        cfg.BaseURL,
+		Barcode:        barcodeLookup,
+		BarcodeEnabled: handler.BarcodeEnabledFunc(settingsCache),
+		AIEstimate:     aiHandler.Estimate,
+		AIAvailable:    handler.AIAvailableFunc(settingsCache, cfg.AIKeyEncryptSecret),
+		AIUsage:        entriesHandler.AIUsageV1,
+		AIProvider:     entriesHandler.AIProviderKey,
+		TokenLimiter:   middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
 		// Injecting the handlers without the limiters that guard them made the
 		// API the cheap path to the expensive operations: RATE_LIMIT_API_TOKEN
 		// (60/min) against 5 per 5 minutes for an estimate and 30/min for a
@@ -449,10 +451,10 @@ func main() {
 	apiV1IPLimiter := middleware.NewProblemRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
 	r.With(apiV1IPLimiter.Middleware).Mount("/api/v1", v1Handler.MountAPIV1(pool))
 
-	// Barcode
-	if cfg.EnableBarcode {
-		r.With(middleware.RequireLogin, barcodeLimiter.Middleware).Get("/api/barcode/{code}", handler.Barcode(cfg))
-	}
+	// Barcode. Always mounted: RequireBarcode reads ENABLE_BARCODE / the admin
+	// panel's enable_barcode per request (a hot setting), ahead of the limiter.
+	r.With(middleware.RequireLogin, handler.RequireBarcode(settingsCache), barcodeLimiter.Middleware).
+		Get("/api/barcode/{code}", barcodeLookup)
 
 	// Admin routes
 	adminHandler := &handler.AdminHandler{Pool: pool, Settings: settingsCache, Cfg: cfg, Email: emailService, Broker: sseBroker}

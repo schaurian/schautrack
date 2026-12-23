@@ -85,11 +85,7 @@ func (h *EntriesHandler) getAIProviderName(r *http.Request, user *model.User) *s
 }
 
 func (h *EntriesHandler) isBarcodeEnabled(ctx context.Context) bool {
-	result := h.Settings.GetEffectiveSetting(ctx, "enable_barcode", os.Getenv("ENABLE_BARCODE"))
-	if result.Value == nil {
-		return true // default enabled
-	}
-	return !config.IsFalse(*result.Value)
+	return barcodeEnabled(ctx, h.Settings)
 }
 
 // Dashboard handles GET /api/dashboard
@@ -409,16 +405,21 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 // aiKeyState reports whether the account can run an AI estimate at all, and
-// whether it would run on the operator's global key rather than its own.
+// whether it would run on the operator's global key rather than its own. It
+// answers from resolveUserAI, the estimate handler's own preconditions, so the
+// dashboard never offers an estimate the endpoint then refuses (a personal key
+// with no provider chosen used to count as enabled) and never hides one it
+// would serve (keyless ollama used to count as disabled).
 func (h *EntriesHandler) aiKeyState(ctx context.Context, user *model.User) (enabled, usingGlobalKey bool) {
-	if user.AIKey != nil && *user.AIKey != "" {
-		return true, false
+	var encryptSecret string
+	if h.Cfg != nil {
+		encryptSecret = h.Cfg.AIKeyEncryptSecret
 	}
-	globalKey := h.Settings.GetEffectiveSetting(ctx, "ai_key", h.Cfg.AIKey)
-	if globalKey.Value != nil && *globalKey.Value != "" {
-		return true, true
+	setup, problem := resolveUserAI(ctx, h.Settings, encryptSecret, user)
+	if problem != "" {
+		return false, false
 	}
-	return false, false
+	return true, setup.UsingGlobalKey
 }
 
 // aiDailyLimit is the daily estimate cap as the dashboard has always read it:

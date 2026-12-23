@@ -1242,7 +1242,7 @@ POST /api/v1/ai/estimate
 
 **Scope:** `ai:estimate`
 
-Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 when no AI provider is configured; `GET /me` reports whether it is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed.
+Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -1753,18 +1753,18 @@ The server answering.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `features` | `object` | yes | Which OPTIONAL endpoints this deployment actually serves. Separate from the account-level `features` below on purpose: this is how the operator configured the instance, that is what the user switched on, and a client needs to tell "you turned this off" apart from "this server does not offer it". Both fields are always present. |
+| `features` | `object` | yes | Which OPTIONAL endpoints this deployment actually serves. Separate from the account-level `features` below on purpose: this is how the operator configured the instance, that is what the user switched on, and a client needs to tell "you turned this off" apart from "this server does not offer it". Both fields are always present and reflect the configuration at the time of the request; `ai_estimate` also counts the account's own AI key when the server has none. |
 | `today` | `string` (date) | yes | Today's date in the account's time zone. |
 | `version` | `string` | yes | The running build version. |
 
 #### server.features
 
-Which OPTIONAL endpoints this deployment actually serves. Separate from the account-level `features` below on purpose: this is how the operator configured the instance, that is what the user switched on, and a client needs to tell "you turned this off" apart from "this server does not offer it". Both fields are always present.
+Which OPTIONAL endpoints this deployment actually serves. Separate from the account-level `features` below on purpose: this is how the operator configured the instance, that is what the user switched on, and a client needs to tell "you turned this off" apart from "this server does not offer it". Both fields are always present and reflect the configuration at the time of the request; `ai_estimate` also counts the account's own AI key when the server has none.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ai_estimate` | `boolean` | yes | An AI provider is configured, so `POST /ai/estimate` is live. The account's daily cap still applies on top. |
-| `barcode` | `boolean` | yes | `GET /barcode/{code}` will attempt a lookup. When `false` it answers 404 `feature-disabled`. |
+| `ai_estimate` | `boolean` | yes | An AI provider is configured and usable for this account (the server's key, or the account's own key when the server has none), so `POST /ai/estimate` is live. When `false` it answers 404 `feature-disabled` before reading the photo. The account's daily cap still applies on top. |
+| `barcode` | `boolean` | yes | `GET /barcode/{code}` will attempt a lookup. When `false` it answers 404 `feature-disabled`. Follows the operator's setting at the time of the request, so it can change without a server restart. |
 
 #### token
 

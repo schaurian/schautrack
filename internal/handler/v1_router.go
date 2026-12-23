@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -41,11 +42,22 @@ type V1Handler struct {
 
 	// Barcode and AIEstimate are the app's own handlers, injected rather than
 	// reimplemented so the API and the UI cannot disagree about what a barcode
-	// resolves to or how an estimate is billed. Nil when the feature is
-	// disabled (ENABLE_BARCODE=false) or unconfigured (no AI provider), in
-	// which case the route answers 404 rather than 500.
+	// resolves to or how an estimate is billed. Nil means the server does not
+	// offer the feature at all, in which case the route answers 404
+	// feature-disabled rather than 500.
 	Barcode    http.HandlerFunc
 	AIEstimate http.HandlerFunc
+
+	// BarcodeEnabled and AIAvailable decide per request whether the two
+	// features above are on, so the admin panel's hot enable_barcode switch
+	// and the AI settings take effect without a restart, and so the v1 route
+	// and GET /me's server.features answer from the same function as the
+	// session route and the dashboard (BarcodeEnabledFunc, AIAvailableFunc).
+	// AI availability is per account: a personal key can make it available
+	// to one user and not another. Nil means "on whenever the handler is
+	// set", which is what tests that inject a stub handler rely on.
+	BarcodeEnabled func(ctx context.Context) bool
+	AIAvailable    func(r *http.Request, user *model.User) bool
 
 	// AIUsage reports the account's AI-estimate allowance for GET /me's `ai`.
 	// It is EntriesHandler.AIUsageV1, injected for the same reason as the two
@@ -199,7 +211,10 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		// a 403 costs nothing to serve, and letting a wrongly-scoped token burn
 		// the account's estimate budget would let it deny service to the
 		// correctly-scoped token beside it.
-		r.With(middleware.RequireScope(service.ScopeFoodsRead),
+		//
+		// The feature gate runs before the limiter too: a disabled lookup must
+		// not spend the account's lookup budget.
+		r.With(middleware.RequireScope(service.ScopeFoodsRead), h.requireBarcode,
 			optionalLimiter(h.BarcodeLimiter)).Get("/barcode/{code}", h.BarcodeV1)
 
 		// Its own scope, implied by nothing: every call spends real money.
@@ -219,7 +234,13 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		// ReadTimeout to arrive. It runs after the scope check, so a token
 		// that may not estimate never gets the long window, and OUTSIDE
 		// withIdempotencyLimit, which is the first thing to read the body.
-		r.With(middleware.RequireScope(service.ScopeAIEstimate),
+		//
+		// requireAIEstimate answers 404 feature-disabled before any of that:
+		// before the body is read (a 10 MB photo upload for a refusal), before
+		// withIdempotencyLimit can store the refusal under the caller's key
+		// (a retry after the operator enables AI would replay the 404), and
+		// before the limiter spends a slot.
+		r.With(middleware.RequireScope(service.ScopeAIEstimate), h.requireAIEstimate,
 			middleware.UploadDeadline(UploadReadTimeout, UploadWriteTimeout)).
 			Post("/ai/estimate", h.withIdempotencyLimit(maxAIRequestBytes, limitedBy(h.AILimiter, h.EstimateV1)))
 

@@ -76,11 +76,14 @@ type v1Me struct {
 // genuine not-found without parsing the problem `type`. Both fields are always
 // present so a client never has to distinguish false from absent.
 type v1ServerFeatures struct {
-	// Barcode is true when BarcodeV1 is wired, i.e. GET /barcode/{code} will
-	// attempt a lookup rather than answering feature-disabled.
+	// Barcode is true when GET /barcode/{code} will attempt a lookup rather
+	// than answering feature-disabled: ENABLE_BARCODE, else the admin panel's
+	// enable_barcode, read at request time (V1Handler.barcodeOn).
 	Barcode bool `json:"barcode"`
 
-	// AIEstimate is true when an AI provider is configured. The account's own
+	// AIEstimate is true when POST /ai/estimate can run for THIS account: a
+	// provider is set and usable with the key, endpoint and model that
+	// resolveUserAI would hand it (V1Handler.aiEstimateOn). The account's own
 	// daily cap still applies on top — this only says the endpoint is live.
 	AIEstimate bool `json:"ai_estimate"`
 }

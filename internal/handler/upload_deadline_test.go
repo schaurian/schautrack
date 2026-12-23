@@ -301,7 +301,7 @@ func TestV1EstimateRouteExtendsItsDeadlines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "r.With(middleware.RequireScope(service.ScopeAIEstimate),\n" +
+	want := "r.With(middleware.RequireScope(service.ScopeAIEstimate), h.requireAIEstimate,\n" +
 		"\t\t\tmiddleware.UploadDeadline(UploadReadTimeout, UploadWriteTimeout)).\n" +
 		"\t\t\tPost(\"/ai/estimate\", h.withIdempotencyLimit("
 	if !strings.Contains(string(src), want) {

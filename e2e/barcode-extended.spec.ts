@@ -58,6 +58,12 @@ test.describe('Barcode Extended', () => {
     await expect(dialog.getByRole('group', { name: 'Ways to add' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Scan barcode' })).toHaveCount(0);
 
+    // The switch turns the lookup off too, not just the button: the route was
+    // mounted once at boot from ENABLE_BARCODE and kept serving.
+    const off = await page.request.get('/api/barcode/4006381333931');
+    expect(off.status()).toBe(404);
+    expect(await off.json()).toMatchObject({ ok: false });
+
     // Restore
     await setAdminSetting(browser, 'enable_barcode', 'true');
     await ctx.close();
