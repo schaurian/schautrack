@@ -168,10 +168,10 @@ func (b *Broker) StreamCount(userID int, surface string) int {
 func (b *Broker) Unsubscribe(userID int, ch chan []byte) {
 	b.mu.Lock()
 	registered := false
+	delete(b.surfaces, ch)
 	if set, ok := b.clients[userID]; ok {
 		_, registered = set[ch]
 		delete(set, ch)
-		delete(b.surfaces, ch)
 		if len(set) == 0 {
 			delete(b.clients, userID)
 		}
