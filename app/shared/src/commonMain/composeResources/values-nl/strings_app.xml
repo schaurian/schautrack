@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
+     the rest of the app-only wording stays English. Keep the keys in step with
+     the other languages (AppStringsLocalesTest). -->
+<resources>
+    <string name="signout_token_not_revoked">Afgemeld op dit apparaat. Het toegangstoken van de app kon niet op de server worden ingetrokken; je kunt het intrekken onder Account → API-tokens.</string>
+    <string name="session_ended">Je sessie is beëindigd. Log opnieuw in.</string>
+</resources>

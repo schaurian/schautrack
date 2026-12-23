@@ -183,11 +183,11 @@ private fun SignedInShell(
     val hs by home.state.collectAsStateWithLifecycle()
     val rejected by scope.tokenRejected.collectAsStateWithLifecycle()
     LaunchedEffect(rejected) { if (rejected) home.expired() }
-    LaunchedEffect(hs.signedOut) { if (hs.signedOut) onSignedOut(hs.signOutNote) }
+    val signOutNote = hs.signOutNote?.let { stringResource(it) }
+    LaunchedEffect(hs.signedOut) { if (hs.signedOut) onSignedOut(signOutNote) }
 
     val me = hs.me
     val rescopeNotice = stringResource(Res.string.rescope_title)
-    val deletedNote = stringResource(Res.string.auth__deleteaccount_accountdeletedsuccess)
     when (val gate = hs.gate) {
         Gate.Loading -> Column(Modifier.fillMaxSize().safeDrawingPadding()) { PageSkeleton(PageSkeletonVariant.Dashboard) }
         is Gate.Failed -> GateFailedScreen(gate.message, hs.signingOut, onRetry = home::load, onSignOut = home::signOut)
@@ -228,7 +228,7 @@ private fun SignedInShell(
                 signingOut = hs.signingOut,
                 onSignOut = home::signOut,
                 onMeChanged = home::setMe,
-                onAccountDeleted = { home.accountDeleted(deletedNote) },
+                onAccountDeleted = home::accountDeleted,
                 linkArrivals = pending.arrivals,
             )
         }

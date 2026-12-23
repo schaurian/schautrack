@@ -121,6 +121,7 @@ class FakeAccountApi : FakeBase(), AccountApi {
     override suspend fun passkeyRegisterFinish(name: String, responseJson: String) { record("passkeyRegisterFinish", name, responseJson) }
     override suspend fun passkeyRename(id: Long, name: String) { record("passkeyRename", id, name) }
     override suspend fun passkeyDelete(id: Long) { record("passkeyDelete", id) }
+    override suspend fun oidcLinkBegin() { record("oidcLinkBegin") }
     override suspend fun oidcUnlink(accountId: Long) { record("oidcUnlink", accountId) }
     override suspend fun tokens(): TokenList { record("tokens"); return tokenList }
     override suspend fun createToken(name: String, scopes: List<String>, expiresInDays: Int?): MintedToken {

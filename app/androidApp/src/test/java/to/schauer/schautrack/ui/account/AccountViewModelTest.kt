@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.Session
 import to.schauer.schautrack.data.auth.Pkce
 import to.schauer.schautrack.data.http.StepUpMethod
@@ -198,6 +199,79 @@ class AccountViewModelTest {
 
         vm.ssoRedirect(OidcRedirect(code = "code-two", error = null, state = state))
         assertEquals("a second redirect must not be exchanged", 1, f.auth.calls("oidcExchange").size)
+    }
+
+    // Backlog 6 (#879): the server wants a fresh step-up before it spends a link code; the app linked outside the runner.
+    @Test
+    fun `sso link steps up before the Custom Tab opens`() {
+        val vm = vm()
+        f.account.failNext(stepUp())
+        vm.ssoLink("to.schauer.schautrack:/oidc-done")
+        assertEquals("the gate is asked once, then again after the step-up", 2, f.account.calls("oidcLinkBegin").size)
+        assertEquals(1, stepUps.size)
+        val url = vm.state.value.openUrl!!.toHttpUrl()
+        assertEquals("link", url.queryParameter("purpose"))
+        assertTrue(vm.awaitingSso)
+        assertNull(vm.state.value.message)
+        vm.urlOpened()
+        assertNull(vm.state.value.openUrl)
+    }
+
+    @Test
+    fun `a dismissed step-up opens no tab and shows no link failure`() {
+        val vm = AccountViewModel(f.apis, store, ownTokenId = 42, requestStepUp = { req, _ -> stepUps += req })
+        f.account.failNext(stepUp())
+        vm.ssoLink("to.schauer.schautrack:/oidc-done")
+        assertEquals(1, stepUps.size)
+        assertNull(vm.state.value.openUrl)
+        assertFalse(vm.awaitingSso)
+        assertNull(vm.state.value.busy)
+        assertNull(vm.state.value.message)
+    }
+
+    @Test
+    fun `a link code refused for step-up is redeemed again after the step-up`() {
+        val vm = vm()
+        vm.ssoLink("to.schauer.schautrack:/oidc-done")
+        val state = vm.state.value.openUrl!!.toHttpUrl().queryParameter("state")!!
+        f.auth.failNext(stepUp())
+        vm.ssoRedirect(OidcRedirect(code = "code-one", error = null, state = state))
+        val ex = f.auth.calls("oidcExchange")
+        assertEquals(2, ex.size)
+        assertEquals("the same, unspent code", listOf("code-one", "code-one"), ex.map { it.args[0] })
+        assertEquals(1, stepUps.size)
+        assertEquals(false, vm.state.value.message?.isError)
+        assertEquals(Res.string.settings__oidc_success_oidc_linked, vm.state.value.message?.res)
+        assertNull(vm.state.value.busy)
+    }
+
+    @Test
+    fun `a second step-up on the link exchange is an error and does not loop`() {
+        val vm = vm()
+        vm.ssoLink("to.schauer.schautrack:/oidc-done")
+        val state = vm.state.value.openUrl!!.toHttpUrl().queryParameter("state")!!
+        f.auth.failNext(stepUp())
+        f.auth.failNext(stepUp())
+        vm.ssoRedirect(OidcRedirect(code = "code-one", error = null, state = state))
+        assertEquals(2, f.auth.calls("oidcExchange").size)
+        assertEquals(1, stepUps.size)
+        assertEquals(true, vm.state.value.message?.isError)
+        assertEquals(Res.string.settings__oidc_errors_oidc_link_failed, vm.state.value.message?.res)
+        assertNull(vm.state.value.busy)
+    }
+
+    // Backlog 16: a failed token list looked like "no tokens yet".
+    @Test
+    fun `a token list that fails to load shows an error, and a retry loads it`() {
+        f.account.tokenList = TokenList(tokens = listOf(ApiToken(43, "script")))
+        val vm = vm()
+        f.account.failNext(ApiException(500, null, "The server answered 500."))
+        vm.open(AccountSheet.Tokens)
+        assertNull("no empty list in place of the error", vm.state.value.tokens)
+        assertEquals("The server answered 500.", vm.state.value.tokensError)
+        vm.loadTokens()
+        assertNull(vm.state.value.tokensError)
+        assertEquals(listOf(43L), vm.state.value.tokens?.tokens?.map { it.id })
     }
 
     // Sweep APP-25: Account read its settings once per session; a change made on the web never showed.

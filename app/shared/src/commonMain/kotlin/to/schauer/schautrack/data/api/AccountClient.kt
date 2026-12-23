@@ -92,6 +92,10 @@ class AccountClient(private val http: SessionHttp) : AccountApi {
         http.postJson("passkeys/delete", obj("id" to JsonPrimitive(id)))
     }
 
+    override suspend fun oidcLinkBegin() {
+        http.postJson("auth/oidc/link")
+    }
+
     override suspend fun oidcUnlink(accountId: Long) {
         http.postJson("settings/oidc/unlink", obj("id" to JsonPrimitive(accountId)))
     }

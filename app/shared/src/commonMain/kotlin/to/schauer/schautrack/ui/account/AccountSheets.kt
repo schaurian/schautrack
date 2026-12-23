@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import to.schauer.schautrack.data.model.ApiToken
 import to.schauer.schautrack.data.model.Me
+import to.schauer.schautrack.ui.design.ErrorState
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.StAlert
 import to.schauer.schautrack.ui.design.StAlertDialog
@@ -459,7 +460,6 @@ private fun ListFrame(content: @Composable () -> Unit) {
 
 @Composable
 private fun SsoSheet(vm: AccountViewModel, s: AccountState) {
-    val platform = LocalPlatform.current
     val provider = s.authInfo?.oidc ?: return
     val linked = s.settings?.user?.oidcLinked == true
     var confirm by remember { mutableStateOf(false) }
@@ -483,7 +483,7 @@ private fun SsoSheet(vm: AccountViewModel, s: AccountState) {
                 )
             } else {
                 StButton(
-                    stringResource(Res.string.settings__oidc_link), { platform.openAuth(vm.ssoLinkUrl(oidcRedirectUri())) },
+                    stringResource(Res.string.settings__oidc_link), { vm.ssoLink(oidcRedirectUri()) },
                     size = StButtonSize.Sm, loading = s.busy == AccountBusy.Sso, modifier = Modifier.testTag("sso-link"),
                 )
             }
@@ -518,7 +518,9 @@ private fun TokensSheet(vm: AccountViewModel, s: AccountState, me: Me, serverUrl
     val list = s.tokens
     StSheet(vm::close, stringResource(Res.string.settings__apitokens_heading), testTag = "tokens-sheet", secure = true) {
         if (list == null) {
-            StSkeleton(Modifier.fillMaxWidth().heightIn(min = 56.dp))
+            val err = s.tokensError
+            if (err != null) ErrorState(vm::loadTokens, Modifier.fillMaxWidth().testTag("tokens-error"), detail = err)
+            else StSkeleton(Modifier.fillMaxWidth().heightIn(min = 56.dp))
             return@StSheet
         }
         Muted(stringResource(Res.string.settings__apitokens_intro))

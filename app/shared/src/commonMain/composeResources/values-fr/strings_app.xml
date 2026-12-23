@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
+     the rest of the app-only wording stays English. Keep the keys in step with
+     the other languages (AppStringsLocalesTest). -->
+<resources>
+    <string name="signout_token_not_revoked">Déconnecté sur cet appareil. Le jeton d'accès de l'application n'a pas pu être révoqué sur le serveur ; vous pouvez le révoquer dans Compte → Jetons d'API.</string>
+    <string name="session_ended">Votre session a pris fin. Veuillez vous reconnecter.</string>
+</resources>

@@ -451,7 +451,7 @@ private fun LegendItem(color: Color, dashed: Boolean, label: String, tag: String
 
 /**
  * The SUNDAY-first regions of CLDR's weekData; every other region the app's
- * languages default to starts on Monday. A tag without a region is Monday.
+ * languages default to starts on Monday.
  */
 private val SUNDAY_FIRST_REGIONS = setOf(
     "AG", "AS", "BD", "BR", "BS", "BT", "BW", "BZ", "CA", "CN", "CO", "DM", "DO", "ET", "GT", "GU", "HK", "HN", "ID",
@@ -459,9 +459,27 @@ private val SUNDAY_FIRST_REGIONS = setOf(
     "PK", "PR", "PT", "PY", "SA", "SG", "SV", "TH", "TT", "TW", "UM", "US", "VE", "VI", "WS", "YE", "ZA", "ZW",
 )
 
-/** The first day of the week for a BCP 47 tag's region ("en-US" Sunday, "de-DE" and "en-GB" Monday). */
+/**
+ * CLDR likely-subtags regions of the languages whose likely region starts the
+ * week on Sunday: what the web's `Intl.Locale(tag).maximize()` gives a tag
+ * without a region ("en" → en-US, "pt" → pt-BR). Every other language's likely
+ * region (de-DE, es-ES, fr-FR, it-IT, nl-NL, pl-PL, …) starts on Monday.
+ */
+private val LIKELY_REGION = mapOf(
+    "en" to "US", "pt" to "BR", "ja" to "JP", "zh" to "CN", "ko" to "KR", "he" to "IL", "iw" to "IL",
+    "hi" to "IN", "th" to "TH", "id" to "ID", "in" to "ID", "fil" to "PH",
+)
+
+/**
+ * The first day of the week for a BCP 47 tag, like the web's firstWeekday:
+ * its region ("en-US" Sunday, "de-DE" and "en-GB" Monday), else the
+ * language's likely region ("en" Sunday, "de" Monday).
+ */
 fun firstWeekday(localeTag: String): DayOfWeek {
-    val region = localeTag.split('-', '_').drop(1).firstOrNull { it.length == 2 && it.all(Char::isLetter) }?.uppercase()
+    val parts = localeTag.split('-', '_')
+    val region = parts.drop(1).firstOrNull { (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit)) }
+        ?.uppercase()
+        ?: LIKELY_REGION[parts.first().lowercase()]
     return if (region != null && region in SUNDAY_FIRST_REGIONS) DayOfWeek.SUNDAY else DayOfWeek.MONDAY
 }
 

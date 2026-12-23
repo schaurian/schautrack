@@ -205,6 +205,22 @@ fun daySelectable(day: LocalDate, min: LocalDate?, max: LocalDate?): Boolean =
     (min == null || day >= min) && (max == null || day <= max)
 
 /**
+ * The picker's opening day and year range. [initial] is clamped into
+ * [min]..[max]: a plan goal whose target date has passed opens on [min], not
+ * on a day the picker cannot select. The range always holds that day's year,
+ * because Material 3's picker state refuses an opening day outside it (a goal
+ * for Dec 31 opened in January crashed the Plan tab).
+ */
+fun dayPickerBounds(initial: LocalDate, min: LocalDate?, max: LocalDate?): Pair<LocalDate, IntRange> {
+    var start = initial
+    if (min != null && start < min) start = min
+    if (max != null && start > max) start = max
+    val first = min?.year ?: minOf(2000, start.year)
+    val last = max?.year ?: (maxOf(start.year, first) + 10)
+    return start to first..maxOf(first, last)
+}
+
+/**
  * The app's one date picker (Compose, so it follows the app's theme and dark
  * base): Today and Add food cap it at [max] (the server's today); the plan's
  * target date starts at [min] (the day after).
@@ -212,9 +228,10 @@ fun daySelectable(day: LocalDate, min: LocalDate?, max: LocalDate?): Boolean =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayPickerDialog(initial: LocalDate, max: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit, min: LocalDate? = null) {
+    val (start, years) = dayPickerBounds(initial, min, max)
     val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-        yearRange = (min?.year ?: 2000)..(max?.year ?: (maxOf(initial.year, min?.year ?: 0) + 10)),
+        initialSelectedDateMillis = start.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
+        yearRange = years,
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long) =
                 daySelectable(utcDay(utcTimeMillis), min, max)

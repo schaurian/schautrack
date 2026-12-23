@@ -134,6 +134,40 @@ fun untilNextMidnight(now: kotlin.time.Instant, zone: kotlinx.datetime.TimeZone)
 data class EntryEditValues(val calories: Int?, val macros: Map<Metric, Int?>)
 
 /**
+ * Whether the edit sheet offers [e]'s calories (the web's kcalEditable, #896/#899):
+ * always without auto-calc; under auto-calc only while the entry has no protein,
+ * carbs or fat once saved, because the server computes the calories of an entry
+ * with them and refuses a value set by hand. Zero counts as none; fiber and sugar
+ * do not count. [macros] is the sheet's text per enabled macro: a field's current
+ * value wins over the stored one, so adding protein in the same edit hides the
+ * calories instead of sending a PATCH the server refuses. A field that does not
+ * parse yet keeps the stored value.
+ */
+fun entryCaloriesEditable(
+    e: Entry,
+    caloriesEnabled: Boolean,
+    autoCalc: Boolean,
+    macros: Map<Metric, String> = emptyMap(),
+    decimalComma: Boolean = false,
+): Boolean {
+    if (!caloriesEnabled) return false
+    if (!autoCalc) return true
+    fun after(m: Metric, stored: Int?): Int? {
+        val raw = macros[m] ?: return stored
+        return when (val r = checkAmount(AmountField.Macro, raw, decimalComma = decimalComma)) {
+            is FieldCheck.Ok -> r.total
+            else -> stored
+        }
+    }
+    val energy = listOf(
+        after(Metric.Protein, e.macros.protein),
+        after(Metric.Carbs, e.macros.carbs),
+        after(Metric.Fat, e.macros.fat),
+    )
+    return energy.all { (it ?: 0) == 0 }
+}
+
+/**
  * The web's parseInlineEdit for the edit sheet: calories take ±9999 and an
  * expression ("2*150", "-300"); a macro takes 0..999. Blank calories leave
  * the value as is; a blank macro clears it. Returns each field's error, or

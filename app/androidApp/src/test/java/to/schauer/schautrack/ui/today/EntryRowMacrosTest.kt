@@ -142,17 +142,28 @@ class EntryRowMacrosTest {
         rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
     }
 
-    // Under auto-calc the server works the calories out: the sheet has no kcal
-    // field, so the tap opens it with nothing focused.
+    // Under auto-calc the server works out the calories of an entry with protein, carbs or fat:
+    // its sheet has no kcal field, so the tap opens it with nothing focused. Rows are newest
+    // first: [0] is "Water" (no macros), [1] is "Shake" (30 g protein).
     @Test
-    fun `under auto-calc a kcal tap opens the sheet without focusing a field`() {
+    fun `under auto-calc a kcal tap on an entry with protein opens the sheet without focusing a field`() {
         show(autoCalc = true)
-        rule.onAllNodesWithTag("entry-kcal").onFirst().performScrollTo().performClick()
+        rule.onAllNodesWithTag("entry-kcal")[1].performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("entry-edit-sheet").assertExists()
         rule.onAllNodesWithTag("entry-edit-kcal").assertCountEquals(0)
         rule.onNodeWithTag("entry-edit-name").assertIsNotFocused()
         rule.onNodeWithTag("entry-edit-protein").assertIsNotFocused()
+    }
+
+    // #896/#899: an entry without protein, carbs or fat keeps the calories it was given, so they can be corrected.
+    @Test
+    fun `under auto-calc an entry without protein, carbs or fat keeps an editable kcal field`() {
+        show(autoCalc = true)
+        rule.onAllNodesWithTag("entry-kcal")[0].performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("entry-edit-sheet").assertExists()
+        rule.onNodeWithTag("entry-edit-kcal").assertExists()
     }
 
     @Test
