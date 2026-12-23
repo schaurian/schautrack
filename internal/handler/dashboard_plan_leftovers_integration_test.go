@@ -156,7 +156,8 @@ func TestDayTodosStartOnTheCreationDay(t *testing.T) {
 }
 
 // The creation day is read on the owner's calendar: 23:30 UTC on the 4th is
-// already the 5th in Berlin, so a Berlin owner's todo is listed on the 5th.
+// already the 5th in Berlin, so a Berlin owner's todo is not on the 4th (on
+// the UTC calendar it would be) and is on the 5th.
 func TestDayTodosReadTheCreationDayOnTheOwnersCalendar(t *testing.T) {
 	e := newV1Env(t)
 	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET todos_enabled = true, timezone = 'Europe/Berlin' WHERE id = $1`, e.UserID); err != nil {
@@ -165,18 +166,22 @@ func TestDayTodosReadTheCreationDayOnTheOwnersCalendar(t *testing.T) {
 	id := seedTodo(t, e, "Late-evening todo", missedTestCreatedAt)
 	berlin := "Europe/Berlin"
 	owner := &model.User{ID: e.UserID, Email: e.Email, Timezone: &berlin}
+	marker := fmt.Sprintf(`"id":%d`, id)
+	token := e.token(service.ScopeTodosRead)
 
-	rec := e.get("/api/v1/todos/day/"+missedTestCreatedOn, e.token(service.ScopeTodosRead))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), fmt.Sprintf(`"id":%d`, id)) {
-		t.Errorf("v1 %s: todo %d not listed on its Berlin creation day: %d %s", missedTestCreatedOn, id, rec.Code, rec.Body.String())
-	}
+	for date, want := range map[string]bool{"2026-08-04": false, missedTestCreatedOn: true} {
+		rec := e.get("/api/v1/todos/day/"+date, token)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), marker) != want {
+			t.Errorf("v1 %s: todo %d listed = %v, want %v (%d %s)", date, id, !want, want, rec.Code, rec.Body.String())
+		}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/todos/day?date="+missedTestCreatedOn, nil)
-	req = req.WithContext(middleware.WithTestUser(e.Ctx, owner))
-	srec := httptest.NewRecorder()
-	(&TodosHandler{Pool: e.Pool}).DayTodos(srec, req)
-	if srec.Code != http.StatusOK || !strings.Contains(srec.Body.String(), fmt.Sprintf(`"id":%d`, id)) {
-		t.Errorf("session %s: todo %d not listed on its Berlin creation day: %d %s", missedTestCreatedOn, id, srec.Code, srec.Body.String())
+		req := httptest.NewRequest(http.MethodGet, "/api/todos/day?date="+date, nil)
+		req = req.WithContext(middleware.WithTestUser(e.Ctx, owner))
+		srec := httptest.NewRecorder()
+		(&TodosHandler{Pool: e.Pool}).DayTodos(srec, req)
+		if srec.Code != http.StatusOK || strings.Contains(srec.Body.String(), marker) != want {
+			t.Errorf("session %s: todo %d listed = %v, want %v (%d %s)", date, id, !want, want, srec.Code, srec.Body.String())
+		}
 	}
 }
 
