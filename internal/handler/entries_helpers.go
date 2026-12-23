@@ -507,7 +507,7 @@ func optionalEntryName(body map[string]any, key string) (value *string, present 
 // The third return value is a client-facing message, empty on success; a
 // non-empty message always means 400. This mirrors parseSavedFoodPayload, the
 // same-shaped validator on the saved-foods handler.
-func buildEntryUpdates(body map[string]any, autoCalc bool) ([]string, []any, string) {
+func buildEntryUpdates(body map[string]any) ([]string, []any, string) {
 	var updates []string
 	var values []any
 	idx := 1
@@ -518,9 +518,10 @@ func buildEntryUpdates(body map[string]any, autoCalc bool) ([]string, []any, str
 		idx++
 	}
 
-	// When calories are auto-calculated from macros, an incoming amount is
-	// ignored: the post-update recompute would immediately overwrite it.
-	if raw, present := optionalString(body, "amount"); present && !autoCalc {
+	// Under auto-calc UpdateEntry decides after the UPDATE whether a supplied
+	// amount stands: kept on an entry without protein, carbs or fat, refused
+	// on one with them.
+	if raw, present := optionalString(body, "amount"); present {
 		amount := 0
 		if raw != nil && *raw != "" && *raw != "0" {
 			result := service.ParseAmount(*raw, MaxEntryCalories)
@@ -597,8 +598,10 @@ func lockEntryEnergyMacros(ctx context.Context, tx pgx.Tx, id, userID int) (bool
 // after an edit, and whether it must be written. Calories follow protein,
 // carbs and fat while any of them is set. When an edit clears the last of
 // them the derived calories go with them (0): keeping the old value would
-// leave a number nothing on the entry explains, and the account cannot edit
-// calories by hand. An entry that never had them (logged as calories only)
+// leave a number nothing on the entry explains. The entry then has no
+// protein, carbs or fat, so its calories can be set by hand again — in that
+// same edit or a later one; the caller skips this write when the edit
+// supplied calories. An entry that never had them (logged as calories only)
 // keeps its calories.
 func autoCalcAmount(hadEnergyMacros bool, protein, carbs, fat *int) (int, bool) {
 	if computed := service.ComputeCaloriesFromMacros(intOrZero(protein), intOrZero(carbs), intOrZero(fat)); computed != nil {
@@ -608,6 +611,13 @@ func autoCalcAmount(hadEnergyMacros bool, protein, carbs, fat *int) (int, bool) 
 		return 0, true
 	}
 	return 0, false
+}
+
+// hasEnergyMacros reports whether an entry carries protein, carbs or fat —
+// the macros auto-calc derives calories from. It is the condition under which
+// an auto-calc account's calories are computed rather than taken as given.
+func hasEnergyMacros(protein, carbs, fat *int) bool {
+	return service.ComputeCaloriesFromMacros(intOrZero(protein), intOrZero(carbs), intOrZero(fat)) != nil
 }
 
 // userAutoCalc reports whether the account computes entry calories from

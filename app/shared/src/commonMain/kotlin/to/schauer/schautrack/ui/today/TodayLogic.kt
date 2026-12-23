@@ -3,6 +3,7 @@ package to.schauer.schautrack.ui.today
 import kotlin.time.Instant
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.parseInstantOrNull
 import to.schauer.schautrack.data.plusDays
 import to.schauer.schautrack.data.model.Entry
@@ -101,8 +102,12 @@ fun BodyFatEdit.toOptional(): Optional<Double> = when (this) {
     else -> Optional.Absent
 }
 
-/** The create body that brings a deleted [e] back: same day, name, calories and macros. */
+/**
+ * The create body that brings a deleted [e] back: same day, name, calories and macros. `restore`
+ * keeps the calories as they were: under auto-calc a plain create recomputes them from the macros.
+ */
 fun restoreBody(e: Entry): EntryCreate = EntryCreate(
+    restore = Optional.Value(true),
     calories = Optional.Value(e.calories),
     name = e.name?.let { Optional.Value(it) } ?: Optional.Absent,
     date = Optional.Value(e.date),
@@ -112,6 +117,12 @@ fun restoreBody(e: Entry): EntryCreate = EntryCreate(
     fiber = e.macros.fiber?.let { Optional.Value(it) } ?: Optional.Absent,
     sugar = e.macros.sugar?.let { Optional.Value(it) } ?: Optional.Absent,
 )
+
+/**
+ * A server older than the `restore` field refuses it as an unknown field (400). Undo then retries
+ * without it: the entry comes back, with calories recomputed as before, rather than not at all.
+ */
+fun refusedRestoreField(e: ApiException): Boolean = e.status == 400 && e.message?.contains("\"restore\"") == true
 
 /** Time until just after the next midnight in [zone], when the user's day rolls over. */
 fun untilNextMidnight(now: kotlin.time.Instant, zone: kotlinx.datetime.TimeZone): kotlin.time.Duration {

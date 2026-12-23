@@ -477,13 +477,17 @@ func schemas() map[string]*Schema {
 			"date":     dateStr("Defaults to today in the account's time zone."),
 			"calories": withRange(integer("Energy in kilocalories."), -9999, 9999),
 			"name":     str("What was eaten."),
+			"restore": boolean("Set `true` when putting back an entry you deleted (Undo): `calories` is " +
+				"then required and stored exactly as sent, even when the account computes calories from " +
+				"macros. Omit it for a new entry."),
 		}, macroInputProps()))
 
 	entryPatch := object("Fields to change. Omit a field to leave it alone; send `null` to clear a macro or the name.",
 		mergeProps(map[string]*Schema{
-			"date":     dateStr("Move the entry to another day."),
-			"calories": withRange(integer("Energy in kilocalories. Rejected while the account computes calories from macros."), -9999, 9999),
-			"name":     nullStr("What was eaten. `null` clears it."),
+			"date": dateStr("Move the entry to another day."),
+			"calories": withRange(integer("Energy in kilocalories. When the account computes calories from macros, "+
+				"rejected with `422` if the entry has protein, carbs or fat after this update; accepted otherwise."), -9999, 9999),
+			"name": nullStr("What was eaten. `null` clears it."),
 		}, macroInputProps()))
 
 	savedFoodProps := map[string]*Schema{
@@ -676,8 +680,9 @@ func schemas() map[string]*Schema {
 					"macros": boolean("At least one macro (protein, carbs, fat, fiber, sugar) is " +
 						"enabled for this account, so macro values are shown in the app."),
 					"auto_calc_calories": boolean("Calories are computed from macros. When `true`, " +
-						"`POST /entries` derives `calories` from the macros it was given rather than " +
-						"trusting the value sent, and `PATCH /entries/{id}` rejects `calories` with a `422`."),
+						"`POST /entries` derives `calories` from protein, carbs and fat when it was given any " +
+						"(unless `restore` is `true`), and `PATCH /entries/{id}` rejects `calories` with a `422` " +
+						"on an entry that has protein, carbs or fat after the update."),
 				}, "body_fat", "todos", "notes", "macros", "auto_calc_calories"),
 		}, "user", "token", "server", "features"),
 
@@ -1078,7 +1083,9 @@ func paths() map[string]*PathItem {
 			Post: &Operation{
 				OperationID: "createEntry",
 				Summary:     "Create a calorie entry",
-				Description: "Needs `calories`, at least one macro, or both. When the account computes calories from macros, a supplied `calories` is replaced by the computed value.",
+				Description: "Needs `calories`, at least one macro, or both. When the account computes calories from macros " +
+					"and the body has protein, carbs or fat, a supplied `calories` is replaced by the computed value — " +
+					"unless `restore` is `true`, which Undo sends to put a deleted entry back with its stored calories.",
 				Tags:        []string{"Entries"},
 				Scope:       service.ScopeEntriesWrite,
 				Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
@@ -1322,7 +1329,7 @@ func paths() map[string]*PathItem {
 		"/saved-foods/{id}/track": {Post: &Operation{
 			OperationID: "trackSavedFood", Summary: "Log a saved food as an entry",
 			Description: "Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. " +
-				"The body is optional: send none to log one unit today.",
+				"The body is optional: send none to log one unit today. A saved food with neither calories nor any macro answers `422`, as `POST /entries` does.",
 			Tags: []string{"Saved foods"}, Scope: service.ScopeEntriesWrite,
 			Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
 			Parameters:  []Parameter{idParam, idempotencyParam},

@@ -667,7 +667,7 @@
       "post": {
         "operationId": "createEntry",
         "summary": "Create a calorie entry",
-        "description": "Needs `calories`, at least one macro, or both. When the account computes calories from macros, a supplied `calories` is replaced by the computed value.",
+        "description": "Needs `calories`, at least one macro, or both. When the account computes calories from macros and the body has protein, carbs or fat, a supplied `calories` is replaced by the computed value — unless `restore` is `true`, which Undo sends to put a deleted entry back with its stored calories.",
         "tags": [
           "Entries"
         ],
@@ -3664,7 +3664,7 @@
       "post": {
         "operationId": "trackSavedFood",
         "summary": "Log a saved food as an entry",
-        "description": "Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. The body is optional: send none to log one unit today.",
+        "description": "Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. The body is optional: send none to log one unit today. A saved food with neither calories nor any macro answers `422`, as `POST /entries` does.",
         "tags": [
           "Saved foods"
         ],
@@ -5564,6 +5564,10 @@
             "minimum": 0,
             "maximum": 999
           },
+          "restore": {
+            "type": "boolean",
+            "description": "Set `true` when putting back an entry you deleted (Undo): `calories` is then required and stored exactly as sent, even when the account computes calories from macros. Omit it for a new entry."
+          },
           "sugar_g": {
             "type": [
               "integer",
@@ -5608,7 +5612,7 @@
         "properties": {
           "calories": {
             "type": "integer",
-            "description": "Energy in kilocalories. Rejected while the account computes calories from macros.",
+            "description": "Energy in kilocalories. When the account computes calories from macros, rejected with `422` if the entry has protein, carbs or fat after this update; accepted otherwise.",
             "minimum": -9999,
             "maximum": 9999
           },
@@ -6331,7 +6335,7 @@
             "properties": {
               "auto_calc_calories": {
                 "type": "boolean",
-                "description": "Calories are computed from macros. When `true`, `POST /entries` derives `calories` from the macros it was given rather than trusting the value sent, and `PATCH /entries/{id}` rejects `calories` with a `422`."
+                "description": "Calories are computed from macros. When `true`, `POST /entries` derives `calories` from protein, carbs and fat when it was given any (unless `restore` is `true`), and `PATCH /entries/{id}` rejects `calories` with a `422` on an entry that has protein, carbs or fat after the update."
               },
               "body_fat": {
                 "type": "boolean",

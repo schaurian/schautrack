@@ -28,6 +28,8 @@ export interface CreateEntryBody {
   sugar_g?: number;
   /** RFC 3339; omitted means now. Undo sends the deleted row's own time. */
   created_at?: string;
+  /** Undo's restore body sets it: the amount is kept as given, never recomputed from macros. */
+  restore?: boolean;
 }
 
 export function createEntry(data: CreateEntryBody) {
