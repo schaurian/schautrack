@@ -471,6 +471,10 @@ func (h *PlanHandler) applyBudget(r *http.Request, user *model.User) (int, error
 	}
 	if h.Broker != nil {
 		h.Broker.BroadcastEntryChange(user.ID)
+		// The calorie goal is a setting: the app reloads the account (and its
+		// goals) only on settings-change, the web its Settings form, so
+		// without this other devices kept showing the old goal.
+		h.Broker.BroadcastSettingsChange(user.ID, map[string]any{"dailyGoal": budget})
 	}
 	return budget, nil
 }

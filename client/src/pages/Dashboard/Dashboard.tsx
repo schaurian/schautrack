@@ -238,7 +238,9 @@ export default function Dashboard() {
           <WeightRow
             weightEntry={weightData?.entry || null}
             lastWeightEntry={weightData?.lastWeight || null}
-            weightUnit={dashboard.weightUnit}
+            // The day's owner's unit: a linked friend's lb reading is not kg
+            // because the viewer uses kg.
+            weightUnit={weightData?.weightUnit || dashboard.weightUnit}
             canEdit={canEdit}
             selectedDate={selectedDate}
             bodyFatEnabled={!!user?.bodyFatEnabled}

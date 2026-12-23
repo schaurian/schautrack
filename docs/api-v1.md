@@ -607,7 +607,7 @@ GET /api/v1/todos/day/{date}
 
 **Scope:** `todos:read`
 
-The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order.
+The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order. A todo appears from the day it was created on its owner's calendar; an earlier day lists it only if it has a completion there.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |

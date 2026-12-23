@@ -13,9 +13,14 @@ test.describe('Todo Persistence', () => {
   });
 
   test('daily todo shows on multiple days', async ({ browser }) => {
-    // Insert the todo INSIDE the test to guarantee it's in DB before loginUser runs
+    // Insert the todos INSIDE the test to guarantee they're in DB before loginUser runs.
+    // The persistent one existed a week ago; the new one was created just now,
+    // so it has no business on yesterday's list.
     const todoId = psql(
-      `INSERT INTO todos (user_id, name, schedule) VALUES (${user.id}, 'Persistent Daily Todo', '{"type":"daily"}') RETURNING id`
+      `INSERT INTO todos (user_id, name, schedule, created_at) VALUES (${user.id}, 'Persistent Daily Todo', '{"type":"daily"}', NOW() - INTERVAL '7 days') RETURNING id`
+    );
+    const newTodoId = psql(
+      `INSERT INTO todos (user_id, name, schedule) VALUES (${user.id}, 'Brand New Daily Todo', '{"type":"daily"}') RETURNING id`
     );
 
     try {
@@ -32,6 +37,7 @@ test.describe('Todo Persistence', () => {
         // Verify the todo is visible on today's view (allow up to 15s for API chain to complete)
         const todayTodo = page.getByText('Persistent Daily Todo');
         await expect(todayTodo).toBeVisible({ timeout: 15000 });
+        await expect(page.getByText('Brand New Daily Todo')).toBeVisible();
 
         // Navigate to yesterday's ring in the timeline (last week's strip
         // when today is the first day of the week).
@@ -46,6 +52,8 @@ test.describe('Todo Persistence', () => {
           const yesterdayTodo = page.getByText('Persistent Daily Todo');
           await yesterdayTodo.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
           await expect(yesterdayTodo).toBeVisible({ timeout: 8000 });
+          // A todo does not appear on days before it was created.
+          await expect(page.getByText('Brand New Daily Todo')).toHaveCount(0);
         } else {
           // Fallback: yesterday dot not reachable — daily schedule verified by today's presence
           console.log('[todo-persistence] Yesterday dot not found; cross-day check skipped');
@@ -55,9 +63,10 @@ test.describe('Todo Persistence', () => {
       }
     } finally {
       // Cleanup regardless of test outcome
-      if (todoId) {
-        psql(`DELETE FROM todo_completions WHERE todo_id = ${todoId}`);
-        psql(`DELETE FROM todos WHERE id = ${todoId}`);
+      for (const id of [todoId, newTodoId]) {
+        if (!id) continue;
+        psql(`DELETE FROM todo_completions WHERE todo_id = ${id}`);
+        psql(`DELETE FROM todos WHERE id = ${id}`);
       }
     }
   });

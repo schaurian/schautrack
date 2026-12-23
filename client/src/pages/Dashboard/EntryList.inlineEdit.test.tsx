@@ -106,4 +106,29 @@ describe('EntryList inline edit', () => {
     await user.click(screen.getByRole('button', { name: /Protein/ }));
     expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid');
   });
+
+  // Tapping a pill and leaving it used to PATCH the unchanged value and
+  // announce "saved", overwriting a change made meanwhile on another device.
+  it.each([
+    ['calories', /Calories/],
+    ['a macro', /Protein/],
+    ['an empty macro', /Carbs/],
+    ['the name', /^Lunch$/],
+  ])('writes nothing and announces nothing when %s is left unchanged', async (_what, label) => {
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole('button', { name: label }));
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    await user.tab();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(updateEntry).not.toHaveBeenCalled();
+    expect(screen.queryByText(/saved/i)).toBeNull();
+  });
+
+  it('still saves a changed name', async () => {
+    const user = userEvent.setup();
+    renderList();
+    await editPill(user, /^Lunch$/, 'Dinner');
+    expect(updateEntry).toHaveBeenCalledWith(7, { name: 'Dinner' });
+  });
 });

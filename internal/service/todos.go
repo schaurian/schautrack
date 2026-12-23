@@ -121,6 +121,18 @@ func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf,
 	return streak, missedSince
 }
 
+// TodoShownOn reports whether a todo scheduled for date belongs on that day's
+// list. A day before the todo was created (createdOn, on its owner's calendar)
+// does not: the todo did not exist yet, and listing it there showed an
+// unchecked box on every past scheduled day. Two exceptions keep data visible:
+// createdOn "" (created_at is nullable, so the day is unknown) and a day that
+// already has a completion — completions may be back-dated or imported from
+// before the row was created, as ComputeStreak notes, and hiding a done day
+// would make that record unreachable.
+func TodoShownOn(createdOn, date string, completed bool) bool {
+	return createdOn == "" || createdOn <= date || completed
+}
+
 type ValidateScheduleResult struct {
 	Ok       bool
 	Schedule json.RawMessage

@@ -207,7 +207,11 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 		// reader sees the same missed_since as the owner does.
 		ownerTz := tgt.tz()
 		for _, t := range scheduled {
-			streak, missed := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], date, todoCreatedOn(t.CreatedAt, ownerTz))
+			createdOn := todoCreatedOn(t.CreatedAt, ownerTz)
+			if !service.TodoShownOn(createdOn, date, doneToday[t.ID]) {
+				continue
+			}
+			streak, missed := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], date, createdOn)
 			item := v1TodoDay{
 				ID: t.ID, Name: t.Name, TimeOfDay: t.TimeOfDay,
 				Completed: doneToday[t.ID], Streak: streak,

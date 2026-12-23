@@ -314,7 +314,8 @@ describe('EntryList inline edit', () => {
     const user = userEvent.setup();
     const { container } = renderList([entry(1, 'Apple')]);
     await user.click(screen.getByRole('button', { name: /kcal/i }));
-    await user.keyboard('{Enter}');
+    // A changed value: an unchanged one closes without saving.
+    await user.keyboard('5{Enter}');
     await waitFor(() => expect(updateEntry).toHaveBeenCalled());
     expect(container.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
     expect(screen.queryByTestId('entry-saved')).not.toBeInTheDocument();
@@ -344,7 +345,7 @@ describe('EntryList inline edit', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple')]);
     await user.click(screen.getByRole('button', { name: /kcal/i }));
-    await user.keyboard('{Enter>6/}');
+    await user.keyboard('5{Enter>6/}');
     await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
     expect(updateEntry).toHaveBeenCalledTimes(1);
   });
@@ -353,7 +354,7 @@ describe('EntryList inline edit', () => {
     const user = userEvent.setup();
     renderList([entry(1, 'Apple')]);
     await user.click(screen.getByRole('button', { name: 'Apple' }));
-    await user.keyboard('{Enter>6/}');
+    await user.keyboard('s{Enter>6/}');
     await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
     expect(updateEntry).toHaveBeenCalledTimes(1);
   });

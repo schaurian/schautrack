@@ -71,7 +71,10 @@ export function useSSE() {
       });
 
       source.addEventListener('settings-change', () => {
-        revalidate(['dashboard']);
+        // settings too: an open Settings form autosaves every field, so one
+        // still holding the old calorie goal (the Plan's "apply budget" on
+        // another device) would write it back.
+        revalidate(['dashboard'], ['settings']);
         // The current user lives in the auth store, not a query.
         fetchUser();
       });
