@@ -1,5 +1,9 @@
 import { test, expect, Browser } from '@playwright/test';
 import { psql } from './fixtures/helpers';
+import {
+  createPasswordUser, deleteUsers, freshPage, linkedUserId, me, newIdentity, signInAtIdP, startSSOFromLogin,
+  userIdByEmail, type IdPIdentity,
+} from './fixtures/oidc';
 
 const ADMIN_STORAGE = 'e2e/.auth/admin.json';
 
@@ -207,6 +211,42 @@ test.describe('Invite-Only Registration', () => {
     await expect(page).toHaveURL(/\/register/);
 
     await context.close();
+  });
+
+  // SSO has no way to collect an invite code, so on an invite-only instance it
+  // must not create accounts (OIDCHandler.canAutoCreate) — while an identity
+  // that is already linked keeps signing in. OIDC_REQUIRE_INVITE is the
+  // env-only variant of the same refusal; it cannot be flipped per test on the
+  // shared stack, so it is left to the Go unit tests.
+  test('invite-only: SSO creates no account, a linked identity still signs in', async ({ browser }) => {
+    await adminApiRequest(browser, 'POST', '/admin/settings', {
+      settings: { enable_registration: 'invite' },
+    });
+    const stranger = newIdentity('invite-sso-new');
+    const member = newIdentity('invite-sso-linked');
+    const identities: IdPIdentity[] = [stranger, member];
+    try {
+      const memberId = createPasswordUser(member, { linked: true });
+
+      const refused = await freshPage(browser);
+      await startSSOFromLogin(refused.page);
+      await signInAtIdP(refused.page, stranger);
+      await refused.page.waitForURL(/\/login/, { timeout: 15000 });
+      await expect(refused.page.getByText('Registration is currently disabled.')).toBeVisible();
+      expect(await me(refused.page)).toBeNull();
+      expect(userIdByEmail(stranger.email)).toBe('');
+      expect(linkedUserId(stranger.sub)).toBe('');
+      await refused.context.close();
+
+      const allowed = await freshPage(browser);
+      await startSSOFromLogin(allowed.page);
+      await signInAtIdP(allowed.page, member);
+      await allowed.page.waitForURL('/dashboard', { timeout: 15000 });
+      expect((await me(allowed.page))?.id).toBe(Number(memberId));
+      await allowed.context.close();
+    } finally {
+      deleteUsers(...identities);
+    }
   });
 
   test('open registration: invite code field is not shown', async ({ browser }) => {

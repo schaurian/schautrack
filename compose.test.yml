@@ -10,6 +10,11 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      # SSO is configured once, at startup (cmd/server/main.go only logs
+      # "OIDC init failed" and mounts no /auth/oidc routes if discovery fails),
+      # so the IdP must answer before the app boots, not merely be started.
+      mock-oidc:
+        condition: service_healthy
     environment:
       - DATABASE_URL=postgresql://schautrack:testpass@db:5432/schautrack
       - RATE_LIMIT_AUTH=1000
@@ -51,6 +56,21 @@ services:
       # in passkey.spec.ts attaches to this origin.
       - PASSKEYS_RP_ID=localhost
       - PASSKEYS_RP_ORIGINS=http://localhost:3001
+      # SSO against the mock IdP below (oidc.spec.ts). The issuer host is the
+      # compose service name, and the SAME host:port must work from the
+      # browser too — the mock derives `iss` from the request's Host header,
+      # and go-oidc rejects a discovery document or ID token whose issuer
+      # differs from OIDC_ISSUER. The app reaches it by compose DNS; Chromium
+      # is told `MAP mock-oidc 127.0.0.1` (playwright.config.ts) and reaches
+      # the same port published on the host. That is why the container port
+      # and the published port are both 8089.
+      - OIDC_ISSUER=http://mock-oidc:8089/default
+      - OIDC_CLIENT_ID=schautrack-e2e
+      - OIDC_CLIENT_SECRET=e2e-not-a-secret
+      - OIDC_LABEL=Mock IdP
+      # BASE_URL stays unset (SEO and the OpenAPI servers entry read it), so
+      # the callback has to be named explicitly.
+      - OIDC_REDIRECT_URL=http://localhost:3001/auth/oidc/callback
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
       interval: 3s
@@ -74,6 +94,24 @@ services:
       start_period: 2s
     tmpfs:
       - /var/lib/postgresql
+
+  # Test-only OpenID Connect provider. interactiveLogin serves a form where the
+  # spec types the subject and a claims JSON (email, email_verified), so each
+  # test chooses the identity it signs in with — including an unverified email.
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:3.0.1@sha256:4f3660e5f3586b81fe2e0d42d0c9fcd3c8c64268db0d3ade261dadd70d27020b
+    ports:
+      - "8089:8089"
+    environment:
+      - SERVER_PORT=8089
+      - 'JSON_CONFIG={"interactiveLogin": true}'
+    healthcheck:
+      # GET, not --spider: the mock answers HEAD with an error status.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8089/default/.well-known/openid-configuration"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 2s
 
   mailpit:
     image: axllent/mailpit:latest

@@ -25,6 +25,17 @@ export default defineConfig({
     baseURL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // The SSO specs sign in at compose.test.yml's mock IdP, whose issuer is
+    // http://mock-oidc:8089/default. The app resolves that name through compose
+    // DNS; Chromium is pointed at the port compose publishes on this host, so
+    // both see the same host:port and the token's `iss` matches OIDC_ISSUER.
+    // A launch flag rather than /etc/hosts: no root on the runners, and nothing
+    // outside this browser changes. Projects inherit it (none sets its own
+    // launchOptions). E2E_OIDC_HOST overrides the target when the stack runs on
+    // another host than the browser.
+    launchOptions: {
+      args: [`--host-resolver-rules=MAP mock-oidc ${process.env.E2E_OIDC_HOST || '127.0.0.1'}`],
+    },
   },
 
   projects: [
@@ -81,6 +92,16 @@ export default defineConfig({
     {
       name: 'passkey',
       testMatch: /passkey\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup'],
+    },
+    // SSO against the mock IdP: link, unlink, step-up, takeover rules. Fresh
+    // contexts only. The SSO sign-up spec reads enable_registration and so
+    // runs in `settings-readers` instead; its invite-only case is a test in
+    // invite-code.spec.ts.
+    {
+      name: 'oidc',
+      testMatch: /(^|\/)oidc\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
     },
@@ -157,11 +178,13 @@ export default defineConfig({
     //   register.spec           — needs registration open (no invite field)
     //   email-verification.spec — registers through the UI, so it needs open
     //                             registration.
+    //   oidc-signup.spec        — SSO auto-creates accounts only while
+    //                             registration is open.
     // Same `use` as `chromium`: barcode.spec rides the shared session, the
     // other three build their own contexts.
     {
       name: 'settings-readers',
-      testMatch: [/barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/],
+      testMatch: [/barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /oidc-signup\.spec\.ts/],
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'e2e/.auth/user.json',
@@ -182,7 +205,7 @@ export default defineConfig({
     // repeated here.
     {
       name: 'chromium',
-      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
+      testIgnore: [/auth\.spec\.ts/, /two-factor\.spec\.ts/, /stepup\.spec\.ts/, /passkey\.spec\.ts/, /admin\.spec\.ts/, /barcode\.spec\.ts/, /mobile-shell\.spec\.ts/, /register\.spec\.ts/, /email-verification\.spec\.ts/, /barcode-extended\.spec\.ts/, /invite-code\.spec\.ts/, /graceful-shutdown\.spec\.ts/, /oidc\.spec\.ts/, /oidc-signup\.spec\.ts/, /\.helper\.spec\.ts$/, /fixtures\//],
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'e2e/.auth/user.json',
