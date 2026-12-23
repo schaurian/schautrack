@@ -5,7 +5,7 @@ import { updateEntry, deleteEntry, createEntry } from '@/api/entries';
 import { saveEntryAsFood } from '@/api/savedFoods';
 import { ApiError } from '@/api/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { MACRO_LABELS } from '@/lib/macros';
+import { MACRO_LABELS, computeCaloriesFromMacros } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
 import { MACRO_TEXT } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -369,7 +369,14 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
 
 
   const caloriesLabel = t('entries.caloriesLabel');
-  const kcalEditable = canEdit && !autoCalcCalories;
+  // Under auto-calc the server computes the calories of an entry with protein,
+  // carbs or fat and refuses a hand-set value; an entry without them keeps the
+  // calories it was given, and those can be corrected (the server's
+  // hasEnergyMacros: zeros count as none, fiber and sugar do not count).
+  const kcalComputed = autoCalcCalories && computeCaloriesFromMacros(
+    entry.macros?.protein ?? 0, entry.macros?.carbs ?? 0, entry.macros?.fat ?? 0,
+  ) !== null;
+  const kcalEditable = canEdit && !kcalComputed;
   // Every enabled macro, filled or not: an empty one is a faint "–" that is
   // itself the way to fill it in, so the row needs no separate Edit mode.
   const shownMacros = enabledMacros;

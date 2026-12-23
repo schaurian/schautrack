@@ -132,3 +132,48 @@ describe('EntryList inline edit', () => {
     expect(updateEntry).toHaveBeenCalledWith(7, { name: 'Dinner' });
   });
 });
+
+// Under auto-calc the server refuses a calorie edit only on an entry that has
+// protein, carbs or fat (#896); one without them keeps the calories as given,
+// so the pill is editable exactly there.
+describe('EntryList calorie pill under auto-calc', () => {
+  beforeEach(() => {
+    vi.mocked(updateEntry).mockReset();
+    vi.mocked(updateEntry).mockResolvedValue({ ok: true });
+  });
+
+  function renderAutoCalc(e: Entry) {
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EntryList entries={[e]} canEdit enabledMacros={['protein', 'carbs', 'fat', 'fiber', 'sugar']} caloriesEnabled autoCalcCalories />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('edits the calories of an entry without protein, carbs or fat', async () => {
+    const user = userEvent.setup();
+    renderAutoCalc({ ...entry, macros: { protein: null, carbs: 0, fat: null, fiber: null, sugar: null } });
+    expect(screen.getByTestId('entry-kcal')).toBeEnabled();
+    await editPill(user, /Calories/, '250');
+    expect(updateEntry).toHaveBeenCalledWith(7, { amount: 250 });
+  });
+
+  it('edits the calories of an entry with only fiber or sugar', async () => {
+    const user = userEvent.setup();
+    renderAutoCalc({ ...entry, macros: { protein: null, carbs: null, fat: null, fiber: 6, sugar: 3 } });
+    expect(screen.getByTestId('entry-kcal')).toBeEnabled();
+    await editPill(user, /Calories/, '90');
+    expect(updateEntry).toHaveBeenCalledWith(7, { amount: 90 });
+  });
+
+  it('keeps computed calories read-only', async () => {
+    const user = userEvent.setup();
+    renderAutoCalc({ ...entry, macros: { protein: 20, carbs: null, fat: null, fiber: null, sugar: null } });
+    const pill = screen.getByTestId('entry-kcal');
+    expect(pill).toBeDisabled();
+    expect(pill).toHaveClass('cursor-default');
+    await user.click(pill);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(updateEntry).not.toHaveBeenCalled();
+  });
+});
