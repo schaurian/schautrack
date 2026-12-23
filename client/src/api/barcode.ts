@@ -9,6 +9,8 @@ export interface BarcodeResult {
   servingQuantity?: number | null;
   note?: string;
   error?: string;
+  /** `NOT_FOUND` when the food database does not know the product. */
+  code?: string;
 }
 
 export function lookupBarcode(code: string) {

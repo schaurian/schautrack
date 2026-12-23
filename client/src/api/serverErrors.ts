@@ -49,6 +49,11 @@ const SERVER_ERRORS: Record<string, () => string> = {
   'New email is the same as your current email.': () => i18n.t('serverErrors.emailUnchanged', { ns: 'common' }),
   'Cannot unlink — you need at least one login method.': () => i18n.t('serverErrors.lastLoginMethod', { ns: 'common' }),
   'Cannot delete — you need at least one login method.': () => i18n.t('serverErrors.lastLoginMethod', { ns: 'common' }),
+  'Linked account not found.': () => i18n.t('serverErrors.linkedAccountNotFound', { ns: 'common' }),
+  'Passkey not found.': () => i18n.t('serverErrors.passkeyNotFound', { ns: 'common' }),
+  'This passkey was refused because it may have been copied. Sign in another way and remove it in Settings.': () => i18n.t('serverErrors.passkeyMayBeCopied', { ns: 'common' }),
+  'Could not enable 2FA.': () => i18n.t('twofa.enableFailed', { ns: 'settings' }),
+  'Could not regenerate codes.': () => i18n.t('twofa.regenerateFailed', { ns: 'settings' }),
   // Import
   'Invalid JSON file.': () => i18n.t('serverErrors.importInvalidJson', { ns: 'common' }),
   'No valid entries found in import file.': () => i18n.t('serverErrors.importNoEntries', { ns: 'common' }),
@@ -56,6 +61,8 @@ const SERVER_ERRORS: Record<string, () => string> = {
   'Import failed — the file may contain invalid data.': () => i18n.t('serverErrors.importFailed', { ns: 'common' }),
   // Food, weight, plan
   'A saved food with that name already exists': () => i18n.t('serverErrors.savedFoodExists', { ns: 'common' }),
+  'An entry needs at least a calorie value or one macro. This saved food has neither.': () => i18n.t('serverErrors.savedFoodEmpty', { ns: 'common' }),
+  'Calories are computed from protein, carbs and fat for this entry': () => i18n.t('serverErrors.caloriesComputed', { ns: 'common' }),
   'Log a weight for that date first': () => i18n.t('serverErrors.weightFirst', { ns: 'common' }),
   'Log a weight entry before setting a goal.': () => i18n.t('serverErrors.weightBeforeGoal', { ns: 'common' }),
   'Image too large. Maximum size is 10MB.': () => i18n.t('serverErrors.imageTooLarge', { ns: 'common' }),

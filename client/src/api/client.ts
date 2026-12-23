@@ -26,6 +26,10 @@ export function setSessionGuard(guard: { currentUserId: () => number | null; onS
 // A 401 from these is a wrong password or code the user just typed, not a dead
 // session: the dialog stays open with an inline error. A body with lockout:true
 // means the server did end the session, and that still goes to on401.
+// The CSRF middleware's 403 body (internal/session/csrf.go). Only this 403,
+// or one without a readable reason, is worth one retry with a fresh token.
+const CSRF_REJECTED = 'Invalid CSRF token';
+
 const CREDENTIAL_CHECK_ENDPOINTS = ['/api/auth/step-up', '/2fa/enable'];
 
 function errorMessage(err: { error?: string } | null | undefined, fallbackKey: string): string {
@@ -157,8 +161,12 @@ async function request<T>(url: string, options: RequestInit, csrfRetried: boolea
     // Only mutating requests carry a CSRF token, so only they can hit a
     // stale-token 403. A 403 on GET/HEAD is a real authorization failure, and
     // so is a second 403 after one refresh.
+    // A 403 whose body names another reason (a refused passkey, a link the
+    // tab may not use) is final too: retrying it would replay the request and
+    // show whatever the replay answers instead of this message.
     const method = (options.method || 'GET').toUpperCase();
-    if (method === 'GET' || method === 'HEAD' || csrfRetried) {
+    const notCsrf = !!body?.error && body.error !== CSRF_REJECTED;
+    if (method === 'GET' || method === 'HEAD' || csrfRetried || notCsrf) {
       throw new ApiError(403, errorMessage(body, 'errors.forbidden'), (body ?? {}));
     }
 

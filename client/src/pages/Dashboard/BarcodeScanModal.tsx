@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Quagga from '@ericblade/quagga2';
 import { AlertCircle, Camera, Keyboard, Loader2, Upload } from 'lucide-react';
 import { lookupBarcode } from '@/api/barcode';
+import { localizeServerError } from '@/api/serverErrors';
 import { MACRO_LABELS } from '@/lib/macros';
 import { parseDecimalInput } from '@/lib/decimal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -88,7 +89,9 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
       const res = await lookupBarcode(code);
       if (session !== scanSessionRef.current) return;
       if (!res.ok) {
-        setErrorMsg(res.error || t('barcodeScan.errorProductNotFound'));
+        // An unknown product is an answer the UI phrases itself; any other
+        // refusal is server prose, shown in the UI language when it is known.
+        setErrorMsg(res.code === 'NOT_FOUND' || !res.error ? t('barcodeScan.errorProductNotFound') : localizeServerError(res.error));
         setPhase('error');
         return;
       }

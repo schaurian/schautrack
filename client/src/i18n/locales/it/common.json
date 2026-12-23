@@ -194,6 +194,11 @@
     "weightFirst": "Registra prima un peso per quella data.",
     "weightBeforeGoal": "Registra un peso prima di impostare un obiettivo.",
     "imageTooLarge": "Immagine troppo grande. La dimensione massima è 10 MB.",
-    "invalidBarcode": "Formato del codice a barre non valido."
+    "invalidBarcode": "Formato del codice a barre non valido.",
+    "passkeyNotFound": "Passkey non trovata.",
+    "linkedAccountNotFound": "Account collegato non trovato.",
+    "passkeyMayBeCopied": "Questa passkey è stata rifiutata perché potrebbe essere stata copiata. Accedi in un altro modo e rimuovila in Impostazioni.",
+    "caloriesComputed": "Le calorie di questa voce sono calcolate da proteine, carboidrati e grassi.",
+    "savedFoodEmpty": "Una voce richiede almeno un valore di calorie o un macro. Questo alimento salvato non ha né l'uno né l'altro."
   }
 }

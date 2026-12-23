@@ -193,6 +193,44 @@ describe('known server errors are shown in the UI language (WEB-15)', () => {
     }
   });
 
+
+  // Messages added by #895 and #896; each must read as a real translation in
+  // every other locale, not fall back to the server's English.
+  it.each([
+    'Passkey not found.',
+    'Linked account not found.',
+    'This passkey was refused because it may have been copied. Sign in another way and remove it in Settings.',
+    'Could not enable 2FA.',
+    'Could not regenerate codes.',
+    'An entry needs at least a calorie value or one macro. This saved food has neither.',
+    'Calories are computed from protein, carbs and fat for this entry',
+  ])('translates "%s" in every locale', async (message) => {
+    await i18nReady;
+    for (const lng of ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt']) {
+      await i18n.changeLanguage(lng);
+      stubFetch({ '/api/csrf': csrf, '/api/x': () => json(400, { error: message }) });
+      const err = (await api('/api/x', { method: 'POST', body: '{}' }).catch((e: unknown) => e)) as ApiError;
+      expect(err.message, lng).not.toBe(message);
+      expect(err.message, lng).not.toMatch(/^(serverErrors|twofa)\./);
+    }
+  });
+
+  it('shows a 403 refusal (a copied passkey) without replaying the request as a CSRF retry', async () => {
+    await i18nReady;
+    await i18n.changeLanguage('de');
+    const calls = stubFetch({
+      '/api/csrf': csrf,
+      '/passkeys/login/finish': [
+        () => json(403, { error: 'This passkey was refused because it may have been copied. Sign in another way and remove it in Settings.' }),
+        () => json(400, { error: 'No login in progress.' }),
+      ],
+    });
+    await expect(api('/passkeys/login/finish', { method: 'POST', body: '{}' })).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringContaining('Passkey wurde abgelehnt'),
+    });
+    expect(calls.filter((c) => c.url === '/passkeys/login/finish')).toHaveLength(1);
+  });
 });
 
 describe('writes are bound to the account the tab shows', () => {

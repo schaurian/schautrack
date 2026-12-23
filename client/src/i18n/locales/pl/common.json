@@ -194,6 +194,11 @@
     "weightFirst": "Najpierw zapisz wagę dla tego dnia.",
     "weightBeforeGoal": "Zapisz wagę, zanim ustawisz cel.",
     "imageTooLarge": "Obraz jest za duży. Maksymalny rozmiar to 10 MB.",
-    "invalidBarcode": "Nieprawidłowy format kodu kreskowego."
+    "invalidBarcode": "Nieprawidłowy format kodu kreskowego.",
+    "passkeyNotFound": "Nie znaleziono klucza dostępu.",
+    "linkedAccountNotFound": "Nie znaleziono połączonego konta.",
+    "passkeyMayBeCopied": "Ten klucz dostępu został odrzucony, ponieważ mógł zostać skopiowany. Zaloguj się w inny sposób i usuń go w Ustawieniach.",
+    "caloriesComputed": "Kalorie tego wpisu są obliczane z białka, węglowodanów i tłuszczu.",
+    "savedFoodEmpty": "Wpis wymaga co najmniej wartości kalorii lub jednego makra. Ten zapisany produkt nie ma żadnego z nich."
   }
 }
