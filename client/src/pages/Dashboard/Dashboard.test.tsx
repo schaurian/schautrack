@@ -163,6 +163,20 @@ describe('Dashboard URL state and view switcher', () => {
     expect(screen.getAllByRole('button', { name: 'Add food' }).length).toBeGreaterThan(0);
   });
 
+  // A friend who logs 165 lb read as "165 kg" on a kg viewer's dashboard.
+  it("shows a linked user's weight in their unit, not yours", async () => {
+    vi.mocked(getWeightDay).mockResolvedValue({
+      entry: { id: 5, entry_date: '2026-11-03', weight: 165 },
+      lastWeight: null,
+      weightUnit: 'lb',
+    } as never);
+    renderAt('/dashboard?user=2');
+    await screen.findByText('Tue, Nov 3 — Anna');
+    const value = await screen.findByTestId('weight-value');
+    expect(value).toHaveTextContent(/^165(\.0)?\s*lb$/);
+    expect(value).not.toHaveTextContent('kg');
+  });
+
   it("measures a linked user's day against their goal, not yours", async () => {
     renderAt('/dashboard?user=2', { ...DASHBOARD, sharedViews: [self, { ...anna, dailyGoal: 1800 }] });
     await screen.findByText('Tue, Nov 3 — Anna');

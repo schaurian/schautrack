@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"schautrack/internal/service"
 )
@@ -261,7 +262,9 @@ func TestV1TodoLifecycle(t *testing.T) {
 	var todo v1Todo
 	decodeJSON(t, rec, &todo)
 
-	day := e.get("/api/v1/todos/day/2026-08-05", token)
+	// Today (the harness user is on UTC): a day before the todo was created
+	// lists nothing, and the schema check needs the item.
+	day := e.get("/api/v1/todos/day/"+time.Now().UTC().Format("2006-01-02"), token)
 	if day.Code != http.StatusOK {
 		t.Fatalf("GET /todos/day: status = %d (body: %s)", day.Code, day.Body.String())
 	}

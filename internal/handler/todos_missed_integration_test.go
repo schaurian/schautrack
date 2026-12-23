@@ -85,9 +85,8 @@ func TestV1TodoDayMissedSinceStartsAtCreation(t *testing.T) {
 	if ms := missedOn(today); ms != nil {
 		t.Errorf("todo created today: missed_since = %q, want null", *ms)
 	}
-	if ms := missedOn(service.SubtractDaysUTC(today, 1)); ms != nil {
-		t.Errorf("day before creation: missed_since = %q, want null", *ms)
-	}
+	// The day before creation does not list the todo at all (it did not
+	// exist yet); TestDayTodosStartOnTheCreationDay covers that.
 
 	setTodoCreatedAt(t, e, id, missedTestCreatedAt)
 	if ms := missedOn(missedTestCreatedOn); ms != nil {

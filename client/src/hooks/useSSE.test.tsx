@@ -170,6 +170,33 @@ describe('useSSE revalidation during an initial fetch', () => {
     queryClient.clear();
   });
 
+  it('refreshes Settings on settings-change (a calorie goal applied from the Plan elsewhere)', async () => {
+    const queryFn = vi.fn().mockResolvedValueOnce('goal 2000').mockResolvedValueOnce('goal 1800');
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+
+    function SettingsPage() {
+      useSSE();
+      const { data } = useQuery({ queryKey: ['settings'], queryFn });
+      return <div data-testid="value">{data ?? 'loading'}</div>;
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SettingsPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('goal 2000'));
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+
+    FakeEventSource.last!.emit('settings-change');
+
+    await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('goal 1800'));
+    queryClient.clear();
+  });
+
   it('closes the stream on unmount', async () => {
     const queryClient = new QueryClient();
     const { unmount } = render(

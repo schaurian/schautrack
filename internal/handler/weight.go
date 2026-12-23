@@ -160,7 +160,9 @@ func (h *WeightHandler) WeightDay(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	JSON(w, http.StatusOK, map[string]any{"ok": true, "entry": entryResp, "lastWeight": lastResp})
+	// The unit is the owner's: a linked friend who logs in lb must not read
+	// as kg on a kg viewer's dashboard.
+	JSON(w, http.StatusOK, map[string]any{"ok": true, "entry": entryResp, "lastWeight": lastResp, "weightUnit": targetUser.WeightUnit})
 }
 
 // WeightUpsert handles POST /weight/upsert

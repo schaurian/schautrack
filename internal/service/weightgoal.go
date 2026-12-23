@@ -100,10 +100,13 @@ func AbandonActiveGoal(ctx context.Context, pool *pgxpool.Pool, userID int) erro
 	return err
 }
 
-// MarkGoalAchieved marks a goal as achieved.
+// MarkGoalAchieved marks a goal as achieved — only while it is still active.
+// GET /plan loads the goal, then calls this; a save or abandon on another
+// device in between has already retired that goal, and flipping it to
+// achieved would resurrect a goal its owner gave up on.
 func MarkGoalAchieved(ctx context.Context, pool *pgxpool.Pool, goalID int) error {
 	_, err := pool.Exec(ctx,
-		"UPDATE weight_goals SET status = 'achieved', achieved_at = NOW() WHERE id = $1",
+		"UPDATE weight_goals SET status = 'achieved', achieved_at = NOW() WHERE id = $1 AND status = 'active'",
 		goalID)
 	return err
 }

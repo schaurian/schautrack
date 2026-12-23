@@ -235,8 +235,17 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     if (!editing) return;
     const field = editing;
 
+    // A blur with nothing changed closes the editor and writes nothing: the
+    // PATCH would overwrite a change made meanwhile on another device, and
+    // "Saved" would announce a save that did not happen.
+    const close = () => setEditing((cur) => (cur === field ? null : cur));
+
     const data: Record<string, unknown> = {};
     if (editing === 'name') {
+      if (editValue.trim() === (entry.name ?? '').trim()) {
+        close();
+        return;
+      }
       data.name = editValue;
     } else {
       // Evaluated here, with the active language's separators, and sent as a
@@ -252,6 +261,11 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
       }
       // 0 clears the value, as an empty field does.
       const value = parsed.value === 0 ? null : parsed.value;
+      const current = editing === 'amount' ? entry.amount : entry.macros?.[editing];
+      if (value === (current || null)) {
+        close();
+        return;
+      }
       // ...but not the last one: an entry with no calories and no macro is
       // what Add food refuses, and an inline edit used to store it (WEB-21).
       const after = { amount: entry.amount || null, ...Object.fromEntries(Object.entries(entry.macros ?? {}).map(([k, v]) => [k, v || null])) } as Record<string, number | null>;
@@ -278,7 +292,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     }
     // Close only the field this save was for: the user may have moved on to
     // another pill while it was in flight, and that edit stays open.
-    setEditing((cur) => (cur === field ? null : cur));
+    close();
   };
 
   const handleDelete = async () => {
@@ -339,6 +353,10 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
+      // An unchanged value closes the editor within this keydown and focus
+      // lands on the pill; without this the same key press would then
+      // activate the pill and reopen the editor.
+      e.preventDefault();
       refocusField.current = editing;
       handleSave();
     }

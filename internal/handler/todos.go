@@ -341,6 +341,19 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Drop the todos that did not exist yet on this day, on the owner's
+	// calendar (the same rule as GET /api/v1/todos/day/{date}).
+	ownerTz := todoOwnerTz(r, user, targetUser)
+	shown := scheduled[:0]
+	todoIDs = todoIDs[:0]
+	for _, t := range scheduled {
+		if service.TodoShownOn(todoCreatedOn(t.CreatedAt, ownerTz), dateStr, completions[t.ID]) {
+			shown = append(shown, t)
+			todoIDs = append(todoIDs, t.ID)
+		}
+	}
+	scheduled = shown
+
 	// Calculate streaks and missed days
 	streaks := map[int]int{}
 	missedSince := map[int]string{}
@@ -362,7 +375,6 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 			}
 			// Days before a todo existed are never "missed"; its creation
 			// day is read on the owner's calendar, like the dates themselves.
-			ownerTz := todoOwnerTz(r, user, targetUser)
 			for _, t := range scheduled {
 				streak, ms := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], dateStr, todoCreatedOn(t.CreatedAt, ownerTz))
 				streaks[t.ID] = streak

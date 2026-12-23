@@ -19,8 +19,10 @@ test.describe('Linked User Data', () => {
     viewer = createIsolatedUser('linked-data-viewer');
     owner = createIsolatedUser('linked-data-owner');
 
-    // Enable todos and notes for the owner
-    psql(`UPDATE users SET todos_enabled = true, notes_enabled = true WHERE id = ${owner.id}`);
+    // Enable todos and notes for the owner. The two log weight in different
+    // units: the friend's reading must carry the friend's unit, not the viewer's.
+    psql(`UPDATE users SET todos_enabled = true, notes_enabled = true, weight_unit = 'lb' WHERE id = ${owner.id}`);
+    psql(`UPDATE users SET weight_unit = 'kg' WHERE id = ${viewer.id}`);
 
     // Ensure an accepted link exists from viewer to owner
     psql(`
@@ -104,7 +106,12 @@ test.describe('Linked User Data', () => {
     await weightSection.scrollIntoViewIfNeeded({ timeout: 5000 });
     await expect(weightSection).toBeVisible({ timeout: 5000 });
 
-    await expect(weightSection.getByTestId('weight-value')).toContainText(String(Number(TEST_WEIGHT)), { timeout: 5000 });
+    const value = weightSection.getByTestId('weight-value');
+    await expect(value).toContainText(String(Number(TEST_WEIGHT)), { timeout: 5000 });
+    // The friend logs in lb and the viewer in kg: "70.5 kg" would be a
+    // different weight from the one they logged.
+    await expect(value).toContainText('lb');
+    await expect(value).not.toContainText('kg');
 
     // Read-only: no way to edit or delete their weight.
     await expect(weightSection.getByRole('button')).toHaveCount(0);
