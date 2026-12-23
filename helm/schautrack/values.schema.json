@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
-  "description": "Generated from values.yaml. Objects whose keys the templates enumerate are closed (additionalProperties: false) so a mistyped key fails at install time instead of silently rendering nothing (#400). Kubernetes-shaped blocks \u2014 resources, nodeSelector, tolerations, affinity, the security contexts, podAnnotations, ingress annotations, livenessProbe, readinessProbe (app and postgresql.*) \u2014 and the postgresql subchart stay open, because the chart forwards them verbatim (via toYaml) and closing them would reject valid input, e.g. switching from httpGet to tcpSocket or exec.",
+  "description": "Generated from values.yaml. Objects whose keys the templates enumerate are closed (additionalProperties: false) so a mistyped key fails at install time instead of silently rendering nothing (#400). Kubernetes-shaped blocks \u2014 resources, nodeSelector, tolerations, affinity, the security contexts, podAnnotations, ingress annotations, startupProbe, livenessProbe, readinessProbe (app; liveness and readiness also under postgresql.*) \u2014 and the postgresql subchart stay open, because the chart forwards them verbatim (via toYaml) and closing them would reject valid input, e.g. switching from httpGet to tcpSocket or exec.",
   "properties": {
     "affinity": {
       "properties": {},
@@ -866,6 +866,10 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "startupProbe": {
+      "properties": {},
       "type": "object"
     },
     "tolerations": {
