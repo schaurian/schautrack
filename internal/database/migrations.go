@@ -60,9 +60,11 @@ func ensureBaseSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				"sess" JSON NOT NULL,
 				"expire" TIMESTAMPTZ(6) NOT NULL,
 				CONSTRAINT "session_pkey" PRIMARY KEY ("sid")
-			);
-			CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire")`)
-		return err
+			)`)
+		if err != nil {
+			return err
+		}
+		return createIndexes(ctx, tx, `CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire")`)
 	})
 }
 
@@ -116,12 +118,15 @@ func ensureAccountLinksSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			"target_shares    JSONB NOT NULL DEFAULT '{}'::jsonb"); err != nil {
 			return err
 		}
+		if err := createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS account_links_pair_idx
+				ON account_links (LEAST(requester_id, target_id), GREATEST(requester_id, target_id))`,
+			`CREATE INDEX IF NOT EXISTS account_links_requester_idx ON account_links (requester_id)`,
+			`CREATE INDEX IF NOT EXISTS account_links_target_idx ON account_links (target_id)`,
+			`CREATE INDEX IF NOT EXISTS account_links_status_idx ON account_links (status)`); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
-			CREATE UNIQUE INDEX IF NOT EXISTS account_links_pair_idx
-				ON account_links (LEAST(requester_id, target_id), GREATEST(requester_id, target_id));
-			CREATE INDEX IF NOT EXISTS account_links_requester_idx ON account_links (requester_id);
-			CREATE INDEX IF NOT EXISTS account_links_target_idx ON account_links (target_id);
-			CREATE INDEX IF NOT EXISTS account_links_status_idx ON account_links (status);
 			UPDATE account_links
 				SET requester_label = COALESCE(requester_label, label),
 					target_label = COALESCE(target_label, label)
@@ -141,9 +146,12 @@ func ensureWeightEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				created_at TIMESTAMPTZ DEFAULT NOW(),
 				updated_at TIMESTAMPTZ DEFAULT NOW(),
 				CONSTRAINT weight_entries_positive CHECK (weight > 0)
-			);
-			CREATE UNIQUE INDEX IF NOT EXISTS weight_unique_per_day_idx ON weight_entries (user_id, entry_date)`)
-		return err
+			)`)
+		if err != nil {
+			return err
+		}
+		return createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS weight_unique_per_day_idx ON weight_entries (user_id, entry_date)`)
 	})
 }
 
@@ -176,8 +184,8 @@ func ensureCalorieEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			"created_at TIMESTAMPTZ NOT NULL DEFAULT now()"); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-			CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date)`); err != nil {
+		if err := createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date)`); err != nil {
 			return err
 		}
 		amount := struct{ name, col string }{"calorie_entries_amount_range", "amount"}
@@ -199,10 +207,14 @@ func ensurePasswordResetSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				expires_at TIMESTAMPTZ NOT NULL,
 				used BOOLEAN DEFAULT FALSE,
 				created_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx ON password_reset_tokens (user_id);
-			CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_idx ON password_reset_tokens (expires_at);
-			CREATE UNIQUE INDEX IF NOT EXISTS password_reset_tokens_token_idx ON password_reset_tokens (token)`)
+			)`)
+		if err != nil {
+			return err
+		}
+		err = createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx ON password_reset_tokens (user_id)`,
+			`CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_idx ON password_reset_tokens (expires_at)`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS password_reset_tokens_token_idx ON password_reset_tokens (token)`)
 		return err
 	})
 }
@@ -223,10 +235,14 @@ func ensureEmailVerificationSchema(ctx context.Context, pool *pgxpool.Pool) erro
 				expires_at TIMESTAMPTZ NOT NULL,
 				used BOOLEAN DEFAULT FALSE,
 				created_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE INDEX IF NOT EXISTS email_verification_tokens_user_idx ON email_verification_tokens (user_id);
-			CREATE INDEX IF NOT EXISTS email_verification_tokens_expires_idx ON email_verification_tokens (expires_at);
-			CREATE UNIQUE INDEX IF NOT EXISTS email_verification_tokens_token_idx ON email_verification_tokens (token)`)
+			)`)
+		if err != nil {
+			return err
+		}
+		err = createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS email_verification_tokens_user_idx ON email_verification_tokens (user_id)`,
+			`CREATE INDEX IF NOT EXISTS email_verification_tokens_expires_idx ON email_verification_tokens (expires_at)`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS email_verification_tokens_token_idx ON email_verification_tokens (token)`)
 		if err != nil {
 			return err
 		}
@@ -366,9 +382,12 @@ func ensureAIUsageSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				usage_date DATE NOT NULL DEFAULT CURRENT_DATE,
 				request_count INTEGER NOT NULL DEFAULT 0,
 				CONSTRAINT ai_usage_unique UNIQUE (user_id, usage_date)
-			);
-			CREATE INDEX IF NOT EXISTS ai_usage_user_date_idx ON ai_usage (user_id, usage_date)`)
-		return err
+			)`)
+		if err != nil {
+			return err
+		}
+		return createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS ai_usage_user_date_idx ON ai_usage (user_id, usage_date)`)
 	})
 }
 
@@ -519,8 +538,11 @@ func ensureTodosSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				sort_order INTEGER DEFAULT 0,
 				archived BOOLEAN DEFAULT FALSE,
 				created_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE INDEX IF NOT EXISTS todos_user_idx ON todos (user_id)`)
+			)`)
+		if err != nil {
+			return err
+		}
+		err = createIndexes(ctx, tx, `CREATE INDEX IF NOT EXISTS todos_user_idx ON todos (user_id)`)
 		if err != nil {
 			return err
 		}
@@ -537,9 +559,13 @@ func ensureTodosSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 				completion_date DATE NOT NULL,
 				created_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE UNIQUE INDEX IF NOT EXISTS todo_completions_unique_idx ON todo_completions (todo_id, completion_date);
-			CREATE INDEX IF NOT EXISTS todo_completions_user_date_idx ON todo_completions (user_id, completion_date)`)
+			)`)
+		if err != nil {
+			return err
+		}
+		err = createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS todo_completions_unique_idx ON todo_completions (todo_id, completion_date)`,
+			`CREATE INDEX IF NOT EXISTS todo_completions_user_date_idx ON todo_completions (user_id, completion_date)`)
 		if err != nil {
 			return err
 		}
@@ -590,9 +616,12 @@ func ensureBackupCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				code_hash TEXT NOT NULL,
 				used BOOLEAN DEFAULT FALSE,
 				created_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE INDEX IF NOT EXISTS totp_backup_codes_user_idx ON totp_backup_codes (user_id)`)
-		return err
+			)`)
+		if err != nil {
+			return err
+		}
+		return createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS totp_backup_codes_user_idx ON totp_backup_codes (user_id)`)
 	})
 }
 
@@ -610,9 +639,12 @@ func ensureDailyNotesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				content TEXT NOT NULL DEFAULT '',
 				created_at TIMESTAMPTZ DEFAULT NOW(),
 				updated_at TIMESTAMPTZ DEFAULT NOW()
-			);
-			CREATE UNIQUE INDEX IF NOT EXISTS daily_notes_user_date_idx ON daily_notes (user_id, note_date)`)
-		return err
+			)`)
+		if err != nil {
+			return err
+		}
+		return createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS daily_notes_user_date_idx ON daily_notes (user_id, note_date)`)
 	})
 }
 
@@ -742,10 +774,10 @@ func ensureSavedFoodsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 		}
 
-		if _, err := tx.Exec(ctx, `
-			CREATE UNIQUE INDEX IF NOT EXISTS saved_foods_user_name_idx
-				ON saved_foods (user_id, lower(name));
-			CREATE INDEX IF NOT EXISTS saved_foods_rank_idx
+		if err := createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS saved_foods_user_name_idx
+				ON saved_foods (user_id, lower(name))`,
+			`CREATE INDEX IF NOT EXISTS saved_foods_rank_idx
 				ON saved_foods (user_id, use_count DESC, last_used_at DESC NULLS LAST)`); err != nil {
 			return err
 		}
@@ -800,10 +832,9 @@ func ensureAPITokensSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 		// Partial index over live tokens only — the management list and the
 		// per-user cap both filter on exactly this predicate.
-		_, err := tx.Exec(ctx, `
+		return createIndexes(ctx, tx, `
 			CREATE INDEX IF NOT EXISTS api_tokens_user_active_idx
 				ON api_tokens (user_id, created_at DESC) WHERE revoked_at IS NULL`)
-		return err
 	})
 }
 
@@ -833,15 +864,11 @@ func ensureAPIIdempotencySchema(ctx context.Context, pool *pgxpool.Pool) error {
 			)`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-			CREATE UNIQUE INDEX IF NOT EXISTS api_idempotency_user_key_idx
-				ON api_idempotency (user_id, idempotency_key)`); err != nil {
-			return err
-		}
-		// Supports the retention sweep that drops expired rows.
-		_, err := tx.Exec(ctx,
+		return createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS api_idempotency_user_key_idx
+				ON api_idempotency (user_id, idempotency_key)`,
+			// Supports the retention sweep that drops expired rows.
 			`CREATE INDEX IF NOT EXISTS api_idempotency_created_idx ON api_idempotency (created_at)`)
-		return err
 	})
 }
 
@@ -864,13 +891,9 @@ func ensureAuditLogSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			)`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx,
-			`CREATE INDEX IF NOT EXISTS audit_log_user_created_idx ON audit_log (user_id, created_at DESC)`); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx,
+		return createIndexes(ctx, tx,
+			`CREATE INDEX IF NOT EXISTS audit_log_user_created_idx ON audit_log (user_id, created_at DESC)`,
 			`CREATE INDEX IF NOT EXISTS audit_log_action_created_idx ON audit_log (action, created_at DESC)`)
-		return err
 	})
 }
 
@@ -917,13 +940,13 @@ func ensureWeightGoalsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 				created_at       TIMESTAMPTZ DEFAULT NOW(),
 				updated_at       TIMESTAMPTZ DEFAULT NOW(),
 				CONSTRAINT weight_goals_positive CHECK (start_weight > 0 AND target_weight > 0)
-			);
-			CREATE UNIQUE INDEX IF NOT EXISTS weight_goals_one_active_idx
-				ON weight_goals (user_id) WHERE status = 'active';
-			CREATE INDEX IF NOT EXISTS weight_goals_user_idx ON weight_goals (user_id)`); err != nil {
+			)`); err != nil {
 			return err
 		}
-		return nil
+		return createIndexes(ctx, tx,
+			`CREATE UNIQUE INDEX IF NOT EXISTS weight_goals_one_active_idx
+				ON weight_goals (user_id) WHERE status = 'active'`,
+			`CREATE INDEX IF NOT EXISTS weight_goals_user_idx ON weight_goals (user_id)`)
 	})
 }
 
@@ -1037,9 +1060,8 @@ func ensureOIDCAppCodesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		if err := addColumns(ctx, tx, "oidc_app_codes", "app_state TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `
+		return createIndexes(ctx, tx, `
 			CREATE INDEX IF NOT EXISTS idx_oidc_app_codes_expires_at ON oidc_app_codes (expires_at)`)
-		return err
 	})
 }
 
@@ -1137,7 +1159,7 @@ func ensureEmailProvenSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
 		// addColumns, not a bare ADD COLUMN IF NOT EXISTS: that takes ACCESS
 		// EXCLUSIVE on users on every boot before finding the column there
-		// (see ddl.go; TestRerunMigrationsTakeNoExclusiveTableLock).
+		// (see ddl.go; TestRerunMigrationsBlockNoWriter).
 		return addColumns(ctx, tx, "users", "email_proven BOOLEAN NOT NULL DEFAULT FALSE")
 	})
 }

@@ -126,3 +126,59 @@ func execIf(ctx context.Context, tx pgx.Tx, cond, stmt string, args ...any) erro
 	_, err := tx.Exec(ctx, stmt)
 	return err
 }
+
+// createIndexes runs each "CREATE [UNIQUE] INDEX IF NOT EXISTS <name> ON ..."
+// statement whose index does not exist yet in the current schema.
+//
+// CREATE INDEX IF NOT EXISTS is no cheaper than ADD COLUMN IF NOT EXISTS: it
+// locks the table SHARE — which conflicts with every INSERT, UPDATE and
+// DELETE — before it finds the index already there, and holds the lock to the
+// end of the migration's transaction. A step that indexes two tables (todos,
+// then todo_completions) can then hold one and wait for the other while a
+// cascading DELETE FROM users holds the second and waits for the first.
+func createIndexes(ctx context.Context, tx pgx.Tx, stmts ...string) error {
+	for _, stmt := range stmts {
+		name, err := indexName(stmt)
+		if err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+				WHERE n.nspname = current_schema() AND c.relname = $1 AND c.relkind IN ('i', 'I')
+			)`, name).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		if _, err := tx.Exec(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// indexName returns the catalog name of the index stmt creates: the word after
+// "IF NOT EXISTS", unquoted, or folded to lower case when it is not quoted —
+// as Postgres itself resolves the identifier.
+func indexName(stmt string) (string, error) {
+	f := strings.Fields(stmt)
+	i := 0
+	if i < len(f) && strings.EqualFold(f[i], "CREATE") {
+		i++
+	}
+	if i < len(f) && strings.EqualFold(f[i], "UNIQUE") {
+		i++
+	}
+	if i+4 >= len(f) || !strings.EqualFold(f[i], "INDEX") || !strings.EqualFold(f[i+1], "IF") ||
+		!strings.EqualFold(f[i+2], "NOT") || !strings.EqualFold(f[i+3], "EXISTS") {
+		return "", fmt.Errorf("createIndexes: not a CREATE [UNIQUE] INDEX IF NOT EXISTS statement: %q", stmt)
+	}
+	name := f[i+4]
+	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
+		return name[1 : len(name)-1], nil
+	}
+	return strings.ToLower(name), nil
+}
