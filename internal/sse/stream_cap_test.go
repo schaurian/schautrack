@@ -43,6 +43,12 @@ func TestStreamSlotsFreedWhenListenerGapEndsStreams(t *testing.T) {
 		chans = append(chans, ch)
 	}
 	b.endLocalStreams()
+	b.mu.RLock()
+	tags := len(b.surfaces)
+	b.mu.RUnlock()
+	if tags != 0 {
+		t.Errorf("%d surface tags outlived the streams endLocalStreams ended", tags)
+	}
 	for _, ch := range chans {
 		b.Unsubscribe(1, ch)
 	}
