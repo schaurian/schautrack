@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -109,25 +110,74 @@ func TestBarcode_MockOpenFoodFacts(t *testing.T) {
 	}
 }
 
-func TestBarcode_ProductNotFound(t *testing.T) {
-	// Mock server returning status 0 (product not found)
-	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{
-			"status":  0,
-			"product": map[string]any{},
-		})
+// stubFoodDatabase is an OpenFoodFacts stand-in that answers every product
+// lookup with status and body.
+func stubFoodDatabase(t *testing.T, status int, body string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
-	defer mockServer.Close()
-
-	// Same limitation: the handler creates its own HTTP client with a hardcoded URL.
-	// We verify the barcode regex coverage is complete.
-	t.Log("Barcode handler creates its own HTTP client; full mock test requires refactoring")
+	t.Cleanup(srv.Close)
+	return srv.URL
 }
 
-func TestBarcode_GatewayTimeout(t *testing.T) {
-	// Verify that non-200 responses from upstream produce 502
-	// This would require the handler to accept a custom base URL.
-	t.Log("Barcode handler uses hardcoded URL; gateway timeout test requires refactoring")
+// OpenFoodFacts answers a product it does not know with HTTP 404. That used
+// to surface as 502 "Failed to reach food database." on the app and 502
+// upstream-unavailable on /api/v1, as if the database were down. It is a
+// not-found on both surfaces now; real upstream failures stay 502.
+func TestBarcodeUpstreamAnswers(t *testing.T) {
+	const code = "5449000000996"
+	found := `{"status":1,"product":{"product_name":"Cola","nutriments":{"energy-kcal_100g":42}}}`
+	for _, c := range []struct {
+		name       string
+		status     int
+		body       string
+		wantApp    int
+		wantAppOK  bool
+		wantV1     int
+		wantV1Type string
+	}{
+		{"known product", 200, found, 200, true, 200, ""},
+		{"unknown product, upstream 404", 404, `{"status":0,"status_verbose":"product not found"}`, 200, false, 404, "not-found"},
+		{"unknown product, upstream status 0", 200, `{"status":0}`, 200, false, 404, "not-found"},
+		{"upstream server error", 500, `oops`, 502, false, 502, "upstream-unavailable"},
+		{"upstream overloaded", 503, ``, 502, false, 502, "upstream-unavailable"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			lookup := barcodeLookup(&config.Config{}, stubFoodDatabase(t, c.status, c.body))
+
+			rec := httptest.NewRecorder()
+			lookup(rec, withChiURLParam(httptest.NewRequest(http.MethodGet, "/api/barcode/"+code, nil), "code", code))
+			var app struct {
+				OK    bool   `json:"ok"`
+				Error string `json:"error"`
+			}
+			_ = json.Unmarshal(rec.Body.Bytes(), &app)
+			if rec.Code != c.wantApp || app.OK != c.wantAppOK {
+				t.Fatalf("app answered %d %s, want %d ok=%v", rec.Code, rec.Body.String(), c.wantApp, c.wantAppOK)
+			}
+			if c.wantApp == 200 && !c.wantAppOK && app.Error != "Product not found." {
+				t.Fatalf("app error %q, want the not-found message", app.Error)
+			}
+
+			v1 := &V1Handler{Barcode: lookup}
+			rec = httptest.NewRecorder()
+			v1.BarcodeV1(rec, withChiURLParam(httptest.NewRequest(http.MethodGet, "/api/v1/barcode/"+code, nil), "code", code))
+			if rec.Code != c.wantV1 {
+				t.Fatalf("v1 answered %d %s, want %d", rec.Code, rec.Body.String(), c.wantV1)
+			}
+			if c.wantV1Type != "" {
+				var p struct {
+					Type string `json:"type"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || !strings.HasSuffix(p.Type, "/"+c.wantV1Type) {
+					t.Fatalf("v1 problem type %q (%v), want …/%s", p.Type, err, c.wantV1Type)
+				}
+			}
+		})
+	}
 }
 
 func TestHasValidCheckDigit(t *testing.T) {

@@ -3,10 +3,14 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"schautrack/internal/model"
 	"schautrack/internal/service"
@@ -143,6 +147,65 @@ func TestAPITokenActive(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.token.Active(now); got != tt.want {
 				t.Errorf("Active() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// stubAuth is an apiTokenAuth whose token lookup succeeds and whose user
+// lookup answers userErr.
+func stubAuth(userErr error) apiTokenAuth {
+	return apiTokenAuth{
+		authenticate: func(context.Context, string) (*model.APIToken, error) {
+			return &model.APIToken{ID: 7, UserID: 3, Scopes: []string{"entries:read"}}, nil
+		},
+		getUser: func(context.Context, int) (*model.User, error) {
+			if userErr != nil {
+				return nil, userErr
+			}
+			return &model.User{ID: 3}, nil
+		},
+		touch: func(context.Context, int) error { return nil },
+	}
+}
+
+// A database blip while loading the token's user is a server error, not a
+// verdict on the token: clients discard a token on 401, so answering 401
+// signed users out of the app whenever Postgres hiccuped. Only a missing
+// user (pgx.ErrNoRows) makes the token invalid.
+func TestRequireAPITokenUserLookupErrors(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		err      error
+		want     int
+		wantType string
+	}{
+		{"user found", nil, http.StatusOK, ""},
+		{"user gone", pgx.ErrNoRows, http.StatusUnauthorized, "unauthorized"},
+		{"timeout", context.DeadlineExceeded, http.StatusInternalServerError, "internal-error"},
+		{"connection lost", errors.New("conn closed"), http.StatusInternalServerError, "internal-error"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			next, called := okHandler()
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+			req.Header.Set("Authorization", "Bearer stk_test")
+			rec := httptest.NewRecorder()
+			stubAuth(c.err).middleware(next).ServeHTTP(rec, req)
+
+			if rec.Code != c.want {
+				t.Fatalf("status = %d %s, want %d", rec.Code, rec.Body.String(), c.want)
+			}
+			if *called != (c.want == http.StatusOK) {
+				t.Fatalf("next called = %v at status %d", *called, rec.Code)
+			}
+			if c.wantType == "" {
+				return
+			}
+			var p struct {
+				Type string `json:"type"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || !strings.HasSuffix(p.Type, "/"+c.wantType) {
+				t.Fatalf("problem type %q (%v), want …/%s", p.Type, err, c.wantType)
 			}
 		})
 	}

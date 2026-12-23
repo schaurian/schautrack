@@ -34,6 +34,7 @@ type softPasskey struct {
 	key    *ecdsa.PrivateKey
 	credID []byte
 	userID int
+	count  uint32 // the signature counter of the last assertion
 }
 
 // cose is the credential's public key as a COSE_Key (EC2, ES256, P-256).
@@ -54,13 +55,21 @@ func (p *softPasskey) assert(t *testing.T, challenge, rpID, origin string) []byt
 
 // assertFlags is assert with explicit authenticator-data flags: 0x05 is a
 // user-verified assertion (UP|UV), 0x01 a presence-only one (a tap on a key
-// with no PIN).
+// with no PIN). Like a counting hardware key, each assertion carries a
+// signature counter one above the last.
 func (p *softPasskey) assertFlags(t *testing.T, challenge, rpID, origin string, flags byte) []byte {
+	t.Helper()
+	p.count++
+	return p.assertCounter(t, challenge, rpID, origin, flags, p.count)
+}
+
+// assertCounter is assertFlags with an explicit signature counter.
+func (p *softPasskey) assertCounter(t *testing.T, challenge, rpID, origin string, flags byte, counter uint32) []byte {
 	t.Helper()
 	b64 := base64.RawURLEncoding.EncodeToString
 	clientData, _ := json.Marshal(map[string]string{"type": "webauthn.get", "challenge": challenge, "origin": origin})
 	rpHash := sha256.Sum256([]byte(rpID))
-	authData := append(rpHash[:], flags, 0, 0, 0, 1) // signCount 1
+	authData := binary.BigEndian.AppendUint32(append(rpHash[:], flags), counter)
 	cdHash := sha256.Sum256(clientData)
 	digest := sha256.Sum256(append(append([]byte{}, authData...), cdHash[:]...))
 	sig, err := ecdsa.SignASN1(rand.Reader, p.key, digest[:])

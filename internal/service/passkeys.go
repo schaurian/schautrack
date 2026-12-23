@@ -75,12 +75,6 @@ func CountPasskeys(ctx context.Context, pool *pgxpool.Pool, userID int) (int, er
 	return count, err
 }
 
-func DeletePasskey(ctx context.Context, pool *pgxpool.Pool, id, userID int) error {
-	_, err := pool.Exec(ctx,
-		"DELETE FROM user_passkeys WHERE id = $1 AND user_id = $2", id, userID)
-	return err
-}
-
 func RenamePasskey(ctx context.Context, pool *pgxpool.Pool, id, userID int, name string) error {
 	_, err := pool.Exec(ctx,
 		"UPDATE user_passkeys SET name = $1 WHERE id = $2 AND user_id = $3", name, id, userID)

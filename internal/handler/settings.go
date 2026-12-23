@@ -496,6 +496,11 @@ func (h *SettingsHandler) TwoFactorEnable(w http.ResponseWriter, r *http.Request
 
 	// Enable 2FA and generate backup codes in a transaction
 	plainCodes := service.GenerateBackupCodes()
+	codeHashes, err := service.HashBackupCodes(plainCodes)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not enable 2FA.")
+		return
+	}
 	tx, err := h.Pool.Begin(r.Context())
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not enable 2FA.")
@@ -512,8 +517,7 @@ func (h *SettingsHandler) TwoFactorEnable(w http.ResponseWriter, r *http.Request
 		ErrorJSON(w, http.StatusInternalServerError, "Could not enable 2FA.")
 		return
 	}
-	for _, code := range plainCodes {
-		hash := service.HashBackupCode(code)
+	for _, hash := range codeHashes {
 		if _, err := tx.Exec(r.Context(), "INSERT INTO totp_backup_codes (user_id, code_hash) VALUES ($1, $2)", user.ID, hash); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not enable 2FA.")
 			return
@@ -580,6 +584,11 @@ func (h *SettingsHandler) RegenerateBackupCodes(w http.ResponseWriter, r *http.R
 	}
 
 	plainCodes := service.GenerateBackupCodes()
+	codeHashes, err := service.HashBackupCodes(plainCodes)
+	if err != nil {
+		ErrorJSON(w, http.StatusInternalServerError, "Could not regenerate codes.")
+		return
+	}
 	tx, err := h.Pool.Begin(r.Context())
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Could not regenerate codes.")
@@ -591,8 +600,7 @@ func (h *SettingsHandler) RegenerateBackupCodes(w http.ResponseWriter, r *http.R
 		ErrorJSON(w, http.StatusInternalServerError, "Could not regenerate codes.")
 		return
 	}
-	for _, code := range plainCodes {
-		hash := service.HashBackupCode(code)
+	for _, hash := range codeHashes {
 		if _, err := tx.Exec(r.Context(), "INSERT INTO totp_backup_codes (user_id, code_hash) VALUES ($1, $2)", user.ID, hash); err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Could not regenerate codes.")
 			return

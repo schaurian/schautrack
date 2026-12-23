@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -119,6 +120,31 @@ func passkeysToCredentials(records []service.PasskeyRecord) []webauthn.Credentia
 		}
 	}
 	return creds
+}
+
+// ErrPasskeyCloneWarning is the answer to an assertion whose signature counter
+// did not advance.
+const ErrPasskeyCloneWarning = "This passkey was refused because it may have been copied. Sign in another way and remove it in Settings."
+
+// refuseClonedPasskey answers 403 and audits when go-webauthn flagged the
+// assertion with CloneWarning, and reports whether it did.
+//
+// The library sets it when the authenticator's signature counter is not above
+// the stored one, unless both are 0. Most passkeys (synced ones) always report
+// 0 and never trip it; a hardware key that counts trips it only when a second
+// copy of its key has been used. WebAuthn leaves the reaction to the relying
+// party; a passkey skips the TOTP step here, so the assertion is refused and
+// the stored counter is left as it was.
+func refuseClonedPasskey(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, trustProxy bool,
+	userID, passkeyID int, credential *webauthn.Credential) bool {
+	if !credential.Authenticator.CloneWarning {
+		return false
+	}
+	slog.Warn("passkey assertion refused: signature counter did not advance", "user_id", userID, "passkey_id", passkeyID)
+	service.WriteAudit(r.Context(), pool, trustProxy, &userID, service.AuditPasskeyCloneWarning, r,
+		map[string]any{"passkey_id": passkeyID, "stored_sign_count": credential.Authenticator.SignCount})
+	ErrorJSON(w, http.StatusForbidden, ErrPasskeyCloneWarning)
+	return true
 }
 
 // requireUserVerification makes the assertion check demand the UV flag,
@@ -336,6 +362,10 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, record.UserID, record.ID, credential) {
+		return
+	}
+
 	// A login bound to one account (re-auth) never signs in another.
 	if expect != "" {
 		var accountEmail string
@@ -380,17 +410,17 @@ func (h *PasskeyHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Safety: ensure user keeps at least one auth method
-	hasPass, _ := service.HasPassword(r.Context(), h.Pool, user.ID)
-	passkeyCount, _ := service.CountPasskeys(r.Context(), h.Pool, user.ID)
-	oidcCount, _ := service.CountOIDCAccounts(r.Context(), h.Pool, user.ID)
-
-	if !hasPass && oidcCount == 0 && passkeyCount <= 1 {
+	// The account keeps at least one login method; see RemoveLoginMethod.
+	switch err := service.RemoveLoginMethod(r.Context(), h.Pool, service.LoginMethodPasskey, body.ID, user.ID); {
+	case errors.Is(err, service.ErrLoginMethodNotFound):
+		// Nothing was removed, so no session ends and nothing is audited.
+		ErrorJSON(w, http.StatusNotFound, "Passkey not found.")
+		return
+	case errors.Is(err, service.ErrLastLoginMethod):
 		ErrorJSON(w, http.StatusBadRequest, "Cannot delete — you need at least one login method.")
 		return
-	}
-
-	if err := service.DeletePasskey(r.Context(), h.Pool, body.ID, user.ID); err != nil {
+	case err != nil:
+		slog.Error("passkey removal failed", "error", err, "user_id", user.ID)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to delete passkey.")
 		return
 	}

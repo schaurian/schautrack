@@ -226,7 +226,7 @@
       "get": {
         "operationId": "lookupBarcode",
         "summary": "Look up a product by barcode",
-        "description": "Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per account at the same rate as the app's own scanner, since it queries the same third-party database. Returns 404 when barcode lookup is disabled on the server.",
+        "description": "Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per account at the same rate as the app's own scanner, since it queries the same third-party database. Returns 404 when the food database does not know the product, and also when barcode lookup is disabled on the server (`feature-disabled`).",
         "tags": [
           "Saved foods"
         ],
@@ -322,6 +322,16 @@
           },
           "500": {
             "description": "An unexpected server-side failure.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The food database failed to answer (`upstream-unavailable`). A product it does not know is a 404, not a 502.",
             "content": {
               "application/problem+json": {
                 "schema": {
