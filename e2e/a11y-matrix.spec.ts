@@ -205,8 +205,16 @@ for (const v of VARIANTS) {
     test('admin', async ({ browser }) => {
       const { context: ctx, page } = await loginUser(browser, detectAdminEmail(), ADMIN_PASSWORD, v.options);
       await openPage(page, '/admin', page.getByRole('heading', { level: 1, name: 'Admin' }));
-      await checkAxe(page, 'admin', v);
-      await checkHeadings(page, 'admin');
+      await checkAxe(page, 'admin, users', v);
+      await checkHeadings(page, 'admin, users');
+      // Each tab panel is only in the DOM while selected.
+      for (const tab of ['Invites', 'Settings']) {
+        await page.getByRole('tab', { name: tab }).click();
+        await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+        await page.waitForLoadState('networkidle');
+        await checkAxe(page, `admin, ${tab}`, v);
+        await checkHeadings(page, `admin, ${tab}`);
+      }
       await ctx.close();
     });
   });

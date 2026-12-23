@@ -234,8 +234,10 @@ function SettingField({
           <span
             className={cn(
               'flex h-11 flex-1 items-center rounded-md border border-input bg-muted px-3 text-sm lg:h-9',
-              meta.isSet ? 'text-foreground' : 'text-muted-foreground',
-              isEnv && 'opacity-50',
+              // An env-locked value is dimmed with the muted text token, not
+              // opacity: this is status text, not a disabled control, so it
+              // must keep 4.5:1 (opacity-50 halved it).
+              meta.isSet && !isEnv ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
             {meta.isSet ? t('admin.secretStored') : t('admin.unset')}
