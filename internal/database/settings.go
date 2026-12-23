@@ -34,6 +34,20 @@ type SettingsCache struct {
 	// afterQuery, when set, runs between a lookup's SELECT and its store — a
 	// seam for the test that interleaves an Invalidate there.
 	afterQuery func()
+
+	// publish announces an admin-setting write to the other instances, so
+	// they drop their caches too (sse.Broker.PublishSettingsInvalidation).
+	// Nil means single-instance: only this cache is invalidated. Set it with
+	// SetPublisher at startup.
+	publish func(ctx context.Context)
+}
+
+// SetPublisher installs the cross-instance invalidation announcement that
+// SetAdminSetting sends after every successful write. Without it each replica
+// kept serving the value it had cached for up to the TTL after an admin
+// change made on another replica.
+func (sc *SettingsCache) SetPublisher(fn func(ctx context.Context)) {
+	sc.publish = fn
 }
 
 func NewSettingsCache(pool *pgxpool.Pool) *SettingsCache {
@@ -119,9 +133,17 @@ func (sc *SettingsCache) SetAdminSetting(ctx context.Context, key string, value 
 		return err
 	}
 	sc.Invalidate()
+	if sc.publish != nil {
+		// Best effort: the write has committed, and a failed announcement
+		// only means the other instances catch up within the TTL.
+		sc.publish(context.WithoutCancel(ctx))
+	}
 	return nil
 }
 
+// Invalidate drops this instance's cached settings. It is also what the
+// cross-instance announcement calls on the receiving side, so it must never
+// publish itself.
 func (sc *SettingsCache) Invalidate() {
 	sc.mu.Lock()
 	sc.cache = make(map[string]settingsCacheEntry)

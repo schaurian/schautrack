@@ -295,6 +295,13 @@ Design points:
   `WriteTimeout` for slow-loris protection; the SSE handler clears it for its own
   connection via `http.ResponseController`, and chi's `Compress` is scoped to the
   file server so it never wraps the stream.
+- **Streams are capped per account, per instance.** An account may hold 20
+  `/events/entries` streams (one per browser tab) and, separately, 10
+  `/api/v1/events` streams; one more is refused with `429` and `Retry-After`
+  before any stream header goes out. The count is read from the broker's own
+  subscriber map, so a stream frees its slot the moment it is unsubscribed,
+  including when a listener gap ends every stream at once. With N replicas an
+  account can hold up to N times the cap in total.
 
 ---
 
@@ -415,7 +422,11 @@ rather than what time it was for you.
 `admin_settings` is read through a 1-minute TTL cache
 ([`internal/database/settings.go`](../internal/database/settings.go)). For the
 knobs that exist in both places, the environment variable is the override and the
-database row is the fallback.
+database row is the fallback. An admin write is announced on the
+`schautrack_events` channel, so every replica drops its cache at once; each
+replica also flushes it whenever its listener (re)connects. If an announcement is
+missed (the listener is down, or the publish failed), the TTL bounds how long that
+replica serves the old value.
 
 ---
 

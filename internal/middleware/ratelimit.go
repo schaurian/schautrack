@@ -89,6 +89,23 @@ func rejectProblem(w http.ResponseWriter, r *http.Request, retryAfter time.Durat
 		"You have made too many requests. Retry in %d seconds.", retryAfterSeconds(retryAfter))))
 }
 
+// NewPageRateLimiter is NewRateLimiter for routes a browser reaches by
+// top-level navigation (the OIDC sign-in redirects): a rejection is a short
+// plain-text page rather than a JSON body nobody's script will read.
+func NewPageRateLimiter(max int, window time.Duration, trustProxy bool) *RateLimiter {
+	rl := NewRateLimiter(max, window, trustProxy)
+	rl.reject = rejectPage
+	return rl
+}
+
+func rejectPage(w http.ResponseWriter, _ *http.Request, retryAfter time.Duration) {
+	setRetryAfter(w, retryAfter)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusTooManyRequests)
+	fmt.Fprintf(w, "Too many sign-in attempts. Please try again in %d seconds.\n", retryAfterSeconds(retryAfter))
+}
+
 func rejectJSON(w http.ResponseWriter, _ *http.Request, retryAfter time.Duration) {
 	setRetryAfter(w, retryAfter)
 	w.Header().Set("Content-Type", "application/json")

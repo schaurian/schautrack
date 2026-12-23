@@ -391,9 +391,10 @@ func (h *OIDCHandler) Exchange(w http.ResponseWriter, r *http.Request) {
 // MountAPIRoutes registers the handoff's /api routes on the /api sub-router:
 // the exchange, behind the login rate limiter and CSRF like
 // POST /api/auth/login, and /api/auth/oidc/login as an alias of
-// /auth/oidc/login for app clients.
-func (h *OIDCHandler) MountAPIRoutes(r chi.Router, loginLimiter *middleware.RateLimiter) {
-	r.Get("/auth/oidc/login", h.Login)
+// /auth/oidc/login for app clients, behind the same startLimiter as the web
+// route (each start writes a session row).
+func (h *OIDCHandler) MountAPIRoutes(r chi.Router, loginLimiter, startLimiter *middleware.RateLimiter) {
+	r.With(startLimiter.Middleware).Get("/auth/oidc/login", h.Login)
 	r.With(loginLimiter.Middleware, session.CsrfProtection).Post("/auth/oidc/exchange", h.Exchange)
 }
 

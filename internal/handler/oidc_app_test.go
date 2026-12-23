@@ -290,7 +290,7 @@ func newHandoffServer(t *testing.T, ctx context.Context, pool *pgxpool.Pool, idp
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/csrf", CsrfToken)
 		r.Get("/me", Me(pool, "", settings, cfg))
-		h.MountAPIRoutes(r, middleware.NewRateLimiter(limit, time.Hour, false))
+		h.MountAPIRoutes(r, middleware.NewRateLimiter(limit, time.Hour, false), middleware.NewRateLimiter(1000, time.Hour, false))
 	})
 	r.Get("/auth/oidc/login", h.Login)
 	r.Get("/auth/oidc/callback", h.Callback)

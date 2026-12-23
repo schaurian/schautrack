@@ -58,7 +58,41 @@ type Broker struct {
 	// listenedBefore is set by the first successful LISTEN; every later one
 	// is a reconnect after a gap.
 	listenedBefore atomic.Bool
+
+	// surfaces tags each capped stream's channel with the surface it was
+	// opened on (SurfaceWeb, SurfaceV1), under mu. Counting a user's streams
+	// walks clients[userID] and reads this tag, so the count can never drift
+	// from the set of streams actually held: whatever removes a channel from
+	// clients (Unsubscribe, endLocalStreams) also frees its slot. A separate
+	// counter would leak a slot every time endLocalStreams swapped the map
+	// out from under a stream whose later Unsubscribe is then a no-op.
+	surfaces map[chan []byte]string
+
+	// onSettingsInvalidated drops this instance's admin-settings cache. It is
+	// called when another instance (or this one) announces an admin-setting
+	// write, and after every LISTEN reconnect, since an announcement sent
+	// during the gap was never heard. Set it with SetSettingsInvalidator
+	// before Listen starts.
+	onSettingsInvalidated func()
 }
+
+// Stream surfaces, each with its own per-account cap: the web app's open
+// tabs must not use up the slots a phone app or an API script needs.
+const (
+	SurfaceWeb = "web"
+	SurfaceV1  = "v1"
+)
+
+// MaxWebStreamsPerAccount caps the session surface's concurrent
+// /events/entries streams per account, per instance. The web app opens one
+// per tab, so it is generous; it exists so one account cannot pin an
+// unbounded number of goroutines and connections.
+const MaxWebStreamsPerAccount = 20
+
+// StreamRetryAfter is what a refused stream is told to wait. A slot frees
+// when any of the account's streams disconnects, which the server notices at
+// the latest on the next 25 s keepalive write.
+const StreamRetryAfter = 30 * time.Second
 
 // linkStamp is the cache version a lookup started from. storeLinks only keeps
 // the result if neither the user's generation nor the epoch moved meanwhile.
@@ -77,14 +111,55 @@ func NewBroker(pool *pgxpool.Pool) *Broker {
 }
 
 func (b *Broker) Subscribe(userID int) chan []byte {
-	ch := make(chan []byte, 16)
+	ch, _ := b.TrySubscribe(userID, "", 0)
+	return ch
+}
+
+// TrySubscribe registers a stream for userID on surface unless the account
+// already holds max streams on that surface on this instance; max <= 0 means
+// no cap. The check and the add happen under one lock, so concurrent
+// connects cannot overshoot. The cap is per instance: with N replicas an
+// account can hold up to N*max streams in total.
+func (b *Broker) TrySubscribe(userID int, surface string, max int) (chan []byte, bool) {
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	if max > 0 {
+		n := 0
+		for c := range b.clients[userID] {
+			if b.surfaces[c] == surface {
+				n++
+			}
+		}
+		if n >= max {
+			return nil, false
+		}
+	}
+	ch := make(chan []byte, 16)
 	if b.clients[userID] == nil {
 		b.clients[userID] = make(map[chan []byte]struct{})
 	}
 	b.clients[userID][ch] = struct{}{}
-	b.mu.Unlock()
-	return ch
+	if surface != "" {
+		if b.surfaces == nil {
+			b.surfaces = make(map[chan []byte]string)
+		}
+		b.surfaces[ch] = surface
+	}
+	return ch, true
+}
+
+// StreamCount reports how many streams userID holds on surface on this
+// instance.
+func (b *Broker) StreamCount(userID int, surface string) int {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	n := 0
+	for c := range b.clients[userID] {
+		if b.surfaces[c] == surface {
+			n++
+		}
+	}
+	return n
 }
 
 // Unsubscribe removes ch and closes it. A channel that endLocalStreams already
@@ -93,6 +168,7 @@ func (b *Broker) Subscribe(userID int) chan []byte {
 func (b *Broker) Unsubscribe(userID int, ch chan []byte) {
 	b.mu.Lock()
 	registered := false
+	delete(b.surfaces, ch)
 	if set, ok := b.clients[userID]; ok {
 		_, registered = set[ch]
 		delete(set, ch)
@@ -117,6 +193,7 @@ func (b *Broker) endLocalStreams() {
 	b.mu.Lock()
 	clients := b.clients
 	b.clients = make(map[int]map[chan []byte]struct{})
+	b.surfaces = nil
 	// Closed under the write lock: deliverLocal sends under the read lock, so
 	// no send can race a close here.
 	n := 0
@@ -151,6 +228,10 @@ type envelope struct {
 	Event      string          `json:"e"`
 	Data       json.RawMessage `json:"d"`
 	Invalidate []int           `json:"i,omitempty"`
+	// Settings announces an admin-settings write: every instance drops its
+	// settings cache. Instances that predate the field decode it as an event
+	// for user 0, which nobody subscribes to, so a mixed rollout is harmless.
+	Settings bool `json:"s,omitempty"`
 }
 
 // SendEvent delivers an event to every connection of one user — including the
@@ -269,6 +350,9 @@ func (b *Broker) listenOnce(ctx context.Context, dsn string) (listened bool, err
 	// cache can be trusted any more. Both happen only now that LISTEN is in
 	// place: every event and invalidation from here on will be heard.
 	b.clearLinkCache()
+	if b.onSettingsInvalidated != nil {
+		b.onSettingsInvalidated()
+	}
 	slog.Info("sse: listening for cross-instance events", "channel", notifyChannel)
 
 	for {
@@ -286,6 +370,12 @@ func (b *Broker) handleNotification(payload string) {
 	var env envelope
 	if err := json.Unmarshal([]byte(payload), &env); err != nil {
 		slog.Error("sse: dropping malformed event", "error", err)
+		return
+	}
+	if env.Settings {
+		if b.onSettingsInvalidated != nil {
+			b.onSettingsInvalidated()
+		}
 		return
 	}
 	if len(env.Invalidate) > 0 {
@@ -376,8 +466,37 @@ func WithUserID(ctx context.Context, userID int) context.Context {
 	return context.WithValue(ctx, userIDKey{}, userID)
 }
 
+// SetSettingsInvalidator installs the hook that drops this instance's
+// admin-settings cache (database.SettingsCache.Invalidate). Call it before
+// Listen starts.
+func (b *Broker) SetSettingsInvalidator(fn func()) {
+	b.onSettingsInvalidated = fn
+}
+
+// PublishSettingsInvalidation tells every instance listening on the channel,
+// this one included, to drop its admin-settings cache. Best effort, bounded
+// by a 3 s timeout: an instance that misses it (its listener is down, or the
+// publish failed) serves the old value until its cache TTL runs out, or until
+// its listener reconnects and flushes the cache.
+func (b *Broker) PublishSettingsInvalidation(ctx context.Context) {
+	if b.pool == nil {
+		return
+	}
+	msg, err := json.Marshal(envelope{Settings: true})
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if _, err := b.pool.Exec(ctx, "SELECT pg_notify($1, $2)", notifyChannel, string(msg)); err != nil {
+		slog.Error("sse: could not publish settings invalidation; other instances catch up within the cache TTL", "error", err)
+	}
+}
+
 // ServeHTTP is the SSE endpoint handler for the web app's session: every event
-// published to the user is passed through.
+// published to the user is passed through. At most MaxWebStreamsPerAccount
+// streams per account per instance; one more is refused with 429 before any
+// stream header is written.
 func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Get user ID from context (set by auth middleware)
 	userID, ok := r.Context().Value(userIDKey{}).(int)
@@ -385,7 +504,15 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	b.ServeFiltered(w, r, userID, nil)
+	ch, ok := b.TrySubscribe(userID, SurfaceWeb, MaxWebStreamsPerAccount)
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(StreamRetryAfter/time.Second)))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		fmt.Fprint(w, `{"error":"Too many open event streams for this account."}`+"\n")
+		return
+	}
+	b.Stream(w, r, userID, ch, nil)
 }
 
 // AllowFunc decides whether one event reaches a filtered stream. sourceUserID
@@ -401,6 +528,15 @@ type AllowFunc func(event string, sourceUserID int) bool
 // not read would fail open. The stream's own ready and ping frames are not
 // published messages and always arrive.
 func (b *Broker) ServeFiltered(w http.ResponseWriter, r *http.Request, userID int, allow AllowFunc) {
+	b.Stream(w, r, userID, b.Subscribe(userID), allow)
+}
+
+// Stream serves an already-subscribed channel (from TrySubscribe) as the
+// event stream and unsubscribes it when the stream ends, for whatever
+// reason: the client disconnected, or the channel was closed under it. That
+// is what frees the stream's slot.
+func (b *Broker) Stream(w http.ResponseWriter, r *http.Request, userID int, ch chan []byte, allow AllowFunc) {
+	defer b.Unsubscribe(userID, ch)
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
@@ -424,11 +560,6 @@ func (b *Broker) ServeFiltered(w http.ResponseWriter, r *http.Request, userID in
 	if err := rc.SetWriteDeadline(time.Time{}); err != nil {
 		slog.Warn("failed to clear SSE write deadline", "error", err)
 	}
-
-	ch := b.Subscribe(userID)
-	defer func() {
-		b.Unsubscribe(userID, ch)
-	}()
 
 	// Send ready event
 	fmt.Fprint(w, "event: ready\ndata: {}\n\n")
