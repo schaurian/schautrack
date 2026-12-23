@@ -344,7 +344,7 @@ POST /api/v1/entries
 
 **Scope:** `entries:write`
 
-Needs `calories`, at least one macro, or both. When the account computes calories from macros, a supplied `calories` is replaced by the computed value.
+Needs `calories`, at least one macro, or both. When the account computes calories from macros and the body has protein, carbs or fat, a supplied `calories` is replaced by the computed value — unless `restore` is `true`, which Undo sends to put a deleted entry back with its stored calories.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -867,7 +867,7 @@ POST /api/v1/saved-foods/{id}/track
 
 **Scope:** `entries:write`
 
-Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. The body is optional: send none to log one unit today.
+Creates a calorie entry from the saved food and returns it. Requires `entries:write`, not `foods:write` — it writes an entry. The body is optional: send none to log one unit today. A saved food with neither calories nor any macro answers `422`, as `POST /entries` does.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -1471,6 +1471,7 @@ A new calorie entry. Supply `calories`, at least one macro, or both.
 | `fiber_g` | `integer` or `null` |  | Fibre, grams. |
 | `name` | `string` |  | What was eaten. |
 | `protein_g` | `integer` or `null` |  | Protein, grams. |
+| `restore` | `boolean` |  | Set `true` when putting back an entry you deleted (Undo): `calories` is then required and stored exactly as sent, even when the account computes calories from macros. Omit it for a new entry. |
 | `sugar_g` | `integer` or `null` |  | Sugar, grams. |
 
 ### EntryList
@@ -1489,7 +1490,7 @@ Fields to change. Omit a field to leave it alone; send `null` to clear a macro o
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `calories` | `integer` |  | Energy in kilocalories. Rejected while the account computes calories from macros. |
+| `calories` | `integer` |  | Energy in kilocalories. When the account computes calories from macros, rejected with `422` if the entry has protein, carbs or fat after this update; accepted otherwise. |
 | `carbs_g` | `integer` or `null` |  | Carbohydrates, grams. |
 | `date` | `string` (date) |  | Move the entry to another day. |
 | `fat_g` | `integer` or `null` |  | Fat, grams. |
@@ -1739,7 +1740,7 @@ Per-account opt-ins that change how the rest of the API behaves. `todos`, `notes
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `auto_calc_calories` | `boolean` | yes | Calories are computed from macros. When `true`, `POST /entries` derives `calories` from the macros it was given rather than trusting the value sent, and `PATCH /entries/{id}` rejects `calories` with a `422`. |
+| `auto_calc_calories` | `boolean` | yes | Calories are computed from macros. When `true`, `POST /entries` derives `calories` from protein, carbs and fat when it was given any (unless `restore` is `true`), and `PATCH /entries/{id}` rejects `calories` with a `422` on an entry that has protein, carbs or fat after the update. |
 | `body_fat` | `boolean` | yes | Body-fat readings are enabled. When `false` a stored reading is not shown in the app. |
 | `macros` | `boolean` | yes | At least one macro (protein, carbs, fat, fiber, sugar) is enabled for this account, so macro values are shown in the app. |
 | `notes` | `boolean` | yes | Daily notes are enabled. When `false`, `GET` and `PUT /notes/{date}` answer `409`. |

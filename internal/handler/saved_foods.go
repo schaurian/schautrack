@@ -476,6 +476,10 @@ func (h *SavedFoodsHandler) Track(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if savedFoodIsEmpty(amount, protein, carbs, fat, fiber, sugar) {
+		ErrorJSON(w, http.StatusBadRequest, emptySavedFoodMsg)
+		return
+	}
 	te, qty, ok := buildTrackedEntry(name, emoji, amount, protein, carbs, fat, fiber, sugar, body.Quantity, userAutoCalc(user))
 	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Quantity too high for this entry")
@@ -554,6 +558,24 @@ func cleanSavedFoodEmoji(emoji *string) *string {
 		return nil
 	}
 	return &e
+}
+
+// emptySavedFoodMsg answers tracking a saved food with neither calories nor
+// a macro. It leads with POST /entries' own sentence: tracking creates an
+// entry, and an entry needs one of the two.
+const emptySavedFoodMsg = "An entry needs at least a calorie value or one macro. This saved food has neither."
+
+// savedFoodIsEmpty reports whether a saved food has no calorie value and no
+// macro at all. Tracking one would insert a 0-kcal, macro-less entry, which
+// POST /entries refuses; an explicit 0 is a value and does not count as empty,
+// the same nil-ness test POST applies.
+func savedFoodIsEmpty(amount, protein, carbs, fat, fiber, sugar *int) bool {
+	for _, v := range []*int{amount, protein, carbs, fat, fiber, sugar} {
+		if v != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // buildTrackedEntry computes the calorie_entries row for tracking a saved food

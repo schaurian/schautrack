@@ -65,12 +65,16 @@ class FakeEntriesApi : FakeBase(), EntriesApi {
     var savedFood: SavedFood = SavedFood(id = 900, name = "Saved")
     private var nextId = 1000L
 
+    /** When set, [create] records the call and then throws what this returns for the body, if anything. */
+    var createFailure: ((EntryCreate) -> Exception?)? = null
+
     override suspend fun list(date: LocalDate, user: Long?): List<Entry> {
         record("list", date, user); return entries.filter { it.date == date.toString() }
     }
 
     override suspend fun create(body: EntryCreate, idempotencyKey: String): Entry {
         record("create", body, idempotencyKey)
+        createFailure?.invoke(body)?.let { throw it }
         val e = Entry(
             id = nextId++,
             date = body.date.orElse(null) ?: "",

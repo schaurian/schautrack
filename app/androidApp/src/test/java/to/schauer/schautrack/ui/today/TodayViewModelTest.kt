@@ -14,6 +14,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.model.Days
 import to.schauer.schautrack.data.model.DayStat
 import to.schauer.schautrack.data.model.DotReason
@@ -153,7 +154,7 @@ class TodayViewModelTest {
         assertEquals(
             EntryCreate(
                 calories = Optional.Value(300), name = Optional.Value("Toast"), date = Optional.Value("2026-12-06"),
-                protein = Optional.Value(10),
+                protein = Optional.Value(10), restore = Optional.Value(true),
             ),
             first.args[0],
         )
@@ -171,6 +172,48 @@ class TodayViewModelTest {
     }
 
     // 3 lives in TodayScreenFriendTest (Robolectric, composed tree).
+
+    // API-40: an older server refuses the unknown `restore` field; Undo still brings the entry back.
+    @Test
+    fun `undo against a server without the restore field retries without it`() {
+        val e = entry(1, "2026-12-06", 500, name = "Shake", protein = 10)
+        fake.entries.entries += e
+        fake.entries.createFailure = { body ->
+            if (body.restore is Optional.Value) ApiException(400, null, "Unknown field \"restore\".") else null
+        }
+        val vm = vm()
+        settle()
+
+        vm.deleteEntry(e)
+        settle()
+        vm.undoDelete()
+        settle()
+
+        val creates = fake.entries.calls("create")
+        assertEquals(2, creates.size)
+        assertEquals(Optional.Value(true), (creates[0].args[0] as EntryCreate).restore)
+        assertEquals(restoreBody(e).copy(restore = Optional.Absent), creates[1].args[0])
+        assertEquals("the 400 released the key, so the retry reuses it", creates[0].args[1], creates[1].args[1])
+        assertEquals(null, vm.state.value.pendingUndo)
+        assertEquals(listOf("Shake"), vm.state.value.entries.map { it.name })
+    }
+
+    // Any other refusal is not retried: Undo reports it failed.
+    @Test
+    fun `undo does not retry a refusal that is not about the restore field`() {
+        val e = entry(1, "2026-12-06", 500, name = "Shake", protein = 10)
+        fake.entries.entries += e
+        fake.entries.createFailure = { ApiException(422, null, "The calorie value is out of range.") }
+        val vm = vm()
+        settle()
+
+        vm.deleteEntry(e)
+        settle()
+        vm.undoDelete()
+        settle()
+
+        assertEquals(1, fake.entries.calls("create").size)
+    }
 
     // Sweep APP-9: only the newest 120 readings were fetched, so an older day showed "No weigh-in".
     @Test

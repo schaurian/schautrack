@@ -27,7 +27,7 @@ func TestAmountRejectionsDistinguishFormatFromRange(t *testing.T) {
 				t.Errorf("create: RejectMsg = %q, want %q", got, tc.want)
 			}
 			// POST /entries/{id}/update
-			if _, _, msg := buildEntryUpdates(map[string]any{"amount": tc.raw}, false); msg != tc.want {
+			if _, _, msg := buildEntryUpdates(map[string]any{"amount": tc.raw}); msg != tc.want {
 				t.Errorf("update: msg = %q, want %q", msg, tc.want)
 			}
 			// POST /api/saved-foods and /api/saved-foods/{id}/update

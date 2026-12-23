@@ -683,7 +683,7 @@ func TestOptionalEntryName(t *testing.T) {
 // actually takes.
 func TestBuildEntryUpdatesNameThreeStates(t *testing.T) {
 	t.Run("absent leaves the column alone", func(t *testing.T) {
-		updates, values, msg := buildEntryUpdates(decodeBody(t, `{"amount":"250"}`), false)
+		updates, values, msg := buildEntryUpdates(decodeBody(t, `{"amount":"250"}`))
 		if msg != "" {
 			t.Fatalf("unexpected rejection: %s", msg)
 		}
@@ -698,7 +698,7 @@ func TestBuildEntryUpdatesNameThreeStates(t *testing.T) {
 	})
 
 	t.Run("null clears the column", func(t *testing.T) {
-		updates, values, msg := buildEntryUpdates(decodeBody(t, `{"name":null}`), false)
+		updates, values, msg := buildEntryUpdates(decodeBody(t, `{"name":null}`))
 		if msg != "" {
 			t.Fatalf("unexpected rejection: %s", msg)
 		}
@@ -717,7 +717,7 @@ func TestBuildEntryUpdatesNameThreeStates(t *testing.T) {
 	})
 
 	t.Run("a value sets the column", func(t *testing.T) {
-		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":"  Porridge  "}`), false)
+		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":"  Porridge  "}`))
 		if msg != "" {
 			t.Fatalf("unexpected rejection: %s", msg)
 		}
@@ -729,7 +729,7 @@ func TestBuildEntryUpdatesNameThreeStates(t *testing.T) {
 
 	t.Run("an empty string clears the column", func(t *testing.T) {
 		// What the SPA sends when the user empties the inline name input.
-		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":""}`), false)
+		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":""}`))
 		if msg != "" {
 			t.Fatalf("unexpected rejection: %s", msg)
 		}
@@ -739,7 +739,7 @@ func TestBuildEntryUpdatesNameThreeStates(t *testing.T) {
 	})
 
 	t.Run("a literal <nil> is stored verbatim", func(t *testing.T) {
-		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":"<nil>"}`), false)
+		_, values, msg := buildEntryUpdates(decodeBody(t, `{"name":"<nil>"}`))
 		if msg != "" {
 			t.Fatalf("unexpected rejection: %s", msg)
 		}
@@ -756,31 +756,28 @@ func TestBuildEntryUpdatesAmount(t *testing.T) {
 	tests := []struct {
 		name      string
 		body      string
-		autoCalc  bool
 		wantSet   bool
 		wantValue int
 		wantMsg   bool
 	}{
-		{"absent leaves the column alone", `{"name":"x"}`, false, false, 0, false},
-		{"null zeroes it", `{"amount":null}`, false, true, 0, false},
-		{"empty string zeroes it", `{"amount":""}`, false, true, 0, false},
-		{"explicit zero zeroes it", `{"amount":"0"}`, false, true, 0, false},
-		{"a string value sets it", `{"amount":"250"}`, false, true, 250, false},
-		{"a number value sets it", `{"amount":250}`, false, true, 250, false},
-		{"an expression is evaluated", `{"amount":"100+150"}`, false, true, 250, false},
-		{"garbage is rejected", `{"amount":"abc"}`, false, false, 0, true},
+		{"absent leaves the column alone", `{"name":"x"}`, false, 0, false},
+		{"null zeroes it", `{"amount":null}`, true, 0, false},
+		{"empty string zeroes it", `{"amount":""}`, true, 0, false},
+		{"explicit zero zeroes it", `{"amount":"0"}`, true, 0, false},
+		{"a string value sets it", `{"amount":"250"}`, true, 250, false},
+		{"a number value sets it", `{"amount":250}`, true, 250, false},
+		{"an expression is evaluated", `{"amount":"100+150"}`, true, 250, false},
+		{"garbage is rejected", `{"amount":"abc"}`, false, 0, true},
 		// Previously "<nil>" was a magic zero. Now it is what it looks like:
 		// an unparseable amount, and the caller gets a 400 instead of a
 		// silent overwrite with 0.
-		{"literal <nil> is rejected, not silently zeroed", `{"amount":"<nil>"}`, false, false, 0, true},
-		{"over the cap is rejected", `{"amount":"99999"}`, false, false, 0, true},
-		{"auto-calc ignores the field", `{"amount":"250"}`, true, false, 0, false},
-		{"auto-calc ignores a null too", `{"amount":null}`, true, false, 0, false},
+		{"literal <nil> is rejected, not silently zeroed", `{"amount":"<nil>"}`, false, 0, true},
+		{"over the cap is rejected", `{"amount":"99999"}`, false, 0, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			updates, values, msg := buildEntryUpdates(decodeBody(t, tt.body), tt.autoCalc)
+			updates, values, msg := buildEntryUpdates(decodeBody(t, tt.body))
 			if (msg != "") != tt.wantMsg {
 				t.Fatalf("message = %q, wantMsg = %v", msg, tt.wantMsg)
 			}
@@ -834,7 +831,7 @@ func TestBuildEntryUpdatesMacros(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			updates, values, msg := buildEntryUpdates(decodeBody(t, tt.body), false)
+			updates, values, msg := buildEntryUpdates(decodeBody(t, tt.body))
 			if (msg != "") != tt.wantMsg {
 				t.Fatalf("message = %q, wantMsg = %v", msg, tt.wantMsg)
 			}
@@ -872,7 +869,7 @@ func TestBuildEntryUpdatesMacros(t *testing.T) {
 // column, which no amount of field-level testing would reveal.
 func TestBuildEntryUpdatesPlaceholdersAreSequential(t *testing.T) {
 	body := decodeBody(t, `{"name":"Porridge","amount":"250","protein_g":"30","carbs_g":null,"fat_g":"10","fiber_g":"5","sugar_g":"2"}`)
-	updates, values, msg := buildEntryUpdates(body, false)
+	updates, values, msg := buildEntryUpdates(body)
 	if msg != "" {
 		t.Fatalf("unexpected rejection: %s", msg)
 	}
@@ -895,8 +892,8 @@ func TestBuildEntryUpdatesPlaceholdersAreSequential(t *testing.T) {
 // rather than an UPDATE with an empty SET clause (a SQL syntax error, i.e. a
 // 500 for the caller).
 func TestBuildEntryUpdatesEmptyBody(t *testing.T) {
-	for _, raw := range []string{`{}`, `{"unknown":"x"}`, `{"amount":"250"}`} {
-		updates, _, msg := buildEntryUpdates(decodeBody(t, raw), true) // autoCalc drops amount
+	for _, raw := range []string{`{}`, `{"unknown":"x"}`} {
+		updates, _, msg := buildEntryUpdates(decodeBody(t, raw))
 		if msg != "" {
 			t.Fatalf("%s: unexpected rejection: %s", raw, msg)
 		}

@@ -236,6 +236,12 @@ type v1EntryInput struct {
 	FatG     *int    `json:"fat_g"`
 	FiberG   *int    `json:"fiber_g"`
 	SugarG   *int    `json:"sugar_g"`
+	// Restore marks the request as putting back an entry the caller deleted
+	// (Undo). Its calories are the stored value and are kept as given instead
+	// of being recomputed from the macros: an entry logged before auto-calc
+	// was switched on, or edited while its calories were still editable, may
+	// hold calories that differ from 4/4/9, and Undo must not change them.
+	Restore *bool `json:"restore"`
 }
 
 func (in v1EntryInput) macroPairs() []struct {
@@ -319,7 +325,14 @@ func (h *V1Handler) CreateEntryV1(w http.ResponseWriter, r *http.Request) {
 			hasMacros = true
 		}
 	}
-	if service.IsAutoCalcCalories(mu) && hasMacros {
+	restore := in.Restore != nil && *in.Restore
+	if restore && in.Calories == nil {
+		apierr.Write(w, r, apierr.Unprocessable(
+			"A restore needs the calorie value to restore.",
+			apierr.InvalidParam{Name: "calories", Reason: "required when restore is true"}))
+		return
+	}
+	if service.IsAutoCalcCalories(mu) && hasMacros && !restore {
 		if computed := service.ComputeCaloriesFromMacros(
 			intOrZero(in.ProteinG), intOrZero(in.CarbsG), intOrZero(in.FatG)); computed != nil {
 			if !entryCaloriesInRange(*computed) {
@@ -424,12 +437,9 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Calories != nil {
-		if autoCalc {
-			apierr.Write(w, r, apierr.Unprocessable(
-				"Calories are computed from macros for this account and cannot be set directly.",
-				apierr.InvalidParam{Name: "calories", Reason: "read-only while auto-calc is enabled"}))
-			return
-		}
+		// Under auto-calc, whether calories may be set depends on the entry
+		// AFTER this update (see the check below the UPDATE), exactly as POST
+		// decides from the macros it was given.
 		if !entryCaloriesInRange(*in.Calories) {
 			apierr.Write(w, r, apierr.Unprocessable("The calorie value is out of range.",
 				apierr.InvalidParam{
@@ -507,7 +517,20 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if autoCalc {
-		if computed, write := autoCalcAmount(hadEnergyMacros, e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG); write {
+		computed, write := autoCalcAmount(hadEnergyMacros, e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG)
+		switch {
+		case in.Calories != nil && hasEnergyMacros(e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG):
+			// The deferred rollback discards every field this request set.
+			apierr.Write(w, r, apierr.Unprocessable(
+				"Calories are computed from protein, carbs and fat for this account and cannot be set on an entry that has them.",
+				apierr.InvalidParam{Name: "calories", Reason: "read-only while the entry has protein, carbs or fat under auto-calc"}))
+			return
+		case in.Calories != nil:
+			// No protein, carbs or fat after the update: nothing to derive the
+			// calories from, so the supplied value stands (as POST keeps it).
+			write = false
+		}
+		if write {
 			if !entryCaloriesInRange(computed) {
 				apierr.Write(w, r, apierr.Unprocessable(
 					fmt.Sprintf("Calories computed from these macros exceed the maximum of %d.", MaxEntryCalories),

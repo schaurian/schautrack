@@ -3,6 +3,7 @@ package to.schauer.schautrack.ui.today
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.isAfter
 import to.schauer.schautrack.data.minusDays
 import to.schauer.schautrack.data.plusDays
@@ -497,7 +498,14 @@ class TodayViewModel(
         val u = _state.value.pendingUndo ?: return
         viewModelScope.launch {
             try {
-                apis.entries.create(restoreBody(u.entry), u.key)
+                val body = restoreBody(u.entry)
+                try {
+                    apis.entries.create(body, u.key)
+                } catch (x: ApiException) {
+                    // The 400 released the key, so the retry may reuse it.
+                    if (!refusedRestoreField(x)) throw x
+                    apis.entries.create(body.copy(restore = Optional.Absent), u.key)
+                }
                 _state.update { it.copy(pendingUndo = null) }
                 refreshDay()
                 refreshTimeline()

@@ -254,7 +254,10 @@ data class EntryList(
     @SerialName("next_cursor") val nextCursor: String? = null,
 )
 
-/** POST /entries. Supply calories, at least one macro, or both. Under auto-calc leave [calories] absent. */
+/**
+ * POST /entries. Supply calories, at least one macro, or both. Under auto-calc leave [calories] absent,
+ * except for a [restore], which keeps the calories it sends.
+ */
 @Serializable
 data class EntryCreate(
     val calories: Optional<Int> = Optional.Absent,
@@ -265,9 +268,14 @@ data class EntryCreate(
     @SerialName("fat_g") val fat: Optional<Int> = Optional.Absent,
     @SerialName("fiber_g") val fiber: Optional<Int> = Optional.Absent,
     @SerialName("sugar_g") val sugar: Optional<Int> = Optional.Absent,
+    /** true: Undo putting a deleted entry back; the server stores [calories] as sent, never recomputed. */
+    val restore: Optional<Boolean> = Optional.Absent,
 )
 
-/** PATCH /entries/{id}. null clears a macro or the name; calories is rejected under auto-calc. */
+/**
+ * PATCH /entries/{id}. null clears a macro or the name. Under auto-calc, calories is rejected when the
+ * entry has protein, carbs or fat after the update, and accepted otherwise.
+ */
 @Serializable
 data class EntryPatch(
     val calories: Optional<Int> = Optional.Absent,

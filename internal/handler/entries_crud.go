@@ -101,8 +101,13 @@ func (h *EntriesHandler) CreateEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	hasMacroEntry := len(macroValues) > 0
 
+	// restore marks Undo putting back a deleted entry (DeleteEntry's restore
+	// body carries it): its amount is the stored value and is kept as given,
+	// not recomputed from the macros, so Undo cannot change the calories.
+	restore, _ := body["restore"].(bool)
+
 	// Auto-calc calories
-	if service.IsAutoCalcCalories(mu) && hasMacroEntry {
+	if service.IsAutoCalcCalories(mu) && hasMacroEntry && !restore {
 		p := macroValues["protein"]
 		c := macroValues["carbs"]
 		f := macroValues["fat"]
@@ -229,7 +234,7 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 	autoCalc := service.IsAutoCalcCalories(mu)
 	userTz := getUserTimezone(r, user)
 
-	updates, values, badRequest := buildEntryUpdates(body, autoCalc)
+	updates, values, badRequest := buildEntryUpdates(body)
 	if badRequest != "" {
 		ErrorJSON(w, http.StatusBadRequest, badRequest)
 		return
@@ -280,9 +285,21 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Auto-calc calories
+	// Auto-calc calories. A supplied amount is refused when the entry has
+	// protein, carbs or fat after this update (they decide the calories), and
+	// kept when it has none, the same split CreateEntry makes.
 	if autoCalc {
-		if computed, write := autoCalcAmount(hadEnergyMacros, proteinG, carbsG, fatG); write {
+		_, amountSupplied := optionalString(body, "amount")
+		computed, write := autoCalcAmount(hadEnergyMacros, proteinG, carbsG, fatG)
+		switch {
+		case amountSupplied && hasEnergyMacros(proteinG, carbsG, fatG):
+			// The deferred rollback discards every field this request set.
+			ErrorJSON(w, http.StatusBadRequest, "Calories are computed from protein, carbs and fat for this entry")
+			return
+		case amountSupplied:
+			write = false
+		}
+		if write {
 			if !entryCaloriesInRange(computed) {
 				ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Calories computed from macros exceed the maximum of %d", MaxEntryCalories))
 				return
@@ -345,7 +362,10 @@ func (h *EntriesHandler) DeleteEntry(w http.ResponseWriter, r *http.Request) {
 	// restore is the deleted row as a POST /entries body, so Undo can put it
 	// back exactly — its logged time and every macro column, including ones
 	// the user has since hidden and so never saw on the dashboard.
+	// "restore": true tells CreateEntry to keep the amount as given rather
+	// than recompute it from the macros under auto-calc.
 	restore := map[string]any{
+		"restore":    true,
 		"entry_date": entryDate,
 		"amount":     amount,
 		"created_at": createdAt.UTC().Format(time.RFC3339Nano),

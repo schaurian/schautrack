@@ -447,6 +447,10 @@ func (h *V1Handler) TrackSavedFoodV1(w http.ResponseWriter, r *http.Request) {
 
 	// Reuse the app's own multiplication + clamping so an API-tracked food
 	// lands identically to a UI-tracked one.
+	if savedFoodIsEmpty(amount, protein, carbs, fat, fiber, sugar) {
+		apierr.Write(w, r, apierr.Unprocessable(emptySavedFoodMsg))
+		return
+	}
 	te, qty, ok := buildTrackedEntry(name, emoji, amount, protein, carbs, fat, fiber, sugar, qty, userAutoCalc(user))
 	if !ok {
 		apierr.Write(w, r, apierr.Unprocessable(
