@@ -73,6 +73,7 @@ Besides the generic types each status carries (`validation-failed`,
 | `body-too-large` | 413 | The request body exceeds the size limit. |
 | `method-not-allowed` | 405 | The path exists but not for this method. The `Allow` header lists the methods it takes. |
 | `idempotency-key-reused` | 409 | The `Idempotency-Key` was already used for a different request. Use a new key. |
+| `too-many-streams` | 429 | The account already holds the maximum number of open `GET /events` streams on the server instance that answered. Close one, or retry after `Retry-After` seconds. |
 | `idempotency-in-flight` | 409 | A request with this `Idempotency-Key` is still running. Retry the same key after `Retry-After` seconds. |
 
 The `type` URIs are **stable identifiers, not endpoints**. Every instance,
@@ -1275,7 +1276,7 @@ GET /api/v1/events
 
 **Scope:** none beyond a valid token.
 
-A server-sent event stream that tells a client when to refetch. Needs no particular scope; each event is delivered only when the token could read what changed: `entry-change` needs `entries:read` or `weight:read`, `todo-change` `todos:read`, `note-change` `notes:read`, `saved-food-change` `foods:read`, `link-*` `links:read`; `settings-change`, `ready` and `ping` always arrive. An event caused by another account also needs `links:read`. Payloads are hints, not data: refetch rather than trusting them.
+A server-sent event stream that tells a client when to refetch. Needs no particular scope; each event is delivered only when the token could read what changed: `entry-change` needs `entries:read` or `weight:read`, `todo-change` `todos:read`, `note-change` `notes:read`, `saved-food-change` `foods:read`, `link-*` `links:read`; `settings-change`, `ready` and `ping` always arrive. An event caused by another account also needs `links:read`. Payloads are hints, not data: refetch rather than trusting them. An account may hold at most 10 open streams per server instance (behind a load balancer, that is per replica); one more is refused with `429` and the `too-many-streams` problem type. A stream's slot is freed when it disconnects.
 
 | Status | Response |
 | --- | --- |

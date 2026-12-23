@@ -360,10 +360,10 @@ Registration:
 
 Security / rate limiting:
 - `TRUST_PROXY`: Trust `X-Forwarded-For`/`X-Real-Ip` headers for rate limiting (default: `true`, set `false` for direct-access deployments without a reverse proxy)
-- `RATE_LIMIT_AUTH`: Max auth attempts per IP per **15-minute** window on login/register/step-up (default: `10`)
+- `RATE_LIMIT_AUTH`: Max auth attempts per IP per **15-minute** window (default: `10`), a **separate** budget each for login (incl. `POST /api/auth/oidc/exchange`), register, and step-up (`loginLimiter`, `registerLimiter`, `stepUpLimiter` in `cmd/server/main.go`, pinned by `TestAuthLimitersAreSplit`), so exhausting one cannot lock an address out of the others
 - Every per-IP limiter (and the login-failure captcha counter) buckets IPv6 by **/64** via `clientip.LimitKey`; audit logs keep the full address. A full limiter table evicts (expired, then oldest) instead of refusing new keys. Limits are per replica (in-memory).
 - `RATE_LIMIT_STRICT`: Max attempts per IP per **5-minute** window on the strict limiter (forgot/reset password, 2FA reset, email-change request) (default: `5`). AI estimate has its own per-account limiter at the same rate.
-- `RATE_LIMIT_API`: Max requests per IP per **minute** on `/api/v1` (default: `120`); also sizes `sessionStartLimiter` on the cookie-less session-creating routes (`/api/csrf`, `/auth/captcha`, passkey login). Rejections are problem+json, not the legacy JSON shape (`middleware.NewProblemRateLimiter`)
+- `RATE_LIMIT_API`: Max requests per IP per **minute** on `/api/v1` (default: `120`); also sizes `sessionStartLimiter` on the cookie-less session-creating routes (`/api/csrf`, `/auth/captcha`, passkey login), and `oidcStartLimiter` (own budget, plain-text 429) on `GET /auth/oidc/login`, `/auth/oidc/callback` and `/api/auth/oidc/login`. Rejections are problem+json, not the legacy JSON shape (`middleware.NewProblemRateLimiter`)
 - `RATE_LIMIT_API_TOKEN`: Max requests per **token** per minute on `/api/v1` (default: `60`, `middleware.NewTokenRateLimiter`). Three limiters run: per-IP outside the sub-router (the only thing that can throttle unauthenticated traffic), per-token inside it below `RequireAPIToken`, and — on `POST /ai/estimate` and `GET /barcode/{code}` only — a per-**account** limiter sized to the operation (`middleware.NewUserRateLimiter`, `V1Handler.AILimiter`/`BarcodeLimiter`), because those two reuse the app's expensive handlers and would otherwise be reachable 60x faster through a token than through the UI. Per account, not per token: tokens are free to mint. All set `Retry-After` and reject with problem+json.
 - `RATE_LIMIT_LINK_REQUEST`: Max link requests per **account** per **hour** (default: `10`). One `middleware.NewAccountRateLimiter` instance guards both `POST /settings/link/request` and `POST /api/v1/link-requests` (`V1Handler.LinkRequestLimiter`), so the two surfaces share a budget; it keys on the token's user or the session user and rejects in each surface's own shape. The distinct "no account for that email" answer is kept on purpose — the limit is the enumeration mitigation. `cmd/server/routes_link_ratelimit_test.go` pins the wiring.
 - `RATE_LIMIT_BARCODE`: Max barcode lookups per minute, per IP in the app and per account on `GET /api/v1/barcode/{code}` (default: `30`)
@@ -460,6 +460,10 @@ displayTz := targetUser.Timezone // or "UTC" if nil
   Postgres is unreachable or the payload exceeds the 8000-byte NOTIFY limit
 - Sends updates when entries are added/modified/deleted
 - Client reconnects automatically on disconnect
+- Concurrent streams are capped per account **per instance**: 20 on `/events/entries`
+  (`sse.MaxWebStreamsPerAccount`), 10 on `/api/v1/events` (`handler.MaxV1EventStreams`,
+  problem type `too-many-streams`), each surface its own budget. The count is derived
+  from the broker's subscriber map, so a disconnect frees the slot
 - Used for keeping linked user views in sync
 - See [docs/architecture.md](docs/architecture.md#realtime-updates) for the full flow
 
@@ -503,7 +507,7 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 
 - Database queries use parameterized statements via pgx (SQL injection prevention)
 - Session store in PostgreSQL with in-memory prune loop
-- Settings cache with 1-minute TTL (`internal/database/settings.go`)
+- Settings cache with 1-minute TTL (`internal/database/settings.go`); an admin write is announced on `schautrack_events` so every replica drops its cache at once (`SettingsCache.SetPublisher` / `Broker.SetSettingsInvalidator`), and a listener reconnect flushes it. The TTL is only the fallback when an announcement is missed
 - Static assets served with Go's `http.FileServer`
 - Efficient SQL indexes on foreign keys and lookup columns
 - 3-stage Docker build: ~21MB final image (vs 171MB with Node)

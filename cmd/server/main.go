@@ -79,7 +79,13 @@ func main() {
 	settingsCache := database.NewSettingsCache(pool)
 	sessionStore := session.NewStore(pool)
 	emailService := service.NewEmailService(cfg)
-	authLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
+	// Login, registration and step-up each get their own RATE_LIMIT_AUTH
+	// budget per IP. One shared instance meant that whoever spent it on one
+	// (a password-guessing run against /auth/login, a signup burst) also
+	// locked everyone behind that address out of the other two.
+	loginLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
+	registerLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
+	stepUpLimiter := middleware.NewRateLimiter(cfg.RateLimitAuth, 15*time.Minute, cfg.TrustProxy)
 	strictLimiter := middleware.NewRateLimiter(cfg.RateLimitStrict, 5*time.Minute, cfg.TrustProxy)
 	barcodeLimiter := middleware.NewRateLimiter(cfg.RateLimitBarcode, time.Minute, cfg.TrustProxy)
 	// codeLimiter throttles the emailed-code endpoints that had no limiter
@@ -94,6 +100,12 @@ func main() {
 	// behind a load balancer, a user's stream and the write that should update
 	// it routinely land on different pods.
 	sseBroker := sse.NewBroker(pool)
+	// Admin-setting writes are announced on the same channel, so every
+	// replica drops its settings cache at once instead of serving the old
+	// value for up to its one-minute TTL. If LISTEN is down the TTL still
+	// bounds staleness, and a reconnect flushes the cache.
+	settingsCache.SetPublisher(sseBroker.PublishSettingsInvalidation)
+	sseBroker.SetSettingsInvalidator(settingsCache.Invalidate)
 	go sseBroker.Listen(ctx, cfg.DatabaseURL)
 
 	// Auth handler
@@ -186,6 +198,14 @@ func main() {
 	// each, so they need their own ceiling. Generous on purpose (RATE_LIMIT_API
 	// per minute): a page load calls /api/csrf once.
 	sessionStartLimiter := middleware.NewRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
+	// oidcStartLimiter is the same ceiling for the SSO redirects: starting a
+	// sign-in and its callback each write a session row for a caller that may
+	// have no cookie yet. Sized by RATE_LIMIT_API rather than RATE_LIMIT_AUTH
+	// because one sign-in is two requests and a whole office can share an
+	// address; the IdP is what checks the credentials. Its own instance so
+	// page loads (/api/csrf) do not spend it, and plain-text rejections because
+	// these are browser navigations, not fetches.
+	oidcStartLimiter := middleware.NewPageRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
 
 	r.Route("/api", func(r chi.Router) {
 		// /livez is the liveness probe (process alive, no dependency check);
@@ -201,8 +221,8 @@ func main() {
 		r.Get("/auth/registration-info", handler.RegistrationInfo(settingsCache, cfg))
 
 		// Auth routes
-		r.With(authLimiter.Middleware, session.CsrfProtection).Post("/auth/login", authHandler.Login)
-		r.With(authLimiter.Middleware, session.CsrfProtection).Post("/auth/register", authHandler.Register)
+		r.With(loginLimiter.Middleware, session.CsrfProtection).Post("/auth/login", authHandler.Login)
+		r.With(registerLimiter.Middleware, session.CsrfProtection).Post("/auth/register", authHandler.Register)
 		r.With(middleware.RequireLogin, session.CsrfProtection).Post("/auth/logout", authHandler.Logout)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/forgot-password", authHandler.ForgotPassword)
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-password", authHandler.ResetPassword)
@@ -212,21 +232,22 @@ func main() {
 		r.With(strictLimiter.Middleware, session.CsrfProtection).Post("/auth/reset-2fa", authHandler.Reset2FA)
 		r.Get("/auth/info", handler.AuthInfo(cfg))
 		// OIDC app handoff: POST /api/auth/oidc/exchange (login limiter +
-		// CSRF) and the /api/auth/oidc/login alias. See handler/oidc_app.go.
+		// CSRF) and the /api/auth/oidc/login alias (oidcStartLimiter, like
+		// the web route). See handler/oidc_app.go.
 		if oidcHandler != nil {
-			oidcHandler.MountAPIRoutes(r, authLimiter)
+			oidcHandler.MountAPIRoutes(r, loginLimiter, oidcStartLimiter)
 		}
 
 		// Step-up (sudo mode) — elevates the session for sensitive auth-method
 		// changes. Rate-limited to slow brute-forcing the password+TOTP path.
-		r.With(authLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up", stepUpHandler.PasswordTOTP)
+		r.With(stepUpLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up", stepUpHandler.PasswordTOTP)
 		if passkeyHandler != nil {
 			// Rate-limited for symmetry with the password path. Brute-forcing a
 			// passkey assertion is cryptographically infeasible, but the limiter
 			// also protects against burst /begin spam that would churn server-side
 			// challenges.
-			r.With(authLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up/passkey/begin", stepUpHandler.PasskeyBegin)
-			r.With(authLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up/passkey/finish", stepUpHandler.PasskeyFinish)
+			r.With(stepUpLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up/passkey/begin", stepUpHandler.PasskeyBegin)
+			r.With(stepUpLimiter.Middleware, middleware.RequireLogin, session.CsrfProtection).Post("/auth/step-up/passkey/finish", stepUpHandler.PasskeyFinish)
 		}
 
 		// Settings (requires login)
@@ -243,8 +264,8 @@ func main() {
 
 	// OIDC routes
 	if oidcHandler != nil {
-		r.Get("/auth/oidc/login", oidcHandler.Login)
-		r.Get("/auth/oidc/callback", oidcHandler.Callback)
+		r.With(oidcStartLimiter.Middleware).Get("/auth/oidc/login", oidcHandler.Login)
+		r.With(oidcStartLimiter.Middleware).Get("/auth/oidc/callback", oidcHandler.Callback)
 		// The app handoff's confirm page: login and link wait for the user's
 		// Continue (handler/oidc_app_confirm.go). The form carries its own
 		// single-use token bound to the browser session.

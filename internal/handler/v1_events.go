@@ -2,8 +2,10 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +33,15 @@ func (h *V1Handler) EventsV1(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := v1User(r)
+	// The cap is checked before anything is written or started, so a
+	// refused stream gets a problem response, not a 200 that ends at once.
+	ch, ok := h.Broker.TrySubscribe(user.ID, sse.SurfaceV1, MaxV1EventStreams)
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(sse.StreamRetryAfter/time.Second)))
+		apierr.Write(w, r, apierr.New(http.StatusTooManyRequests, "too-many-streams", "Too many event streams",
+			fmt.Sprintf("This account already has %d open event streams on this server. Close one, or retry after Retry-After seconds.", MaxV1EventStreams)))
+		return
+	}
 	var scopes []string
 	token := middleware.GetAPIToken(r)
 	if token != nil {
@@ -45,8 +56,15 @@ func (h *V1Handler) EventsV1(w http.ResponseWriter, r *http.Request) {
 		go h.closeWhenTokenInactive(ctx, cancel, token)
 		r = r.WithContext(ctx)
 	}
-	h.Broker.ServeFiltered(w, r, user.ID, v1EventFilter(user.ID, scopes))
+	h.Broker.Stream(w, r, user.ID, ch, v1EventFilter(user.ID, scopes))
 }
+
+// MaxV1EventStreams caps concurrent GET /api/v1/events streams per ACCOUNT
+// (not per token: tokens are free to mint), per instance. Each stream holds a
+// connection and a goroutine for hours. Ten leaves room for a phone, a tablet
+// and some scripts, and for connections a mobile network dropped without the
+// server noticing yet: those free their slot on the next keepalive write.
+const MaxV1EventStreams = 10
 
 // defaultEventsRecheck bounds how long a stream outlives its token's
 // revocation. Each open stream costs one primary-key lookup per interval.

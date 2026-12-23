@@ -127,9 +127,12 @@ same way. Audit and access logs keep the full address.
 
 | Limiter  | Default limit | Window     | Applied to |
 |----------|---------------|------------|------------|
-| auth     | 10 (`RATE_LIMIT_AUTH`)   | 15 minutes | login, register, step-up |
+| login    | 10 (`RATE_LIMIT_AUTH`)   | 15 minutes | login, SSO app exchange |
+| register | 10 (`RATE_LIMIT_AUTH`)   | 15 minutes | register |
+| step-up  | 10 (`RATE_LIMIT_AUTH`)   | 15 minutes | step-up (password+TOTP, passkey begin/finish) |
 | strict   | 5 (`RATE_LIMIT_STRICT`)  | 5 minutes  | forgot/reset password, reset-2fa, email-change request |
 | session start | 120 (`RATE_LIMIT_API`) | 1 minute | `GET /api/csrf`, `GET /auth/captcha`, `POST /passkeys/login/{begin,finish}` (cookie-less callers that create a session row) |
+| SSO start | 120 (`RATE_LIMIT_API`) | 1 minute | `GET /auth/oidc/login`, `GET /auth/oidc/callback`, `GET /api/auth/oidc/login` (plain-text 429: browser navigations) |
 | barcode  | 30            | 1 minute   | barcode lookup |
 
 Exceeding a limit returns `429 Too Many Requests`. Each limiter tracks at most

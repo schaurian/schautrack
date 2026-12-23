@@ -139,7 +139,7 @@ var adminSettings = []AdminSetting{
 		Help:     "Step-up auth grace window. Any time.ParseDuration value (e.g. 5m, 30m, 1h). Default: 30m.",
 		Validate: validDuration},
 	{Key: "rate_limit_auth", Env: "RATE_LIMIT_AUTH", Section: "security", Tier: "restart",
-		Help:     "Max authentication attempts per IP per 15-minute window (default: 10).",
+		Help:     "Max authentication attempts per IP per 15-minute window, separately for login, registration and step-up (default: 10).",
 		Validate: validPositiveInt},
 	{Key: "trust_proxy", Env: "TRUST_PROXY", Section: "security", Tier: "restart",
 		Help:     "Trust X-Forwarded-For headers. Set false for direct-access deployments without a reverse proxy.",

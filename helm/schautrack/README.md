@@ -317,7 +317,7 @@ application default, not a value this chart writes into the ConfigMap. See
 
 | Parameter | Env var | Description | Default |
 |-----------|---------|-------------|---------|
-| `config.rateLimit.auth` | `RATE_LIMIT_AUTH` | Authentication attempts per IP per **15 minutes** on login, register, and step-up re-auth | `""` (`10`) |
+| `config.rateLimit.auth` | `RATE_LIMIT_AUTH` | Authentication attempts per IP per **15 minutes**, a separate budget each for login, register, and step-up re-auth | `""` (`10`) |
 | `config.rateLimit.strict` | `RATE_LIMIT_STRICT` | Requests per IP per **5 minutes** on sensitive endpoints: password-reset request/confirm, 2FA reset, email-change request, and **AI estimate**. Raise this to give users more AI throughput. | `""` (`5`) |
 | `config.rateLimit.api` | `RATE_LIMIT_API` | Requests per IP per **minute** on the public API (`/api/v1`). The outer guard and the only limit that throttles unauthenticated traffic; keep it well above the auth limiters. | `""` (`120`) |
 | `config.rateLimit.apiToken` | `RATE_LIMIT_API_TOKEN` | Requests per personal access token per **minute** on `/api/v1`. The limit a legitimate API client hits; per-IP alone means everyone behind one NAT shares a bucket. | `""` (`60`) |

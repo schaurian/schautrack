@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -454,5 +455,29 @@ func TestClientIP_NoTrustProxy(t *testing.T) {
 				t.Errorf("clientIP() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestPageRateLimiterRejectsWithPlainText: the OIDC sign-in redirects are
+// browser navigations, so a rejection is a short text page with Retry-After,
+// not a JSON body.
+func TestPageRateLimiterRejectsWithPlainText(t *testing.T) {
+	rl := NewPageRateLimiter(1, time.Minute, false)
+	h := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusFound) }))
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/auth/oidc/login", nil))
+	if first.Code != http.StatusFound {
+		t.Fatalf("first request: %d, want it passed through", first.Code)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/login", nil))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second request: %d, want 429", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/plain") {
+		t.Errorf("Content-Type %q, want text/plain", ct)
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Error("no Retry-After")
 	}
 }

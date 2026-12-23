@@ -212,8 +212,8 @@ config:
   # A value of 0 is treated as unset by the app, so it also means "default".
   # Which client each bucket is keyed by depends on config.trustProxy.
   rateLimit:
-    # RATE_LIMIT_AUTH — auth attempts per IP per 15 minutes on
-    # login / register / step-up (app default: 10)
+    # RATE_LIMIT_AUTH — auth attempts per IP per 15 minutes, a separate
+    # budget each for login / register / step-up (app default: 10)
     auth: ""
     # RATE_LIMIT_STRICT — requests per IP per 5 minutes on sensitive endpoints:
     # password-reset request/confirm, 2FA reset, email-change request, and AI
