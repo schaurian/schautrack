@@ -149,61 +149,17 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetCurrentUser(r)
 	ctx := r.Context()
 
-	globalProvider := h.Settings.GetEffectiveSetting(ctx, "ai_provider", os.Getenv("AI_PROVIDER"))
-	globalKey := h.Settings.GetEffectiveSetting(ctx, "ai_key", os.Getenv("AI_KEY"))
-	globalEndpoint := h.Settings.GetEffectiveSetting(ctx, "ai_endpoint", os.Getenv("AI_ENDPOINT"))
-	globalModel := h.Settings.GetEffectiveSetting(ctx, "ai_model", os.Getenv("AI_MODEL"))
-
-	// Provider priority: env/admin setting > user preference
-	var provider string
-	if globalProvider.Value != nil && *globalProvider.Value != "" {
-		provider = *globalProvider.Value
-	} else if user.PreferredAIProvider != nil && *user.PreferredAIProvider != "" {
-		provider = *user.PreferredAIProvider
+	var encryptSecret string
+	if h.Cfg != nil {
+		encryptSecret = h.Cfg.AIKeyEncryptSecret
 	}
-	if provider == "" {
-		ErrorJSON(w, http.StatusBadRequest, "No AI provider configured.")
+	setup, problem := resolveUserAI(ctx, h.Settings, encryptSecret, user)
+	if problem != "" {
+		ErrorJSON(w, http.StatusBadRequest, problem)
 		return
 	}
-	if provider != "openai" && provider != "claude" && provider != "gemini" && provider != "ollama" {
-		ErrorJSON(w, http.StatusBadRequest, "Invalid provider")
-		return
-	}
-
-	// Only decrypt the personal key when no global key overrides it.
-	globalKeyVal := settingValue(globalKey)
-	var userKey string
-	if globalKeyVal == "" && user.AIKey != nil && *user.AIKey != "" {
-		userKey = service.DecryptApiKey(*user.AIKey, h.Cfg.AIKeyEncryptSecret)
-	}
-
-	cfg := resolveAIConfig(aiConfigInputs{
-		GlobalKey:      globalKeyVal,
-		GlobalEndpoint: settingValue(globalEndpoint),
-		GlobalModel:    settingValue(globalModel),
-		UserKey:        userKey,
-		UserModel:      derefString(user.AIModel),
-	})
-	apiKey, endpoint, customModel, usingGlobalKey := cfg.APIKey, cfg.Endpoint, cfg.Model, cfg.UsingGlobalKey
-
-	if (provider == "openai" || provider == "claude" || provider == "gemini") && apiKey == "" {
-		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("%s requires an API key.", provider))
-		return
-	}
-	if provider == "ollama" {
-		if endpoint == "" {
-			ErrorJSON(w, http.StatusBadRequest, "Ollama requires AI_ENDPOINT to be configured.")
-			return
-		}
-		if apiKey == "" {
-			apiKey = "ollama"
-			usingGlobalKey = true
-		}
-	}
-	if (provider == "openai" || provider == "claude" || provider == "gemini") && customModel == "" {
-		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("%s requires AI_MODEL to be configured.", provider))
-		return
-	}
+	provider := setup.Provider
+	apiKey, endpoint, customModel, usingGlobalKey := setup.APIKey, setup.Endpoint, setup.Model, setup.UsingGlobalKey
 
 	// Extract base64 data and media type
 	base64Data := imageDataRe.ReplaceAllString(body.Image, "")

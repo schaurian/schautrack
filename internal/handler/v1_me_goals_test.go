@@ -313,11 +313,13 @@ func TestPatchMeOnboardingKeepsTheFirstCompletion(t *testing.T) {
 	}
 }
 
-// `ai` is the dashboard's allowance: the account's own key with a cap of 5
+// `ai` is the dashboard's allowance: the account's own usable key (provider,
+// key and model, as the estimate needs them) with a cap of 5
 // and 2 used today reads {2, 5, 3}; no key at all reads a cap of 0.
 func TestMeReportsAIUsage(t *testing.T) {
 	e := newV1Env(t)
-	entries := &EntriesHandler{Pool: e.Pool, Cfg: &config.Config{}, Settings: database.NewSettingsCache(e.Pool)}
+	clearAIEnv(t)
+	entries := &EntriesHandler{Pool: e.Pool, Cfg: &config.Config{AIKeyEncryptSecret: testAISecret}, Settings: database.NewSettingsCache(e.Pool)}
 	h := &V1Handler{Pool: e.Pool, BuildVersion: "test", AIUsage: entries.AIUsageV1}
 	r := chi.NewRouter()
 	r.Mount("/api/v1", h.MountAPIV1(e.Pool))
@@ -329,7 +331,8 @@ func TestMeReportsAIUsage(t *testing.T) {
 		t.Errorf("no key: ai = %+v, want used 0, limit 0, remaining 0", u.AI)
 	}
 
-	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET ai_key = 'sk-test', ai_daily_limit = 5 WHERE id = $1`, e.UserID); err != nil {
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET ai_key = $2, preferred_ai_provider = 'openai', ai_model = 'gpt-4o-mini', ai_daily_limit = 5 WHERE id = $1`,
+		e.UserID, service.EncryptApiKey("sk-test", testAISecret)); err != nil {
 		t.Fatal(err)
 	}
 	today := service.FormatDateInTz(time.Now(), "UTC")

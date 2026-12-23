@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -325,9 +326,10 @@ func languageList() string {
 // So the response is captured and translated: successes pass through, failures
 // become problem details with a status that matches what actually happened.
 func (h *V1Handler) BarcodeV1(w http.ResponseWriter, r *http.Request) {
-	if h.Barcode == nil {
-		apierr.Write(w, r, apierr.New(http.StatusNotFound, "feature-disabled",
-			"Not found", "Barcode lookup is disabled on this server."))
+	// requireBarcode has already answered feature-disabled when the lookup
+	// is off; this guards a direct call.
+	if !h.barcodeOn(r.Context()) {
+		writeBarcodeDisabled(w, r)
 		return
 	}
 
@@ -429,9 +431,10 @@ func (c *captureWriter) statusOr(fallback int) int {
 // session in estimates per minute, with the daily cap — unlimited by default
 // outside the Helm chart — as the only backstop. See issue #292.
 func (h *V1Handler) EstimateV1(w http.ResponseWriter, r *http.Request) {
-	if h.AIEstimate == nil {
-		apierr.Write(w, r, apierr.New(http.StatusNotFound, "feature-disabled",
-			"Not found", "AI estimation is not configured on this server."))
+	// requireAIEstimate has already answered feature-disabled, before the
+	// body was read; this guards a direct call.
+	if !h.aiEstimateOn(r, middleware.GetCurrentUser(r)) {
+		writeAIEstimateDisabled(w, r)
 		return
 	}
 
@@ -528,11 +531,12 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) (v1Me, error) {
 		}
 		out.User.AI = ai
 	}
-	// Mirrors the nil checks BarcodeV1 and EstimateV1 make before answering
-	// feature-disabled, so /me and the endpoints cannot disagree.
+	// The same predicates the routes' feature gates answer from
+	// (requireBarcode, requireAIEstimate), evaluated now and for this
+	// account, so /me and the endpoints cannot disagree.
 	out.Server.Features = v1ServerFeatures{
-		Barcode:    h.Barcode != nil,
-		AIEstimate: h.AIEstimate != nil,
+		Barcode:    h.barcodeOn(r.Context()),
+		AIEstimate: h.aiEstimateOn(r, user),
 	}
 
 	out.Features = v1Features{
@@ -572,3 +576,49 @@ func applyDailyGoal(in *v1SettingsPatch, goals map[string]any) {
 // gs1Length reports whether n is the length of a GS1 code whose check digit
 // hasValidCheckDigit verifies: EAN-8, UPC-A or EAN-13.
 func gs1Length(n int) bool { return n == 8 || n == 12 || n == 13 }
+
+// barcodeOn reports whether GET /barcode/{code} serves a lookup right now.
+func (h *V1Handler) barcodeOn(ctx context.Context) bool {
+	return h.Barcode != nil && (h.BarcodeEnabled == nil || h.BarcodeEnabled(ctx))
+}
+
+// aiEstimateOn reports whether POST /ai/estimate can run for user right now.
+func (h *V1Handler) aiEstimateOn(r *http.Request, user *model.User) bool {
+	if h.AIEstimate == nil {
+		return false
+	}
+	return h.AIAvailable == nil || (user != nil && h.AIAvailable(r, user))
+}
+
+func writeBarcodeDisabled(w http.ResponseWriter, r *http.Request) {
+	apierr.Write(w, r, apierr.New(http.StatusNotFound, "feature-disabled",
+		"Not found", "Barcode lookup is disabled on this server."))
+}
+
+func writeAIEstimateDisabled(w http.ResponseWriter, r *http.Request) {
+	apierr.Write(w, r, apierr.New(http.StatusNotFound, "feature-disabled",
+		"Not found", "AI estimation is not available for this account: no AI provider is configured."))
+}
+
+// requireBarcode answers 404 feature-disabled while barcode lookup is off.
+func (h *V1Handler) requireBarcode(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !h.barcodeOn(r.Context()) {
+			writeBarcodeDisabled(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requireAIEstimate answers 404 feature-disabled when no AI provider is
+// usable for the caller's account, without touching the request body.
+func (h *V1Handler) requireAIEstimate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !h.aiEstimateOn(r, middleware.GetCurrentUser(r)) {
+			writeAIEstimateDisabled(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
