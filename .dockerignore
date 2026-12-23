@@ -1,6 +1,8 @@
 **/node_modules
-.env
-.env.*
+# At any depth: `COPY client/ ./` + `npm run build` would let Vite read a
+# developer's client/.env.local and bake it into the bundle.
+**/.env
+**/.env.*
 .DS_Store
 .git
 .gitignore
@@ -20,3 +22,6 @@ helm
 .github
 # The Android app is built by android-ci.yml, never into the container image.
 android
+# Local-only state (agent worktrees, Claude settings) — context bloat.
+.worktrees
+.claude

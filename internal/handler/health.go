@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -29,7 +31,24 @@ func Livez(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte("ok"))
 }
 
+// healthPingTimeout bounds the database ping behind GET /api/health. Without
+// it the ping inherits only the request context, so with the database
+// container stopped (packets dropped, not refused) the endpoint hung until the
+// caller gave up instead of answering 503. It must stay below every probe that
+// calls /api/health: the chart's readinessProbe timeoutSeconds (3) and the
+// HEALTHCHECK/compose healthcheck timeouts (3-5s), so the probe sees a prompt
+// 503 rather than its own timeout. TestHealthPingTimeoutBelowProbeTimeouts
+// pins that relation.
+const healthPingTimeout = 2 * time.Second
+
 func Health(pool *pgxpool.Pool, buildVersion string) http.HandlerFunc {
+	return health(pool.Ping, func() map[string]any { return poolStats(pool.Stat()) }, buildVersion, healthPingTimeout)
+}
+
+// health is Health with its database seams (ping, pool stats) and the ping
+// deadline injected, so the timeout can be tested against a ping that never
+// returns without a real database.
+func health(ping func(context.Context) error, stats func() map[string]any, buildVersion string, timeout time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
@@ -43,8 +62,9 @@ func Health(pool *pgxpool.Pool, buildVersion string) http.HandlerFunc {
 			return
 		}
 
-		err := pool.Ping(r.Context())
-		if err != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
+		if err := ping(ctx); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			json.NewEncoder(w).Encode(map[string]any{
 				"app":     "schautrack",
@@ -58,7 +78,7 @@ func Health(pool *pgxpool.Pool, buildVersion string) http.HandlerFunc {
 			"app":     "schautrack",
 			"status":  "ok",
 			"version": buildVersion,
-			"pool":    poolStats(pool.Stat()),
+			"pool":    stats(),
 		})
 	}
 }

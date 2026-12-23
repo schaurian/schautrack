@@ -507,7 +507,7 @@ default), `tcpSocket`, `exec`, or `grpc` — plus the usual timing fields
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `livenessProbe` | Liveness probe for the app container | `httpGet /api/livez` on port `http`, `initialDelaySeconds: 10`, `periodSeconds: 30` |
-| `readinessProbe` | Readiness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 5`, `periodSeconds: 10` |
+| `readinessProbe` | Readiness probe for the app container | `httpGet /api/health` on port `http`, `initialDelaySeconds: 5`, `periodSeconds: 10`, `timeoutSeconds: 3` |
 
 Liveness uses `/api/livez`, which never touches the database; readiness uses
 `/api/health`, which does. A liveness check that pings Postgres fails on every
