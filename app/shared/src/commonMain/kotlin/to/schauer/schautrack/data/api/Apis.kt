@@ -203,6 +203,8 @@ interface AccountApi {
     suspend fun passkeyRegisterFinish(name: String, responseJson: String)
     suspend fun passkeyRename(id: Long, name: String)
     suspend fun passkeyDelete(id: Long) // S+
+    /** The web's link start, `POST /auth/oidc/link`: its answer is unused, its step-up gate is the point. */
+    suspend fun oidcLinkBegin() // S+
     suspend fun oidcUnlink(accountId: Long) // S+
     suspend fun tokens(): TokenList
     suspend fun createToken(name: String, scopes: List<String>, expiresInDays: Int?): MintedToken // S+

@@ -5,6 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import to.schauer.schautrack.data.Session
+import to.schauer.schautrack.resources.Res
+import to.schauer.schautrack.resources.auth__deleteaccount_accountdeletedsuccess
+import to.schauer.schautrack.resources.session_ended
+import to.schauer.schautrack.resources.signout_token_not_revoked
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.ui.FakeStore
 import to.schauer.schautrack.ui.MainDispatcherRule
@@ -41,10 +45,34 @@ class LogoutTest {
         val store = FakeStoreProbe()
         store.saved = Session("https://s.example", "stk_x", f.me.me.token.id, "ana@example.org", "schautrack.sid=a")
         val vm = HomeViewModel(f.apis, store)
-        vm.accountDeleted("Account deleted. Redirecting...")
+        vm.accountDeleted()
         assertTrue(store.cleared)
         assertTrue(vm.state.value.signedOut)
-        assertEquals("Account deleted. Redirecting...", vm.state.value.signOutNote)
+        assertEquals(Res.string.auth__deleteaccount_accountdeletedsuccess, vm.state.value.signOutNote)
+    }
+
+    // Backlog 16: the sign-out and session notices were English in every language.
+    @Test
+    fun `a token that could not be revoked signs out with the translated notice`() {
+        val f = FakeApis()
+        f.auth.failNext(java.io.IOException("offline"))
+        val store = FakeStoreProbe()
+        store.saved = Session("https://s.example", "stk_x", f.me.me.token.id, "ana@example.org", "schautrack.sid=a")
+        val vm = HomeViewModel(f.apis, store)
+        vm.signOut()
+        assertTrue(vm.state.value.signedOut)
+        assertEquals(Res.string.signout_token_not_revoked, vm.state.value.signOutNote)
+    }
+
+    @Test
+    fun `an ended session signs out with the translated notice`() {
+        val f = FakeApis()
+        val store = FakeStoreProbe()
+        store.saved = Session("https://s.example", "stk_x", f.me.me.token.id, "ana@example.org", "schautrack.sid=a")
+        val vm = HomeViewModel(f.apis, store)
+        vm.expired()
+        assertTrue(store.cleared)
+        assertEquals(Res.string.session_ended, vm.state.value.signOutNote)
     }
 }
 

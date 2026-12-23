@@ -59,6 +59,18 @@ class WeekStripTest {
         assertEquals(DayOfWeek.SUNDAY, firstWeekday("pt_BR"))
     }
 
+    // Backlog 16: "Automatic" with a region-less language gave Monday; the web maximizes the tag (en → en-US).
+    @Test
+    fun `a tag without a region takes its language's likely region, as the web's maximize does`() {
+        assertEquals(DayOfWeek.SUNDAY, firstWeekday("en"))
+        assertEquals(DayOfWeek.SUNDAY, firstWeekday("pt"))
+        assertEquals(DayOfWeek.SUNDAY, firstWeekday("en-Latn"))
+        for (tag in listOf("de", "es", "fr", "it", "nl", "pl")) assertEquals(tag, DayOfWeek.MONDAY, firstWeekday(tag))
+        // An explicit region still wins over the language's likely one.
+        assertEquals(DayOfWeek.MONDAY, firstWeekday("pt-AO"))
+        assertEquals(DayOfWeek.MONDAY, firstWeekday("es-419"))
+    }
+
     private val goals = listOf(
         DayGoal("calories", 1930, 2200, "limit", "under"),
         DayGoal("protein", 142, 150, "target", "over"),

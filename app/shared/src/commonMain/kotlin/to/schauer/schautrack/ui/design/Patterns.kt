@@ -3,11 +3,13 @@ package to.schauer.schautrack.ui.design
 import to.schauer.schautrack.resources.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 
@@ -67,11 +70,21 @@ fun PageHeader(
             .testTag("page-header"),
     ) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A flow row, so at large font sizes the actions (Today's date pager) move under the
+            // title instead of squeezing it to "T…"; a title too long even for a line of its own
+            // shrinks before it ellipsizes.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
+                    val style = MaterialTheme.typography.headlineSmall
                     Text(
-                        title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+                        title, Modifier.testTag("page-header-title").semantics { heading() }, style = style,
                         color = c.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = style.fontSize),
                     )
                     if (description != null) {
                         Text(description, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = c.mutedFg)

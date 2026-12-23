@@ -60,6 +60,10 @@ data class AccountState(
     val exportReady: ByteArray? = null,
     /** The account is gone; the screen hands over to the shell's sign-out. */
     val deleted: Boolean = false,
+    /** A Custom Tab to open (the SSO link handoff), cleared by [AccountViewModel.urlOpened]. */
+    val openUrl: String? = null,
+    /** The token list failed to load (not a session expiry): the sheet shows an error with a retry. */
+    val tokensError: String? = null,
 )
 
 /**
@@ -159,7 +163,7 @@ class AccountViewModel(
 
     private fun fail(e: Throwable, fallback: StringResource) {
         if (e is SessionExpired) onSessionExpired()
-        val text = (e as? ApiException)?.message?.takeIf { it.isNotBlank() && e !is StepUpRequired }
+        val text = (e as? ApiException)?.message?.takeIf { it.isNotBlank() && e !is StepUpRequired && e !is SessionExpired }
         _state.update { it.copy(busy = null, message = AccountMessage(text, if (text == null) fallback else null, isError = true)) }
     }
 
@@ -289,13 +293,32 @@ class AccountViewModel(
 
     // ---- SSO ----
 
+    /**
+     * Link SSO: first the web's own step-up-gated `POST /auth/oidc/link`, so a
+     * stale session steps up before the Custom Tab opens (the handoff code it
+     * brings back lives only 60 s), then the B4 handoff with `purpose=link`.
+     * The tab URL lands in [AccountState.openUrl]; the screen opens it.
+     */
+    fun ssoLink(redirectUri: String) = guarded(AccountBusy.Sso, Res.string.settings__oidc_errors_oidc_link_failed) {
+        apis.account.oidcLinkBegin()
+        val url = ssoLinkUrl(redirectUri)
+        _state.update { it.copy(busy = null, openUrl = url) }
+    }
+
+    /** The screen opened [AccountState.openUrl]. */
+    fun urlOpened() = _state.update { it.copy(openUrl = null) }
+
     /** Starts the B4 handoff with `purpose=link`; returns the Custom Tab URL. */
     fun ssoLinkUrl(redirectUri: String): String {
         val p = Pkce.generate().also { linkPkce = it }
         return apis.auth.oidcStartUrl(p.challenge, p.state, OidcPurpose.Link, redirectUri).toString()
     }
 
-    /** The redirect came back: redeem it on this app's session, once. A redirect with another state (forged) is ignored. */
+    /**
+     * The redirect came back: redeem it on this app's session, once. A redirect with another state (forged) is ignored.
+     * The exchange runs through the step-up runner: the server asks for step-up before it spends a link code, so after
+     * the sheet the same code is redeemed again (in case the step-up lapsed between [ssoLink] and the redirect).
+     */
     fun ssoRedirect(r: OidcRedirect) {
         val p = linkPkce ?: return
         if (r.state != p.state) return
@@ -305,19 +328,14 @@ class AccountViewModel(
             _state.update { it.copy(message = AccountMessage(null, oidcErrorRes(r.error), true)) }
             return
         }
-        _state.update { it.copy(busy = AccountBusy.Sso, message = null) }
-        viewModelScope.launch {
-            try {
-                when (val step = apis.auth.oidcExchange(code, p.verifier, p.state)) {
-                    LoginStep.SignedIn -> {
-                        ok(Res.string.settings__oidc_success_oidc_linked)
-                        refreshSettings()
-                    }
-                    is LoginStep.Failed -> fail(ApiException(400, null, step.message), Res.string.settings__oidc_errors_oidc_link_failed)
-                    else -> fail(ApiException(400, null, ""), Res.string.settings__oidc_errors_oidc_link_failed)
+        guarded(AccountBusy.Sso, Res.string.settings__oidc_errors_oidc_link_failed) {
+            when (val step = apis.auth.oidcExchange(code, p.verifier, p.state)) {
+                LoginStep.SignedIn -> {
+                    ok(Res.string.settings__oidc_success_oidc_linked)
+                    refreshSettings()
                 }
-            } catch (e: ApiException) {
-                fail(e, Res.string.settings__oidc_errors_oidc_link_failed)
+                is LoginStep.Failed -> fail(ApiException(400, null, step.message), Res.string.settings__oidc_errors_oidc_link_failed)
+                else -> fail(ApiException(400, null, ""), Res.string.settings__oidc_errors_oidc_link_failed)
             }
         }
     }
@@ -338,13 +356,15 @@ class AccountViewModel(
     // ---- API tokens ----
 
     fun loadTokens() {
+        _state.update { it.copy(tokensError = null) }
         viewModelScope.launch {
             try {
                 val t = apis.account.tokens()
-                _state.update { it.copy(tokens = t) }
+                _state.update { it.copy(tokens = t, tokensError = null) }
             } catch (e: ApiException) {
-                _state.update { it.copy(tokens = it.tokens ?: TokenList()) }
-                if (e is SessionExpired) onSessionExpired()
+                if (e is SessionExpired) return@launch onSessionExpired()
+                // A list loaded before stays; without one the sheet shows the error, not "no tokens".
+                _state.update { it.copy(tokensError = e.message?.takeIf { m -> m.isNotBlank() } ?: "") }
             }
         }
     }

@@ -99,6 +99,8 @@ fun AccountScreen(
     // SSO link: the handoff comes back through MainActivity → the bus.
     val redirect by oidc.redirect.collectAsStateWithLifecycle()
     LaunchedEffect(redirect) { if (redirect != null && vm.awaitingSso) oidc.consume()?.let(vm::ssoRedirect) }
+    val platform = LocalPlatform.current
+    LaunchedEffect(s.openUrl) { s.openUrl?.let { platform.openAuth(it); vm.urlOpened() } }
 
     val saveExport = rememberFileSaver("application/json", { vm.state.value.exportReady }) { saved -> vm.exportHandled(saved) }
     LaunchedEffect(s.exportReady) {

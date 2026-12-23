@@ -262,8 +262,9 @@ private fun macroValue(e: Entry, m: Metric): Int? = when (m) {
 }
 
 /**
- * Edit an entry: name, calories (not under auto-calc, where the server works
- * them out) and each enabled macro. Only changed fields are sent.
+ * Edit an entry: name, calories (under auto-calc only while the entry has no
+ * protein, carbs or fat: [entryCaloriesEditable]) and each enabled macro. Only
+ * changed fields are sent.
  */
 @Composable
 private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: () -> Unit, onSave: (String, Int?, Map<Metric, Int?>) -> Unit) {
@@ -271,9 +272,10 @@ private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: (
     var kcal by rememberSaveable(e.id) { mutableStateOf(e.calories.toString()) }
     val macroText = remember(e.id) { s.enabledMacros.associateWith { m -> mutableStateOf(macroValue(e, m)?.toString().orEmpty()) } }
     val focusField = remember { FocusRequester() }
-    val editCalories = s.caloriesEnabled && !s.me.features.autoCalcCalories
     val decimalComma = AmountExpression.localeUsesDecimalComma()
-    val (values, errors) = checkEntryEdit(kcal, macroText.mapValues { it.value.value }, editCalories, decimalComma)
+    val macroInput = macroText.mapValues { it.value.value }
+    val editCalories = entryCaloriesEditable(e, s.caloriesEnabled, s.me.features.autoCalcCalories, macroInput, decimalComma)
+    val (values, errors) = checkEntryEdit(kcal, macroInput, editCalories, decimalComma)
     StSheet(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.common__ui_edit),
@@ -309,7 +311,7 @@ private fun EntryEditSheet(e: Entry, s: TodayState, focus: Metric?, onDismiss: (
         }
         // Opened from a macro chip or the kcal: that field takes focus (and the keypad).
         // Here, inside the sheet, so the field exists by the time the effect runs.
-        // Under auto-calc there is no kcal field, so a kcal tap focuses nothing.
+        // When the calories are computed there is no kcal field, so a kcal tap focuses nothing.
         val hasField = if (focus == Metric.Calories) editCalories else focus in macroText
         if (focus != null && hasField) LaunchedEffect(e.id, focus) { focusField.requestFocus() }
     }

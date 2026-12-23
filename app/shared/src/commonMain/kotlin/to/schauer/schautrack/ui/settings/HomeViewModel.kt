@@ -7,6 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import to.schauer.schautrack.resources.Res
+import to.schauer.schautrack.resources.auth__deleteaccount_accountdeletedsuccess
+import to.schauer.schautrack.resources.session_ended
+import to.schauer.schautrack.resources.signout_token_not_revoked
+import org.jetbrains.compose.resources.StringResource
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.MIN_SERVER_VERSION
 import to.schauer.schautrack.data.SessionStore
@@ -33,7 +38,8 @@ data class HomeState(
     val me: Me? = null,
     val gate: Gate = Gate.Loading,
     val signingOut: Boolean = false,
-    val signOutNote: String? = null,
+    /** The notice the sign-in screen shows after this sign-out (a string resource, so it follows the app language). */
+    val signOutNote: StringResource? = null,
     val signedOut: Boolean = false,
 )
 
@@ -136,8 +142,7 @@ class HomeViewModel(
                 it.copy(
                     signingOut = false,
                     signedOut = true,
-                    signOutNote = if (revoked) null else
-                        "Signed out on this device. The app's access token could not be revoked on the server; you can revoke it under Account → API tokens.",
+                    signOutNote = if (revoked) null else Res.string.signout_token_not_revoked,
                 )
             }
         }
@@ -147,14 +152,14 @@ class HomeViewModel(
      * The account was deleted (its tokens went with it): drop the session and go back to
      * sign-in with [note], the web's "Account deleted" toast, not the session-ended notice.
      */
-    fun accountDeleted(note: String) {
+    fun accountDeleted() {
         store.clear()
-        _state.update { it.copy(signedOut = true, signOutNote = note) }
+        _state.update { it.copy(signedOut = true, signOutNote = Res.string.auth__deleteaccount_accountdeletedsuccess) }
     }
 
     /** The token stopped working (revoked or expired): drop it and go back to sign-in. */
     fun expired() {
         store.clear()
-        _state.update { it.copy(signedOut = true, signOutNote = "Your session has ended. Please sign in again.") }
+        _state.update { it.copy(signedOut = true, signOutNote = Res.string.session_ended) }
     }
 }
