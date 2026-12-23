@@ -32,7 +32,6 @@ export default function DeleteAccount() {
     setLoading(true);
     try {
       await api('/delete', { method: 'POST' });
-      addToast('success', t('deleteAccount.accountDeletedSuccess'));
       // No cached data of the deleted account may outlive it in this tab.
       // The session is gone, so the destination is the login page: the
       // protected route would send a cleared user there anyway, and router
@@ -47,6 +46,9 @@ export default function DeleteAccount() {
       await whenHistorySettled();
       queryClient.clear();
       clearUser();
+      // After clearUser: a change of account dismisses every toast
+      // (authStore), and this one is about the account change itself.
+      addToast('success', t('deleteAccount.accountDeletedSuccess'));
       navigate('/login', { replace: true });
       return;
     } catch (err) {
