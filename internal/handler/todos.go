@@ -345,14 +345,16 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 	// calendar (the same rule as GET /api/v1/todos/day/{date}).
 	ownerTz := todoOwnerTz(r, user, targetUser)
 	shown := scheduled[:0]
-	todoIDs = todoIDs[:0]
 	for _, t := range scheduled {
 		if service.TodoShownOn(todoCreatedOn(t.CreatedAt, ownerTz), dateStr, completions[t.ID]) {
 			shown = append(shown, t)
-			todoIDs = append(todoIDs, t.ID)
 		}
 	}
 	scheduled = shown
+	todoIDs = make([]int, len(scheduled))
+	for i, t := range scheduled {
+		todoIDs[i] = t.ID
+	}
 
 	// Calculate streaks and missed days
 	streaks := map[int]int{}
