@@ -38,7 +38,15 @@ func hasValidCheckDigit(code string) bool {
 	return int(code[n-1]-'0') == expected
 }
 
+// openFoodFactsURL is the food database the barcode lookup queries.
+const openFoodFactsURL = "https://world.openfoodfacts.org"
+
 func Barcode(cfg *config.Config) http.HandlerFunc {
+	return barcodeLookup(cfg, openFoodFactsURL)
+}
+
+// barcodeLookup is Barcode against the OpenFoodFacts instance at baseURL.
+func barcodeLookup(cfg *config.Config, baseURL string) http.HandlerFunc {
 	userAgent := fmt.Sprintf("Schautrack/%s (%s)", cfg.BuildVersion, orDefault(cfg.SupportEmail, "noreply@schautrack.app"))
 
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +66,7 @@ func Barcode(cfg *config.Config) http.HandlerFunc {
 
 		client := &http.Client{Timeout: 10 * time.Second}
 		req, err := http.NewRequestWithContext(r.Context(), "GET",
-			fmt.Sprintf("https://world.openfoodfacts.org/api/v2/product/%s?fields=product_name,nutriments,serving_quantity,serving_size", code), nil)
+			fmt.Sprintf("%s/api/v2/product/%s?fields=product_name,nutriments,serving_quantity,serving_size", baseURL, code), nil)
 		if err != nil {
 			ErrorJSON(w, http.StatusInternalServerError, "Failed to create request.")
 			return
@@ -72,6 +80,12 @@ func Barcode(cfg *config.Config) http.HandlerFunc {
 		}
 		defer resp.Body.Close()
 
+		// OpenFoodFacts answers a product it does not know with 404. That is
+		// an answer, not an outage: report it like any other unknown product.
+		if resp.StatusCode == http.StatusNotFound {
+			productNotFound(w)
+			return
+		}
 		if resp.StatusCode != 200 {
 			ErrorJSON(w, http.StatusBadGateway, "Failed to reach food database.")
 			return
@@ -88,7 +102,7 @@ func Barcode(cfg *config.Config) http.HandlerFunc {
 			} `json:"product"`
 		}
 		if err := json.Unmarshal(body, &data); err != nil || data.Status != 1 {
-			JSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Product not found."})
+			productNotFound(w)
 			return
 		}
 
@@ -148,6 +162,13 @@ func Barcode(cfg *config.Config) http.HandlerFunc {
 			"servingQuantity": servingQuantity,
 		})
 	}
+}
+
+// productNotFound is the app's answer for a barcode the food database does not
+// know: 200 with ok:false, so the scanner offers manual entry instead of an
+// error. The code lets /api/v1 map it to 404 without reading the prose.
+func productNotFound(w http.ResponseWriter) {
+	JSON(w, http.StatusOK, map[string]any{"ok": false, "error": "Product not found.", "code": "NOT_FOUND"})
 }
 
 func orDefault(s, def string) string {

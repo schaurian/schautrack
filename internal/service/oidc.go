@@ -51,12 +51,6 @@ func ListOIDCAccounts(ctx context.Context, pool *pgxpool.Pool, userID int) ([]OI
 	return accounts, nil
 }
 
-func DeleteOIDCAccount(ctx context.Context, pool *pgxpool.Pool, id, userID int) error {
-	_, err := pool.Exec(ctx,
-		"DELETE FROM user_oidc_accounts WHERE id = $1 AND user_id = $2", id, userID)
-	return err
-}
-
 func CountOIDCAccounts(ctx context.Context, pool *pgxpool.Pool, userID int) (int, error) {
 	var count int
 	err := pool.QueryRow(ctx,

@@ -27,6 +27,7 @@ const (
 	AuditPasskeyAdded         = "passkey_added"
 	AuditPasskeyDeleted       = "passkey_deleted"
 	AuditPasskeyRenamed       = "passkey_renamed"
+	AuditPasskeyCloneWarning  = "passkey_clone_warning"
 	AuditOIDCLinked           = "oidc_linked"
 	AuditOIDCUnlinked         = "oidc_unlinked"
 	AuditOIDCAutoCreated      = "oidc_auto_created"

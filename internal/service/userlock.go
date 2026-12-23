@@ -20,6 +20,9 @@ const (
 	// LockWeightGoal serialises "abandon the active goal, insert the new one",
 	// which otherwise races on weight_goals_one_active_idx ("goal").
 	LockWeightGoal UserLock = 0x676F616C
+	// LockLoginMethods serialises removing a passkey or SSO identity, so two
+	// removals cannot both see the other's method and leave none ("auth").
+	LockLoginMethods UserLock = 0x61757468
 )
 
 // LockUser takes the transaction-scoped advisory lock for one user's section.

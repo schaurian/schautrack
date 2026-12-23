@@ -565,17 +565,17 @@ func (h *OIDCHandler) Unlink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Safety: ensure user keeps at least one auth method
-	hasPass, _ := service.HasPassword(r.Context(), h.Pool, user.ID)
-	passkeyCount, _ := service.CountPasskeys(r.Context(), h.Pool, user.ID)
-	oidcCount, _ := service.CountOIDCAccounts(r.Context(), h.Pool, user.ID)
-
-	if !hasPass && passkeyCount == 0 && oidcCount <= 1 {
+	// The account keeps at least one login method; see RemoveLoginMethod.
+	switch err := service.RemoveLoginMethod(r.Context(), h.Pool, service.LoginMethodOIDC, body.ID, user.ID); {
+	case errors.Is(err, service.ErrLoginMethodNotFound):
+		// Nothing was removed, so no session ends and nothing is audited.
+		ErrorJSON(w, http.StatusNotFound, "Linked account not found.")
+		return
+	case errors.Is(err, service.ErrLastLoginMethod):
 		ErrorJSON(w, http.StatusBadRequest, "Cannot unlink — you need at least one login method.")
 		return
-	}
-
-	if err := service.DeleteOIDCAccount(r.Context(), h.Pool, body.ID, user.ID); err != nil {
+	case err != nil:
+		slog.Error("SSO unlink failed", "error", err, "user_id", user.ID)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to unlink.")
 		return
 	}

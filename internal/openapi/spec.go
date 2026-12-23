@@ -1382,7 +1382,8 @@ func paths() map[string]*PathItem {
 			Description: "Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. " +
 				"Rate limited per account at the same rate as the app's own scanner, since it " +
 				"queries the same third-party database. " +
-				"Returns 404 when barcode lookup is disabled on the server.",
+				"Returns 404 when the food database does not know the product, and also when " +
+				"barcode lookup is disabled on the server (`feature-disabled`).",
 			Tags: []string{"Saved foods"}, Scope: service.ScopeFoodsRead,
 			Security: []SecurityRequirement{{"bearerAuth": {service.ScopeFoodsRead}}},
 			Parameters: []Parameter{{
@@ -1395,6 +1396,7 @@ func paths() map[string]*PathItem {
 				"400": respRef("BadRequest"),
 				"404": respRef("NotFound"),
 				"422": respRef("Unprocessable"),
+				"502": {Description: "The food database failed to answer (`upstream-unavailable`). A product it does not know is a 404, not a 502.", Content: problemBody()},
 				"504": {Description: "The food database did not answer in time.", Content: problemBody()},
 			}, errs(nil)),
 		}},

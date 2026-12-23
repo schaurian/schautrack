@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -194,6 +195,15 @@ func (h *StepUpHandler) PasskeyFinish(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ErrorJSON(w, http.StatusUnauthorized, "Step-up failed.")
+		return
+	}
+	passkeyID := 0
+	for _, p := range existing {
+		if bytes.Equal(p.CredentialID, credential.ID) {
+			passkeyID = p.ID
+		}
+	}
+	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, user.ID, passkeyID, credential) {
 		return
 	}
 	_ = service.UpdatePasskeyUsage(r.Context(), h.Pool, credential.ID,

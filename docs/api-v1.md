@@ -713,7 +713,7 @@ GET /api/v1/barcode/{code}
 
 **Scope:** `foods:read`
 
-Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per account at the same rate as the app's own scanner, since it queries the same third-party database. Returns 404 when barcode lookup is disabled on the server.
+Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per account at the same rate as the app's own scanner, since it queries the same third-party database. Returns 404 when the food database does not know the product, and also when barcode lookup is disabled on the server (`feature-disabled`).
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -729,6 +729,7 @@ Resolves an EAN-8, UPC-A, or EAN-13 barcode via OpenFoodFacts. Rate limited per 
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+| `502` | [`Problem`](#problem) — The food database failed to answer (`upstream-unavailable`). A product it does not know is a 404, not a 502. |
 | `504` | [`Problem`](#problem) — The food database did not answer in time. |
 
 ### Save an entry as a saved food
