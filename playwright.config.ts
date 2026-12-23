@@ -180,6 +180,8 @@ export default defineConfig({
     //                             registration.
     //   oidc-signup.spec        — SSO auto-creates accounts only while
     //                             registration is open.
+    //   a11y-register.spec      — axe over /register; matched (and kept out
+    //                             of `chromium`) by its register.spec.ts tail.
     // Same `use` as `chromium`: barcode.spec rides the shared session, the
     // other three build their own contexts.
     {

@@ -502,13 +502,17 @@ function SavedFoodRow({
             type="button"
             data-testid="saved-food-summary"
             aria-expanded={false}
-            aria-label={t('savedFoods.editValuesAriaLabel', { name: food.name })}
-            // The only way into a food's values: 44px tall below lg. The text
-            // stays right under the name (items-start); the target grows
-            // downward, since an overlay reaching up would cover the name.
-            className="-mt-1 flex min-h-11 w-full min-w-0 cursor-pointer items-start rounded-md px-2 pb-0.5 text-left text-xs tabular-nums text-muted-foreground hover:text-foreground lg:min-h-0"
+            // The only way into a food's values: 44px tall below lg, 28px at
+            // lg (24px clear of the name button it tucks under, WCAG 2.5.8).
+            // The text stays right under the name (items-start); the target
+            // grows downward, since an overlay reaching up would cover the name.
+            className="-mt-1 flex min-h-11 w-full min-w-0 cursor-pointer items-start rounded-md px-2 pb-0.5 text-left text-xs tabular-nums text-muted-foreground hover:text-foreground lg:min-h-7"
             onClick={() => setExpanded(true)}
           >
+            {/* The name says what the button does and still contains the
+                visible values (an aria-label replacing them failed WCAG 2.5.3,
+                label in name). */}
+            <span className="sr-only">{t('savedFoods.editValuesAriaLabel', { name: food.name })}, </span>
             <span className="truncate">{summary || '—'}</span>
           </button>
         )}

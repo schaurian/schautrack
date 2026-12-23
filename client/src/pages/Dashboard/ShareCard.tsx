@@ -83,111 +83,118 @@ export default function ShareCard({ view, todayStr, dates, loading = false, sele
     if (e.key === 'Escape') { setEditing(false); setLabel(view.label); }
   };
 
+  const selectLabel = view.isSelf ? t('dashboard.viewOwnDayAriaLabel') : t('dashboard.viewFriendDayAriaLabel', { label: view.label });
+
+  // A selectable card is NOT itself a button: it holds the label-edit button
+  // and the day rings, and a button inside a button is one control to a screen
+  // reader and unreachable to a keyboard (axe nested-interactive). The "switch
+  // person" control is an empty sibling button laid over the whole card (the
+  // stretched-control idea of AccountRow), so a click anywhere on the card
+  // still selects. The card's content sits above it with pointer events off, and
+  // only the real controls (label button, label input, week grid) take them
+  // back. The focus ring is drawn on the card while that button has focus.
   return (
     <div
       data-testid="share-card"
       data-selectable={selectable || undefined}
-      {...(selectable ? {
-        role: 'button',
-        tabIndex: 0,
-        'aria-pressed': isActive,
-        'aria-label': view.isSelf ? t('dashboard.viewOwnDayAriaLabel') : t('dashboard.viewFriendDayAriaLabel', { label: view.label }),
-        onClick: onSelect,
-        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
-          // Only self-trigger when the card itself is focused, so Enter/Escape
-          // inside the label input (which bubbles up) doesn't also select.
-          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-            e.preventDefault();
-            onSelect();
-          }
-        },
-      } : {})}
       className={cn(
-        'group rounded-md px-1 py-1.5 outline-none',
-        selectable && 'cursor-pointer focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group relative rounded-md px-1 py-1.5 outline-none',
+        selectable && 'cursor-pointer has-[>[data-card-select]:focus-visible]:ring-[3px] has-[>[data-card-select]:focus-visible]:ring-ring/50',
       )}
     >
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <div className={cn(
-          'inline-flex min-w-0 items-center gap-1.5 pb-0.5 text-sm font-semibold transition-colors',
-          selectable && 'border-b-2',
-          selectable && (isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'),
-        )}>
-          {editing && canEditLabel ? (
-            <InlineEditInput
-              className="-ml-1.5 -my-0.5 rounded px-1.5 py-0.5 w-full"
-              value={label}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => setLabel(e.target.value)}
-              onBlur={handleSave}
-              onKeyDown={handleKeyDown}
-              maxLength={30}
-              autoFocus
-            />
-          ) : canEditLabel ? (
-            <button
-              type="button"
-              // The inner span truncates: a long label (the server allows 120
-              // characters) ran out of the card. The ::after reaches 44px tall
-              // below lg; the box itself stays put, so the inline editor lines
-              // up with it. (Not truncate on the button: its overflow would
-              // clip the ::after.) The button shrinks with the min-w-0 wrapper,
-              // so it needs no max-width: a max-w-full here resolves against the
-              // wrapper, which sizes to the button's margin box, and so cut the
-              // text by the -ml-1.5 ("Alex" became "A…", #863).
-              className="relative -ml-1.5 -my-0.5 inline-flex min-w-11 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
-              // Seed from the current label each time: a value captured at mount
-              // would write an older label back over a rename made elsewhere.
-              onClick={(e) => { e.stopPropagation(); setLabel(view.label); setEditing(true); }}
-              aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
-              title={t('dashboard.clickToEditLabelTitle')}
-            >
-              <span className="truncate">{view.label}</span>
-            </button>
-          ) : (
-            <span className="truncate text-foreground">
-              {viewLabel(view, t)}
-            </span>
+      {selectable && (
+        <button
+          type="button"
+          data-card-select=""
+          aria-pressed={isActive}
+          aria-label={selectLabel}
+          onClick={onSelect}
+          className="absolute inset-0 cursor-pointer rounded-md outline-none"
+        />
+      )}
+      <div className={cn(selectable && 'pointer-events-none relative')}>
+        <div className="mb-1 flex items-baseline justify-between gap-2">
+          <div className={cn(
+            'inline-flex min-w-0 items-center gap-1.5 pb-0.5 text-sm font-semibold transition-colors',
+            selectable && 'border-b-2',
+            selectable && (isActive ? 'border-foreground' : 'border-transparent group-hover:border-border'),
+          )}>
+            {editing && canEditLabel ? (
+              <InlineEditInput
+                className="pointer-events-auto -ml-1.5 -my-0.5 rounded px-1.5 py-0.5 w-full"
+                aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                onBlur={handleSave}
+                onKeyDown={handleKeyDown}
+                maxLength={30}
+                autoFocus
+              />
+            ) : canEditLabel ? (
+              <button
+                type="button"
+                // The inner span truncates: a long label (the server allows 120
+                // characters) ran out of the card. The ::after reaches 44px tall
+                // below lg; the box itself stays put, so the inline editor lines
+                // up with it. (Not truncate on the button: its overflow would
+                // clip the ::after.) The button shrinks with the min-w-0 wrapper,
+                // so it needs no max-width: a max-w-full here resolves against the
+                // wrapper, which sizes to the button's margin box, and so cut the
+                // text by the -ml-1.5 ("Alex" became "A…", #863).
+                className="pointer-events-auto relative -ml-1.5 -my-0.5 inline-flex min-w-11 cursor-pointer rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-left text-foreground underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-2.5 hover:underline lg:min-w-0 lg:after:hidden"
+                // Seed from the current label each time: a value captured at mount
+                // would write an older label back over a rename made elsewhere.
+                onClick={() => { setLabel(view.label); setEditing(true); }}
+                aria-label={t('dashboard.editLabelAriaLabel', { label: view.label })}
+                title={t('dashboard.clickToEditLabelTitle')}
+              >
+                <span className="truncate">{view.label}</span>
+              </button>
+            ) : (
+              <span className="truncate text-foreground">
+                {viewLabel(view, t)}
+              </span>
+            )}
+          </div>
+          {summaryText && (
+            <span data-testid="week-summary" className="text-right text-xs text-muted-foreground tabular-nums">{summaryText}</span>
           )}
         </div>
-        {summaryText && (
-          <span data-testid="week-summary" className="text-right text-xs text-muted-foreground tabular-nums">{summaryText}</span>
+        {/* One week, seven columns (WEEK_GRID_CLASS) from the locale's first
+            weekday, so a column is always the same weekday and the Timeline's
+            weekday header names it. A ring picks person and day in one update;
+            the card's own "switch person" click must not also fire, as its
+            separate URL update would land on the stale query string and drop
+            the day. The grid takes pointer events back, so a click on it or
+            between its rings never reaches the stretched select button. */}
+        {showDays && weekdays && (
+          <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'mb-1 text-xs font-medium text-muted-foreground')}>
+            {weekdays.map((d, i) => <span key={i}>{d}</span>)}
+          </div>
+        )}
+        {showDays && (
+          <div
+            data-testid="week-grid"
+            aria-busy={loading || undefined}
+            className={cn(WEEK_GRID_CLASS, 'pointer-events-auto')}
+          >
+            {dates.map((date) => (
+              <DayRing
+                key={date}
+                date={date}
+                stat={byDate.get(date)}
+                specs={specs}
+                isToday={date === personToday}
+                // Past the viewer's today no data exists; past a linked user's own
+                // today (they are behind in their timezone) their day has not begun.
+                isFuture={date > todayStr || date > personToday}
+                isSelected={isActive && date === selectedDate}
+                onClick={() => onDotClick(date)}
+              />
+            ))}
+          </div>
         )}
       </div>
-      {/* One week, seven columns (WEEK_GRID_CLASS) from the locale's first
-          weekday, so a column is always the same weekday and the Timeline's
-          weekday header names it. A ring picks person and day in one update;
-          it must not also bubble up to the card's own "switch person" click,
-          whose separate URL update would land on the stale query string and
-          drop the day. */}
-      {showDays && weekdays && (
-        <div data-testid="week-header" aria-hidden="true" className={cn(WEEK_GRID_CLASS, 'mb-1 text-xs font-medium text-muted-foreground')}>
-          {weekdays.map((d, i) => <span key={i}>{d}</span>)}
-        </div>
-      )}
-      {showDays && (
-        <div
-          data-testid="week-grid"
-          aria-busy={loading || undefined}
-          className={WEEK_GRID_CLASS}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {dates.map((date) => (
-            <DayRing
-              key={date}
-              date={date}
-              stat={byDate.get(date)}
-              specs={specs}
-              isToday={date === personToday}
-              // Past the viewer's today no data exists; past a linked user's own
-              // today (they are behind in their timezone) their day has not begun.
-              isFuture={date > todayStr || date > personToday}
-              isSelected={isActive && date === selectedDate}
-              onClick={() => onDotClick(date)}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
