@@ -76,3 +76,24 @@ func TestBuildWorkflowPathFiltersCoverTestInputs(t *testing.T) {
 		}
 	}
 }
+
+// TestDockerignoreExcludesNestedEnvFiles: `COPY client/ ./` copies the whole
+// client tree and `npm run build` then lets Vite read any .env* file in it, so
+// a developer's client/.env.local would be baked into the published bundle.
+// The patterns must match at any depth (`**/`), not only at the context root.
+// .worktrees and .claude are local-only state that only bloats the context.
+func TestDockerignoreExcludesNestedEnvFiles(t *testing.T) {
+	b, err := os.ReadFile(repoRootPath(".dockerignore"))
+	if err != nil {
+		t.Fatalf("read .dockerignore: %v", err)
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		have[strings.TrimSpace(l)] = true
+	}
+	for _, want := range []string{"**/.env", "**/.env.*", ".worktrees", ".claude"} {
+		if !have[want] {
+			t.Errorf(".dockerignore lacks %q", want)
+		}
+	}
+}
