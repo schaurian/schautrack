@@ -4078,7 +4078,7 @@
       "get": {
         "operationId": "listTodosForDay",
         "summary": "Todos due on a date",
-        "description": "The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order.",
+        "description": "The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order. A todo appears from the day it was created on its owner's calendar; an earlier day lists it only if it has a completion there.",
         "tags": [
           "Todos"
         ],

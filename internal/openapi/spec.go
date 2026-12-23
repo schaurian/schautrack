@@ -1215,8 +1215,9 @@ func paths() map[string]*PathItem {
 		},
 		"/todos/day/{date}": {Get: &Operation{
 			OperationID: "listTodosForDay", Summary: "Todos due on a date",
-			Description: "The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order.",
-			Tags:        []string{"Todos"}, Scope: service.ScopeTodosRead,
+			Description: "The todos actually scheduled for that date, with completion, streak, and missed-since. Timed todos come first in time order. " +
+				"A todo appears from the day it was created on its owner's calendar; an earlier day lists it only if it has a completion there.",
+			Tags: []string{"Todos"}, Scope: service.ScopeTodosRead,
 			Security:   []SecurityRequirement{{"bearerAuth": {service.ScopeTodosRead}}},
 			Parameters: []Parameter{dateParam, linkedUserParam},
 			Responses: merge(map[string]*Response{
