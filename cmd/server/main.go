@@ -427,17 +427,17 @@ func main() {
 	// feature-disabled.
 	barcodeLookup := handler.Barcode(cfg)
 	v1Handler := &handler.V1Handler{
-		Pool:         pool,
-		Broker:       sseBroker,
-		BuildVersion: cfg.BuildVersion,
-		BaseURL:      cfg.BaseURL,
+		Pool:           pool,
+		Broker:         sseBroker,
+		BuildVersion:   cfg.BuildVersion,
+		BaseURL:        cfg.BaseURL,
 		Barcode:        barcodeLookup,
 		BarcodeEnabled: handler.BarcodeEnabledFunc(settingsCache),
 		AIEstimate:     aiHandler.Estimate,
 		AIAvailable:    handler.AIAvailableFunc(settingsCache, cfg.AIKeyEncryptSecret),
-		AIUsage:      entriesHandler.AIUsageV1,
-		AIProvider:   entriesHandler.AIProviderKey,
-		TokenLimiter: middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
+		AIUsage:        entriesHandler.AIUsageV1,
+		AIProvider:     entriesHandler.AIProviderKey,
+		TokenLimiter:   middleware.NewTokenRateLimiter(cfg.RateLimitAPIToken, time.Minute, cfg.TrustProxy),
 		// Injecting the handlers without the limiters that guard them made the
 		// API the cheap path to the expensive operations: RATE_LIMIT_API_TOKEN
 		// (60/min) against 5 per 5 minutes for an estimate and 30/min for a

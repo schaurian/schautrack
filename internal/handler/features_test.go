@@ -65,7 +65,7 @@ func TestResolveUserAI(t *testing.T) {
 			user:   model.User{AIKey: &personal, AIModel: str("m")},
 			secret: testAISecret, problem: "No AI provider configured."},
 		{name: "personal key that does not decrypt",
-			user:   model.User{PreferredAIProvider: str("claude"), AIKey: &personal, AIModel: str("m")},
+			user:    model.User{PreferredAIProvider: str("claude"), AIKey: &personal, AIModel: str("m")},
 			problem: "claude requires an API key."},
 	}
 	for _, c := range cases {
