@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import type { AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
+import { whenHistorySettled } from '@/hooks/useOverlayHistory';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,6 +44,12 @@ export default function OIDCSettings({ provider, linked, onUpdate }: Props) {
         method: 'POST',
         body: JSON.stringify({ next: '/account' }),
       });
+      // When step-up was needed, the step-up modal closes as this resolves,
+      // and its close pops the history entry it pushed (useOverlayHistory).
+      // A history.back() that lands while the redirect below is still loading
+      // cancels it (net::ERR_ABORTED), so the IdP never opened. Await the pop
+      // first, as useOverlayHistory asks of every navigation after a close.
+      await whenHistorySettled();
       if (res.url) window.location.href = res.url;
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('oidc.genericError'));

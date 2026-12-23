@@ -5,6 +5,12 @@ import OIDCSettings from './OIDCSettings';
 
 const apiMock = vi.fn();
 vi.mock('@/api/client', () => ({ api: (...args: unknown[]) => apiMock(...args) }));
+// Real by default; one test holds it open to prove the redirect waits for it.
+const settled = vi.hoisted(() => ({ hold: null as Promise<void> | null }));
+vi.mock('@/hooks/useOverlayHistory', async (orig) => {
+  const real = await orig<typeof import('@/hooks/useOverlayHistory')>();
+  return { ...real, whenHistorySettled: () => settled.hold ?? real.whenHistorySettled() };
+});
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (sel: (s: { fetchUser: () => void }) => unknown) => sel({ fetchUser: () => {} }),
 }));
@@ -84,6 +90,25 @@ describe('OIDCSettings link', () => {
     expect(apiMock).toHaveBeenCalledTimes(1);
     expect(apiMock.mock.calls[0][0]).toBe('/auth/oidc/link');
     expect(apiMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ next: '/account' }) });
+  });
+
+  it('redirects only after the step-up modal has popped its history entry', async () => {
+    // The step-up modal closes as the link request resolves; its close is a
+    // history.back(), which cancels a redirect that is still loading.
+    let release!: () => void;
+    settled.hold = new Promise<void>((r) => { release = r; });
+    try {
+      apiMock.mockResolvedValue({ ok: true, url: 'https://idp.example/authorize?state=y' });
+      render(<OIDCSettings provider={provider} linked={false} onUpdate={() => {}} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+      await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(1));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(window.location.href).toBe('/account');
+      release();
+      await waitFor(() => expect(window.location.href).toBe('https://idp.example/authorize?state=y'));
+    } finally {
+      settled.hold = null;
+    }
   });
 
   it('stays put when the link request fails (for example, step-up cancelled)', async () => {
