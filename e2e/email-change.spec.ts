@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { psql, createIsolatedUser, expireStepUpGrace, fetchMailpitMessages, extractCodeFromEmail, clearMailpit } from './fixtures/helpers';
+import { psql, createIsolatedUser, expireStepUpGrace, fetchMailpitMessages, fetchMailpitMessage, extractCodeFromEmail, clearMailpit } from './fixtures/helpers';
 import { completeStepUp } from './fixtures/stepup';
 
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3001';
@@ -113,6 +113,23 @@ test.describe('Email Change', () => {
     // The email should now be updated — verify via psql
     const updatedEmail = psql(`SELECT email FROM users WHERE email = '${newEmail}'`);
     expect(updatedEmail).toBe(newEmail);
+
+    // The old address is told, with the new one masked and nothing to click.
+    let notice: Awaited<ReturnType<typeof fetchMailpitMessages>> = [];
+    for (let i = 0; i < 20 && notice.length === 0; i++) {
+      notice = await fetchMailpitMessages(user.email);
+      if (notice.length === 0) await page.waitForTimeout(500);
+    }
+    expect(notice.length).toBe(1);
+    const full = await fetchMailpitMessage(notice[0].ID);
+    expect(full.Subject).toContain('email address was changed');
+    const masked = `${newEmail[0]}***@test.local`;
+    expect(full.Text).toContain(masked);
+    for (const body of [full.Text, full.HTML]) {
+      expect(body).not.toContain(newEmail);
+      expect(body).not.toContain(code);
+      expect(body).not.toMatch(/https?:\/\/|href=/i);
+    }
 
     // Restore the original email so subsequent serial tests can log in with user.email
     psql(`UPDATE users SET email = '${user.email}' WHERE email = '${newEmail}'`);

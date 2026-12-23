@@ -129,7 +129,10 @@
     "verificationCodePlaceholder": "Voer 6-cijferige code in",
     "cancel": "Annuleren",
     "activate": "Activeren",
-    "setupButton": "2FA instellen"
+    "setupButton": "2FA instellen",
+    "closeGuardTitle": "Sluiten zonder de back-upcodes op te slaan?",
+    "closeGuardDescription": "Deze codes worden maar één keer getoond. Als je nu sluit, moet je nieuwe genereren.",
+    "closeGuardConfirm": "Toch sluiten"
   },
   "passkey": {
     "heading": "Passkeys",
@@ -257,7 +260,10 @@
         "settings": "Instellingen",
         "ai": "AI-fotoschattingen"
       }
-    }
+    },
+    "closeGuardTitle": "Sluiten zonder het token op te slaan?",
+    "closeGuardDescription": "Dit token wordt maar één keer getoond. Als je nu sluit, moet je een nieuw token aanmaken.",
+    "closeGuardConfirm": "Toch sluiten"
   },
   "confirmImport": {
     "title": "Alle items vervangen?",

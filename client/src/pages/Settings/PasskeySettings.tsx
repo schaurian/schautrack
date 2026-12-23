@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LoadingButton } from '@/components/app/LoadingButton';
 import { useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
+import { passkeyErrorMessage } from '@/lib/passkeyErrors';
 
 interface Props {
   onUpdate: () => void;
@@ -55,7 +56,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
       fetchUser();
       onUpdate();
     } catch (err) {
-      addToast('error', err instanceof Error ? err.message : t('passkey.registerFailed'));
+      addToast('error', passkeyErrorMessage(err, 'register', t, t('passkey.registerFailed')));
     }
     setRegistering(false);
   };

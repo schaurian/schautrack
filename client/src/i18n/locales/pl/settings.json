@@ -131,7 +131,10 @@
     "verificationCodePlaceholder": "Wpisz 6-cyfrowy kod",
     "cancel": "Anuluj",
     "activate": "Aktywuj",
-    "setupButton": "Skonfiguruj 2FA"
+    "setupButton": "Skonfiguruj 2FA",
+    "closeGuardTitle": "Zamknąć bez zapisania kodów zapasowych?",
+    "closeGuardDescription": "Te kody są wyświetlane tylko raz. Jeśli zamkniesz teraz, trzeba będzie wygenerować nowe.",
+    "closeGuardConfirm": "Zamknij mimo to"
   },
   "passkey": {
     "heading": "Klucze dostępu",
@@ -261,7 +264,10 @@
         "settings": "Ustawienia",
         "ai": "Szacowanie ze zdjęć przez AI"
       }
-    }
+    },
+    "closeGuardTitle": "Zamknąć bez zapisania tokenu?",
+    "closeGuardDescription": "Ten token jest wyświetlany tylko raz. Jeśli zamkniesz teraz, trzeba będzie utworzyć nowy.",
+    "closeGuardConfirm": "Zamknij mimo to"
   },
   "confirmImport": {
     "title": "Zastąpić wszystkie wpisy?",

@@ -143,7 +143,8 @@
       "details": "Détails"
     },
     "on": "Activé",
-    "off": "Désactivé"
+    "off": "Désactivé",
+    "keepOpen": "Garder ouvert"
   },
   "theme": {
     "label": "Thème",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Cette clé d'accès a été refusée, car elle a peut-être été copiée. Connectez-vous autrement et retirez-la dans Paramètres.",
     "caloriesComputed": "Les calories de cette entrée sont calculées à partir des protéines, des glucides et des lipides.",
     "savedFoodEmpty": "Une entrée a besoin d'au moins une valeur de calories ou un macronutriment. Cet aliment enregistré n'a ni l'un ni l'autre."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "Cet appareil possède déjà une clé d’accès pour votre compte.",
+    "cancelled": "La demande de clé d’accès a été annulée ou a expiré. Réessayez.",
+    "constraint": "Votre clé de sécurité ou votre appareil ne peut pas créer ce type de clé d’accès. Essayez un autre appareil.",
+    "notSupported": "Ce navigateur ou cet appareil ne prend pas en charge les clés d’accès.",
+    "security": "Les clés d’accès ne peuvent pas être utilisées à cette adresse. Ouvrez l’app à son adresse habituelle et réessayez."
   }
 }

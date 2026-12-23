@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { LoadingButton } from '@/components/app/LoadingButton';
+import { useDialogCloseGuard } from '@/components/app/dialogCloseGuard';
 
 interface Props {
   totpEnabled: boolean;
@@ -67,6 +68,12 @@ export default function TwoFactorSettings({ totpEnabled, onUpdate }: Props) {
   // Codes from a fresh setup are step 3 of the wizard; regenerated ones are not.
   const [fromSetup, setFromSetup] = useState(false);
   const [regenLoading, setRegenLoading] = useState(false);
+  // The codes are not shown again: closing the dialog over them asks first.
+  useDialogCloseGuard(
+    backupCodes
+      ? { title: t('twofa.closeGuardTitle'), description: t('twofa.closeGuardDescription'), confirm: t('twofa.closeGuardConfirm') }
+      : null,
+  );
 
   const handleSetup = async () => {
     setError('');

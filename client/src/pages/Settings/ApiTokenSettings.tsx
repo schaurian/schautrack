@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { isAtTokenLimit, isTokenExpired } from '@/lib/apiTokenLimits';
 import { useToastStore } from '@/stores/toastStore';
 import { scopeSummary } from '@/lib/scopes';
+import { useDialogCloseGuard } from '@/components/app/dialogCloseGuard';
 
 /**
  * Personal access tokens for the public API (/api/v1).
@@ -51,6 +52,12 @@ export default function ApiTokenSettings() {
   // The one-time secret. Cleared when the user dismisses it.
   const [freshToken, setFreshToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // The secret is not shown again: closing the dialog over it asks first.
+  useDialogCloseGuard(
+    freshToken
+      ? { title: t('apiTokens.closeGuardTitle'), description: t('apiTokens.closeGuardDescription'), confirm: t('apiTokens.closeGuardConfirm') }
+      : null,
+  );
 
   const refresh = useCallback(async () => {
     try {

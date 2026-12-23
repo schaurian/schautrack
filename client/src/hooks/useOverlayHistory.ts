@@ -7,7 +7,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const KEY = '__overlay';
-type Entry = { id: string; close: () => void; pushed: boolean };
+// close() returns false to refuse (a dialog still showing a one-time secret):
+// Back has already consumed its history entry, so the entry is pushed again and
+// the next Back asks again instead of leaving the page.
+type Entry = { id: string; close: () => boolean | void; pushed: boolean };
 const stack: Entry[] = [];
 let selfPops = 0;
 let seq = 0;
@@ -22,7 +25,12 @@ function onPop(e: PopStateEvent) {
   if (selfPops > 0) { selfPops--; settle(); return; }          // our own history.back() from a UI close
   const current = (e.state as Record<string, unknown> | null)?.[KEY];
   while (stack.length && stack[stack.length - 1].id !== current) {
-    stack.pop()!.close();                                       // Back closes the topmost overlay(s) above the entry we landed on
+    const top = stack[stack.length - 1];
+    if (top.close() === false) {                                // refused: put its entry back and stop
+      window.history.pushState({ ...(window.history.state ?? {}), [KEY]: top.id }, '');
+      return;
+    }
+    stack.pop();                                                // Back closes the topmost overlay(s) above the entry we landed on
   }
 }
 
@@ -43,7 +51,11 @@ export function whenHistorySettled(): Promise<void> {
   });
 }
 
-export function useOverlayHistory(open: boolean, onClose: () => void): void {
+/**
+ * onClose may return false to refuse a Back; the overlay then stays open and
+ * keeps its history entry (re-pushed), so a second Back asks again.
+ */
+export function useOverlayHistory(open: boolean, onClose: () => boolean | void): void {
   const closeRef = useRef(onClose);
   useLayoutEffect(() => { closeRef.current = onClose; });
   useEffect(() => {

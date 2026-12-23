@@ -108,6 +108,13 @@
       }
     }
   },
+  "passkeyErrors": {
+    "alreadyRegistered": "This device already has a passkey for your account.",
+    "cancelled": "The passkey request was cancelled or timed out. Try again.",
+    "constraint": "Your security key or device can't create this kind of passkey. Try another device.",
+    "notSupported": "This browser or device doesn't support passkeys.",
+    "security": "Passkeys can't be used on this address. Open the app at its usual address and try again."
+  },
   "quantityStepper": {
     "decrease": "Decrease quantity",
     "increase": "Increase quantity",
@@ -195,6 +202,7 @@
       "retry": "Try again",
       "title": "Something went wrong"
     },
+    "keepOpen": "Keep open",
     "loading": "Loading…",
     "moreActions": "More actions",
     "notShared": "Not shared",

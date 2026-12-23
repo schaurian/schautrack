@@ -143,7 +143,8 @@
       "details": "Detalhes"
     },
     "on": "Ativado",
-    "off": "Desativado"
+    "off": "Desativado",
+    "keepOpen": "Manter aberto"
   },
   "theme": {
     "label": "Tema",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Esta chave de acesso foi recusada porque pode ter sido copiada. Inicie sessão de outra forma e remova-a nas Definições.",
     "caloriesComputed": "As calorias deste registo são calculadas a partir de proteína, hidratos de carbono e gordura.",
     "savedFoodEmpty": "Um registo precisa de pelo menos um valor de calorias ou um macro. Este alimento guardado não tem nenhum dos dois."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "Este dispositivo já tem uma chave de acesso para a sua conta.",
+    "cancelled": "O pedido de chave de acesso foi cancelado ou expirou. Tente novamente.",
+    "constraint": "A sua chave de segurança ou dispositivo não consegue criar este tipo de chave de acesso. Experimente outro dispositivo.",
+    "notSupported": "Este navegador ou dispositivo não suporta chaves de acesso.",
+    "security": "As chaves de acesso não podem ser usadas neste endereço. Abra a app no endereço habitual e tente novamente."
   }
 }

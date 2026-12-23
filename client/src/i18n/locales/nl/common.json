@@ -143,7 +143,8 @@
       "details": "Details"
     },
     "on": "Aan",
-    "off": "Uit"
+    "off": "Uit",
+    "keepOpen": "Open laten"
   },
   "theme": {
     "label": "Thema",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Deze passkey is geweigerd omdat hij mogelijk is gekopieerd. Log op een andere manier in en verwijder hem in Instellingen.",
     "caloriesComputed": "De calorieën van dit item worden berekend uit eiwitten, koolhydraten en vet.",
     "savedFoodEmpty": "Een item heeft minstens een caloriewaarde of één macro nodig. Dit opgeslagen voedingsmiddel heeft geen van beide."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "Dit apparaat heeft al een passkey voor je account.",
+    "cancelled": "Het passkey-verzoek is geannuleerd of verlopen. Probeer het opnieuw.",
+    "constraint": "Je beveiligingssleutel of apparaat kan dit soort passkey niet aanmaken. Probeer een ander apparaat.",
+    "notSupported": "Deze browser of dit apparaat ondersteunt geen passkeys.",
+    "security": "Passkeys kunnen op dit adres niet worden gebruikt. Open de app op het gebruikelijke adres en probeer het opnieuw."
   }
 }
