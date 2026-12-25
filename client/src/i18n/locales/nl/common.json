@@ -159,6 +159,7 @@
     "toHome": "Naar de startpagina"
   },
   "about": {
+    "privacy": "Privacybeleid",
     "title": "Over",
     "version": "Versie {{version}}",
     "source": "Broncode"

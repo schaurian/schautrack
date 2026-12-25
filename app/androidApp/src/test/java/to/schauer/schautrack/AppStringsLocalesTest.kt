@@ -8,14 +8,15 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Backlog 16: app-only notices every user sees (sign-out, session ended) are
+ * Backlog 16: app-only notices every user sees (sign-out, session ended, the
+ * privacy policy link) are
  * translated in every language the app ships. Each values-<lang>/strings_app.xml
  * holds the same keys, each one a real translation, not the English copied over.
  */
 class AppStringsLocalesTest {
     private val res = File("../shared/src/commonMain/composeResources")
     private val languages = listOf("de", "es", "fr", "it", "nl", "pl", "pt")
-    private val translated = setOf("signout_token_not_revoked", "session_ended")
+    private val translated = setOf("signout_token_not_revoked", "session_ended", "privacy_policy")
 
     private fun strings(dir: String): Map<String, String> {
         val f = File(res, "$dir/strings_app.xml")

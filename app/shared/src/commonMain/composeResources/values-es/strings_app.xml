@@ -5,4 +5,5 @@
 <resources>
     <string name="signout_token_not_revoked">Sesión cerrada en este dispositivo. No se pudo revocar el token de acceso de la app en el servidor; puedes revocarlo en Cuenta → Tokens de API.</string>
     <string name="session_ended">Tu sesión ha finalizado. Vuelve a iniciar sesión.</string>
+    <string name="privacy_policy">Política de privacidad</string>
 </resources>

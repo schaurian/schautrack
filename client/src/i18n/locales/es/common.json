@@ -159,6 +159,7 @@
     "toHome": "Ir a la página de inicio"
   },
   "about": {
+    "privacy": "Política de privacidad",
     "title": "Acerca de",
     "version": "Versión {{version}}",
     "source": "Código fuente"

@@ -45,6 +45,7 @@ import to.schauer.schautrack.ui.design.StButtonVariant
 import to.schauer.schautrack.ui.design.StHelperText
 import to.schauer.schautrack.ui.shell.AuthScreen
 import to.schauer.schautrack.ui.shell.OidcRedirectBus
+import to.schauer.schautrack.ui.sharing.PRIVACY_POLICY_URL
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.platform.LocalPlatform
 import to.schauer.schautrack.platform.PasskeyCancelledException
@@ -139,6 +140,7 @@ private fun LoginPage(
     applicationId: String,
 ) {
     val c = LocalStColors.current
+    val platform = LocalPlatform.current
     val totp = s.stage == LoginStage.Totp
     AuthPage(
         stringResource(Res.string.auth__login_title),
@@ -166,6 +168,12 @@ private fun LoginPage(
                     Modifier.testTag("login-open-browser"), variant = StButtonVariant.Link, icon = LucideIcons.ExternalLink,
                 )
             }
+            // Play and the App Store want the privacy policy reachable before sign-in. A fixed
+            // URL, never the server normaliser the "open in browser" path above goes through.
+            StButton(
+                stringResource(Res.string.privacy_policy), { platform.openInBrowser(PRIVACY_POLICY_URL) },
+                Modifier.testTag("login-privacy"), variant = StButtonVariant.Link, icon = LucideIcons.ExternalLink,
+            )
         },
     ) {
         notice?.let { NoticeAlert(Msg(it), Modifier.testTag("login-notice"), info = true) }

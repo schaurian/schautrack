@@ -32,4 +32,5 @@
     <string name="reauth_other_account">That sign-in belongs to a different account. Sign in again as the account shown above.</string>
     <string name="signout_token_not_revoked">Signed out on this device. The app's access token could not be revoked on the server; you can revoke it under Account → API tokens.</string>
     <string name="session_ended">Your session has ended. Please sign in again.</string>
+    <string name="privacy_policy">Privacy policy</string>
 </resources>
