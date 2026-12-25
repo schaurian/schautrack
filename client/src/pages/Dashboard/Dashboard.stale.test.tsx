@@ -9,7 +9,7 @@ import Dashboard from './Dashboard';
 vi.mock('@/hooks/useAuth', () => ({
   useRequireAuth: () => ({ user: { id: 1, email: 'me@example.com', weightUnit: 'kg' }, isLoading: false }),
 }));
-vi.mock('@/api/entries', () => ({ getDashboard: vi.fn(), getDayEntries: vi.fn(), createEntry: vi.fn(), deleteEntry: vi.fn(), updateEntry: vi.fn() }));
+vi.mock('@/api/entries', () => ({ getDashboard: vi.fn(), getDayEntries: vi.fn(), createEntry: vi.fn(), deleteEntry: vi.fn(), updateEntry: vi.fn(), copyEntries: vi.fn(), getRecentFoods: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/weight', () => ({ getWeightDay: vi.fn(), upsertWeight: vi.fn(), deleteWeight: vi.fn(), toggleBodyFatEnabled: vi.fn() }));
 vi.mock('@/api/plan', () => ({ getPlan: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/notes', () => ({ getNote: vi.fn(() => new Promise(() => {})) }));

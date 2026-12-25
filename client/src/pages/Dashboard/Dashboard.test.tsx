@@ -18,6 +18,8 @@ vi.mock('@/api/entries', () => ({
   createEntry: vi.fn(),
   deleteEntry: vi.fn(),
   updateEntry: vi.fn(),
+  copyEntries: vi.fn(),
+  getRecentFoods: vi.fn(() => Promise.resolve({ ok: true, recent: [] })),
 }));
 vi.mock('@/api/weight', () => ({
   getWeightDay: vi.fn(),

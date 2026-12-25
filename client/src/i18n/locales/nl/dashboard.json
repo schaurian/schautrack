@@ -490,5 +490,31 @@
     "thisWeek": "Deze week",
     "weeksAgo_one": "{{count}} week geleden",
     "weeksAgo_other": "{{count}} weken geleden"
+  },
+  "copy": {
+    "clearSelection": "Selectie wissen",
+    "copyButton_one": "{{count}} item kopiëren",
+    "copyButton_other": "{{count}} items kopiëren",
+    "copyDay": "Dag naar vandaag kopiëren",
+    "copyToDate": "Kopiëren naar…",
+    "copyToToday": "Naar vandaag kopiëren",
+    "done": "Klaar",
+    "select": "Selecteren",
+    "selectAll": "Alles selecteren",
+    "selectEntryAriaLabel": "{{name}} selecteren",
+    "selectedCount_one": "{{count}} geselecteerd",
+    "selectedCount_other": "{{count}} geselecteerd",
+    "targetDateLabel": "Doeldatum",
+    "toastCopied_one": "{{count}} item naar {{date}} gekopieerd",
+    "toastCopied_other": "{{count}} items naar {{date}} gekopieerd",
+    "toastCopyFailed": "Kopiëren mislukt",
+    "toastLogged": "{{name}} opnieuw bijgehouden",
+    "toastUndoFailed": "Kopie kon niet ongedaan worden gemaakt",
+    "toolbarLabel": "Items kopiëren"
+  },
+  "recentFoods": {
+    "chipHint_one": "de afgelopen 30 dagen één keer bijgehouden · tik om opnieuw bij te houden",
+    "chipHint_other": "de afgelopen 30 dagen {{count}} keer bijgehouden · tik om opnieuw bij te houden",
+    "title": "Recent"
   }
 }

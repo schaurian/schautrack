@@ -51,3 +51,41 @@ export function deleteEntry(id: number) {
   // macro column included), for Undo.
   return api<{ ok: boolean; restore?: CreateEntryBody }>(`/entries/${id}/delete`, { method: 'POST' });
 }
+
+export interface CopyEntriesBody {
+  /** Your own entries to copy. Send this or source_date, not both. */
+  entry_ids?: number[];
+  /** Copy every entry of this day. */
+  source_date?: string;
+  /** The day to copy to; omitted means today in the account's time zone. */
+  target_date?: string;
+}
+
+/** Copies entries atomically on the server; answers the target day and the new ids (for Undo). */
+export function copyEntries(body: CopyEntriesBody) {
+  return api<{ ok: boolean; date: string; ids: number[] }>('/entries/copy', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export interface RecentFood {
+  /** The latest entry with these values: logging it again is copying it. */
+  entry_id: number;
+  name: string;
+  calories: number;
+  macros: {
+    protein_g: number | null;
+    carbs_g: number | null;
+    fat_g: number | null;
+    fiber_g: number | null;
+    sugar_g: number | null;
+  };
+  count: number;
+  last_date: string;
+}
+
+/** Your distinct named entries of the last 30 days, most often logged first. */
+export function getRecentFoods() {
+  return api<{ ok: boolean; recent: RecentFood[] }>('/entries/recent');
+}

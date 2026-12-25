@@ -177,6 +177,7 @@ per-account rate-limit budget, since it does no work.
 Every ` + "`POST`" + ` accepts the header: ` + "`POST /entries`" + `,
 ` + "`POST /todos`" + `, ` + "`POST /saved-foods`" + `,
 ` + "`POST /saved-foods/{id}/track`" + `, ` + "`POST /entries/{id}/save-as-food`" + `,
+` + "`POST /entries/copy`" + `,
 ` + "`POST /link-requests`" + `, ` + "`POST /link-requests/{id}/accept`" + `,
 ` + "`POST /plan/goal/apply-budget`" + ` and ` + "`POST /ai/estimate`" + `. The operation
 parameter lists say which, and they are not advisory: a future ` + "`POST`" + ` that
@@ -516,6 +517,29 @@ func schemas() map[string]*Schema {
 			"data":        array(ref("Entry"), "The entries, newest first."),
 			"has_more":    boolean("Whether another page exists."),
 			"next_cursor": nullStr("Pass back as `cursor` to fetch the next page. Opaque — do not parse."),
+		}, "data"),
+
+		"EntryCopyInput": object("What to copy and where. Send exactly one of `entry_ids` and `source_date`.", map[string]*Schema{
+			"entry_ids": {Type: "array", Items: integer("An entry id."),
+				Description: "Ids of your own entries to copy, at most 100. Duplicates are copied once. If any id is not one of " +
+					"your entries, nothing is copied and the request answers `404`."},
+			"source_date": dateStr("Copy every entry of this day (at most 100)."),
+			"date":        dateStr("The day the copies are logged on. Defaults to today in the account's time zone."),
+		}),
+		"CopiedEntries": object("The entries the copy created.", map[string]*Schema{
+			"data": array(ref("Entry"), "The new entries, in the order the originals were logged."),
+		}, "data"),
+		"RecentFood": object("A distinct food you logged recently: one name, calorie value and set of macros.", map[string]*Schema{
+			"entry_id": integer("The most recently logged entry with these values. To log the food again, copy it: " +
+				"`POST /entries/copy` with `entry_ids: [entry_id]`."),
+			"name":      str("The entry name."),
+			"calories":  integer("Calories, kcal."),
+			"macros":    ref("Macros"),
+			"count":     integer("How many times it was logged in the window."),
+			"last_date": dateStr("The latest day it was logged on."),
+		}, "entry_id", "name", "calories", "macros", "count", "last_date"),
+		"RecentFoodList": object("Recent foods, most often logged first.", map[string]*Schema{
+			"data": array(ref("RecentFood"), "The foods."),
 		}, "data"),
 
 		"Weight": object("A weight reading. One per account per day.", map[string]*Schema{
@@ -1126,6 +1150,39 @@ func paths() map[string]*PathItem {
 				}, errs(nil)),
 			},
 		},
+		"/entries/copy": {Post: &Operation{
+			OperationID: "copyEntries", Summary: "Copy entries to a day",
+			Description: "Copies some of your own entries (`entry_ids`), or every entry of one day (`source_date`), " +
+				"to `date` (today by default), in one transaction: either every copy is made or none is. " +
+				"Each copy keeps the name, calories and all five macros and is logged now. Calories follow the rules of a " +
+				"new entry: when the account computes calories from macros and the entry has protein, carbs or fat, " +
+				"the computed value replaces the stored one. Only your own entries can be copied — a linked " +
+				"account's entry id answers `404`.",
+			Tags: []string{"Entries"}, Scope: service.ScopeEntriesWrite,
+			Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
+			Parameters:  []Parameter{idempotencyParam},
+			RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("EntryCopyInput"))},
+			Responses: merge(map[string]*Response{
+				"201": {Description: "The created entries.", Content: jsonBody(ref("CopiedEntries"))},
+				"400": respRef("BadRequest"), "404": respRef("NotFound"),
+				"409": respRef("Conflict"), "422": respRef("Unprocessable"),
+			}, errs(nil)),
+		}},
+		"/entries/recent": {Get: &Operation{
+			OperationID: "listRecentFoods", Summary: "Recently logged foods",
+			Description: "Your distinct named entries of the last 30 days (today included), de-duplicated by name, " +
+				"calories and macros, most often logged first and, among equals, most recently logged first. " +
+				"Entries without a name are left out. Your own account only.",
+			Tags: []string{"Entries"}, Scope: service.ScopeEntriesRead,
+			Security: []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesRead}}},
+			Parameters: []Parameter{
+				{Name: "limit", In: "query", Description: "How many foods to return. Default 20.", Schema: withRange(integer(""), 1, 50)},
+			},
+			Responses: merge(map[string]*Response{
+				"200": ok200("The foods.", ref("RecentFoodList")),
+				"422": respRef("Unprocessable"),
+			}, errs(nil)),
+		}},
 		"/entries/{id}": {
 			Get: &Operation{
 				OperationID: "getEntry", Summary: "Fetch one calorie entry",

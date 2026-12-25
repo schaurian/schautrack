@@ -136,6 +136,7 @@ per-account rate-limit budget, since it does no work.
 Every `POST` accepts the header: `POST /entries`,
 `POST /todos`, `POST /saved-foods`,
 `POST /saved-foods/{id}/track`, `POST /entries/{id}/save-as-food`,
+`POST /entries/copy`,
 `POST /link-requests`, `POST /link-requests/{id}/accept`,
 `POST /plan/goal/apply-budget` and `POST /ai/estimate`. The operation
 parameter lists say which, and they are not advisory: a future `POST` that
@@ -194,6 +195,8 @@ than retrying blindly.
 | [`GET /days`](#listdays) | `entries:read` | Per-day totals and status |
 | [`GET /entries`](#listentries) | `entries:read` | List calorie entries |
 | [`POST /entries`](#createentry) | `entries:write` | Create a calorie entry |
+| [`POST /entries/copy`](#copyentries) | `entries:write` | Copy entries to a day |
+| [`GET /entries/recent`](#listrecentfoods) | `entries:read` | Recently logged foods |
 | [`GET /entries/{id}`](#getentry) | `entries:read` | Fetch one calorie entry |
 | [`PATCH /entries/{id}`](#updateentry) | `entries:write` | Change a calorie entry |
 | [`DELETE /entries/{id}`](#deleteentry) | `entries:write` | Delete a calorie entry |
@@ -361,6 +364,58 @@ Needs `calories`, at least one macro, or both. When the account computes calorie
 | `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
 | `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Copy entries to a day
+
+```http
+POST /api/v1/entries/copy
+```
+
+**Scope:** `entries:write`
+
+Copies some of your own entries (`entry_ids`), or every entry of one day (`source_date`), to `date` (today by default), in one transaction: either every copy is made or none is. Each copy keeps the name, calories and all five macros and is logged now. Calories follow the rules of a new entry: when the account computes calories from macros and the entry has protein, carbs or fat, the computed value replaces the stored one. Only your own entries can be copied — a linked account's entry id answers `404`.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header |  | Optional. A key you generate once per logical operation and reuse when retrying. The first request executes and its response is stored; a retry with the same key replays that response instead of creating a second record, and carries `Idempotency-Replayed: true`. Reusing a key for a different request body is rejected with 409 `idempotency-key-reused`; a retry while the original is still running gets 409 `idempotency-in-flight` with `Retry-After`. Keys are remembered for 24 hours. |
+
+**Request body** (required): [`EntryCopyInput`](#entrycopyinput)
+
+| Status | Response |
+| --- | --- |
+| `201` | [`CopiedEntries`](#copiedentries) — The created entries. |
+| `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
+| `409` | [`Problem`](#problem) — The request collides with existing state — a duplicate name, a limit already reached, or a feature not enabled — or, with an `Idempotency-Key`, the key was used for a different request (`idempotency-key-reused`) or its original is still running (`idempotency-in-flight`). |
+| `413` | [`Problem`](#problem) — The request body exceeds the 1 MB limit. Attached to every operation that takes a body — the cap is enforced in the decoder, not per endpoint. |
+| `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
+| `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
+| `500` | [`Problem`](#problem) — An unexpected server-side failure. |
+
+### Recently logged foods
+
+```http
+GET /api/v1/entries/recent
+```
+
+**Scope:** `entries:read`
+
+Your distinct named entries of the last 30 days (today included), de-duplicated by name, calories and macros, most often logged first and, among equals, most recently logged first. Entries without a name are left out. Your own account only.
+
+| Parameter | In | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | query |  | How many foods to return. Default 20. |
+
+| Status | Response |
+| --- | --- |
+| `200` | [`RecentFoodList`](#recentfoodlist) — The foods. |
+| `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
+| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
 | `422` | [`Problem`](#problem) — The request is well-formed but its values are rejected. `invalid_params` lists the offending fields. |
 | `429` | [`Problem`](#problem) — Too many requests. The `Retry-After` header gives the number of seconds until the window reopens. |
 | `500` | [`Problem`](#problem) — An unexpected server-side failure. |
@@ -1381,6 +1436,14 @@ The desired completion state.
 | --- | --- | --- | --- |
 | `completed` | `boolean` | yes | `true` marks it done on this date, `false` clears it. Required: a body without it, or with `null`, is refused with 422 rather than read as `false`. |
 
+### CopiedEntries
+
+The entries the copy created.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | array of [`Entry`](#entry) | yes | The new entries, in the order the originals were logged. |
+
 ### CurvePoint
 
 One week of the projected curve.
@@ -1462,6 +1525,16 @@ A calorie entry.
 | `local_time` | `string` | yes | `created_at` rendered as HH:MM in the account's time zone. |
 | `macros` | [`Macros`](#macros) | yes |  |
 | `name` | `string` or `null` | yes | What was eaten. Up to 120 bytes. |
+
+### EntryCopyInput
+
+What to copy and where. Send exactly one of `entry_ids` and `source_date`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `date` | `string` (date) |  | The day the copies are logged on. Defaults to today in the account's time zone. |
+| `entry_ids` | array of `integer` |  | Ids of your own entries to copy, at most 100. Duplicates are copied once. If any id is not one of your entries, nothing is copied and the request answers `404`. |
+| `source_date` | `string` (date) |  | Copy every entry of this day (at most 100). |
 
 ### EntryInput
 
@@ -1940,6 +2013,27 @@ An RFC 9457 problem details object.
 | `status` | `integer` | yes | The HTTP status code. |
 | `title` | `string` | yes | Short, human-readable summary of the problem type. |
 | `type` | `string` | yes | Stable URI identifying the problem type. Branch on this. |
+
+### RecentFood
+
+A distinct food you logged recently: one name, calorie value and set of macros.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `integer` | yes | Calories, kcal. |
+| `count` | `integer` | yes | How many times it was logged in the window. |
+| `entry_id` | `integer` | yes | The most recently logged entry with these values. To log the food again, copy it: `POST /entries/copy` with `entry_ids: [entry_id]`. |
+| `last_date` | `string` (date) | yes | The latest day it was logged on. |
+| `macros` | [`Macros`](#macros) | yes |  |
+| `name` | `string` | yes | The entry name. |
+
+### RecentFoodList
+
+Recent foods, most often logged first.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | array of [`RecentFood`](#recentfood) | yes | The foods. |
 
 ### SavedFood
 

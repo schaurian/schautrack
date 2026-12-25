@@ -247,6 +247,11 @@ func (h *V1Handler) MountAPIV1(pool *pgxpool.Pool) chi.Router {
 		r.Route("/entries", func(r chi.Router) {
 			r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/", h.ListEntries)
 			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Post("/", h.withIdempotency(h.CreateEntryV1))
+			// Static segments, so chi matches them before /{id}.
+			r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/recent", h.RecentFoodsV1)
+			// Copies the caller's own entries (never a linked account's) to a
+			// day; idempotent, since a retried copy would log the selection twice.
+			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Post("/copy", h.withIdempotency(h.CopyEntriesV1))
 			r.With(middleware.RequireScope(service.ScopeEntriesRead)).Get("/{id}", h.GetEntryV1)
 			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Patch("/{id}", h.UpdateEntryV1)
 			r.With(middleware.RequireScope(service.ScopeEntriesWrite)).Delete("/{id}", h.DeleteEntryV1)

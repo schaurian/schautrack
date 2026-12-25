@@ -285,6 +285,7 @@ func TestIdempotentPostsReplayInsteadOfDuplicating(t *testing.T) {
 		"POST /saved-foods/{id}/track":    {"/saved-foods/" + strconv.Itoa(seeded.ID) + "/track", `{}`},
 		"POST /ai/estimate":               {"/ai/estimate", `{"image":"ZmFrZQ=="}`},
 		"POST /entries/{id}/save-as-food": {"/entries/" + strconv.Itoa(entryID) + "/save-as-food", ``},
+		"POST /entries/copy":              {"/entries/copy", `{"entry_ids":[` + strconv.Itoa(entryID) + `]}`},
 	}
 	for route, fx := range b3IdempotencyFixtures(t, hh) {
 		fixtures[route] = fx

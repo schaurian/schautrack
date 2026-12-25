@@ -20,7 +20,7 @@ vi.mock('@/api/savedFoods', () => ({
   updateSavedFood: vi.fn(),
   deleteSavedFood: vi.fn(),
 }));
-vi.mock('@/api/entries', () => ({ createEntry: vi.fn(), deleteEntry: vi.fn() }));
+vi.mock('@/api/entries', () => ({ createEntry: vi.fn(), deleteEntry: vi.fn(), getRecentFoods: vi.fn(() => Promise.resolve({ ok: true, recent: [] })), copyEntries: vi.fn() }));
 
 // The real panels drive a camera (and quagga2); these stand in with the same
 // contract: onResult fills the form, onBack leaves the view.

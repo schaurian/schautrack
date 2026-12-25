@@ -10,7 +10,11 @@ import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/ent
 import { MACRO_TEXT } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { nextToastSeq, toastAccount, useToastStore } from '@/stores/toastStore';
-import { Check, MoreHorizontal, Bookmark, Trash2 } from 'lucide-react';
+import { Check, CopyPlus, ListChecks, MoreHorizontal, Bookmark, Trash2 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { DateInput } from '@/components/app/DateInput';
+import { useCopyEntries } from './useCopyEntries';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { Button } from '@/components/ui/button';
 import { ABOVE_TOASTS } from '@/lib/toaster';
@@ -43,12 +47,76 @@ interface Props {
   autoCalcCalories: boolean;
   /** id of the list's heading; focus lands there when the last entry is deleted. */
   headingId?: string;
+  /**
+   * The account's today. With it (and canEdit) the list offers copying: a
+   * Select mode, Copy to today per entry, and Copy day on a past day.
+   */
+  todayStr?: string;
+  /** After a copy, with the day the copies landed on (Dashboard opens it). */
+  onCopied?: (date: string) => void;
 }
 
-export default function EntryList({ entries, date, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, headingId }: Props) {
+export default function EntryList({ entries, date, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, headingId, todayStr, onCopied }: Props) {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
+  const canCopy = canEdit && !!todayStr;
+  const { copy, copying } = useCopyEntries();
+  // Select mode: rows show a checkbox instead of their inline editors, and a
+  // toolbar copies the selection. An explicit mode rather than long-press:
+  // the rows are full of tap-to-edit controls a long-press would fight with.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const [copyToOpen, setCopyToOpen] = useState(false);
+  const [copyTarget, setCopyTarget] = useState(todayStr ?? '');
+  const selectButtonRef = useRef<HTMLButtonElement>(null);
+  const endSelect = (refocus = true) => {
+    setSelecting(false);
+    setSelected(new Set());
+    setCopyToOpen(false);
+    if (refocus) requestAnimationFrame(() => selectButtonRef.current?.focus());
+  };
+  // A different day is a different list: leave select mode.
+  const selectDate = useRef(date);
+  useEffect(() => {
+    if (date === selectDate.current) return;
+    selectDate.current = date;
+    setSelecting(false);
+    setSelected(new Set());
+  }, [date]);
+  // Entering select mode unmounts the Select button: focus goes to the first
+  // row's checkbox rather than dropping to <body>.
+  useEffect(() => {
+    if (selecting) listRef.current?.querySelector<HTMLElement>('[data-testid="entry-select"]')?.focus();
+  }, [selecting]);
+  // Escape leaves select mode wherever focus is (a row's checkbox or the
+  // toolbar); the Copy to… popover closes itself first.
+  useEffect(() => {
+    if (!selecting || copyToOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      endSelect();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  // Entries that left the list (deleted elsewhere) leave the selection too.
+  const visibleSelected = entries.filter((e) => selected.has(e.id)).map((e) => e.id);
+  const toggle = (id: number) => {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const runCopy = async (ids: number[] | null, target?: string) => {
+    const landed = await copy(ids ? { entry_ids: ids, target_date: target } : { source_date: date, target_date: target });
+    if (!landed) return;
+    if (selecting) endSelect(false);
+    onCopied?.(landed);
+  };
   // Polite live region for inline-edit saves (rendered below).
   const [announcement, setAnnouncement] = useState('');
   const announceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -123,6 +191,93 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
           node mounted when the list empties or fills: a live region that
           appears together with its text is often not announced at all. */}
       <p className="sr-only" aria-live="polite">{announcement}</p>
+      {canCopy && entries.length > 0 && (
+        selecting ? (
+          <div
+            role="toolbar"
+            aria-label={t('copy.toolbarLabel')}
+            data-testid="copy-toolbar"
+            className="flex flex-wrap items-center gap-2 border-b pb-2"
+          >
+            <span aria-live="polite" className="mr-auto text-sm text-muted-foreground tabular-nums" data-testid="copy-selected-count">
+              {t('copy.selectedCount', { count: visibleSelected.length })}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelected(visibleSelected.length === entries.length ? new Set() : new Set(entries.map((e) => e.id)))}
+            >
+              {visibleSelected.length === entries.length ? t('copy.clearSelection') : t('copy.selectAll')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={visibleSelected.length === 0 || copying}
+              onClick={() => void runCopy(visibleSelected, todayStr)}
+              data-testid="copy-to-today"
+            >
+              <CopyPlus aria-hidden="true" />
+              {t('copy.copyToToday')}
+            </Button>
+            <Popover open={copyToOpen} onOpenChange={(open) => { setCopyToOpen(open); if (open) setCopyTarget(todayStr ?? ''); }}>
+              <PopoverTrigger asChild>
+                <Button type="button" size="sm" variant="outline" disabled={visibleSelected.length === 0 || copying}>
+                  {t('copy.copyToDate')}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex w-64 flex-col gap-3 p-3">
+                <label htmlFor="copy-target-date" className="text-sm font-medium">{t('copy.targetDateLabel')}</label>
+                <DateInput
+                  id="copy-target-date"
+                  value={copyTarget}
+                  max={todayStr}
+                  onChange={(e) => setCopyTarget(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  disabled={!copyTarget || copying}
+                  onClick={() => { setCopyToOpen(false); void runCopy(visibleSelected, copyTarget); }}
+                  data-testid="copy-to-date-confirm"
+                >
+                  {t('copy.copyButton', { count: visibleSelected.length })}
+                </Button>
+              </PopoverContent>
+            </Popover>
+            <Button type="button" size="sm" variant="ghost" onClick={() => endSelect()}>
+              {t('copy.done')}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            {date && date < todayStr! && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={copying}
+                onClick={() => void runCopy(null, todayStr)}
+                data-testid="copy-day"
+              >
+                <CopyPlus aria-hidden="true" />
+                {t('copy.copyDay')}
+              </Button>
+            )}
+            <Button
+              ref={selectButtonRef}
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelecting(true)}
+              data-testid="select-entries"
+            >
+              <ListChecks aria-hidden="true" />
+              {t('copy.select')}
+            </Button>
+          </div>
+        )
+      )}
       {entries.length === 0 ? (
         <p className="py-4 text-center text-sm text-muted-foreground">{t('entries.emptyList')}</p>
       ) : (
@@ -131,7 +286,11 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
             <EntryRow
               key={entry.id}
               entry={entry}
-              canEdit={canEdit}
+              canEdit={canEdit && !selecting}
+              selecting={selecting}
+              checked={selected.has(entry.id)}
+              onToggle={() => toggle(entry.id)}
+              onCopyToToday={canCopy ? () => void runCopy([entry.id], todayStr) : undefined}
               enabledMacros={enabledMacros}
               caloriesEnabled={caloriesEnabled}
               autoCalcCalories={autoCalcCalories}
@@ -161,8 +320,12 @@ const SAVED_FEEDBACK_MS = 2000;
 /** A macro on the entry row: a pill on `muted`, 44px high below lg (36px from lg). */
 const MACRO_CHIP = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-muted px-3 lg:min-h-9';
 
-function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, claimDelete, forgetDelete, onUpdate, onSaveAsFood, onDeleted, onSaved }: {
+function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, claimDelete, forgetDelete, onUpdate, onSaveAsFood, onDeleted, onSaved, selecting = false, checked = false, onToggle, onCopyToToday }: {
   entry: Entry;
+  selecting?: boolean;
+  checked?: boolean;
+  onToggle?: () => void;
+  onCopyToToday?: () => void;
   claimDelete: (id: number) => boolean;
   forgetDelete: (id: number) => void;
   canEdit: boolean;
@@ -389,8 +552,26 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
   };
 
   return (
-    <div ref={rowRef} data-entry-row="" className="py-2.5">
+    <div
+      ref={rowRef}
+      data-entry-row=""
+      data-selected={selecting && checked ? '' : undefined}
+      className={cn('py-2.5', selecting && 'cursor-pointer [&_button:not([data-slot=checkbox])]:pointer-events-none')}
+      // In select mode the whole row toggles; the checkbox stays the control
+      // keyboards and screen readers use.
+      onClick={selecting ? (e) => { if (!(e.target as Element).closest('[data-slot="checkbox"]')) onToggle?.(); } : undefined}
+    >
       <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
+        {selecting && (
+          <Checkbox
+            checked={checked}
+            onCheckedChange={() => onToggle?.()}
+            aria-label={t('copy.selectEntryAriaLabel', { name: entryName })}
+            data-testid="entry-select"
+            // 20px box, 44px hit area below lg.
+            className="relative size-5 after:absolute after:-inset-3 lg:after:-inset-2"
+          />
+        )}
         {/* Typography lives on the wrapper so the edit input inherits it and the text doesn't jump. */}
         <span className="-ml-2 min-w-0 flex-1 text-base font-medium">
           {editing === 'name' ? (
@@ -505,6 +686,12 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 }
               }}
             >
+              {onCopyToToday && (
+                <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={onCopyToToday} data-entry-copy="">
+                  <CopyPlus aria-hidden="true" />
+                  {t('copy.copyToToday')}
+                </DropdownMenuItem>
+              )}
               {entry.name && (
                 <DropdownMenuItem className="min-h-11 lg:min-h-8" disabled={savingFood} onSelect={handleSaveAsFood}>
                   <Bookmark aria-hidden="true" />
