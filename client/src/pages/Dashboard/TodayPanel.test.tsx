@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import i18n from '@/i18n';
 import { computeMacroStatus } from '@/lib/macros';
 import TodayPanel from './TodayPanel';
 
@@ -48,6 +49,16 @@ describe('TodayPanel remaining/over feedback', () => {
     const delta = screen.getByTestId('calorie-delta');
     expect(delta).toHaveTextContent('480 left');
     expect(delta).toHaveAttribute('data-status', 'success');
+  });
+
+  it('groups the amount left in the UI language, as the ring groups the goal', async () => {
+    await i18n.changeLanguage('de');
+    try {
+      renderPanel({ total: 0, goal: 2000, protein: 0 });
+      expect(screen.getByTestId('calorie-delta')).toHaveTextContent('noch 2.000');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('marks calories beyond the threshold as danger, in the destructive colour', () => {

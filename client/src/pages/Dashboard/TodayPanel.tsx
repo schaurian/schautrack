@@ -9,6 +9,7 @@ import { Ring } from '@/components/ui/Ring';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { goalDelta, type GoalDelta } from '@/lib/goalFeedback';
+import { formatNumber } from '@/lib/format';
 
 interface Props {
   dailyGoal: number | null;
@@ -43,9 +44,10 @@ function useDeltaText() {
   const { t: tc } = useTranslation('common');
   return (d: GoalDelta) => {
     switch (d.kind) {
-      case 'left': return t('today.left', { amount: d.amount });
-      case 'over': return t('today.over', { amount: d.amount });
-      case 'toGo': return t('today.toGo', { amount: d.amount });
+      // Grouped like the ring's goal ("/ 2.000"): "noch 2.000", not "noch 2000".
+      case 'left': return t('today.left', { amount: formatNumber(d.amount) });
+      case 'over': return t('today.over', { amount: formatNumber(d.amount) });
+      case 'toGo': return t('today.toGo', { amount: formatNumber(d.amount) });
       case 'met': return tc('macros.goalMet');
     }
   };
