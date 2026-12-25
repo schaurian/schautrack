@@ -470,8 +470,8 @@ upgrade to take effect.
 > outside the pool for the SSE `LISTEN`, which occupies its connection for the
 > lifetime of the process. The floor is therefore `replicas × 21` plus
 > CloudNativePG's own superuser and replication slots, and a rolling update
-> briefly runs one replica more. With the default 100 that is four replicas;
-> to run more, lower `config.dbPoolMaxConns` (the load test in
+> briefly runs one replica more. With the default 100 (3 reserved) that is
+> three replicas, `(3 + 1) × 21 = 84`; to run more, lower `config.dbPoolMaxConns` (the load test in
 > [docs/load-testing.md](../../docs/load-testing.md) shows what a smaller pool
 > costs) or raise `maxConnections`.
 

@@ -282,6 +282,12 @@ Design points:
   every replica, via the same NOTIFY channel), and cleared whole whenever a
   listener (re)connects; the 5 s TTL is the remaining bound on staleness. An event's arrival alone says "they
   just logged something", so a friend who cannot see the category gets nothing.
+- **One broadcast is one `NOTIFY`.** An activity event for the source and its
+  friends travels as a single envelope listing every recipient (`us`), not one
+  notification each: Postgres serialises `NOTIFY` commits on one lock, and the
+  per-recipient form made every write in a linked group queue on it in the
+  request path ([load test](load-testing.md)). The envelope's `u` is still the
+  source, so a replica that predates the list delivers at least that.
 - **The events that fan out carry no tracked data.** The four content events —
   `entry-change` (nutrition, and weight), `todo-change`, `note-change`,
   `saved-food-change` — carry only `{sourceUserId, at}`. They are pure

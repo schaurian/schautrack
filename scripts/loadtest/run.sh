@@ -108,6 +108,7 @@ case "$cmd" in
   up)
     n=${2:-1}
     services=(db app1); [ "$n" -ge 2 ] && services+=(app2)
+    [ "$n" -ge 2 ] || "${compose[@]}" rm -sf app2 >/dev/null 2>&1 || true
     build=--build; [ -n "${APP_IMAGE:-}" ] && build=--no-build
     "${compose[@]}" up -d $build --force-recreate --wait "${services[@]}"
     gotool seed -db postgresql://schautrack:loadpass@127.0.0.1:${DB_PORT:-55442}/schautrack -users "$USERS" -group 4
