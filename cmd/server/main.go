@@ -44,13 +44,15 @@ func main() {
 		os.Exit(1)
 	}
 	cfg.BuildVersion = version
+	// Bound concurrent argon2id runs (64 MiB each); 0 = GOMAXPROCS.
+	service.SetPasswordHashConcurrency(cfg.PasswordHashConcurrency)
 
 	// Graceful shutdown context via signal.NotifyContext
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	// Database
-	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	pool, err := database.NewPoolSized(ctx, cfg.DatabaseURL, cfg.DBPoolMaxConns)
 	if err != nil {
 		slog.Error("database connection failed", "error", err)
 		os.Exit(1)
@@ -517,6 +519,9 @@ func main() {
 		// streaming SSE handler, which is registered as its own /events/ route.
 		r.Handle("/*", chimw.Compress(5)(spaHandler))
 	}
+
+	// Opt-in profiling on its own loopback-only listener (off by default).
+	startPprof(ctx, cfg.PprofAddr)
 
 	// Start server with BaseContext for clean shutdown propagation
 	srv := newHTTPServer(ctx, ":"+cfg.Port, r)

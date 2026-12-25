@@ -151,6 +151,9 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 | `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page |
 | `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `noreply@schautrack.app`). Not shown to users. |
 | `BASE_URL` | *(auto-detect)* | Base URL for SEO meta tags (e.g., `https://schautrack.example.com`). Auto-detects from request if not set. |
+| `DB_POOL_MAX_CONNS` | `20` | Database connections per replica. Each replica also holds one more for the realtime `LISTEN`, so keep `(replicas + 1) × (DB_POOL_MAX_CONNS + 1)` (the `+ 1` replica is the one a rolling update adds) below the server's `max_connections`, minus its reserved slots. See [docs/load-testing.md](docs/load-testing.md). |
+| `PASSWORD_HASH_CONCURRENCY` | *(CPU limit)* | How many password hashes or checks (argon2id, 64 MiB each) may run at once; the rest queue. Defaults to `GOMAXPROCS`, which follows the container's CPU limit. Peak memory for logins is about this × 64 MiB. |
+| `PPROF_ADDR` | *(off)* | Serve Go's `net/http/pprof` on its own listener at this **loopback** address (e.g. `127.0.0.1:6060`); any other address is refused. Reach it with `kubectl port-forward` or `docker exec`. For load tests; leave unset in production. |
 
 ### AI Features
 

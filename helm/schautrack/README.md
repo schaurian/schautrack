@@ -298,6 +298,8 @@ GitLab for `schaurian/schautrack`, which does not exist there.
 | `config.port` | Port the application listens on | `3000` |
 | `config.adminEmail` | Email with admin access | `""` |
 | `config.supportEmail` | Support contact email | `""` |
+| `config.dbPoolMaxConns` | `DB_POOL_MAX_CONNS`: database connections per replica (empty = app default 20); see the `maxConnections` note | `""` |
+| `config.passwordHashConcurrency` | `PASSWORD_HASH_CONCURRENCY`: argon2id runs (64 MiB each) at once (empty = CPU limit) | `""` |
 | `config.enableBarcode` | Enable barcode scanning via OpenFoodFacts; `false` turns it off | `""` (true) |
 | `config.enableRegistration` | `open`, `invite` (invite code required) or `false` (sign-up closed, invite codes do not work either) | `""` (open) |
 | `config.trustProxy` | Trust X-Forwarded-For headers for rate limiting; `false` keys on the socket peer | `""` (true) |
@@ -467,7 +469,11 @@ upgrade to take effect.
 > its pgxpool to `MaxConns = 20` per replica and holds one *more* connection
 > outside the pool for the SSE `LISTEN`, which occupies its connection for the
 > lifetime of the process. The floor is therefore `replicas × 21` plus
-> CloudNativePG's own superuser and replication slots.
+> CloudNativePG's own superuser and replication slots, and a rolling update
+> briefly runs one replica more. With the default 100 that is four replicas;
+> to run more, lower `config.dbPoolMaxConns` (the load test in
+> [docs/load-testing.md](../../docs/load-testing.md) shows what a smaller pool
+> costs) or raise `maxConnections`.
 
 > **Note on Services:** CloudNativePG publishes `-rw`, `-ro` and `-r`. Everything
 > here uses `-rw`. `NOTIFY` does not replicate, so a DSN on a read Service leaves

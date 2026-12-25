@@ -11,8 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// DefaultMaxConns is the pool size per replica when DB_POOL_MAX_CONNS is unset.
+// Every replica also holds one connection outside the pool for the SSE LISTEN,
+// so a deployment needs replicas x (maxConns + 1) connections at peak — plus
+// one more replica's worth during a rolling update — below the server's
+// max_connections (docs/load-testing.md has the arithmetic).
+const DefaultMaxConns = 20
+
+// NewPool opens a pool of DefaultMaxConns connections.
 func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
-	cfg, err := buildPoolConfig(databaseURL)
+	return NewPoolSized(ctx, databaseURL, 0)
+}
+
+// NewPoolSized opens the pool; maxConns <= 0 means DefaultMaxConns.
+func NewPoolSized(ctx context.Context, databaseURL string, maxConns int) (*pgxpool.Pool, error) {
+	cfg, err := buildPoolConfig(databaseURL, maxConns)
 	if err != nil {
 		return nil, err
 	}
@@ -31,14 +44,17 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 }
 
 // buildPoolConfig parses databaseURL and applies Schautrack's pool tuning.
-func buildPoolConfig(databaseURL string) (*pgxpool.Config, error) {
+func buildPoolConfig(databaseURL string, maxConns int) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
 
-	cfg.MaxConns = 20
-	cfg.MinConns = 2
+	if maxConns <= 0 {
+		maxConns = DefaultMaxConns
+	}
+	cfg.MaxConns = int32(min(maxConns, 1000))
+	cfg.MinConns = min(2, cfg.MaxConns)
 	cfg.MaxConnIdleTime = 30 * time.Second
 	// Must be > 0. As of pgx v5.10.0, pgxpool enforces MaxConnLifetime at
 	// acquire time: a connection's expiry is computed at birth as

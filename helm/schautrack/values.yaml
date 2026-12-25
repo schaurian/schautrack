@@ -155,6 +155,16 @@ config:
   adminEmail: ""
   # Support email shown on support pages
   supportEmail: ""
+  # DB_POOL_MAX_CONNS — database connections per replica (app default: 20).
+  # Each replica holds one more for the realtime LISTEN, and a rolling update
+  # adds a replica, so keep (replicaCount + 1) x (this + 1) under
+  # postgresql.maxConnections minus its reserved slots. Lower it to run more
+  # replicas against the same database (docs/load-testing.md).
+  dbPoolMaxConns: ""
+  # PASSWORD_HASH_CONCURRENCY — password hashes/checks (argon2id, 64 MiB each)
+  # allowed at once; the rest queue. Empty = the CPU limit (GOMAXPROCS). Login
+  # bursts need about this x 64 MiB on top of the app's base memory.
+  passwordHashConcurrency: ""
   # Enable barcode scanning via OpenFoodFacts. Empty = app default (on);
   # false (YAML bool or string) turns it off.
   enableBarcode: ""

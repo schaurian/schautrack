@@ -1,0 +1,74 @@
+# Load-test stack: one Postgres 18 shaped like the production CNPG cluster
+# (max_connections 100) and up to two app replicas built from this checkout.
+# Driven by scripts/loadtest/run.sh; see docs/load-testing.md.
+#
+# Each app replica is capped at APP_CPUS (default 1) and APP_MEM (default
+# 512m) and pinned to its own cores, so "one replica with 1 CPU" is a
+# measurable thing and the load generators (pinned elsewhere) do not steal
+# its CPU. The cpusets assume at least 8 host threads; override them with
+# APP1_CPUSET / APP2_CPUSET / DB_CPUSET / GEN_CPUSET on a smaller machine.
+name: schautrack-load
+
+x-app: &app
+  # APP_IMAGE runs a prebuilt image instead (run.sh up skips the build), which
+  # is how a before/after comparison runs the same harness against two builds.
+  image: ${APP_IMAGE:-schautrack-load-app}
+  build:
+    context: ../..
+  depends_on:
+    db:
+      condition: service_healthy
+  cpus: ${APP_CPUS:-1}
+  mem_limit: ${APP_MEM:-512m}
+  environment: &app-env
+    DATABASE_URL: postgresql://schautrack:loadpass@db:5432/schautrack
+    # Every request comes from the load generator's one IP: lift the per-IP
+    # and per-token ceilings so the test measures the app, not its limiters.
+    RATE_LIMIT_AUTH: "1000000"
+    RATE_LIMIT_STRICT: "1000000"
+    RATE_LIMIT_API: "1000000"
+    RATE_LIMIT_API_TOKEN: "1000000"
+    LOGIN_CAPTCHA_GLOBAL_THRESHOLD: "1000000"
+    CAPTCHA_BYPASS: "true"
+    TRUST_PROXY: "false"
+    UPDATE_CHECK_ENABLED: "false"
+    # Loopback only inside the container; run.sh profile fetches it with docker exec.
+    PPROF_ADDR: 127.0.0.1:6060
+    PASSWORD_HASH_CONCURRENCY: ${PASSWORD_HASH_CONCURRENCY:-}
+    DB_POOL_MAX_CONNS: ${DB_POOL_MAX_CONNS:-}
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/livez"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+
+services:
+  db:
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "max_connections=100", "-c", "shared_buffers=256MB"]
+    cpuset: ${DB_CPUSET:-4-7}
+    environment:
+      POSTGRES_USER: schautrack
+      POSTGRES_PASSWORD: loadpass
+      POSTGRES_DB: schautrack
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U schautrack -d schautrack"]
+      interval: 2s
+      timeout: 1s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql
+    ports:
+      - "127.0.0.1:${DB_PORT:-55442}:5432"
+
+  app1:
+    <<: *app
+    cpuset: ${APP1_CPUSET:-2}
+    ports:
+      - "127.0.0.1:${APP1_PORT:-3191}:3000"
+
+  app2:
+    <<: *app
+    cpuset: ${APP2_CPUSET:-3}
+    ports:
+      - "127.0.0.1:${APP2_PORT:-3192}:3000"
