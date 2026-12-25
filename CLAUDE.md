@@ -339,6 +339,9 @@ Server / general:
 - `PORT`: Port to listen on (default: `3000`)
 - `ADMIN_EMAIL`: Email address granted access to the `/admin` page
 - `BUILD_VERSION`: Injected during build, displayed in footer (default: `dev`)
+- `DB_POOL_MAX_CONNS`: pgxpool size per replica (default: `20`); each replica also holds one LISTEN connection
+- `PASSWORD_HASH_CONCURRENCY`: argon2id runs (64 MiB each) allowed at once, the rest queue (default: `GOMAXPROCS`)
+- `PPROF_ADDR`: opt-in `net/http/pprof` on its own **loopback-only** listener (default: off; any non-loopback address is refused)
 
 SEO:
 - `ROBOTS_INDEX`: Set to `true` to allow search-engine indexing (default: noindex)
@@ -508,6 +511,7 @@ displayTz := targetUser.Timezone // or "UTC" if nil
 - Database queries use parameterized statements via pgx (SQL injection prevention)
 - Session store in PostgreSQL with in-memory prune loop
 - Settings cache with 1-minute TTL (`internal/database/settings.go`); an admin write is announced on `schautrack_events` so every replica drops its cache at once (`SettingsCache.SetPublisher` / `Broker.SetSettingsInvalidator`), and a listener reconnect flushes it. The TTL is only the fallback when an announcement is missed
+- Load test and capacity figures: [docs/load-testing.md](docs/load-testing.md) (`scripts/loadtest/run.sh`, not in CI). Every argon2id hash/verify goes through `service.WithPasswordHashSlot`, and an activity broadcast is one `NOTIFY` for all recipients
 - Static assets served with Go's `http.FileServer`
 - Efficient SQL indexes on foreign keys and lookup columns
 - 3-stage Docker build: ~21MB final image (vs 171MB with Node)
