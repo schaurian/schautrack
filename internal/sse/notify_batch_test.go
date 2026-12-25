@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"schautrack/internal/database"
 	"schautrack/internal/dbtest"
 )
 
@@ -22,7 +22,7 @@ func TestActivityBroadcastIsOneNotifyForTheWholeGroup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	dsn := dbtest.FreshDatabase(t)
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := database.NewPool(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}

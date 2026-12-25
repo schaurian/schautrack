@@ -148,7 +148,7 @@ func seed(ctx context.Context, args []string) error {
 		if err != nil {
 			return fmt.Errorf("seed %s: %w", s.name, err)
 		}
-		log.Printf("seed %-8s %8d rows  %v", s.name, tag.RowsAffected(), time.Since(t).Round(time.Millisecond))
+		fmt.Fprintf(os.Stderr, "seed %-8s %8d rows  %v\n", s.name, tag.RowsAffected(), time.Since(t).Round(time.Millisecond))
 	}
 	log.Printf("seeded %d users in %v", *users, time.Since(start).Round(time.Millisecond))
 	return nil
@@ -285,7 +285,7 @@ func sseRun(ctx context.Context, args []string) error {
 				return
 			case <-tick.C:
 			}
-			u := rand.IntN(*users) + 1
+			u := rand.IntN(*users) + 1 //nolint:gosec // G404: picks which test user writes; nothing secret
 			b := bases[u%len(bases)]
 			if *cross && len(bases) > 1 {
 				b = bases[(u+1)%len(bases)]
