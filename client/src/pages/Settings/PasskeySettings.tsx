@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyRound, Pencil } from 'lucide-react';
-import { startRegistration } from '@simplewebauthn/browser';
 import { listPasskeys, deletePasskey, renamePasskey, passkeyRegisterBegin, passkeyRegisterFinish, type Passkey } from '@/api/passkeys';
 import { formatDate } from '@/lib/format';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
@@ -48,6 +47,7 @@ export default function PasskeySettings({ onUpdate }: Props) {
     setRegistering(true);
     try {
       const options = await passkeyRegisterBegin();
+      const { startRegistration } = await import('@simplewebauthn/browser');
       const credential = await startRegistration({ optionsJSON: options });
       await passkeyRegisterFinish(credential, name);
       addToast('success', t('passkey.registered'));

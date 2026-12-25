@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,15 @@ import { ChevronRight } from 'lucide-react';
 import { formatDecimal } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { STATUS_BADGE, type Status } from '@/lib/status';
-import PlanChart from '../Plan/PlanChart';
+import { lazyRoute } from '@/lib/lazyRoute';
+
+// The spark is the only thing on the dashboard that needs recharts (~125 KB
+// gzipped, the biggest chunk in the app). Loading it lazily keeps it off the
+// dashboard's critical path: accounts without an active goal never fetch it,
+// and the rest render the card first and the curve a moment later.
+// `npm run size` (client/scripts/check-bundle-size.mjs) fails the build if
+// recharts lands in the dashboard's initial JS again.
+const PlanChart = lazyRoute(() => import('../Plan/PlanChart'));
 
 interface Props {
   weightUnit: string;
@@ -80,6 +89,8 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
           </div>
         )}
 
+        {/* Same height as the spark (h-16), so the card does not jump. */}
+        <Suspense fallback={<div className="h-16 w-full" aria-hidden="true" />}>
         <PlanChart
           variant="spark"
           series={data.series}
@@ -88,6 +99,7 @@ export default function PlanCard({ weightUnit: contextUnit }: Props) {
           healthyRange={data.healthyRange}
           weightUnit={weightUnit}
         />
+        </Suspense>
       </section>
     </Link>
   );

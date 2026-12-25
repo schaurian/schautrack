@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Outlet } from 'react-router';
 import { useAuthStore } from '@/stores/authStore';
 import { PageSkeleton } from '@/components/app/PageSkeleton';
@@ -7,7 +7,30 @@ import Footer from './Footer';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import SkipLink from './SkipLink';
-import WelcomeTour from '@/components/Onboarding/WelcomeTour';
+import { useOnboardingStore } from '@/stores/onboardingStore';
+import { lazyRoute } from '@/lib/lazyRoute';
+
+// The tour (its copy, art and step logic) is fetched only for an account that
+// has not finished it, or when Settings replays it; everyone else never
+// downloads it.
+const WelcomeTour = lazyRoute(() => import('@/components/Onboarding/WelcomeTour'));
+
+/**
+ * Mounts the tour once it is needed and keeps it mounted from then on. It
+ * must not unmount when /api/me flips onboardingCompleted: WelcomeTour's own
+ * auto-open guard lives in a ref, and a remount would reset it.
+ */
+function TourGate({ needed }: { needed: boolean }) {
+  const replay = useOnboardingStore((s) => s.open);
+  const [mounted, setMounted] = useState(false);
+  if ((needed || replay) && !mounted) setMounted(true);
+  if (!mounted && !needed && !replay) return null;
+  return (
+    <Suspense fallback={null}>
+      <WelcomeTour />
+    </Suspense>
+  );
+}
 
 export default function Layout() {
   const user = useAuthStore((s) => s.user);
@@ -44,7 +67,7 @@ export default function Layout() {
       {/* Mounted once for the whole authenticated shell: the tour opens on the
           first login wherever the user lands, and Settings replays it without
           having to navigate anywhere. */}
-      <WelcomeTour />
+      <TourGate needed={!user.onboardingCompleted} />
     </div>
   );
 }

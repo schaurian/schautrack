@@ -9,7 +9,7 @@ import { queryClient } from './main';
 import { Toaster } from '@/components/ui/sonner';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toasterPlacement } from '@/lib/toaster';
-import StepUpModal from '@/components/StepUpModal';
+import StepUpGate from '@/components/StepUpGate';
 import AppRouter from './router';
 import i18n, { isSupportedLanguage } from '@/i18n';
 
@@ -73,7 +73,7 @@ export default function App() {
           },
         }}
       />
-      <StepUpModal />
+      <StepUpGate />
       {isInitialized ? <AppRouter /> : <LoadingScreen />}
     </>
   );

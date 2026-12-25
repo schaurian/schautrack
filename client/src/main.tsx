@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import App from './App';
+import { preloadRoute } from './router';
 import { i18nReady } from '@/i18n';
 import { applyTheme, readThemePref, watchSystemTheme } from '@/lib/theme';
 // Self-hosted Noto Sans (weights 400/500/600/700) —
@@ -30,6 +31,10 @@ export const queryClient = new QueryClient({
 // public/theme-init.js already painted the stored theme before any CSS loaded;
 // this re-applies it (and the theme-color metas) and follows the OS while the
 // preference is 'system'.
+// Fetch the current page's chunk alongside the language bundle and /api/me
+// instead of after them (see preloadRoute).
+preloadRoute(window.location.pathname);
+
 applyTheme(readThemePref());
 watchSystemTheme();
 
