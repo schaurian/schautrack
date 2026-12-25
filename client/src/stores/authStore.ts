@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { User } from '@/types';
 import { getMe } from '@/api/auth';
 import { ApiError, notifySessionChanged } from '@/api/client';
+import { useToastStore } from '@/stores/toastStore';
 
 interface AuthState {
   user: User | null;
@@ -55,3 +56,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setUser: (user, isAdmin = false) => set({ user, isAdmin, isLoading: false, isInitialized: true }),
   clearUser: () => set({ user: null, isAdmin: false, pendingLinkRequests: 0, isLoading: false }),
 }));
+
+// A toast belongs to the account that raised it. An Undo still on screen after
+// logout (or a 401, or account deletion) would run under whichever account
+// signs in next in this tab: its request carries the new account's
+// X-Session-User, so the server's session-switch guard cannot tell. Drop them
+// all whenever the account changes: sign-out, and sign-in too, since a delete
+// that answered after the sign-out can still have raised its Undo. The first
+// fetch of the page load is not a change of account.
+useAuthStore.subscribe((state, prev) => {
+  if ((state.user?.id ?? null) !== (prev.user?.id ?? null) && prev.isInitialized) {
+    useToastStore.getState().clearToasts();
+  }
+});

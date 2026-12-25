@@ -129,7 +129,10 @@
     "verificationCodePlaceholder": "6-stelligen Code eingeben",
     "cancel": "Abbrechen",
     "activate": "Aktivieren",
-    "setupButton": "2FA einrichten"
+    "setupButton": "2FA einrichten",
+    "closeGuardTitle": "Schließen, ohne die Backup-Codes zu speichern?",
+    "closeGuardDescription": "Diese Codes werden nur einmal angezeigt. Wenn du jetzt schließt, musst du neue erzeugen.",
+    "closeGuardConfirm": "Trotzdem schließen"
   },
   "passkey": {
     "heading": "Passkeys",
@@ -257,7 +260,10 @@
         "settings": "Einstellungen",
         "ai": "KI-Fotoschätzungen"
       }
-    }
+    },
+    "closeGuardTitle": "Schließen, ohne das Token zu speichern?",
+    "closeGuardDescription": "Dieses Token wird nur einmal angezeigt. Wenn du jetzt schließt, musst du ein neues erstellen.",
+    "closeGuardConfirm": "Trotzdem schließen"
   },
   "confirmImport": {
     "title": "Alle Einträge ersetzen?",

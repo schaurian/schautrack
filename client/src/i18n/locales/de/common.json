@@ -143,7 +143,8 @@
       "details": "Details"
     },
     "on": "An",
-    "off": "Aus"
+    "off": "Aus",
+    "keepOpen": "Geöffnet lassen"
   },
   "theme": {
     "label": "Design",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Dieser Passkey wurde abgelehnt, weil er möglicherweise kopiert wurde. Melde dich auf anderem Weg an und entferne ihn in den Einstellungen.",
     "caloriesComputed": "Die Kalorien dieses Eintrags werden aus Protein, Kohlenhydraten und Fett berechnet.",
     "savedFoodEmpty": "Ein Eintrag braucht mindestens einen Kalorienwert oder ein Makro. Dieses gespeicherte Lebensmittel hat keins von beiden."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "Dieses Gerät hat bereits einen Passkey für dein Konto.",
+    "cancelled": "Die Passkey-Anfrage wurde abgebrochen oder ist abgelaufen. Versuche es erneut.",
+    "constraint": "Dein Sicherheitsschlüssel oder Gerät kann diese Art von Passkey nicht erstellen. Versuche ein anderes Gerät.",
+    "notSupported": "Dieser Browser oder dieses Gerät unterstützt keine Passkeys.",
+    "security": "Passkeys können unter dieser Adresse nicht verwendet werden. Öffne die App unter ihrer üblichen Adresse und versuche es erneut."
   }
 }

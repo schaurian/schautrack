@@ -1,6 +1,7 @@
 import { test, expect, request, type Page } from '@playwright/test';
 import { createIsolatedUser, expireStepUpGrace, loginUser, psql } from './fixtures/helpers';
 import { completeStepUp } from './fixtures/stepup';
+import { VARIANTS, checkAxe } from './fixtures/axe';
 
 const BASE = process.env.E2E_BASE_URL || 'http://localhost:3001';
 
@@ -156,6 +157,43 @@ test.describe('API tokens', () => {
     await page.getByRole('button', { name: 'API tokens' }).click();
     await expect(page.getByText('Playwright once')).toBeVisible({ timeout: 10000 });
     expect(await page.content()).not.toContain(token);
+
+    await context.close();
+  });
+
+  test('phone Back over the one-time secret asks first instead of discarding it', async ({ browser }) => {
+    // A 390px touch phone: the dialog is a drawer, and Back is how it closes.
+    const phone = VARIANTS.find((v) => v.mobile && !v.dark)!;
+    const { context, page } = await loginUser(browser, user.email, user.password, phone.options);
+
+    await openTokenCard(page);
+    const token = await createToken(page, 'Playwright back', ['plan:read']);
+    const confirm = page.getByRole('alertdialog', { name: 'Close without saving the token?' });
+
+    // Back asks; the secret and the page stay.
+    await page.evaluate(() => window.history.back());
+    await expect(confirm).toBeVisible();
+    await expect(page.getByTestId('api-token-secret')).toHaveText(token);
+    await expect(page).toHaveURL(/\/account$/);
+    // The safe choice has focus; the confirm passes axe like every other screen.
+    await expect(confirm.getByRole('button', { name: 'Keep open' })).toBeFocused();
+    await checkAxe(page, 'api token close guard', phone);
+
+    // Back again while the confirm is up: still here, still asking.
+    await page.evaluate(() => window.history.back());
+    await expect(confirm).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+
+    await confirm.getByRole('button', { name: 'Keep open' }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(page.getByTestId('api-token-secret')).toHaveText(token);
+
+    // And again, this time letting it go: the dialog closes, the page stays.
+    await page.evaluate(() => window.history.back());
+    await confirm.getByRole('button', { name: 'Close anyway' }).click();
+    await expect(page.getByRole('dialog', { name: 'API tokens' })).toHaveCount(0);
+    await expect(page.getByTestId('api-token-secret')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/account$/);
 
     await context.close();
   });

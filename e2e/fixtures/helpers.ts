@@ -111,6 +111,13 @@ export async function fetchMailpitMessages(to?: string): Promise<MailpitMessage[
   return data.messages || [];
 }
 
+/** One MailPit message in full (subject and both bodies). */
+export async function fetchMailpitMessage(id: string): Promise<{ Subject: string; Text: string; HTML: string }> {
+  const res = await fetch(`${MAILPIT_URL}/api/v1/message/${id}`);
+  if (!res.ok) throw new Error(`MailPit message fetch error: ${res.status}`);
+  return res.json();
+}
+
 /** Extract a 6-digit code from the latest email to a given address. */
 export async function extractCodeFromEmail(to: string, retries = 10): Promise<string> {
   for (let i = 0; i < retries; i++) {

@@ -351,7 +351,24 @@ func (h *AuthHandler) EmailChangeVerify(w http.ResponseWriter, r *http.Request) 
 	sess.Delete("emailChangeAttempts")
 	service.WriteAudit(r.Context(), h.Pool, h.Cfg.TrustProxy, &user.ID, service.AuditEmailChanged, r,
 		map[string]any{"old_email": user.Email, "new_email": newEmail})
+	h.notifyOldAddress(user.ID, user.Email, newEmail, derefLang(user.Language))
 	OkJSON(w)
+}
+
+// notifyOldAddress tells the previous address that the change went through, so
+// an owner whose account was taken over hears about it at an address the
+// attacker does not control. Best effort, off the request: the change is
+// already committed, and a slow or failing mail server must neither delay nor
+// fail it.
+func (h *AuthHandler) notifyOldAddress(userID int, oldEmail, newEmail, lang string) {
+	if h.Email == nil || !h.Email.IsConfigured() || oldEmail == "" || strings.EqualFold(oldEmail, newEmail) {
+		return
+	}
+	go func() {
+		if err := h.Email.SendEmailChangedNotice(oldEmail, newEmail, lang); err != nil {
+			slog.Warn("failed to send email-change notice to the old address", "error", err, "user_id", userID)
+		}
+	}()
 }
 
 // consumeEmailChangeCode spends an email-change code and moves the account to

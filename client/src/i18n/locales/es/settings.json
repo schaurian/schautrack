@@ -129,7 +129,10 @@
     "verificationCodePlaceholder": "Introduce el código de 6 dígitos",
     "cancel": "Cancelar",
     "activate": "Activar",
-    "setupButton": "Configurar 2FA"
+    "setupButton": "Configurar 2FA",
+    "closeGuardTitle": "¿Cerrar sin guardar los códigos de respaldo?",
+    "closeGuardDescription": "Estos códigos solo se muestran una vez. Si cierras ahora, tendrás que generar otros nuevos.",
+    "closeGuardConfirm": "Cerrar de todos modos"
   },
   "passkey": {
     "heading": "Claves de acceso",
@@ -257,7 +260,10 @@
         "settings": "Ajustes",
         "ai": "Estimaciones por foto con IA"
       }
-    }
+    },
+    "closeGuardTitle": "¿Cerrar sin guardar el token?",
+    "closeGuardDescription": "Este token solo se muestra una vez. Si cierras ahora, tendrás que crear uno nuevo.",
+    "closeGuardConfirm": "Cerrar de todos modos"
   },
   "confirmImport": {
     "title": "¿Reemplazar todas las entradas?",

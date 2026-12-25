@@ -143,7 +143,8 @@
       "details": "Dettagli"
     },
     "on": "Attivo",
-    "off": "Disattivo"
+    "off": "Disattivo",
+    "keepOpen": "Lascia aperto"
   },
   "theme": {
     "label": "Tema",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Questa passkey è stata rifiutata perché potrebbe essere stata copiata. Accedi in un altro modo e rimuovila in Impostazioni.",
     "caloriesComputed": "Le calorie di questa voce sono calcolate da proteine, carboidrati e grassi.",
     "savedFoodEmpty": "Una voce richiede almeno un valore di calorie o un macro. Questo alimento salvato non ha né l'uno né l'altro."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "Questo dispositivo ha già una passkey per il tuo account.",
+    "cancelled": "La richiesta della passkey è stata annullata o è scaduta. Riprova.",
+    "constraint": "La tua chiave di sicurezza o il tuo dispositivo non può creare questo tipo di passkey. Prova con un altro dispositivo.",
+    "notSupported": "Questo browser o dispositivo non supporta le passkey.",
+    "security": "Le passkey non possono essere usate a questo indirizzo. Apri l’app al suo indirizzo abituale e riprova."
   }
 }

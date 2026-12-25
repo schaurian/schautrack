@@ -143,7 +143,8 @@
       "details": "Szczegóły"
     },
     "on": "Wł.",
-    "off": "Wył."
+    "off": "Wył.",
+    "keepOpen": "Nie zamykaj"
   },
   "theme": {
     "label": "Motyw",
@@ -201,5 +202,12 @@
     "passkeyMayBeCopied": "Ten klucz dostępu został odrzucony, ponieważ mógł zostać skopiowany. Zaloguj się w inny sposób i usuń go w Ustawieniach.",
     "caloriesComputed": "Kalorie tego wpisu są obliczane z białka, węglowodanów i tłuszczu.",
     "savedFoodEmpty": "Wpis wymaga co najmniej wartości kalorii lub jednego makra. Ten zapisany produkt nie ma żadnego z nich."
+  },
+  "passkeyErrors": {
+    "alreadyRegistered": "To urządzenie ma już klucz dostępu do Twojego konta.",
+    "cancelled": "Żądanie klucza dostępu zostało anulowane lub wygasło. Spróbuj ponownie.",
+    "constraint": "Twój klucz bezpieczeństwa lub urządzenie nie może utworzyć tego rodzaju klucza dostępu. Spróbuj innego urządzenia.",
+    "notSupported": "Ta przeglądarka lub to urządzenie nie obsługuje kluczy dostępu.",
+    "security": "Kluczy dostępu nie można używać pod tym adresem. Otwórz aplikację pod jej zwykłym adresem i spróbuj ponownie."
   }
 }

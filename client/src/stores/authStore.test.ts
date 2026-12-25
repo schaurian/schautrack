@@ -6,6 +6,8 @@ const getMe = vi.fn();
 vi.mock('@/api/auth', () => ({ getMe: () => getMe() }));
 
 const { useAuthStore } = await import('./authStore');
+const { useToastStore } = await import('./toastStore');
+const { toast } = await import('sonner');
 
 const alice = { id: 1, email: 'alice@example.org' } as User;
 
@@ -47,5 +49,43 @@ describe('authStore.fetchUser (WEB-14)', () => {
     await useAuthStore.getState().fetchUser();
     expect(onSessionChanged).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().user).toBe(alice);
+  });
+});
+
+describe('authStore clears toasts when the account changes', () => {
+  const bob = { id: 2, email: 'bob@example.org' } as User;
+  const undo = () => useToastStore.getState().addToast('success', 'Entry deleted', { label: 'Undo', onClick: () => {} });
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: alice, isAdmin: false, pendingLinkRequests: 0, isLoading: false, isInitialized: true });
+    useToastStore.setState({ toasts: [] });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('drops an Undo toast on sign-out, so it cannot run in the next account', () => {
+    const dismiss = vi.spyOn(toast, 'dismiss');
+    undo();
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    useAuthStore.getState().clearUser();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    expect(dismiss).toHaveBeenCalledWith();
+  });
+
+  it('drops one raised after sign-out when the next account signs in', () => {
+    useAuthStore.getState().clearUser();
+    undo(); // a delete that answered after the sign-out
+    useAuthStore.getState().setUser(bob);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it('keeps toasts on a refresh of the same account and on the first load', () => {
+    undo();
+    useAuthStore.getState().setUser({ ...alice });
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    useAuthStore.setState({ user: null, isInitialized: false });
+    useToastStore.setState({ toasts: [] });
+    undo();
+    useAuthStore.getState().setUser(alice);
+    expect(useToastStore.getState().toasts).toHaveLength(1);
   });
 });

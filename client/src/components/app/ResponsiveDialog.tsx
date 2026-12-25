@@ -1,8 +1,19 @@
 import type * as React from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { DialogCloseGuardContext, type CloseGuard } from '@/components/app/dialogCloseGuard';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -115,17 +126,49 @@ export function ResponsiveDialog({
 }: ResponsiveDialogProps) {
   const { t } = useTranslation('common');
   const desktop = useMediaQuery('(min-width: 768px)');
-  useOverlayHistory(open, () => onOpenChange(false));
+
+  // A child showing a one-time secret sets a guard (useDialogCloseGuard). Then
+  // every close path asks first: the secret is not shown again, and phone Back
+  // or a stray tap outside must not throw it away.
+  const [guard, setGuardState] = useState<CloseGuard | null>(null);
+  const guardRef = useRef<CloseGuard | null>(null);
+  const setGuard = useCallback((g: CloseGuard | null) => {
+    guardRef.current = g;
+    setGuardState(g);
+  }, []);
+  const [confirming, setConfirming] = useState(false);
+
+  const latest = useRef({ onEscapeKeyDown, onOpenChange });
+  useLayoutEffect(() => { latest.current = { onEscapeKeyDown, onOpenChange }; });
+  /** Close unless a guard holds it open; then ask, and report the refusal. */
+  const requestClose = useCallback((): boolean => {
+    if (guardRef.current) {
+      setConfirming(true);
+      return false;
+    }
+    latest.current.onOpenChange(false);
+    return true;
+  }, []);
+  const handleOpenChange = (next: boolean) => {
+    if (next) onOpenChange(true);
+    else requestClose();
+  };
+  const closeAnyway = () => {
+    setConfirming(false);
+    guardRef.current = null;
+    setGuardState(null);
+    onOpenChange(false);
+  };
+  useOverlayHistory(open, requestClose);
+  useLayoutEffect(() => { if (!open) setConfirming(false); }, [open]);
 
   const entryRef = useRef<StackEntry | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const latest = useRef({ onEscapeKeyDown, onOpenChange });
-  useLayoutEffect(() => { latest.current = { onEscapeKeyDown, onOpenChange }; });
   useLayoutEffect(() => {
     if (!open) return;
     const entry: StackEntry = {
       escape: (e) => latest.current.onEscapeKeyDown?.(e),
-      close: () => latest.current.onOpenChange(false),
+      close: requestClose,
       content: () => contentRef.current,
     };
     entryRef.current = entry;
@@ -135,7 +178,7 @@ export function ResponsiveDialog({
       if (i !== -1) dialogStack.splice(i, 1);
       entryRef.current = null;
     };
-  }, [open]);
+  }, [open, requestClose]);
   /** The dialog on top when it is not this one, else null. */
   const otherTop = () => {
     const top = dialogStack[dialogStack.length - 1];
@@ -145,6 +188,12 @@ export function ResponsiveDialog({
     const top = otherTop();
     if (!top) {
       onEscapeKeyDown?.(e);
+      // Guarded: ask here rather than through Radix, which the drawer stops
+      // from reaching onOpenChange while it is not dismissible.
+      if (!e.defaultPrevented && guardRef.current) {
+        e.preventDefault();
+        requestClose();
+      }
       return;
     }
     // Not ours: the dialog on top decides, through its own onEscapeKeyDown.
@@ -155,7 +204,13 @@ export function ResponsiveDialog({
   };
   const handleInteractOutside = (e: InteractOutsideEvent) => {
     const top = otherTop();
-    if (!top) return;
+    if (!top) {
+      if (guardRef.current) {
+        e.preventDefault();
+        if (e.type === POINTER_DOWN_OUTSIDE) requestClose();
+      }
+      return;
+    }
     // Not ours to close on. A press outside the top dialog closes it, as its
     // own overlay would; a press inside it is just a press.
     e.preventDefault();
@@ -195,7 +250,7 @@ export function ResponsiveDialog({
         data-dialog-close=""
         aria-label={t('ui.close')}
         {...closeButtonProps}
-        onClick={() => onOpenChange(false)}
+        onClick={() => handleOpenChange(false)}
       >
         <XIcon />
       </Button>
@@ -222,12 +277,29 @@ export function ResponsiveDialog({
       {footer}
     </div>
   ) : null;
+  const confirmClose = (
+    <AlertDialog open={open && confirming} onOpenChange={setConfirming}>
+      <AlertDialogContent data-testid="dialog-close-guard">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{guard?.title}</AlertDialogTitle>
+          <AlertDialogDescription>{guard?.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          {/* Cancel first: Radix focuses it, so Enter keeps the secret. */}
+          <AlertDialogCancel>{t('ui.keepOpen')}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={closeAnyway}>
+            {guard?.confirm}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
   const describedBy = description ? {} : { 'aria-describedby': undefined };
   const contentProps = { 'data-testid': testId, ...describedBy };
 
   if (desktop) {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton={false}
           onOpenAutoFocus={focusInitial}
@@ -240,15 +312,18 @@ export function ResponsiveDialog({
         >
           {header}
           {desc}
-          {body}
+          <DialogCloseGuardContext.Provider value={setGuard}>{body}</DialogCloseGuardContext.Provider>
           {foot}
+          {confirmClose}
         </DialogContent>
       </Dialog>
     );
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} handleOnly repositionInputs>
+    // Not dismissible while guarded: a drag released past the threshold would
+    // otherwise slide the drawer away while it is still open.
+    <Drawer open={open} onOpenChange={handleOpenChange} dismissible={!guard} handleOnly repositionInputs>
       <DrawerContent
         onOpenAutoFocus={focusInitial}
         onCloseAutoFocus={restoreFocus}
@@ -260,8 +335,9 @@ export function ResponsiveDialog({
       >
         {header}
         {desc}
-        {body}
+        <DialogCloseGuardContext.Provider value={setGuard}>{body}</DialogCloseGuardContext.Provider>
         {foot}
+        {confirmClose}
       </DrawerContent>
     </Drawer>
   );

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { KeyRound } from 'lucide-react';
 import { startAuthentication } from '@simplewebauthn/browser';
+import { passkeyErrorMessage } from '@/lib/passkeyErrors';
 import { login, reset2fa } from '@/api/auth';
 import { getAuthInfo, passkeyLoginBegin, passkeyLoginFinish, type AuthInfo } from '@/api/passkeys';
 import { useAuthStore } from '@/stores/authStore';
@@ -76,7 +77,7 @@ export default function Login() {
       await fetchUser();
       navigate('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('login.passkeyLoginFailed'));
+      setError(passkeyErrorMessage(err, 'authenticate', t, t('login.passkeyLoginFailed')));
     }
     setPasskeyLoading(false);
   };

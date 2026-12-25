@@ -129,7 +129,10 @@
     "verificationCodePlaceholder": "Entrez le code à 6 chiffres",
     "cancel": "Annuler",
     "activate": "Activer",
-    "setupButton": "Configurer la 2FA"
+    "setupButton": "Configurer la 2FA",
+    "closeGuardTitle": "Fermer sans enregistrer les codes de secours ?",
+    "closeGuardDescription": "Ces codes ne sont affichés qu’une seule fois. Si vous fermez maintenant, vous devrez en générer de nouveaux.",
+    "closeGuardConfirm": "Fermer quand même"
   },
   "passkey": {
     "heading": "Clés d'accès",
@@ -257,7 +260,10 @@
         "settings": "Paramètres",
         "ai": "Estimations photo par IA"
       }
-    }
+    },
+    "closeGuardTitle": "Fermer sans enregistrer le jeton ?",
+    "closeGuardDescription": "Ce jeton n’est affiché qu’une seule fois. Si vous fermez maintenant, vous devrez en créer un nouveau.",
+    "closeGuardConfirm": "Fermer quand même"
   },
   "confirmImport": {
     "title": "Remplacer toutes les entrées ?",

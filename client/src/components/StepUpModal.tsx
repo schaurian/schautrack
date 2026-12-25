@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startAuthentication } from '@simplewebauthn/browser';
+import { passkeyErrorMessage } from '@/lib/passkeyErrors';
 import { useStepUpStore } from '@/stores/stepUpStore';
 import { useAuthStore } from '@/stores/authStore';
 import { stepUpPasswordTOTP, stepUpPasskeyBegin, stepUpPasskeyFinish } from '@/api/stepup';
@@ -81,7 +82,7 @@ export default function StepUpModal() {
       await pending.retry();
       clear(pending);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t('stepUp.errors.passkeyFailed'));
+      setError(passkeyErrorMessage(err, 'authenticate', t, t('stepUp.errors.passkeyFailed')));
       setLoading(null);
     }
   };

@@ -38,6 +38,11 @@ interface ToastState {
   toasts: Toast[];
   addToast: (type: ToastType, message: string, action?: ToastAction, options?: ToastOptions) => void;
   removeToast: (id: string | number) => void;
+  /**
+   * Dismiss every toast. Called when the signed-in account changes: an Undo
+   * left on screen would otherwise run its write in the next account.
+   */
+  clearToasts: () => void;
 }
 
 const DEFAULT_DURATION = 5000;
@@ -86,6 +91,11 @@ export const useToastStore = create<ToastState>((set) => {
     removeToast: (id) => {
       toast.dismiss(id);
       forget(id);
+    },
+    clearToasts: () => {
+      toast.dismiss();
+      shownSeq.clear();
+      set({ toasts: [] });
     },
   };
 });

@@ -14,6 +14,7 @@ import (
 	"strings"
 	texttemplate "text/template"
 	"time"
+	"unicode/utf8"
 
 	"schautrack/internal/config"
 )
@@ -246,6 +247,33 @@ func (es *EmailService) SendEmailChangeVerification(email, code, lang string) er
 		return fmt.Errorf("render email change verification email: %w", err)
 	}
 	return es.SendEmail(email, rendered.Subject, rendered.Text, rendered.HTML)
+}
+
+// SendEmailChangedNotice tells the account's previous address that the email
+// was changed. It carries no code and no link: nothing in it can undo or
+// confirm anything, so a copy in the wrong hands is harmless. The new address
+// is masked (MaskEmail), and support is named only when SUPPORT_EMAIL is set.
+func (es *EmailService) SendEmailChangedNotice(oldEmail, newEmail, lang string) error {
+	rendered, err := renderEmail("email_changed_notice", lang, map[string]any{
+		"NewEmail":     MaskEmail(newEmail),
+		"SupportEmail": es.cfg.SupportEmail,
+	})
+	if err != nil {
+		return err
+	}
+	return es.SendEmail(oldEmail, rendered.Subject, rendered.Text, rendered.HTML)
+}
+
+// MaskEmail shows the first character of the local part and the whole domain:
+// "nina@example.org" -> "n***@example.org". Enough for the owner to recognise
+// an address, not enough to hand someone a contact. Rune-safe.
+func MaskEmail(email string) string {
+	at := strings.LastIndex(email, "@")
+	if at <= 0 {
+		return "***"
+	}
+	first, _ := utf8.DecodeRuneInString(email[:at])
+	return string(first) + "***" + email[at:]
 }
 
 func (es *EmailService) SendPasswordResetEmail(email, code, lang string) error {
