@@ -58,6 +58,9 @@ jobs:
       - name: Release version scripts (android-v / ios-v tag lines)
         run: python3 -m unittest app/scripts/test_release_scripts.py
 
+      - name: Store compliance (iOS privacy manifest, Play listing)
+        run: python3 -m unittest app/scripts/test_store_compliance.py
+
       - name: Assemble, lint and unit-test (prod debug), shared tests on the JVM
         working-directory: app
         run: ./gradlew --no-daemon :androidApp:assembleProdDebug :androidApp:lintProdDebug :androidApp:testProdDebugUnitTest :shared:testAndroidHostTest
@@ -84,3 +87,11 @@ jobs:
 
       - name: Build the app for the simulator
         run: app/iosApp/build.sh --simulator
+
+      # The manifest must be in the bundle and declare every required-reason API the linked
+      # binary uses (Kotlin/Native, Compose and Ktor are statically linked into it).
+      - name: Privacy manifest covers the built app
+        run: |
+          python3 app/scripts/check_privacy_manifest.py \
+            --app app/iosApp/build/Build/Products/Debug-iphonesimulator/Schautrack.app \
+            --expect NSPrivacyAccessedAPICategoryUserDefaults
