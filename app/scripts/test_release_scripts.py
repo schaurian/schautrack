@@ -9,6 +9,7 @@ at a 3.2 bash to run this suite under it (on w7: RELEASE_SCRIPTS_BASH=/bin/bash)
 has only bash 5, so test_no_bash4_only_constructs is the guard there.
 """
 
+import json
 import os
 import pathlib
 import re
@@ -227,6 +228,24 @@ class VersionPropertiesTest(unittest.TestCase):
         self.git("tag", "android-v0.9.2", "android-v0.9.1")  # exists, but not on HEAD's history line
         self.assertEqual(self.run_py("check").returncode, 0)
         self.assert_fails(self.run_py("check", "--release"), "tag android-v0.9.2 already exists")
+
+    def test_bump_keeps_an_edited_changelog(self):
+        self.commit("app/b.txt", "fix: a fix")
+        self.changelog(1810009002, "- Hand-written\n")
+        self.assertEqual(self.run_py("bump").returncode, 0)
+        log = self.repo / "app/fastlane/metadata/android/en-US/changelogs/1810009002.txt"
+        self.assertEqual(log.read_text(), "- Hand-written\n")
+
+    def metadata(self, name, code):
+        p = self.repo / "output-metadata.json"
+        p.write_text(json.dumps({"version": 3, "elements": [
+            {"type": "SINGLE", "versionCode": code, "versionName": name, "outputFile": "x.apk"}]}))
+        return str(p)
+
+    def test_built_apk_must_carry_the_committed_version(self):
+        self.assertEqual(self.run_py("built", self.metadata("0.9.1", self.LEGACY)).returncode, 0)
+        # What Gradle produced when it ignored the file (the old `?: 1` / "1.0.0" fallback).
+        self.assert_fails(self.run_py("built", self.metadata("1.0.0", 1)), "Gradle did not read the file")
 
     def test_no_reachable_tag_fails_closed(self):
         self.git("tag", "-d", "android-v0.9.1")

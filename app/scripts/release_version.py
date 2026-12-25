@@ -23,6 +23,8 @@ Subcommands:
   check --release    android-release.yml: as above, and the bump must be pending (the tag
                      android-v<versionName> does not exist yet). With --github-output FILE it
                      writes version=, version_name= and code= there.
+  built FILE         after a Gradle build: the APK's output-metadata.json carries the
+                     versionCode and versionName of version.properties (Gradle read the file).
   bump               computes the next version with bump-version.sh and writes
                      version.properties and changelogs/<versionCode>.txt (a draft).
 
@@ -33,6 +35,7 @@ clone must not make the check vacuous.
 """
 
 import argparse
+import json
 import pathlib
 import re
 import subprocess
@@ -187,8 +190,22 @@ def bump(root):
     path.write_text(text)
     log = changelog_path(root, code)
     log.parent.mkdir(parents=True, exist_ok=True)
-    log.write_text(changelog_draft(root, tag), encoding="utf-8")
+    if not log.exists():  # a second run keeps a changelog that was already edited
+        log.write_text(changelog_draft(root, tag), encoding="utf-8")
     return name, code, log
+
+
+def check_built(root, metadata_path):
+    """The built APK (AGP's output-metadata.json) carries the committed version."""
+    name, code = read_current(root)
+    elements = json.loads(pathlib.Path(metadata_path).read_text()).get("elements") or []
+    if not elements:
+        raise VersionError(f"{metadata_path} lists no APK")
+    for e in elements:
+        if (e.get("versionCode"), e.get("versionName")) != (code, name):
+            raise VersionError(f"{metadata_path}: the APK is {e.get('versionName')} / {e.get('versionCode')}, "
+                               f"but {PROPS} says {name} / {code}; Gradle did not read the file")
+    return name, code
 
 
 def main(argv=None):
@@ -197,6 +214,8 @@ def main(argv=None):
     c = sub.add_parser("check")
     c.add_argument("--release", action="store_true")
     c.add_argument("--github-output")
+    b = sub.add_parser("built")
+    b.add_argument("metadata")
     sub.add_parser("bump")
     args = ap.parse_args(argv)
     root = pathlib.Path(git(pathlib.Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip())
@@ -206,12 +225,15 @@ def main(argv=None):
             print(f"{PREFIX}{name} versionCode={code}; edit {log.relative_to(root)} "
                   f"(max {CHANGELOG_MAX_CHARS} characters), then open the release PR")
             return 0
-        name, code = check(root, release=args.release)
+        if args.cmd == "built":
+            name, code = check_built(root, args.metadata)
+        else:
+            name, code = check(root, release=args.release)
     except VersionError as e:
         print(f"::error::{e}", file=sys.stderr)
         return 1
     print(f"{PREFIX}{name} versionCode={code}")
-    if args.github_output:
+    if getattr(args, "github_output", None):
         with open(args.github_output, "a") as f:
             f.write(f"version={PREFIX}{name}\nversion_name={name}\ncode={code}\n")
     return 0

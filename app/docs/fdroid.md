@@ -37,7 +37,7 @@ environment variables. So the version is committed:
 Suggested fdroiddata fields (unverified against fdroiddata CI):
 `subdir: app/androidApp`, `gradle: [prod]`, `UpdateCheckMode: Tags ^android-v.*$`,
 `UpdateCheckData: app/version.properties|versionCode=(\d+)|.|versionName=(.+)`,
-`AutoUpdateMode: Version`.
+`AutoUpdateMode: Version`, plus the `output:` line below.
 
 ## No Dependency Info block
 
@@ -66,8 +66,17 @@ signed with the same local debug key):
 
 Not verified, and needed before setting `Binaries:` / `AllowedAPKSigningKeys:` in fdroiddata:
 
-- a comparison against F-Droid's own build (their JDK and build-tools; `android-release.yml`
-  now builds with JDK 21 like CI, so 21 is the JDK to name);
+- a comparison against F-Droid's own build, with their JDK and build-tools.
+  `android-release.yml` now builds with JDK 21, like `app-ci.yml` and the measurement above;
+  that is an alignment, not a measured fix (no JDK 17 vs 21 difference was tested), and
+  F-Droid's build-server JDK is unverified;
+- how fdroidserver handles this build file: a build without the upload-key env vars falls
+  back to **debug signing** (`signingConfigs.release` → `initWith(debug)`), so a no-env build is
+  signed, and the prod release APK is renamed to `schautrack-<versionName>.apk` in a `doLast`.
+  fdroidserver strips signing configs (`remove_signing_keys`) and looks for the APK itself;
+  the recipe probably needs an `output:` line such as
+  `output: build/outputs/apk/prod/release/schautrack-$$VERSION$$.apk` (with `subdir:
+  app/androidApp`), and possibly a CI-only check that drops the debug fallback;
 - whether the KMP build (Kotlin/Native toolchain for the iOS targets) works offline on
   F-Droid's build server;
 - whether fdroidserver finds the fastlane metadata at `app/fastlane` when the subdir is

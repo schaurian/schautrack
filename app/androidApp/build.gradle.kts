@@ -179,7 +179,8 @@ play {
         )
     }
     System.getenv("PLAY_USER_FRACTION")?.let { userFraction.set(it.toDouble()) }
-    // Skip fetching existing version codes from Play; we rely on CI-provided versionCode uniqueness.
+    // Skip fetching existing version codes from Play: the code comes from app/version.properties,
+    // and release_version.py check --release makes sure it is above the last release's.
     resolutionStrategy.set(ResolutionStrategy.IGNORE)
 }
 
