@@ -1,11 +1,8 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"strconv"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var MacroKeys = []string{"protein", "carbs", "fat", "fiber", "sugar"}
@@ -197,40 +194,6 @@ func ComputeCaloriesFromMacros(protein, carbs, fat int) *int {
 	}
 	result := protein*4 + carbs*4 + fat*9
 	return &result
-}
-
-func GetMacroTotalsByDate(ctx context.Context, pool *pgxpool.Pool, userID int, oldest, newest string) (map[string]map[string]int, error) {
-	rows, err := pool.Query(ctx, `
-		SELECT entry_date,
-			COALESCE(SUM(protein_g), 0) AS protein,
-			COALESCE(SUM(carbs_g), 0) AS carbs,
-			COALESCE(SUM(fat_g), 0) AS fat,
-			COALESCE(SUM(fiber_g), 0) AS fiber,
-			COALESCE(SUM(sugar_g), 0) AS sugar
-		FROM calorie_entries
-		WHERE user_id = $1 AND entry_date BETWEEN $2 AND $3
-		GROUP BY entry_date`, userID, oldest, newest)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	result := make(map[string]map[string]int)
-	for rows.Next() {
-		var date string
-		var protein, carbs, fat, fiber, sugar int
-		if err := rows.Scan(&date, &protein, &carbs, &fat, &fiber, &sugar); err != nil {
-			continue
-		}
-		result[date] = map[string]int{
-			"protein": protein, "carbs": carbs, "fat": fat, "fiber": fiber, "sugar": sugar,
-		}
-	}
-	// Propagate mid-iteration errors instead of returning partial totals.
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return result, nil
 }
 
 func getGoalValue(goals map[string]any, key string) int {

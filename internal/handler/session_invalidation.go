@@ -12,6 +12,16 @@ type sqlExecutor interface {
 	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
 }
 
+// deleteUserSessionsSQL deletes every session of the account $1 (an int). The
+// predicate is written exactly as session_user_id_idx is defined
+// (database.ensureHotPathIndexes): a text comparison of sess->>'userId', not a
+// ::int cast, which no index matches and which made each call parse every
+// session row's JSON. TestSessionDeletesUseTheUserIndex pins the plan.
+const deleteUserSessionsSQL = `DELETE FROM "session" WHERE (sess::jsonb ->> 'userId') = $1::int::text`
+
+// deleteUserSessionsExceptSQL is deleteUserSessionsSQL keeping the session $2.
+const deleteUserSessionsExceptSQL = deleteUserSessionsSQL + ` AND sid <> $2`
+
 // invalidateUserSessions deletes every session row belonging to userID except
 // keepSID (the session the user is acting from). Pass keepSID == "" to delete
 // ALL of the user's sessions — used by anonymous flows (email password reset,
@@ -28,15 +38,13 @@ type sqlExecutor interface {
 // user choose; see SettingsHandler.Password.)
 func invalidateUserSessions(ctx context.Context, db sqlExecutor, userID int, keepSID string) error {
 	if keepSID == "" {
-		if _, err := db.Exec(ctx,
-			`DELETE FROM "session" WHERE (sess::jsonb->>'userId')::int = $1`, userID); err != nil {
+		if _, err := db.Exec(ctx, deleteUserSessionsSQL, userID); err != nil {
 			return err
 		}
 		_, err := revokeAllAPITokens(ctx, db, userID)
 		return err
 	}
-	_, err := db.Exec(ctx,
-		`DELETE FROM "session" WHERE (sess::jsonb->>'userId')::int = $1 AND sid <> $2`, userID, keepSID)
+	_, err := db.Exec(ctx, deleteUserSessionsExceptSQL, userID, keepSID)
 	return err
 }
 

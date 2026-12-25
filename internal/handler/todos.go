@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -363,21 +364,10 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 	streaks := map[int]int{}
 	missedSince := map[int]string{}
 	if len(todoIDs) > 0 {
-		sRows, _ := h.Pool.Query(r.Context(),
-			"SELECT todo_id, completion_date FROM todo_completions WHERE todo_id = ANY($1) AND completion_date <= $2 ORDER BY completion_date DESC",
-			todoIDs, dateStr)
-		if sRows != nil {
-			defer sRows.Close()
-			datesByTodo := map[int][]string{}
-			for sRows.Next() {
-				var tid int
-				var d string
-				if err := sRows.Scan(&tid, &d); err != nil {
-					slog.Error("scanning a todo completion date", "error", err)
-					continue
-				}
-				datesByTodo[tid] = append(datesByTodo[tid], d)
-			}
+		datesByTodo, err := loadStreakHistory(r.Context(), h.Pool, todoIDs, dateStr)
+		if err != nil {
+			slog.Error("loading todo completion history", "error", err)
+		} else {
 			// Days before a todo existed are never "missed"; its creation
 			// day is read on the owner's calendar, like the dates themselves.
 			for _, t := range scheduled {
@@ -484,6 +474,36 @@ func (h *TodosHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 
 	h.Broker.BroadcastTodoChange(user.ID)
 	OkJSON(w)
+}
+
+// loadStreakHistory returns, per todo, the completion dates ComputeStreak can
+// read for asOf: those in [service.StreakWindowStart(asOf), asOf]. Older rows
+// cannot change a streak or a missed_since, and a daily todo collects one a
+// day for as long as it is used, so loading its whole history made the day
+// list slower every day. Unordered: ComputeStreak only tests membership.
+func loadStreakHistory(ctx context.Context, db *pgxpool.Pool, todoIDs []int, asOf string) (map[int][]string, error) {
+	datesByTodo := map[int][]string{}
+	from := service.StreakWindowStart(asOf)
+	if len(todoIDs) == 0 || from == "" {
+		return datesByTodo, nil
+	}
+	rows, err := db.Query(ctx,
+		`SELECT todo_id, completion_date FROM todo_completions
+		 WHERE todo_id = ANY($1) AND completion_date BETWEEN $2 AND $3`,
+		todoIDs, from, asOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int
+		var d string
+		if err := rows.Scan(&id, &d); err != nil {
+			return nil, err
+		}
+		datesByTodo[id] = append(datesByTodo[id], d)
+	}
+	return datesByTodo, rows.Err()
 }
 
 // todoOwnerTz is the zone of the account that owns the todos being read. Your

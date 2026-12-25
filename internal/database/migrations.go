@@ -184,10 +184,9 @@ func ensureCalorieEntriesSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			"created_at TIMESTAMPTZ NOT NULL DEFAULT now()"); err != nil {
 			return err
 		}
-		if err := createIndexes(ctx, tx,
-			`CREATE INDEX IF NOT EXISTS calorie_entries_user_date_idx ON calorie_entries (user_id, entry_date)`); err != nil {
-			return err
-		}
+		// The (user_id, entry_date) index is calorie_entries_user_date_totals_idx,
+		// built concurrently by ensureHotPathIndexes; this step used to create
+		// calorie_entries_user_date_idx, which that one replaces.
 		amount := struct{ name, col string }{"calorie_entries_amount_range", "amount"}
 		if err := clampBeforeConstraint(ctx, tx, "calorie_entries", amount.name, amount.col, -9999, 9999); err != nil {
 			return err
@@ -1228,6 +1227,37 @@ func ensureOFFProductsSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureHotPathIndexes adds the indexes the read hot paths need on tables that
+// already hold production data, so it builds them CONCURRENTLY (see
+// createIndexesConcurrently) and deliberately runs outside a transaction.
+//
+//   - calorie_entries_user_date_totals_idx covers the per-day rollup (sum of
+//     amount and of each macro, per user per date) that the dashboard strip, the
+//     linked friends' strips, /overview and GET /api/v1/days run on every load:
+//     with the summed columns INCLUDEd it is an index-only scan, where the plain
+//     (user_id, entry_date) index it replaces fetched one heap page per entry
+//     (entries are written day by day, so one user's rows are scattered over
+//     the table). Same leading keys, so every other lookup by user and date is
+//     served by it too, and the old index is dropped once it exists.
+//   - session_user_id_idx serves "sign this account out everywhere"
+//     (invalidateUserSessions, account deletion, the email-change flow), which
+//     otherwise parses every session row's JSON in a sequential scan. Partial:
+//     sessions without a userId (a captcha or CSRF token before login) are not
+//     indexed. The expression is text, not ::int, so a malformed userId can
+//     never make a session write fail on the index.
+func ensureHotPathIndexes(ctx context.Context, pool *pgxpool.Pool) error {
+	if err := createIndexesConcurrently(ctx, pool,
+		`CREATE INDEX CONCURRENTLY IF NOT EXISTS calorie_entries_user_date_totals_idx
+			ON calorie_entries (user_id, entry_date)
+			INCLUDE (amount, protein_g, carbs_g, fat_g, fiber_g, sugar_g)`,
+		`CREATE INDEX CONCURRENTLY IF NOT EXISTS session_user_id_idx
+			ON "session" ((sess::jsonb ->> 'userId'))
+			WHERE (sess::jsonb ->> 'userId') IS NOT NULL`); err != nil {
+		return err
+	}
+	return dropIndexesConcurrently(ctx, pool, "calorie_entries_user_date_idx")
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1290,6 +1320,8 @@ func migrationSteps() []migrationStep {
 		{"totp_last_step", ensureTOTPLastStepSchema},
 		{"todo_created_on", ensureTodoCreatedOnSchema},
 		{"off_products", ensureOFFProductsSchema},
+		// After "macros": the covering index INCLUDEs the macro columns.
+		{"hot_path_indexes", ensureHotPathIndexes},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

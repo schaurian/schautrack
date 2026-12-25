@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -262,77 +261,80 @@ func (h *EntriesHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
 			},
 		},
 	}
-	type linkResult struct {
-		index int
-		view  map[string]any
+	// Linked friends' strips. Their totals come from ONE grouped scan over the
+	// viewer's range for every friend who shares nutrition (getDayRollups), not
+	// a query per friend. A friend's strip reads only the dates up to their own
+	// today, a subset of that range, so the extra days in the scan are unused.
+	type linkPlan struct {
+		link       service.LinkUser
+		dayOptions []string
+		today      string
 	}
-	linkResults := make([]linkResult, len(acceptedLinks))
-	var wg sync.WaitGroup
-	for i, link := range acceptedLinks {
-		wg.Add(1)
-		go func(i int, link service.LinkUser) {
-			defer wg.Done()
-			lmu := link.AsMacroUser()
-			linkTodayStr := service.FormatDateInTz(time.Now(), link.Timezone)
-			var linkDayOptions []string
-			for _, d := range dayOptions {
-				if d <= linkTodayStr {
-					linkDayOptions = append(linkDayOptions, d)
-				}
+	plans := make([]linkPlan, 0, len(acceptedLinks))
+	var nutritionUserIDs []int
+	for _, link := range acceptedLinks {
+		linkTodayStr := service.FormatDateInTz(time.Now(), link.Timezone)
+		var linkDayOptions []string
+		for _, d := range dayOptions {
+			if d <= linkTodayStr {
+				linkDayOptions = append(linkDayOptions, d)
 			}
-			if len(linkDayOptions) == 0 {
-				return
-			}
-			linkOldest := linkDayOptions[len(linkDayOptions)-1]
-			linkNewest := linkDayOptions[0]
-			linkGoal := service.GetCalorieGoal(lmu)
-			shares := link.SharesToMe
-
-			// Omit the card entirely if the friend shares nothing with us.
-			if !shares[service.ShareNutrition] && !shares[service.ShareWeight] &&
-				!shares[service.ShareTodos] && !shares[service.ShareNotes] {
-				return
-			}
-
-			label := linkViewLabel(link.Email, link.Label)
-
-			// Nutrition dots only when nutrition is shared; otherwise empty.
-			// The calorie goal + threshold are nutrition data too — leave them
-			// null unless nutrition is shared, so the payload doesn't leak them.
-			stats := []dailyStat{}
-			var dailyGoalOut, goalThresholdOut any
-			if shares[service.ShareNutrition] {
-				linkTotals, linkMacroAll, err := getTotalsAndMacrosByDate(r.Context(), h.Pool, link.UserID, linkOldest, linkNewest)
-				if err != nil {
-					slog.Error("dashboard: failed to load linked user's calorie totals", "error", err, "linkUserId", link.UserID)
-					return
-				}
-				linkEnabledMacros := service.GetEnabledMacros(lmu)
-				linkMacroGoals := service.GetMacroGoals(lmu)
-				linkMacroModes := service.GetMacroModes(lmu)
-				var linkMacroTotals map[string]map[string]int
-				if len(linkEnabledMacros) > 0 {
-					linkMacroTotals = linkMacroAll
-				}
-				stats = buildDailyStats(linkDayOptions, linkTotals, linkGoal, linkEnabledMacros, linkMacroGoals, linkMacroModes, linkMacroTotals, lmu.GoalThreshold, linkTodayStr)
-				dailyGoalOut = linkGoal
-				goalThresholdOut = lmu.GoalThreshold
-			}
-
-			linkResults[i] = linkResult{index: i, view: map[string]any{
-				"linkId": link.LinkID, "userId": link.UserID, "email": link.Email,
-				"label": label, "isSelf": false,
-				"dailyGoal": dailyGoalOut, "goalThreshold": goalThresholdOut,
-				"dailyStats": stats, "todayStr": linkTodayStr,
-				"shares": shares,
-			}}
-		}(i, link)
-	}
-	wg.Wait()
-	for _, res := range linkResults {
-		if res.view != nil {
-			sharedViews = append(sharedViews, res.view)
 		}
+		if len(linkDayOptions) == 0 {
+			continue
+		}
+		shares := link.SharesToMe
+		// Omit the card entirely if the friend shares nothing with us.
+		if !shares[service.ShareNutrition] && !shares[service.ShareWeight] &&
+			!shares[service.ShareTodos] && !shares[service.ShareNotes] {
+			continue
+		}
+		plans = append(plans, linkPlan{link: link, dayOptions: linkDayOptions, today: linkTodayStr})
+		if shares[service.ShareNutrition] {
+			nutritionUserIDs = append(nutritionUserIDs, link.UserID)
+		}
+	}
+	var linkRollups map[int]dayRollup
+	var linkRollupErr error
+	if len(nutritionUserIDs) > 0 {
+		linkRollups, linkRollupErr = getDayRollups(r.Context(), h.Pool, nutritionUserIDs, oldest, newest)
+		if linkRollupErr != nil {
+			slog.Error("dashboard: failed to load linked users' calorie totals", "error", linkRollupErr, "linkUserIds", nutritionUserIDs)
+		}
+	}
+	for _, p := range plans {
+		link, shares := p.link, p.link.SharesToMe
+		lmu := link.AsMacroUser()
+		label := linkViewLabel(link.Email, link.Label)
+
+		// Nutrition dots only when nutrition is shared; otherwise empty.
+		// The calorie goal + threshold are nutrition data too — leave them
+		// null unless nutrition is shared, so the payload doesn't leak them.
+		stats := []dailyStat{}
+		var dailyGoalOut, goalThresholdOut any
+		if shares[service.ShareNutrition] {
+			if linkRollupErr != nil {
+				continue
+			}
+			roll := linkRollups[link.UserID]
+			linkGoal := service.GetCalorieGoal(lmu)
+			linkEnabledMacros := service.GetEnabledMacros(lmu)
+			var linkMacroTotals map[string]map[string]int
+			if len(linkEnabledMacros) > 0 {
+				linkMacroTotals = roll.macros
+			}
+			stats = buildDailyStats(p.dayOptions, roll.totals, linkGoal, linkEnabledMacros, service.GetMacroGoals(lmu), service.GetMacroModes(lmu), linkMacroTotals, lmu.GoalThreshold, p.today)
+			dailyGoalOut = linkGoal
+			goalThresholdOut = lmu.GoalThreshold
+		}
+
+		sharedViews = append(sharedViews, map[string]any{
+			"linkId": link.LinkID, "userId": link.UserID, "email": link.Email,
+			"label": label, "isSelf": false,
+			"dailyGoal": dailyGoalOut, "goalThreshold": goalThresholdOut,
+			"dailyStats": stats, "todayStr": p.today,
+			"shares": shares,
+		})
 	}
 
 	// Compute AI usage for display. hasAiEnabled/usingGlobalKey were resolved and
@@ -531,7 +533,9 @@ func (h *EntriesHandler) Overview(w http.ResponseWriter, r *http.Request) {
 	todayStrTz := service.FormatDateInTz(time.Now(), targetTz)
 
 	dailyGoal := service.GetCalorieGoal(mu)
-	totalsByDate, err := getTotalsByDate(r, h.Pool, targetUserID, oldest, newest)
+	// One grouped scan for the calorie and the macro totals (they used to be
+	// two scans of the same rows).
+	totalsByDate, macroTotalsAll, err := getTotalsAndMacrosByDate(r.Context(), h.Pool, targetUserID, oldest, newest)
 	if err != nil {
 		slog.Error("overview: failed to load calorie totals", "error", err)
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to load entries")
@@ -554,7 +558,7 @@ func (h *EntriesHandler) Overview(w http.ResponseWriter, r *http.Request) {
 	macroModes := service.GetMacroModes(mu)
 	var macroTotalsByDate map[string]map[string]int
 	if len(enabledMacros) > 0 {
-		macroTotalsByDate, _ = service.GetMacroTotalsByDate(r.Context(), h.Pool, targetUserID, oldest, newest)
+		macroTotalsByDate = macroTotalsAll
 	}
 
 	dailyStats := buildDailyStats(dayOptions, totalsByDate, dailyGoal, enabledMacros, macroGoals, macroModes, macroTotalsByDate, threshold, todayStrTz)
