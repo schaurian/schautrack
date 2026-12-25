@@ -265,3 +265,21 @@ func TestV1EstimateDescriptionSharesTheDailyLimit(t *testing.T) {
 
 	requireProblemType(t, e.post("/api/v1/ai/estimate", tok, `{}`), http.StatusBadRequest, "bad-request")
 }
+
+// A description goes to the provider just as a photo does, so it needs the
+// same per-provider consent (one flag covers both; the clients word it so).
+// No database: the refusal comes before a usage slot is reserved.
+func TestEstimate_DescriptionNeedsConsent(t *testing.T) {
+	p := newDescribeProvider(t, describedAnswer)
+	h := &AIHandler{}
+	openai := "openai"
+	for name, consent := range map[string]*string{"never asked": nil, "consented to another provider": &openai} {
+		rec, out := sessionEstimateBody(h, &model.User{ID: 1, AIPhotoConsent: consent}, describeBody(describeMeal))
+		if rec.Code != http.StatusForbidden || out["consentRequired"] != true {
+			t.Errorf("%s: status %d body %s, want 403 consentRequired", name, rec.Code, rec.Body)
+		}
+	}
+	if n := p.calls.Load(); n != 0 {
+		t.Errorf("the provider was sent %d descriptions without consent", n)
+	}
+}
