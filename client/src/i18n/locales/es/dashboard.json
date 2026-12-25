@@ -55,6 +55,7 @@
     "customRangeTo": "a",
     "customRangeApply": "Aplicar",
     "rangeDays_one": "{{count}}d",
+    "rangeDays_many": "{{count}}d",
     "rangeDays_other": "{{count}}d",
     "editLabelAriaLabel": "Editar etiqueta de {{label}}",
     "clickToEditLabelTitle": "Haz clic para editar la etiqueta",
@@ -99,6 +100,7 @@
     "qtyLabel": "Cant.",
     "caloriesLabel": "Calorías",
     "qtyMacrosPreview_one": "{{count}}× macros",
+    "qtyMacrosPreview_many": "{{count}}× macros",
     "qtyMacrosPreview_other": "{{count}}× macros",
     "entryDateAriaLabel": "Fecha de la entrada",
     "estimateAiAriaLabel": "Estimar calorías con IA",
@@ -135,6 +137,7 @@
     "sectionTitle": "Notas",
     "savingIndicator": "Guardando...",
     "charCount_one": "{{count}}/10000",
+    "charCount_many": "{{count}}/10000",
     "charCount_other": "{{count}}/10000",
     "placeholder": "Escribe una nota para este día...",
     "toastSaveFailed": "Error al guardar la nota"
@@ -217,6 +220,7 @@
       "targetWeightLabel": "Peso objetivo",
       "title": "Configuración del objetivo",
       "weeksLabel_one": " semana",
+      "weeksLabel_many": " semanas",
       "weeksLabel_other": " semanas"
     },
     "metricsForm": {
@@ -300,6 +304,7 @@
     "chooseQuantityAriaLabel": "Elegir cantidad para {{name}}",
     "logQuantityButton": "Registrar {{count}}×",
     "toastTracked_one": "Se registró {{name}}",
+    "toastTracked_many": "Se registró {{count}}× {{name}}",
     "toastTracked_other": "Se registró {{count}}× {{name}}",
     "toastTrackFailed": "Error al registrar",
     "toastUndoFailed": "Error al deshacer",
@@ -310,6 +315,7 @@
     "toastRestoreFailed": "Error al restaurar",
     "toastDeleteFailed": "Error al eliminar",
     "logQuantityButton_one": "Registrar {{count}}×",
+    "logQuantityButton_many": "Registrar {{count}}×",
     "logQuantityButton_other": "Registrar {{count}}×",
     "addButton": "Añadir",
     "toastInvalidValue": "Introduce un número en cada valor que rellenes.",
@@ -339,8 +345,10 @@
     "specificDaysOption": "Días específicos",
     "missedYesterday": "Ayer",
     "missedDaysAgo_one": "{{count}}d",
+    "missedDaysAgo_many": "{{count}}d",
     "missedDaysAgo_other": "{{count}}d",
     "streakDays_one": "Racha de {{count}} día",
+    "streakDays_many": "Racha de {{count}} días",
     "streakDays_other": "Racha de {{count}} días",
     "hourLabel": "Hora",
     "minuteLabel": "Minuto",
@@ -364,6 +372,7 @@
     "bodyFatHint": "Opcional, si tu báscula la mide.",
     "bodyFatPlaceholder": "% grasa",
     "daysAgo_one": "Hace 1 día",
+    "daysAgo_many": "Hace {{count}} días",
     "daysAgo_other": "Hace {{count}} días",
     "deleteButton": "Eliminar",
     "deleteEntryTitle": "Eliminar entrada de peso",
@@ -406,6 +415,7 @@
   "addFood": {
     "methods": "Formas de añadir",
     "photoEstimatesLeft_one": "Te queda {{count}} estimación por foto hoy",
+    "photoEstimatesLeft_many": "Te quedan {{count}} estimaciones por foto hoy",
     "photoEstimatesLeft_other": "Te quedan {{count}} estimaciones por foto hoy",
     "scan": "Escanear código de barras",
     "photo": "Foto",
@@ -463,9 +473,11 @@
     "summary": "media {{avg}} · {{onGoal}} de {{days}} en objetivo",
     "summaryGoals": "{{onGoal}} de {{days}} en objetivo",
     "summaryNoGoal_one": "media {{avg}} · {{count}} día registrado",
+    "summaryNoGoal_many": "media {{avg}} · {{count}} días registrados",
     "summaryNoGoal_other": "media {{avg}} · {{count}} días registrados",
     "thisWeek": "Esta semana",
     "weeksAgo_one": "Hace {{count}} semana",
+    "weeksAgo_many": "Hace {{count}} semanas",
     "weeksAgo_other": "Hace {{count}} semanas"
   }
 }

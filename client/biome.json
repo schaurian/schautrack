@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!dist"]
+    "includes": [
+      "**",
+      "!dist"
+    ]
   },
   "css": {
     "parser": {
@@ -17,7 +20,58 @@
       },
       "security": {
         "recommended": true
+      },
+      "style": {
+        "noJsxLiterals": {
+          "level": "error",
+          "options": {
+            "allowedStrings": [
+              "×",
+              "–",
+              "—",
+              "·",
+              "%",
+              "g",
+              "kcal",
+              "→",
+              "…",
+              "(",
+              ")",
+              ",",
+              "ODbL",
+              "OpenAI",
+              "Claude",
+              "Google Gemini",
+              "Ollama",
+              "−",
+              "+",
+              "~",
+              "100g",
+              "&middot;",
+              "&middot; ODbL",
+              "&rarr;",
+              "&ndash;",
+              "&mdash;"
+            ]
+          }
+        }
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "**/*.test.tsx",
+        "**/*.test.ts",
+        "tests/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noJsxLiterals": "off"
+          }
+        }
+      }
+    }
+  ]
 }

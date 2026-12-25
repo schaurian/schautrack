@@ -40,6 +40,13 @@
     "overTarget": "{{amount}} over target",
     "protein": "Protein",
     "remaining": "{{amount}} remaining",
+    "short": {
+      "carbs": "C",
+      "fat": "F",
+      "fiber": "Fi",
+      "protein": "P",
+      "sugar": "S"
+    },
     "sugar": "Sugar"
   },
   "nav": {

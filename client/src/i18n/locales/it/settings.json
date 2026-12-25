@@ -54,6 +54,7 @@
     "description": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvati.",
     "manage": "Gestisci alimenti salvati",
     "description_one": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvato.",
+    "description_many": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvati.",
     "description_other": "Alimenti da aggiungere di nuovo con un tocco. {{count}} salvati."
   },
   "ai": {
@@ -151,6 +152,7 @@
     "removeFailed": "Rimozione della passkey non riuscita",
     "renameFailed": "Rinomina non riuscita",
     "countUsed_one": "{{count}} di 10 passkey usate.",
+    "countUsed_many": "{{count}} di 10 passkey usate.",
     "countUsed_other": "{{count}} di 10 passkey usate."
   },
   "oidc": {
@@ -376,6 +378,7 @@
     "usedBy": "Usato da {{email}}",
     "usersHeading": "Utenti ({{count}})",
     "usersHeading_one": "Utenti ({{count}})",
+    "usersHeading_many": "Utenti ({{count}})",
     "usersHeading_other": "Utenti ({{count}})",
     "verified": "Verificato"
   },
@@ -387,7 +390,7 @@
   "bodyFat": {
     "heading": "Monitora il grasso corporeo",
     "description": "Registra una percentuale di grasso corporeo a ogni pesata. Fornisce massa magra/grassa e un budget calorico più preciso.",
-    "toggleFailed": "Aggiornamento dell’impostazione non riuscito"
+    "toggleFailed": "Aggiornamento dell'impostazione non riuscito"
   },
   "sections": {
     "goals": "Obiettivi e monitoraggio",
@@ -410,6 +413,7 @@
     "description": "Accesso, sicurezza e i tuoi dati",
     "notLinked": "Non collegato",
     "passkeyCount_one": "{{count}} passkey",
+    "passkeyCount_many": "{{count}} passkey",
     "passkeyCount_other": "{{count}} passkey",
     "passkeyNone": "Nessuna"
   },
@@ -425,12 +429,12 @@
   },
   "confirmDeleteUser": {
     "title": "Eliminare {{email}}?",
-    "body": "Elimina l’account e tutti i suoi dati. Non si può annullare.",
+    "body": "Elimina l'account e tutti i suoi dati. Non si può annullare.",
     "confirm": "Elimina utente"
   },
   "twofaSteps": {
     "scan": "Scansiona il codice QR",
-    "confirm": "Inserisci il codice dell’app",
+    "confirm": "Inserisci il codice dell'app",
     "backup": "Salva i codici di backup"
   },
   "adminBadges": {

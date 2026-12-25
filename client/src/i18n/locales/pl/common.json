@@ -82,7 +82,14 @@
     "goalMet": "Cel osiągnięty",
     "overTarget": "{{amount}} powyżej celu",
     "remaining": "{{amount}} pozostało",
-    "over": "{{amount}} powyżej"
+    "over": "{{amount}} powyżej",
+    "short": {
+      "protein": "B",
+      "carbs": "W",
+      "fat": "T",
+      "fiber": "Bł",
+      "sugar": "C"
+    }
   },
   "onboarding": {
     "back": "Wstecz",

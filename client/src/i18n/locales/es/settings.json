@@ -54,6 +54,7 @@
     "description": "Alimentos que vuelves a añadir con un toque. {{count}} guardados.",
     "manage": "Gestionar alimentos guardados",
     "description_one": "Alimentos que vuelves a añadir con un toque. {{count}} guardado.",
+    "description_many": "Alimentos que vuelves a añadir con un toque. {{count}} guardados.",
     "description_other": "Alimentos que vuelves a añadir con un toque. {{count}} guardados."
   },
   "ai": {
@@ -151,6 +152,7 @@
     "removeFailed": "Error al eliminar la clave de acceso",
     "renameFailed": "Error al renombrar",
     "countUsed_one": "{{count}} de 10 claves de acceso usadas.",
+    "countUsed_many": "{{count}} de 10 claves de acceso usadas.",
     "countUsed_other": "{{count}} de 10 claves de acceso usadas."
   },
   "oidc": {
@@ -376,6 +378,7 @@
     "usedBy": "Usado por {{email}}",
     "usersHeading": "Usuarios ({{count}})",
     "usersHeading_one": "Usuarios ({{count}})",
+    "usersHeading_many": "Usuarios ({{count}})",
     "usersHeading_other": "Usuarios ({{count}})",
     "verified": "Verificado"
   },
@@ -409,8 +412,9 @@
     "danger": "Zona de peligro",
     "description": "Inicio de sesión, seguridad y tus datos",
     "notLinked": "No vinculado",
-    "passkeyCount_one": "{{count}} llave de acceso",
-    "passkeyCount_other": "{{count}} llaves de acceso",
+    "passkeyCount_one": "{{count}} cave de acceso",
+    "passkeyCount_many": "{{count}} caves de acceso",
+    "passkeyCount_other": "{{count}} caves de acceso",
     "passkeyNone": "Ninguna"
   },
   "confirmUnlink": {
