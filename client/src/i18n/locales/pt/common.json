@@ -209,7 +209,8 @@
     "linkedAccountNotFound": "Conta associada não encontrada.",
     "passkeyMayBeCopied": "Esta chave de acesso foi recusada porque pode ter sido copiada. Inicie sessão de outra forma e remova-a nas Definições.",
     "caloriesComputed": "As calorias deste registo são calculadas a partir de proteína, hidratos de carbono e gordura.",
-    "savedFoodEmpty": "Um registo precisa de pelo menos um valor de calorias ou um macro. Este alimento guardado não tem nenhum dos dois."
+    "savedFoodEmpty": "Um registo precisa de pelo menos um valor de calorias ou um macro. Este alimento guardado não tem nenhum dos dois.",
+    "noFoodInDescription": "Não foi possível identificar comida na descrição."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Este dispositivo já tem uma chave de acesso para a sua conta.",

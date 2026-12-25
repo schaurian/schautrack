@@ -209,7 +209,8 @@
     "linkedAccountNotFound": "Nie znaleziono połączonego konta.",
     "passkeyMayBeCopied": "Ten klucz dostępu został odrzucony, ponieważ mógł zostać skopiowany. Zaloguj się w inny sposób i usuń go w Ustawieniach.",
     "caloriesComputed": "Kalorie tego wpisu są obliczane z białka, węglowodanów i tłuszczu.",
-    "savedFoodEmpty": "Wpis wymaga co najmniej wartości kalorii lub jednego makra. Ten zapisany produkt nie ma żadnego z nich."
+    "savedFoodEmpty": "Wpis wymaga co najmniej wartości kalorii lub jednego makra. Ten zapisany produkt nie ma żadnego z nich.",
+    "noFoodInDescription": "Nie rozpoznano jedzenia w opisie."
   },
   "passkeyErrors": {
     "alreadyRegistered": "To urządzenie ma już klucz dostępu do Twojego konta.",

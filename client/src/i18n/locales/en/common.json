@@ -171,7 +171,8 @@
     "tooManyAttemptsStartOver": "Too many failed attempts. Please start over.",
     "twoFactorRequired": "2FA code is required.",
     "weightBeforeGoal": "Log a weight entry before setting a goal.",
-    "weightFirst": "Log a weight for that date first."
+    "weightFirst": "Log a weight for that date first.",
+    "noFoodInDescription": "Could not identify food in the description."
   },
   "stepUp": {
     "cancel": "Cancel",

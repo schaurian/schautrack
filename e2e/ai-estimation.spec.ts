@@ -168,7 +168,7 @@ test.describe('AI Photo Estimation', () => {
     if (initialText !== null) {
       const initialRemaining = parseInt(initialText, 10);
       if (!isNaN(initialRemaining)) {
-        await expect(counterBadge).toHaveText(`${initialRemaining - 1} photo estimates left today`, { timeout: 5000 });
+        await expect(counterBadge).toHaveText(`${initialRemaining - 1} AI estimates left today`, { timeout: 5000 });
       }
     }
 
