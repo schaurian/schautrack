@@ -83,8 +83,8 @@ func TestCallAIProvider_TokenLimitParam(t *testing.T) {
 				if !ok {
 					t.Fatalf("openai request missing max_completion_tokens; body keys: %v", keys(body))
 				}
-				if n, _ := v.(float64); n != 1000 {
-					t.Errorf("max_completion_tokens = %v, want 1000", v)
+				if n, _ := v.(float64); n != aiMaxOutputTokens {
+					t.Errorf("max_completion_tokens = %v, want %d", v, aiMaxOutputTokens)
 				}
 			},
 		},
@@ -101,8 +101,8 @@ func TestCallAIProvider_TokenLimitParam(t *testing.T) {
 				if !ok {
 					t.Fatalf("claude request missing max_tokens")
 				}
-				if n, _ := v.(float64); n != 1000 {
-					t.Errorf("max_tokens = %v, want 1000", v)
+				if n, _ := v.(float64); n != aiMaxOutputTokens {
+					t.Errorf("max_tokens = %v, want %d", v, aiMaxOutputTokens)
 				}
 			},
 		},
@@ -178,8 +178,8 @@ func TestCallAIProvider_GeminiRequest(t *testing.T) {
 		t.Errorf("text part = %#v, want describe", textPart["text"])
 	}
 	config, _ := captured["generationConfig"].(map[string]any)
-	if config["responseMimeType"] != "application/json" || config["maxOutputTokens"] != float64(1000) {
-		t.Errorf("generationConfig = %#v, want JSON and 1000 tokens", config)
+	if config["responseMimeType"] != "application/json" || config["maxOutputTokens"] != float64(aiMaxOutputTokens) {
+		t.Errorf("generationConfig = %#v, want JSON and %d tokens", config, aiMaxOutputTokens)
 	}
 }
 
@@ -327,7 +327,7 @@ func TestParseAIResponse(t *testing.T) {
 			name:     "openai plain json",
 			provider: "openai",
 			body:     openaiEnvelope(`{"calories":250,"food":"banana","confidence":"high","macros":{"protein":3}}`),
-			want:     &AIResult{Calories: 250, Food: "banana", Confidence: "high", Macros: map[string]int{"protein": 3}},
+			want:     &AIResult{Calories: 250, Food: "banana", Confidence: "high", Macros: map[string]float64{"protein": 3}},
 		},
 		{
 			name:     "claude plain json",
@@ -476,10 +476,10 @@ func TestParseAIResponse(t *testing.T) {
 			wantErr:  "failed to parse AI JSON",
 		},
 		{
-			name:     "fractional macro rejected by int map",
+			name:     "fractional macros and calories are accepted",
 			provider: "openai",
-			body:     openaiEnvelope(`{"calories":100,"food":"x","macros":{"protein":3.5}}`),
-			wantErr:  "failed to parse AI JSON",
+			body:     openaiEnvelope(`{"calories":100.5,"food":"x","macros":{"protein":3.5,"carbs":12.25}}`),
+			want:     &AIResult{Calories: 100.5, Food: "x", Macros: map[string]float64{"protein": 3.5, "carbs": 12.25}},
 		},
 
 		// --- documented first-'{'/last-'}' slicing weaknesses (pinned, not fixed) ---

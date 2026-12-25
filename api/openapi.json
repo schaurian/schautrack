@@ -5144,7 +5144,17 @@
       },
       "BarcodeProduct": {
         "type": "object",
-        "description": "The product as resolved from OpenFoodFacts, or a not-found result.",
+        "description": "The product as resolved from OpenFoodFacts, or a not-found result. Energy is in kcal; a product labelled only in kJ is converted. The data is Open Food Facts' (ODbL): show `source` with a link to `sourceUrl` wherever you display it.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Always `openfoodfacts`."
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "The product's page on Open Food Facts."
+          }
+        },
         "additionalProperties": true
       },
       "BodyComposition": {

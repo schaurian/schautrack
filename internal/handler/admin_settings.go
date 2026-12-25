@@ -59,7 +59,7 @@ var adminSettings = []AdminSetting{
 		Help:     "Custom endpoint override. Leave empty for provider defaults.",
 		Validate: validURL},
 	{Key: "ai_model", Env: "AI_MODEL", Section: "ai", Tier: "hot",
-		Help: `Model name (e.g. gpt-4o, claude-sonnet-4-5-20250929, gemini-3.6-flash, gemma3:12b).`},
+		Help: `Model name (e.g. gpt-4o, claude-haiku-5-5, gemini-3.6-flash, gemma3:12b).`},
 	{Key: "ai_daily_limit", Env: "AI_DAILY_LIMIT", Section: "ai", Tier: "hot",
 		Help:     "Daily AI request limit per user when using the global key. 0 = unlimited.",
 		Validate: validNonNegInt},

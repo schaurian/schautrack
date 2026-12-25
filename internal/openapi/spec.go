@@ -760,8 +760,14 @@ func schemas() map[string]*Schema {
 			AdditionalProperties: true,
 		},
 		"BarcodeProduct": {
-			Type:                 "object",
-			Description:          "The product as resolved from OpenFoodFacts, or a not-found result.",
+			Type: "object",
+			Description: "The product as resolved from OpenFoodFacts, or a not-found result. Energy is in kcal; " +
+				"a product labelled only in kJ is converted. The data is Open Food Facts' (ODbL): show " +
+				"`source` with a link to `sourceUrl` wherever you display it.",
+			Properties: map[string]*Schema{
+				"source":    str("Always `openfoodfacts`."),
+				"sourceUrl": str("The product's page on Open Food Facts."),
+			},
 			AdditionalProperties: true,
 		},
 

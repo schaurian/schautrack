@@ -1206,6 +1206,28 @@ func ensureTodoCreatedOnSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureOFFProductsSchema creates off_products: a cache of OpenFoodFacts
+// barcode lookups (handler/barcode.go). Every user of an instance shares one
+// OpenFoodFacts read budget (15 product reads per minute per IP), because the
+// lookup is proxied through the server; the cache keeps rescans and popular
+// products off it. product holds the product JSON as OpenFoodFacts sent it,
+// NULL for a code it does not know.
+//
+// Its own table on purpose: the rows are a derivative of an ODbL database, so
+// they must stay separable from anything under another licence. New table
+// only, so a rolling deploy is safe: old pods simply never touch it.
+func ensureOFFProductsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS off_products (
+				code TEXT PRIMARY KEY,
+				product JSONB,
+				fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+			)`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1267,6 +1289,7 @@ func migrationSteps() []migrationStep {
 		{"email_proven", ensureEmailProvenSchema},
 		{"totp_last_step", ensureTOTPLastStepSchema},
 		{"todo_created_on", ensureTodoCreatedOnSchema},
+		{"off_products", ensureOFFProductsSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

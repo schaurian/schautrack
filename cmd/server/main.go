@@ -446,7 +446,7 @@ func main() {
 	// and the dashboard use, so the admin panel's hot settings reach every
 	// surface without a restart; when off, the v1 routes answer 404
 	// feature-disabled.
-	barcodeLookup := handler.Barcode(cfg)
+	barcodeLookup := handler.Barcode(cfg, pool)
 	v1Handler := &handler.V1Handler{
 		Pool:           pool,
 		Broker:         sseBroker,

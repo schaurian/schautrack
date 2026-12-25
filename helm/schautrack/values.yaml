@@ -281,7 +281,7 @@ ai:
   keyEncryptionSecret: ""
   # Custom API endpoint (leave empty for defaults)
   endpoint: ""
-  # Model override (e.g., gpt-4o, claude-sonnet-4-5-20250929, gemini-3.6-flash, gemma3:12b)
+  # Model override (e.g., gpt-4o, claude-haiku-5-5, gemini-3.6-flash, gemma3:12b)
   model: ""
   # Daily request limit per user when using global key (0 = unlimited)
   dailyLimit: 10

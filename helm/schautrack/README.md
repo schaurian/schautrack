@@ -360,7 +360,7 @@ application's default in force. See
 | `ai.key` | API key for AI provider | `""` |
 | `ai.keyEncryptionSecret` | Secret for encrypting user API keys | `""` |
 | `ai.endpoint` | Custom API endpoint | `""` |
-| `ai.model` | Model override (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemini-3.6-flash`, `gemma3:12b`) | `""` |
+| `ai.model` | Model override (e.g., `gpt-4o`, `claude-haiku-5-5`, `gemini-3.6-flash`, `gemma3:12b`) | `""` |
 | `ai.dailyLimit` | Daily requests per user (0 = unlimited). The app defaults to unlimited; this chart sets `10`. | `10` |
 
 ### SMTP
