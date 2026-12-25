@@ -1,5 +1,9 @@
 # Publishing Schautrack on F-Droid (IzzyOnDroid)
 
+> **Outdated.** IzzyOnDroid declined the app in June 2026 (issues #285, #289, #290), and the
+> versionCode is no longer a timestamp. For the F-Droid.org main repository see
+> [fdroid.md](fdroid.md).
+
 This app is distributed on [IzzyOnDroid](https://apt.izzysoft.de/fdroid/), a
 popular third-party F-Droid repository. IzzyOnDroid pulls the **signed APK
 that this repository attaches to each Android GitHub Release**, so installs from Google Play

@@ -57,10 +57,13 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
-          java-version: '17'
+          # The JDK app-ci.yml and android-staging.yml build with, and the one the
+          # reproducibility check in app/docs/fdroid.md used: one JDK for every build
+          # that F-Droid's build of the same tag may be compared against.
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
