@@ -27,9 +27,11 @@ import (
 
 // go-webauthn flags an assertion with CloneWarning when the authenticator's
 // signature counter did not advance past the stored one (unless both are 0).
-// It was never read, so such an assertion signed in. It is refused and
-// audited now, at login and at step-up, while a passkey that always reports 0
-// (most synced passkeys) keeps working.
+// Only a non-zero counter that went strictly backwards on a device-bound
+// (not backup-eligible) key is refused, at login and at step-up; a counter
+// reset to 0, a repeat of the same value and a lagging device of a synced key
+// are accepted and audited, since a refusal never advances the stored counter
+// and would lock that key out for good (judgeSignCounter).
 func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 	dbURL := os.Getenv("TEST_DATABASE_URL")
 	if dbURL == "" {
@@ -46,11 +48,11 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 		t.Fatalf("migrations: %v", err)
 	}
 
-	emails := []string{"zero@passkey-clone.test", "counting@passkey-clone.test"}
+	emails := []string{"zero@passkey-clone.test", "counting@passkey-clone.test", "synced@passkey-clone.test"}
 	cleanup := func() { pool.Exec(ctx, `DELETE FROM users WHERE email = ANY($1)`, emails) }
 	cleanup()
 	t.Cleanup(cleanup)
-	keys := make([]*softPasskey, 2)
+	keys := make([]*softPasskey, len(emails))
 	for i, email := range emails {
 		var uid int
 		if err := pool.QueryRow(ctx, `INSERT INTO users (email, email_verified) VALUES ($1, true) RETURNING id`, email).Scan(&uid); err != nil {
@@ -61,11 +63,20 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		keys[i] = &softPasskey{key: key, credID: []byte("passkey-clone-cred-" + email), userID: uid}
-		if err := service.CreatePasskey(ctx, pool, uid, keys[i].credID, keys[i].cose(), "none", "usb", "test", 0, make([]byte, 16), false, false); err != nil {
+		synced := strings.HasPrefix(email, "synced@")
+		if err := service.CreatePasskey(ctx, pool, uid, keys[i].credID, keys[i].cose(), "none", "usb", "test", 0, make([]byte, 16), synced, synced); err != nil {
 			t.Fatal(err)
 		}
 	}
-	zero, counting := keys[0], keys[1]
+	zero, counting, synced := keys[0], keys[1], keys[2]
+	// UP|UV, plus BE|BS for the synced passkey (go-webauthn refuses an
+	// assertion whose BE flag differs from the stored credential's).
+	flagsOf := func(pk *softPasskey) byte {
+		if pk == synced {
+			return 0x1D
+		}
+		return 0x05
+	}
 
 	const rpID, origin = "localhost", "https://localhost"
 	wa, err := webauthn.New(&webauthn.Config{RPID: rpID, RPDisplayName: "Schautrack", RPOrigins: []string{origin}})
@@ -113,7 +124,7 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 	login := func(t *testing.T, c *http.Client, pk *softPasskey, counter uint32) (int, string) {
 		t.Helper()
 		ch := challenge(t, c, "/passkeys/login/begin")
-		return post(t, c, "/passkeys/login/finish", pk.assertCounter(t, ch, rpID, origin, 0x05, counter))
+		return post(t, c, "/passkeys/login/finish", pk.assertCounter(t, ch, rpID, origin, flagsOf(pk), counter))
 	}
 	signedIn := func(t *testing.T, c *http.Client) bool {
 		t.Helper()
@@ -124,16 +135,33 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode == 200
 	}
+	auditsOf := func(t *testing.T, pk *softPasskey, action string) int {
+		t.Helper()
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*)::int FROM audit_log WHERE user_id = $1 AND action = $2`,
+			pk.userID, action).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// stored is the stored counter and the number of refusals (clone audits).
 	stored := func(t *testing.T, pk *softPasskey) (count, audits int) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, `SELECT sign_count FROM user_passkeys WHERE credential_id = $1`, pk.credID).Scan(&count); err != nil {
 			t.Fatal(err)
 		}
-		if err := pool.QueryRow(ctx, `SELECT COUNT(*)::int FROM audit_log WHERE user_id = $1 AND action = $2`,
-			pk.userID, service.AuditPasskeyCloneWarning).Scan(&audits); err != nil {
-			t.Fatal(err)
+		return count, auditsOf(t, pk, service.AuditPasskeyCloneWarning)
+	}
+	anomalies := func(t *testing.T, pk *softPasskey) int {
+		t.Helper()
+		return auditsOf(t, pk, service.AuditPasskeyCounterAnomaly)
+	}
+	accepted := func(t *testing.T, pk *softPasskey, counter uint32) {
+		t.Helper()
+		c := newClient(t)
+		if st, b := login(t, c, pk, counter); st != http.StatusOK || !signedIn(t, c) {
+			t.Fatalf("login at %d = %d %s, want signed in", counter, st, b)
 		}
-		return count, audits
 	}
 
 	t.Run("a passkey that always reports 0 keeps signing in", func(t *testing.T) {
@@ -148,39 +176,63 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 		}
 	})
 
-	t.Run("a counter that does not advance is refused and audited", func(t *testing.T) {
+	t.Run("a device-bound key: only a non-zero counter that went backwards is refused", func(t *testing.T) {
+		accepted(t, counting, 5)
+
+		// The same value again is not backwards: accepted, audited.
+		accepted(t, counting, 5)
+		if count, refusals := stored(t, counting); count != 5 || refusals != 0 || anomalies(t, counting) != 1 {
+			t.Fatalf("after 5 again: stored %d, %d refusals, %d anomalies; want 5, 0, 1", count, refusals, anomalies(t, counting))
+		}
+
+		// Strictly backwards and non-zero: refused, audited, counter kept.
 		c := newClient(t)
-		if st, b := login(t, c, counting, 5); st != http.StatusOK {
-			t.Fatalf("first login at 5 = %d %s, want 200", st, b)
+		st, b := login(t, c, counting, 3)
+		if st != http.StatusForbidden || !strings.Contains(b, ErrPasskeyCloneWarning) {
+			t.Fatalf("login at 3 after 5 = %d %s, want 403 %q", st, b, ErrPasskeyCloneWarning)
 		}
-		for i, counter := range []uint32{5, 3, 0} {
-			c := newClient(t)
-			st, b := login(t, c, counting, counter)
-			if st != http.StatusForbidden || !strings.Contains(b, ErrPasskeyCloneWarning) {
-				t.Fatalf("login at %d after 5 = %d %s, want 403 %q", counter, st, b, ErrPasskeyCloneWarning)
-			}
-			if signedIn(t, c) {
-				t.Fatalf("signed in by an assertion with counter %d after 5", counter)
-			}
-			if count, audits := stored(t, counting); count != 5 || audits != i+1 {
-				t.Fatalf("after counter %d: stored %d with %d clone audits, want 5 and %d", counter, count, audits, i+1)
-			}
+		if signedIn(t, c) {
+			t.Fatal("signed in by an assertion with counter 3 after 5")
 		}
-		if st, b := login(t, newClient(t), counting, 6); st != http.StatusOK {
-			t.Fatalf("login at 6 after 5 = %d %s, want 200", st, b)
+		if count, refusals := stored(t, counting); count != 5 || refusals != 1 {
+			t.Fatalf("after 3: stored %d with %d refusals, want 5 and 1", count, refusals)
+		}
+
+		accepted(t, counting, 6)
+
+		// A reset to 0 is the authenticator no longer counting: accepted,
+		// audited once, and the stored counter follows it to 0 so later
+		// zeros are ordinary.
+		accepted(t, counting, 0)
+		if count, refusals := stored(t, counting); count != 0 || refusals != 1 || anomalies(t, counting) != 2 {
+			t.Fatalf("after reset to 0: stored %d, %d refusals, %d anomalies; want 0, 1, 2", count, refusals, anomalies(t, counting))
+		}
+		accepted(t, counting, 0)
+		if n := anomalies(t, counting); n != 2 {
+			t.Fatalf("a second 0 after the reset was audited again: %d anomalies, want 2", n)
 		}
 	})
 
-	t.Run("step-up refuses a counter that does not advance", func(t *testing.T) {
+	t.Run("a synced key's lagging device keeps signing in", func(t *testing.T) {
+		accepted(t, synced, 10)
+		// Another device's copy, with its own counter, is behind.
+		accepted(t, synced, 4)
+		accepted(t, synced, 5)
+		if count, refusals := stored(t, synced); count != 10 || refusals != 0 || anomalies(t, synced) != 2 {
+			t.Fatalf("stored %d, %d refusals, %d anomalies; want 10 (never pulled down), 0, 2", count, refusals, anomalies(t, synced))
+		}
+	})
+
+	t.Run("step-up refuses a counter that went backwards", func(t *testing.T) {
 		c := newClient(t)
 		if st, b := login(t, c, counting, 10); st != http.StatusOK {
 			t.Fatalf("login at 10 = %d %s", st, b)
 		}
 		_, before := stored(t, counting)
 		ch := challenge(t, c, "/auth/step-up/passkey/begin")
-		st, b := post(t, c, "/auth/step-up/passkey/finish", counting.assertCounter(t, ch, rpID, origin, 0x05, 10))
+		st, b := post(t, c, "/auth/step-up/passkey/finish", counting.assertCounter(t, ch, rpID, origin, 0x05, 8))
 		if st != http.StatusForbidden || !strings.Contains(b, ErrPasskeyCloneWarning) {
-			t.Fatalf("step-up at 10 after 10 = %d %s, want 403", st, b)
+			t.Fatalf("step-up at 8 after 10 = %d %s, want 403", st, b)
 		}
 		if _, after := stored(t, counting); after != before+1 {
 			t.Fatalf("clone audits %d -> %d, want one more", before, after)
@@ -190,4 +242,26 @@ func TestPasskeyCloneWarningIsRefused(t *testing.T) {
 			t.Fatalf("step-up at 11 after 10 = %d %s, want 200", st, b)
 		}
 	})
+}
+
+func TestJudgeSignCounter(t *testing.T) {
+	cases := []struct {
+		name             string
+		stored, reported uint32
+		backupEligible   bool
+		want             counterVerdict
+	}{
+		{"advanced", 5, 6, false, counterOK},
+		{"never counted", 0, 0, false, counterOK},
+		{"reset to 0", 5, 0, false, counterAnomaly},
+		{"same value again", 5, 5, false, counterAnomaly},
+		{"backwards on a device-bound key", 5, 3, false, counterRegressed},
+		{"backwards on a synced key", 5, 3, true, counterAnomaly},
+		{"reset to 0 on a synced key", 5, 0, true, counterAnomaly},
+	}
+	for _, c := range cases {
+		if got := judgeSignCounter(c.stored, c.reported, c.backupEligible); got != c.want {
+			t.Errorf("%s: judgeSignCounter(%d, %d, %v) = %d, want %d", c.name, c.stored, c.reported, c.backupEligible, got, c.want)
+		}
+	}
 }

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, MoreHorizontal, Plus, Search, SlidersHorizontal, SmilePlus, Trash2 } from 'lucide-react';
 import { listSavedFoods, deleteSavedFood, createSavedFood, updateSavedFood } from '@/api/savedFoods';
 import type { SavedFoodPayload } from '@/api/savedFoods';
-import { nextToastSeq, useToastStore } from '@/stores/toastStore';
+import { nextToastSeq, toastAccount, useToastStore } from '@/stores/toastStore';
 import { useAuthStore } from '@/stores/authStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -381,6 +381,7 @@ function SavedFoodRow({
 
   const handleDelete = async () => {
     const seq = nextToastSeq();
+    const account = toastAccount();
     setBusy(true);
     // Snapshot so Undo can re-create the row. use_count and last_used_at go
     // back too: they decide the chip's rank, so without them a restored food
@@ -411,7 +412,7 @@ function SavedFoodRow({
           }
         },
         // One delete toast at a time, as for entries (EntryList).
-      }, { replaceKey: 'saved-food-delete', seq });
+      }, { replaceKey: 'saved-food-delete', seq, account });
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('savedFoods.toastDeleteFailed'));
     }

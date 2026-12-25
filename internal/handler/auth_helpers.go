@@ -72,8 +72,7 @@ func hashPassword(password string) (string, error) {
 
 // maxBackupCodeBytes bounds the backup code a client may submit. A generated
 // code is 8 digits; the slack is for a pasted value carrying separators or
-// surrounding whitespace, so a user's formatting mistake still fails on the
-// comparison rather than on an invisible length rule.
+// surrounding whitespace, which service.NormalizeBackupCode strips.
 const maxBackupCodeBytes = 64
 
 // bcryptMaxBytes is how much of a password bcrypt actually consumes. Its
@@ -200,23 +199,23 @@ func verifyAndUseBackupCodeForLogin(r *http.Request, pool *pgxpool.Pool, userID 
 // It reads all unused codes, finds a match in-memory, then uses an atomic UPDATE
 // with a WHERE used = FALSE condition to prevent race conditions.
 func verifyAndMarkBackupCode(r *http.Request, pool *pgxpool.Pool, userID int, code string) bool {
-	// Bound the client string before it reaches the hash loop (#404).
+	// Only an input shaped like a backup code reaches the hash loop.
 	//
-	// VerifyBackupCode re-hashes `code` once per unused code, so with
-	// service.BackupCodeCount stored codes an unbounded token is that many
-	// SHA-256 passes over whatever the client sent. Only ReadJSON's 10 MB body
-	// limit stood in the way: a 10 MB token cost roughly a quarter second of
-	// CPU per request, unauthenticated at the login 2FA step.
-	//
-	// A real code is 8 digits (service.GenerateBackupCodes), so anything longer
-	// than this cannot match any stored hash — the check costs nothing and
-	// rejects exactly the inputs that were only ever going to fail. The bound
-	// is loose rather than exactly 8 so that a formatted paste ("1234-5678",
-	// surrounding spaces) still reaches the comparison and fails on its own
-	// merits rather than on a length rule the user cannot see.
+	// VerifyBackupCode runs one argon2id verification (19 MiB, tens of ms of
+	// CPU) per unused stored code, up to service.BackupCodeCount of them. The
+	// login 2FA step and password step-up try a backup code after every
+	// failed TOTP, so without this gate each mistyped six-digit code cost all
+	// of them. A real code is eight digits (service.GenerateBackupCodes), so
+	// anything else cannot match and is refused before any hash or query —
+	// which also bounds an over-long string (#404). Spaces and dashes are
+	// stripped first, so a formatted paste ("1234-5678") still matches.
 	if len(code) > maxBackupCodeBytes {
 		slog.Warn("rejected an over-long backup code before hashing",
 			"user_id", userID, "bytes", len(code), "limit", maxBackupCodeBytes)
+		return false
+	}
+	code, ok := service.NormalizeBackupCode(code)
+	if !ok {
 		return false
 	}
 

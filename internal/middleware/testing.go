@@ -26,3 +26,10 @@ func WithTestUser(ctx context.Context, u *model.User) context.Context {
 func WithTestAPIToken(ctx context.Context, t *model.APIToken) context.Context {
 	return context.WithValue(ctx, apiTokenContextKey, t)
 }
+
+// WithTestTargetUser injects the linked account a request reads, as the link
+// middleware does once it has checked the share. Same reasoning as
+// WithTestUser: targetUserKey is unexported.
+func WithTestTargetUser(ctx context.Context, u *model.User) context.Context {
+	return context.WithValue(ctx, targetUserKey, u)
+}

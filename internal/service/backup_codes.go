@@ -24,6 +24,33 @@ func GenerateBackupCodes() []string {
 	return codes
 }
 
+// NormalizeBackupCode strips the spaces, tabs and dashes a user may type or
+// paste around or inside a backup code ("1234 5678", "1234-5678") and reports
+// whether what is left has the shape GenerateBackupCodes produces: exactly
+// eight ASCII digits. Anything else cannot match a stored code, so the caller
+// skips the argon2id verification for it; in particular a mistyped six-digit
+// TOTP code never costs a hash.
+func NormalizeBackupCode(code string) (string, bool) {
+	var b strings.Builder
+	for _, r := range code {
+		switch {
+		case r == ' ' || r == '\t' || r == '-' || r == '\n' || r == '\r':
+			continue
+		case r >= '0' && r <= '9':
+			if b.Len() == 8 {
+				return "", false
+			}
+			b.WriteRune(r)
+		default:
+			return "", false
+		}
+	}
+	if b.Len() != 8 {
+		return "", false
+	}
+	return b.String(), true
+}
+
 // backupCodeV2Prefix marks a stored backup code hashed with argon2id and a
 // per-code random salt. A stored value without it is a legacy bare SHA-256.
 const backupCodeV2Prefix = "v2:"

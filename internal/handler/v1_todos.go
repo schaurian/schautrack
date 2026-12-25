@@ -124,7 +124,7 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.Pool.Query(r.Context(),
-		"SELECT id, name, schedule, time_of_day, created_at FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
+		"SELECT id, name, schedule, time_of_day, created_at, created_on::text FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
 		tgt.User.ID)
 	if err != nil {
 		apierr.Write(w, r, dbFail("list todos for day", err))
@@ -138,11 +138,12 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 		Schedule  json.RawMessage
 		TimeOfDay *string
 		CreatedAt *time.Time
+		CreatedOn *string
 	}
 	var scheduled []todoRow
 	for rows.Next() {
 		var t todoRow
-		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.CreatedAt, &t.CreatedOn); err != nil {
 			apierr.Write(w, r, dbFail("scan todo for day", err))
 			return
 		}
@@ -205,10 +206,12 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 
 		// The owner's calendar decides the creation day, so a linked
 		// reader sees the same missed_since as the owner does.
+		// Visibility also allows the creation day on the caller's own
+		// calendar (todoVisibleFrom).
 		ownerTz := tgt.tz()
 		for _, t := range scheduled {
-			createdOn := todoCreatedOn(t.CreatedAt, ownerTz)
-			if !service.TodoShownOn(createdOn, date, doneToday[t.ID]) {
+			createdOn := todoCreatedOn(t.CreatedOn, t.CreatedAt, ownerTz)
+			if !service.TodoShownOn(todoVisibleFrom(createdOn, t.CreatedAt, v1Tz(r)), date, doneToday[t.ID]) {
 				continue
 			}
 			streak, missed := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], date, createdOn)
@@ -287,8 +290,8 @@ func (h *V1Handler) CreateTodoV1(w http.ResponseWriter, r *http.Request) {
 		func(tx pgx.Tx, _ int) error {
 			var err error
 			t, err = scanTodo(tx.QueryRow(r.Context(),
-				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+") RETURNING "+todoSelect,
-				user.ID, name, sched.Schedule, timeOfDay))
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order, created_on) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+", $5::date) RETURNING "+todoSelect,
+				user.ID, name, sched.Schedule, timeOfDay, service.FormatDateInTz(time.Now(), v1Tz(r))))
 			return err
 		})
 	if errors.Is(err, errAtCap) {

@@ -6,7 +6,7 @@ const getMe = vi.fn();
 vi.mock('@/api/auth', () => ({ getMe: () => getMe() }));
 
 const { useAuthStore } = await import('./authStore');
-const { useToastStore } = await import('./toastStore');
+const { useToastStore, toastAccount } = await import('./toastStore');
 const { toast } = await import('sonner');
 
 const alice = { id: 1, email: 'alice@example.org' } as User;
@@ -87,5 +87,32 @@ describe('authStore clears toasts when the account changes', () => {
     undo();
     useAuthStore.getState().setUser(alice);
     expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+
+  // The clear above runs when the account changes; a delete whose response
+  // arrives after that raises its Undo later still. The account is taken at
+  // click time, so that Undo is dropped rather than shown in the new account.
+  it('drops an Undo whose delete answered after the next account signed in', () => {
+    const onClick = vi.fn();
+    const account = toastAccount(); // at click time: alice
+    expect(account).toBe(alice.id);
+    useAuthStore.getState().clearUser();
+    useAuthStore.getState().setUser(bob);
+    useToastStore.getState().addToast('success', 'Entry deleted', { label: 'Undo', onClick }, { replaceKey: 'entry-delete', account });
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('ignores an Undo clicked after the account changed', () => {
+    const onClick = vi.fn();
+    const success = vi.spyOn(toast, 'success');
+    useToastStore.getState().addToast('success', 'Entry deleted', { label: 'Undo', onClick }, { account: toastAccount() });
+    const opts = success.mock.calls[0][1] as { action: { onClick: (e?: unknown) => void } };
+    useAuthStore.getState().setUser(bob);
+    opts.action.onClick();
+    expect(onClick).not.toHaveBeenCalled();
+    useAuthStore.getState().setUser(alice);
+    opts.action.onClick();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

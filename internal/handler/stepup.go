@@ -188,7 +188,11 @@ func (h *StepUpHandler) PasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		email:       user.Email,
 		credentials: passkeysToCredentials(existing),
 	}
-	credential, err := h.WebAuthn.FinishLogin(wUser, sessionData, r)
+	parsed, err := protocol.ParseCredentialRequestResponse(r)
+	var credential *webauthn.Credential
+	if err == nil {
+		credential, err = h.WebAuthn.ValidateLogin(wUser, sessionData, parsed)
+	}
 	if err != nil {
 		slog.Error("step-up FinishLogin failed", "error", err)
 		if h.recordStepUpFailure(w, r, sess, user.ID, "passkey_assertion_failed", "passkey") {
@@ -203,11 +207,11 @@ func (h *StepUpHandler) PasskeyFinish(w http.ResponseWriter, r *http.Request) {
 			passkeyID = p.ID
 		}
 	}
-	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, user.ID, passkeyID, credential) {
+	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, user.ID, passkeyID, credential, assertionCounter(parsed)) {
 		return
 	}
 	_ = service.UpdatePasskeyUsage(r.Context(), h.Pool, credential.ID,
-		int(credential.Authenticator.SignCount), credential.Flags.BackupState)
+		int(assertionCounter(parsed)), credential.Flags.BackupState)
 
 	recordStepUpSuccess(sess)
 	sess.MarkStepUp()

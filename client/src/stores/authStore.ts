@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { User } from '@/types';
 import { getMe } from '@/api/auth';
 import { ApiError, notifySessionChanged } from '@/api/client';
-import { useToastStore } from '@/stores/toastStore';
+import { setToastAccount, useToastStore } from '@/stores/toastStore';
 
 interface AuthState {
   user: User | null;
@@ -64,7 +64,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 // all whenever the account changes: sign-out, and sign-in too, since a delete
 // that answered after the sign-out can still have raised its Undo. The first
 // fetch of the page load is not a change of account.
+setToastAccount(useAuthStore.getState().user?.id ?? null);
 useAuthStore.subscribe((state, prev) => {
+  setToastAccount(state.user?.id ?? null);
   if ((state.user?.id ?? null) !== (prev.user?.id ?? null) && prev.isInitialized) {
     useToastStore.getState().clearToasts();
   }
