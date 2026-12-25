@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy: Schautrack</title>
-<meta name="description" content="What schautrack.com collects (nothing of its own) and who is responsible for the data in a Schautrack instance.">
+<title>Privacy policy: Schautrack</title>
+<meta name="description" content="Privacy policy for schautrack.com and the Schautrack Android and iOS apps: what the apps store, where your data goes, and who is responsible for it.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1A1A" media="(prefers-color-scheme: dark)">
@@ -17,8 +17,8 @@
 <link rel="canonical" href="https://schautrack.com/privacy">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Schautrack">
-<meta property="og:title" content="Privacy: Schautrack">
-<meta property="og:description" content="What schautrack.com collects (nothing of its own) and who is responsible for the data in a Schautrack instance.">
+<meta property="og:title" content="Privacy policy: Schautrack">
+<meta property="og:description" content="Privacy policy for schautrack.com and the Schautrack Android and iOS apps: what the apps store, where your data goes, and who is responsible for it.">
 <meta property="og:url" content="https://schautrack.com/privacy">
 <meta property="og:image" content="https://schautrack.com/og.png">
 <meta property="og:image:width" content="1200">
@@ -26,8 +26,8 @@
 <meta property="og:image:alt" content="Schautrack's Today screen on a desktop in dark mode, next to the line: track what you eat, on your own server.">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Privacy: Schautrack">
-<meta name="twitter:description" content="What schautrack.com collects (nothing of its own) and who is responsible for the data in a Schautrack instance.">
+<meta name="twitter:title" content="Privacy policy: Schautrack">
+<meta name="twitter:description" content="Privacy policy for schautrack.com and the Schautrack Android and iOS apps: what the apps store, where your data goes, and who is responsible for it.">
 <meta name="twitter:image" content="https://schautrack.com/og.png">
 <meta name="twitter:image:alt" content="Schautrack's Today screen on a desktop in dark mode, next to the line: track what you eat, on your own server.">
 </head>
@@ -51,13 +51,26 @@
   </nav>
 </header>
 <main id="main" class="wrap page">
-  <h1>Privacy</h1>
-  <p class="lede">This page covers schautrack.com, the website you are reading. It does not cover any Schautrack instance.</p>
-  <h2>The Schautrack app</h2>
-  <p>Schautrack is self-hosted software. Each instance is run by its own operator, who decides what it stores and where it sends it (for example to an AI provider for photo estimates), and is responsible for it. This website never receives that data.</p>
+  <h1>Privacy policy</h1>
+  <p class="lede">This policy covers schautrack.com, the website you are reading, and the Schautrack apps for Android and iOS. Schautrack is self-hosted software: the developer does not run a service for you and does not receive your Schautrack data.</p>
+  <h2>Who holds your data</h2>
+  <p>You use Schautrack on a server: your own, or one that someone else runs. Your account, food log, weight, body measurements, notes and everything else you enter are stored only on that server. Its operator decides what it stores, how long it keeps it (including backups) and which services it uses, and is responsible for that data. If someone else runs your server, ask them how they handle it.</p>
+  <h2>The Android and iOS apps</h2>
+  <ul>
+    <li><strong>No account with the developer.</strong> The app has no account of its own. You sign in to the server whose address you enter, and the app talks only to that server.</li>
+    <li><strong>No analytics, ads or tracking.</strong> The app contains no analytics, advertising or crash-reporting code and sends nothing to the developer. If you have allowed it on your device, Google Play or Apple may share anonymous crash and usage statistics with the developer under their own privacy policies.</li>
+    <li><strong>What stays on your device.</strong> The app stores the server address, your email address, the access token and session cookie it gets when you sign in (never your password), and your app settings such as theme and language. On Android these are kept in the app's private storage, excluded from backups and device transfer; on iOS the token and cookie are kept in the Keychain. Signing out removes them.</li>
+    <li><strong>Camera and photos.</strong> The app uses the camera only when you scan a barcode or take a food photo, and opens your photo library only through the system picker when you choose a picture. Barcodes are read on the device and only the number is sent to your server, which looks it up in Open Food Facts. A photo taken for an estimate is kept in the app's private cache until the system or you clear it.</li>
+  </ul>
+  <h2>AI photo estimates</h2>
+  <p>If you use the AI estimate, the app or web page sends your food photo to your server, and the server sends it to the AI provider its operator configured: OpenAI, Anthropic, Google (Gemini) or a self-hosted Ollama. This happens only when you use the feature, and only after you have agreed to it for that provider. You can withdraw that consent in Settings. The provider handles the photo under its own terms.</p>
+  <h2>Deleting your account</h2>
+  <p>You can delete your account and all its data yourself, in the app (Account → Danger zone → Delete account) or on the web. See <a href="/delete-account">Delete your account</a> for the steps. You can also download your data first under Account → Your data → Export.</p>
   <h2>This website</h2>
   <p>schautrack.com is a static page. It sets no cookies, runs no scripts, has no analytics or tracking and loads nothing from other sites. It is hosted on GitHub Pages: GitHub receives the technical data your browser sends with every request, including your IP address, to deliver the page and keep it secure (Art. 6(1)(f) GDPR). See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.</p>
   <p>Links to GitHub take you to GitHub, where its own privacy policy applies.</p>
+  <h2>Contact</h2>
+  <p>For questions about this policy or the apps, open an issue on <a href="https://github.com/schaurian/schautrack/issues">GitHub</a>. For data on a server, contact its operator.</p>
 </main>
 <footer class="foot">
   <div class="wrap">
@@ -85,6 +98,7 @@
         <h2>This site</h2>
         <ul>
           <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/delete-account">Delete your account</a></li>
         </ul>
       </div>
     </div>
