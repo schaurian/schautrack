@@ -21,7 +21,8 @@ import (
 //   - deterministic — the same (input, maxAbs) always yields the same result;
 //   - !Ok implies Value == 0, so a rejected parse can never leak a value;
 //   - Ok implies abs(Value) <= maxAbs, when maxAbs > 0 (ParseAmount applies
-//     the bound only for a positive maxAbs; 0 means "unbounded").
+//     the bound only for a positive maxAbs; 0 means "unbounded");
+//   - Ok with no maxAbs still implies Value fits int32 (#364).
 //
 // The seed corpus is the union of every table in mathparser_test.go plus the
 // pathological inputs that motivated issue #315.
@@ -56,11 +57,12 @@ func FuzzParseAmount(f *testing.F) {
 		{"5000 + 5000", 9999},
 		// Curiosities turned up while writing issue #315: silent
 		// concatenation, "x" as a multiplication alias, sub-rounding values,
-		// and the float->int overflow recorded in FuzzParseAmount's exemption
-		// below.
+		// and the float->int overflow of #364 (bounded and unbounded).
 		{"5 5", 9999}, {"0x10", 9999}, {"0.004", 9999},
 		{".", 0}, {"..", 0}, {"(.)", 0}, {"1e5", 0},
 		{"99999999999999999999", 9999},
+		{"99999999999999999999*99999999999999999999", 9999},
+		{"99999999999999999999", 0}, {"2147483648", 0}, {"-2147483649", 0},
 		{strings.Repeat("9", 100), 9999},
 	}
 	for _, s := range seeds {
@@ -83,17 +85,12 @@ func FuzzParseAmount(f *testing.F) {
 			return
 		}
 
-		// KNOWN DEFECT — see issue #364. ParseAmount converts the float
-		// result to int with no range check. When the expression evaluates
-		// beyond int64, the conversion is implementation-defined and yields
-		// math.MinInt64 on amd64/arm64; abs(math.MinInt64) is itself
-		// negative, so the maxAbs guard below passes and the caller gets a
-		// hugely negative "valid" amount ("99999999999999999999" is enough).
-		// The fix belongs to ParseAmount, which this PR deliberately does not
-		// touch (issue #304 owns its behaviour). Delete this block — not the
-		// assertion under it — when the overflow is fixed.
-		if got.Value == math.MinInt64 {
-			return
+		// #364 is fixed: an out-of-range result is refused rather than
+		// converted to math.MinInt64, so no exemption remains here. Without a
+		// maxAbs the value must still fit the int4 columns it is written to.
+		if maxAbs <= 0 && (got.Value > math.MaxInt32 || got.Value < math.MinInt32) {
+			t.Fatalf("ParseAmount(%q, %d) = Ok with Value %d, outside the int32 range",
+				input, maxAbs, got.Value)
 		}
 
 		if maxAbs > 0 && abs(got.Value) > maxAbs {

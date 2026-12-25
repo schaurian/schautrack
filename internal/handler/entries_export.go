@@ -456,7 +456,7 @@ type skippedRow struct {
 	Date string `json:"date,omitempty"`
 	// Reason is one of: not_an_object, invalid_date, invalid_amount,
 	// invalid_weight, invalid_name, invalid_schedule, invalid_content,
-	// invalid_value, duplicate_active.
+	// invalid_value, duplicate_active, duplicate_name.
 	Reason string `json:"reason"`
 }
 

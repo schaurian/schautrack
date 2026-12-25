@@ -70,7 +70,14 @@ func generateAltChallenge() (question, answer string) {
 // the session secret: the visual SVG text (case-insensitive) or the non-visual
 // arithmetic answer (accepted as digits "7" or the spelled word "seven").
 // When CAPTCHA_BYPASS=true (E2E test mode), any non-empty answer passes.
+//
+// A blank answer never passes. It is trimmed before that check, not after:
+// comparing a whitespace-only answer, trimmed to "", against a token whose
+// visual half is empty (a "|7" token) used to accept it. Found by
+// FuzzVerifyCaptcha; GenerateCaptcha never issues such a token, so this is
+// hardening rather than a reachable bypass.
 func VerifyCaptcha(sessionAnswer, userAnswer string) bool {
+	userAnswer = strings.TrimSpace(userAnswer)
 	if sessionAnswer == "" || userAnswer == "" {
 		return false
 	}
@@ -78,7 +85,7 @@ func VerifyCaptcha(sessionAnswer, userAnswer string) bool {
 		return true
 	}
 	svgAnswer, altAnswer := splitCaptchaToken(sessionAnswer)
-	if strings.EqualFold(strings.TrimSpace(svgAnswer), strings.TrimSpace(userAnswer)) {
+	if strings.EqualFold(strings.TrimSpace(svgAnswer), userAnswer) {
 		return true
 	}
 	return altAnswer != "" && matchesAltAnswer(altAnswer, userAnswer)

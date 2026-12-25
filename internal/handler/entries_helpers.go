@@ -545,13 +545,19 @@ func buildEntryUpdates(body map[string]any) ([]string, []any, string) {
 		// "no reading" is not the same as "zero grams". A literal "0" clears
 		// too: this surface has always read an entered zero as "remove it",
 		// which is what the SPA relies on (EntryList sends null for "0").
+		//
+		// The zero test is on the parsed number, not the text: "00", "+0" and
+		// "-0" are zero too, and used to store 0 grams where "0" cleared the
+		// macro — the same typed value, two results (FuzzBuildEntryUpdates).
 		var value any
-		if raw != nil && *raw != "" && *raw != "0" {
+		if raw != nil && *raw != "" {
 			n, err := strconv.Atoi(*raw)
 			if err != nil || n < 0 || n > MaxEntryMacro {
 				return nil, nil, fmt.Sprintf("Macro values must be between 0 and %d", MaxEntryMacro)
 			}
-			value = n
+			if n != 0 {
+				value = n
+			}
 		}
 		updates = append(updates, fmt.Sprintf("%s = $%d", fieldName, idx))
 		values = append(values, value)

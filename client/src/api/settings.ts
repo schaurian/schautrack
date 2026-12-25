@@ -88,7 +88,7 @@ export interface ImportSkippedRow {
   index: number;
   /** The row's date when it had a readable one; absent when the date is why it failed. */
   date?: string;
-  /** `not_an_object` | `invalid_date` | `invalid_amount` | `invalid_weight` | `invalid_name` | `invalid_schedule` | `invalid_content` | `invalid_value` | `duplicate_active` */
+  /** `not_an_object` | `invalid_date` | `invalid_amount` | `invalid_weight` | `invalid_name` | `invalid_schedule` | `invalid_content` | `invalid_value` | `duplicate_active` | `duplicate_name` */
   reason: string;
 }
 
