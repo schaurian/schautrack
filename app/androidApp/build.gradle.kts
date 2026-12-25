@@ -222,3 +222,34 @@ dependencies {
     androidTestImplementation(libs.androidx.test.uiautomator)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// Robolectric's Android runtimes (android-all-instrumented), one per SDK the unit tests run on:
+// the @Config(sdk = ...) levels in src/test plus targetSdk for every test without one. Left to
+// itself Robolectric fetches them from Maven Central while the tests run, outside Gradle: no
+// retry, no Gradle cache (only ~/.gradle is cached in CI, these landed in ~/.m2), so every App CI
+// run downloaded several hundred MB mid-test, and a dropped connection failed whole test classes
+// ("classMethod FAILED ... MavenArtifactFetcher ... IOException", 8 of 16 android job failures in
+// 2026-12-11..25). Resolving them here puts them in the Gradle cache, and offline mode makes a
+// test that asks for an SDK missing from this list fail at once instead of reaching the network.
+// The versions are Robolectric 4.17's DefaultSdkProvider table; bump them with Robolectric.
+// One detached configuration per jar: in a single configuration Gradle's conflict resolution
+// would keep only the highest of these "versions" of the one module.
+val robolectricRuntimes = listOf(
+    "11-robolectric-6757853", // SDK 30
+    "13-robolectric-9030017", // SDK 33
+    "14-robolectric-10818077", // SDK 34
+    "16-robolectric-13921718", // SDK 36 (targetSdk)
+).map { version ->
+    configurations.detachedConfiguration(
+        dependencies.create("org.robolectric:android-all-instrumented:$version-i7"),
+    ).apply { isTransitive = false }
+}
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricRuntimes)
+    into(layout.buildDirectory.dir("robolectric-jars"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().destinationDir.absolutePath)
+}
