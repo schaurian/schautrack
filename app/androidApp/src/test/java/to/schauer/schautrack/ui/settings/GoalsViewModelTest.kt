@@ -153,9 +153,8 @@ class GoalsViewModelTest {
     @Test
     fun `the echo becomes the base, is published for the shell, and a second save diffs against it`() = runTest {
         val api = FakeMeApi()
-        val vm = GoalsViewModel(api, api.me)
         val echoes = mutableListOf<Me>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.echoes.toList(echoes) }
+        val vm = GoalsViewModel(api, api.me, onMeChanged = { echoes += it })
         val echo = api.me.withUser { it.copy(goals = it.goals.copy(protein = 160)) }
         api.patchResult = echo
         vm.setGoal(Metric.Protein, "160")
@@ -166,6 +165,22 @@ class GoalsViewModelTest {
         advanceTimeBy(1_001)
         runCurrent()
         assertEquals("""{"goals":{"fat":80}}""", body(api, 1))
+    }
+
+    // Backlog (SSE/echo robustness): the echo went through a SharedFlow without replay that
+    // only the Settings screen collected. Leaving Settings flushes the pending save, so its echo
+    // landed with nobody listening and was dropped: Today kept the old goal until a resync.
+    @Test
+    fun `the echo of a save flushed on leaving Settings still reaches the shell`() = runTest {
+        val api = FakeMeApi()
+        val shell = mutableListOf<Me>()
+        val vm = GoalsViewModel(api, api.me, onMeChanged = { shell += it })
+        val echo = api.me.withUser { it.copy(goals = it.goals.copy(protein = 160)) }
+        api.patchResult = echo
+        vm.setGoal(Metric.Protein, "160")
+        vm.flush() // the screen is gone: no one collects anything from the ViewModel now
+        runCurrent()
+        assertEquals(listOf(echo), shell)
     }
 
     @Test

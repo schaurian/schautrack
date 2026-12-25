@@ -75,4 +75,26 @@ class StepUpModelTest {
         assertEquals(1, f.auth.calls("oidcExchange").size)
         assertTrue(m.state.value.done)
     }
+
+    // Backlog: the verifier lived only in the remembered model. Killing the app behind the
+    // Custom Tab lost it; a model rebuilt from the saved slot must still redeem the redirect.
+    @Test
+    fun `an SSO step-up started before the app was killed is redeemed by the rebuilt model`() {
+        f.auth.authInfo = AuthInfo(oidc = OidcProvider(label = "Pocket ID"))
+        val req = StepUpRequired(setOf(StepUpMethod.Oidc), false)
+        val slot = StepUpSsoSlot.inMemory()
+        val before = StepUpModel(f.apis, req, scope, 36, slot)
+        val url = before.oidcUrl("to.schauer.schautrack:/oidc-done")
+        val state = url.toHttpUrl().queryParameter("state")!!
+        val challenge = url.toHttpUrl().queryParameter("code_challenge")
+
+        val after = StepUpModel(f.apis, req, scope, 36, slot) // the process died; only the slot is left
+        assertTrue(after.awaitingOidc)
+        after.oidcRedirect(OidcRedirect("abc", null, state))
+        val args = f.auth.calls("oidcExchange").single().args
+        assertEquals("abc", args[0])
+        assertEquals("the verifier that matches the challenge sent", challenge, to.schauer.schautrack.data.auth.Pkce.challengeOf(args[1] as String))
+        assertTrue(after.state.value.done)
+        assertEquals("a redeemed verifier is not kept", null, slot.load())
+    }
 }

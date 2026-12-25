@@ -105,19 +105,18 @@ data class PlanState(
 
 /**
  * The Plan tab: GET /plan, the goal and metrics sheets, apply-budget, abandon.
- * After apply-budget it refetches `me` and publishes it on [meUpdates] (the
- * shell's `me`, so Today's ring and Settings show the new goal).
+ * After apply-budget it refetches `me` and hands it to [onMeChanged] (the
+ * shell's `me`, so Today's ring and Settings show the new goal), directly: a flow the
+ * screen collects lost it when the user left Plan before the refetch answered.
  */
 class PlanViewModel(
     private val api: PlanApi,
     private val meApi: MeApi,
     private val newKey: () -> String = { kotlin.uuid.Uuid.random().toString() },
+    private val onMeChanged: (Me) -> Unit = {},
 ) : ViewModel() {
     private val _state = MutableStateFlow(PlanState())
     val state: StateFlow<PlanState> = _state.asStateFlow()
-
-    private val _meUpdates = MutableSharedFlow<Me>(extraBufferCapacity = 4)
-    val meUpdates: SharedFlow<Me> = _meUpdates.asSharedFlow()
 
     private val _notices = MutableSharedFlow<PlanNotice>(extraBufferCapacity = 8)
     val notices: SharedFlow<PlanNotice> = _notices.asSharedFlow()
@@ -222,7 +221,7 @@ class PlanViewModel(
                 val p = api.plan()
                 val me = meApi.me()
                 _state.update { it.copy(plan = p, applying = false) }
-                _meUpdates.tryEmit(me)
+                onMeChanged(me)
                 _notices.tryEmit(PlanNotice.BudgetApplied)
             } catch (e: ApiException) {
                 _state.update { it.copy(applying = false) }

@@ -61,20 +61,47 @@ data class StepUpState(
 )
 
 /**
+ * Where a started SSO step-up keeps its PKCE verifier and state while the Custom Tab is
+ * open: the nav's saved state ([to.schauer.schautrack.ui.shell.NavState.keep], mirrored
+ * into a SavedStateHandle), so the system killing the app behind the tab does not lose
+ * the one secret that redeems the code coming back. [load] reads it, [save] writes or
+ * (null) forgets it.
+ */
+class StepUpSsoSlot(val load: () -> String?, val save: (String?) -> Unit) {
+    companion object {
+        /** A slot that lives only as long as the model (tests, previews). */
+        fun inMemory(): StepUpSsoSlot {
+            var v: String? = null
+            return StepUpSsoSlot({ v }, { v = it })
+        }
+
+        internal fun encode(p: Pkce) = "${p.verifier} ${p.state}"
+
+        internal fun decode(s: String?): Pkce? {
+            val (verifier, state) = s?.split(' ')?.takeIf { it.size == 2 } ?: return null
+            return runCatching { Pkce.of(verifier, state) }.getOrNull()
+        }
+    }
+}
+
+/**
  * The step-up sheet's logic (L7): password (+TOTP) via `POST
  * /api/auth/step-up`, a passkey via Credential Manager, or SSO via the B4
- * handoff with `purpose=step-up`. Secrets typed here are never stored.
+ * handoff with `purpose=step-up`. Typed secrets are never stored; the SSO
+ * handoff's verifier is kept in [sso] until its redirect is redeemed.
  */
 class StepUpModel(
     private val apis: Apis,
     private val required: StepUpRequired,
     private val scope: CoroutineScope,
     private val sdkInt: Int,
+    private val sso: StepUpSsoSlot = StepUpSsoSlot.inMemory(),
 ) {
     private val _state = MutableStateFlow(StepUpState(StepUpForm.of(required, sdkInt, null)))
     val state: StateFlow<StepUpState> = _state.asStateFlow()
 
-    private var pkce: Pkce? = null
+    /** A handoff started before the activity (or the process) was recreated is picked up again. */
+    private var pkce: Pkce? = StepUpSsoSlot.decode(sso.load())
 
     /** An SSO handoff was started and its redirect has not come back yet. */
     val awaitingOidc: Boolean get() = pkce != null
@@ -124,6 +151,7 @@ class StepUpModel(
     /** Starts SSO step-up; returns the Custom Tab URL to open. */
     fun oidcUrl(redirectUri: String): String {
         val p = Pkce.generate().also { pkce = it }
+        sso.save(StepUpSsoSlot.encode(p))
         _state.update { it.copy(busy = StepUpBusy.Oidc, error = null, failed = false) }
         return apis.auth.oidcStartUrl(p.challenge, p.state, OidcPurpose.StepUp, redirectUri).toString()
     }
@@ -133,6 +161,7 @@ class StepUpModel(
         val p = pkce ?: return
         if (r.state != p.state) return
         pkce = null
+        sso.save(null)
         val code = r.code
         if (code == null) {
             _state.update { it.copy(busy = null, failed = true, error = null) }

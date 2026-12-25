@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,16 +216,14 @@ fun PlanScreen(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: PlanViewModel = viewModel(key = "plan-${me.user.id}") { PlanViewModel(apis.plan, apis.me) }
+    val vm: PlanViewModel = viewModel(key = "plan-${me.user.id}") { PlanViewModel(apis.plan, apis.me, onMeChanged = onMeChanged) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val onMe by rememberUpdatedState(onMeChanged)
     val toasts = LocalStToastState.current
     val appliedMsg = stringResource(Res.string.dashboard__plan_toastbudgetapplied)
     val applyFailedMsg = stringResource(Res.string.dashboard__plan_toastbudgetapplyfailed)
     val clearedMsg = stringResource(Res.string.dashboard__plan_metricsform_toastcleared)
     val clearFailedMsg = stringResource(Res.string.dashboard__plan_metricsform_toastclearfailed)
     val failedMsg = stringResource(Res.string.common__errors_failedtosave)
-    LaunchedEffect(vm) { vm.meUpdates.collect { onMe(it) } }
     // Back on the tab: refetch, as the web refetches on mount (a unit or goal changed in Settings meanwhile).
     LaunchedEffect(vm) { vm.refreshIfLoaded() }
     LaunchedEffect(vm) {

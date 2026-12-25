@@ -48,6 +48,18 @@ class PreferencesTest {
     }
 
     @Test
+    fun `a preference's echo reaches the shell with no screen collecting`() = runTest {
+        val api = FakeMeApi()
+        val echo = api.me.let { it.copy(user = it.user.copy(weightUnit = "lb")) }
+        api.patchResult = echo
+        val shell = mutableListOf<to.schauer.schautrack.data.model.Me>()
+        val vm = PreferencesViewModel(api, api.me, onMeChanged = { shell += it })
+        vm.setWeightUnit("lb")
+        runCurrent()
+        assertEquals(listOf(echo), shell)
+    }
+
+    @Test
     fun `each preference is sent on its own`() = runTest {
         val api = FakeMeApi()
         val vm = PreferencesViewModel(api, api.me)

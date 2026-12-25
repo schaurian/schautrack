@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import to.schauer.schautrack.data.http.StepUpMethod
+import to.schauer.schautrack.data.http.StepUpRequired
 
 class NavStateTest {
     private object Sheet : Overlay
@@ -85,12 +87,33 @@ class NavStateTest {
         val back = NavState.restore(saved)
         assertEquals(Tab.Account, back.tab)
         assertEquals(Route.Admin(AdminSection.Invites), back.route)
-        assertEquals("the step-up sheet (a callback into a dead ViewModel) is dropped", AddFoodOverlay("2026-12-18"), back.overlay)
+        assertTrue("the step-up sheet comes back (without its retry callback)", back.overlay is StepUpOverlay)
         assertEquals("2026-12-18", back.kept(VIEWED_DAY_KEY_FOR_TEST))
 
         nav.close()
         nav.close()
         assertNull("closing the sheet is saved too", NavState.restore(saved).overlay)
+    }
+
+    // Backlog: the SSO step-up's PKCE verifier lived only in a remembered model, so the system
+    // killing the app behind the Custom Tab lost the sheet and the verifier, and the redirect
+    // coming back redeemed nothing.
+    @Test
+    fun `an open step-up sheet and its SSO handoff survive process death, and closing it forgets the verifier`() {
+        var saved: String? = null
+        val nav = NavState { saved = it }
+        val required = StepUpRequired(setOf(StepUpMethod.Oidc, StepUpMethod.Password), totpRequired = true)
+        nav.open(StepUpOverlay(required) {})
+        nav.keep(NavState.STEP_UP_SSO_KEY, "verifier state")
+
+        val back = NavState.restore(saved)
+        val o = back.overlay as StepUpOverlay
+        assertEquals(setOf(StepUpMethod.Oidc, StepUpMethod.Password), o.required.methods)
+        assertTrue(o.required.totpRequired)
+        assertEquals("verifier state", back.kept(NavState.STEP_UP_SSO_KEY))
+
+        nav.close(nav.overlay!!)
+        assertNull("a closed sheet's verifier is not kept", NavState.restore(saved).kept(NavState.STEP_UP_SSO_KEY))
     }
 
     @Test
