@@ -44,6 +44,11 @@ func TestReadmeDocumentsEveryEnvVar(t *testing.T) {
 	if len(seen) == 0 {
 		t.Fatal("no environment variables found in config.go — this test is not reading real code")
 	}
+	// Sentinel for the intSetting spelling: without it in the regex, every
+	// whole-number setting silently drops out of this check.
+	if !seen["RATE_LIMIT_AUTH"] {
+		t.Fatal("RATE_LIMIT_AUTH not found in config.go — the regex misses the spelling Load uses for it")
+	}
 
 	// A row in the env tables, not any backticked mention: RATE_LIMIT_BARCODE
 	// is named in the RATE_LIMIT_API_TOKEN row's prose, so deleting its own row

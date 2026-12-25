@@ -5,8 +5,13 @@ README. That gets you a running instance on `http://localhost:8080`. This page
 covers what comes next: an admin account, HTTPS behind a reverse proxy, email,
 single sign-on, passkeys, backups, upgrades, and what the common errors mean.
 
-Every command here was run against the published `compose.yml` and image. The
-commands assume you are in the directory that holds `compose.yml` and `.env`.
+The Compose commands, the Caddy, nginx and Traefik setups (over plain HTTP, and
+Caddy also with a local certificate), the backup, restore and upgrade steps and
+the troubleshooting cases were run against the published `compose.yml` and
+image. The TLS parts of the nginx and Traefik examples, the cron line, and the
+OIDC and passkey sections are written from the code and not tested end to end.
+The commands assume you are in the directory that holds `compose.yml` and
+`.env`.
 
 For Kubernetes, see the [Helm chart documentation](../helm/schautrack/README.md).
 
@@ -53,7 +58,7 @@ If a value is clearly invalid, the app refuses to start and says which one, for
 example:
 
 ```
-config load failed error="FATAL: invalid configuration: SMTP_FROM=\"Schautrack <noreply@example.com>\" must be a bare email address such as noreply@example.com (no display name or angle brackets)"
+{"level":"ERROR","msg":"config load failed","error":"FATAL: invalid configuration: AI_DAILY_LIMIT=\"ten\" is not a whole number (0 or more)\nSMTP_FROM=\"Schautrack <noreply@example.com>\" must be a bare email address such as noreply@example.com (no display name or angle brackets)"}
 ```
 
 Read it with `docker compose logs web`.
@@ -96,13 +101,17 @@ What the proxy has to do:
   or on `127.0.0.1:8080` from the host.
 - **Set `X-Forwarded-For` and `X-Forwarded-Proto`.** The app uses the rightmost
   `X-Forwarded-For` entry as the client IP for rate limiting, and
-  `X-Forwarded-Proto: https` to mark the session cookie `Secure`. Caddy,
+  `X-Forwarded-Proto: https` to mark the session cookie `Secure` (checked
+  through Caddy with HTTPS: the cookie came back `Secure`). Caddy,
   Traefik and nginx with the snippets below all handle this correctly. A
   client-supplied `X-Forwarded-For` was tested through each of them and did not
   reach the rate limiter.
-- **Not buffer `/events/entries`.** It is a Server-Sent Events stream that keeps
-  every open tab up to date. The app sends a keepalive every 25 seconds, so any
-  proxy read timeout above that works.
+- **Not buffer server-sent events** (`/events/entries` for the web app,
+  `/api/v1/events` for the API). They keep every open tab up to date. The app
+  sends a keepalive every 25 seconds, so any proxy read timeout above that
+  works. In testing, Caddy, Traefik and nginx with its defaults all delivered
+  an event within about 20 ms; the nginx settings below are a precaution
+  against buffering that other nginx configuration (`gzip`, caching) can add.
 
 If you chain two proxies (for example a CDN in front of nginx), the rightmost
 entry is the CDN's address, and every visitor shares one rate-limit bucket.
@@ -170,14 +179,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    # Server-Sent Events: stream, don't buffer, keep the connection open.
-    location /events/ {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        # Server-sent events: stream, don't buffer, keep connections open.
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_buffering off;
@@ -256,9 +258,11 @@ OIDC_CLIENT_SECRET=...
 - Set **`BASE_URL`** (or `OIDC_REDIRECT_URL` with the full callback URL). If
   neither is set, the app sends the provider no redirect URI and the provider
   rejects the sign-in.
-- The app fetches the issuer's discovery document at startup. If that fails
-  (wrong URL, or the provider unreachable from the container), the log says
-  `OIDC init failed` and the SSO button does not appear.
+- The app fetches the issuer's discovery document once, at startup. If that
+  fails (wrong URL, or the provider unreachable from the container), the log
+  says `OIDC init failed`. The SSO button still shows on the login page, but
+  sign-in through it does not work until the app is restarted with the issuer
+  reachable.
 - New SSO users skip invite-only mode unless `OIDC_REQUIRE_INVITE=true`.
 
 ## Passkeys
@@ -400,8 +404,8 @@ check `/admin`: a value set there applies only when the variable is not set in
 **`docker compose up -d` did not upgrade.**
 It reuses the image already on disk. Run `docker compose pull` first.
 
-**The SSO button is missing, or the provider says the redirect URI is invalid
-or missing.**
+**SSO sign-in fails, or the provider says the redirect URI is invalid or
+missing.**
 See [Single sign-on](#single-sign-on-oidc): the log line `OIDC init failed`,
 `BASE_URL` unset, or a callback URL at the provider that does not match
 `<BASE_URL>/auth/oidc/callback` exactly.

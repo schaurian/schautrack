@@ -608,8 +608,13 @@ helm upgrade schautrack oci://ghcr.io/schaurian/charts/schautrack \
 The app migrates its schema on startup, and there is no downgrade. Take a
 database backup first: a dump for `mode: bundled`, as in
 [the Compose backup section](../../docs/self-hosting.md#backups) with
-`kubectl exec deploy/schautrack-postgresql` in place of
-`docker compose exec db`, or a CloudNativePG backup for `mode: cnpg`.
+`kubectl exec` in place of `docker compose exec`, or a CloudNativePG backup for
+`mode: cnpg`:
+
+```bash
+kubectl exec deploy/schautrack-postgresql -- \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > schautrack.dump
+```
 
 ### Next release
 
@@ -618,6 +623,14 @@ database backup first: a dump for `mode: bundled`, as in
   migrations are still retrying against a database that is not up yet.
   Adding it changes the pod template, so the upgrade rolls the pods once.
   Set `startupProbe: null` to keep the old behaviour.
+- **Invalid values stop the app at startup** instead of falling back
+  silently: a whole-number setting that is not one (`ai.dailyLimit`,
+  `smtp.port`, `config.rateLimit.*`), an `smtp.from` with a display name, or a
+  `passkeys.rpId` with a scheme, port or path. The pod crash-loops and its log
+  names the value.
+- **Numbers of 1000000 or more from a values file** now render as digits.
+  They rendered as `1e+06`, which the app ignored (it used the default) and
+  would now refuse.
 
 ### First release after 2.11.1
 

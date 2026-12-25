@@ -289,3 +289,14 @@ Usage: {{ include "schautrack.renderProbe" (dict "block" .Values.livenessProbe "
 {{- end }}
 {{- include "schautrack.renderProbeYAML" (dict "block" $block "indent" .indent) }}
 {{- end -}}
+
+{{/*
+A whole-number value as an env string. YAML numbers from a values file reach
+the template as float64, and `quote` prints a float64 of 1000000 or more as
+"1e+06". The app refuses that at startup (config.Load wants a whole number), so
+render floats through int64. Strings pass through unchanged, so a typo still
+reaches the app and is reported there by name.
+*/}}
+{{- define "schautrack.envInt" -}}
+{{- if kindIs "float64" . -}}{{ . | int64 | toString | quote }}{{- else -}}{{ . | toString | quote }}{{- end -}}
+{{- end }}
