@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -58,7 +59,8 @@ class PrivacyLinkTest {
 
     /** Renders [content] with a platform that records what it opens; clicks the node tagged [tag]; returns its text. */
     private fun clickTag(tag: String, content: @Composable () -> Unit): String {
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
         val real = AndroidPlatform(activity)
         val recording = object : Platform by real {
             override fun openInBrowser(url: String) { opened += url }
@@ -79,6 +81,12 @@ class PrivacyLinkTest {
             n.config.getOrNull(SemanticsActions.OnClick) ?: n.children.firstNotNullOfOrNull(::onClick)
         val click = onClick(node) ?: error("$tag is not clickable")
         activity.runOnUiThread { click.action?.invoke() }
+        settle()
+        // Leave nothing composing for the next Robolectric test in this JVM (the global
+        // snapshot apply notifier is shared): flush, then tear the activity down.
+        Snapshot.sendApplyNotifications()
+        settle()
+        controller.pause().stop().destroy()
         settle()
         return label
     }
