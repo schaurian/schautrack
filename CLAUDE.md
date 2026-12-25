@@ -15,6 +15,7 @@ This document contains important context and decisions for Claude Code when work
 - AI-powered calorie estimation from food photos (OpenAI, Claude, Gemini, or Ollama)
 - Macro (macronutrient) tracking — protein, carbs, fat, fiber, sugar (`service/macros.go`, `POST /settings/macros`)
 - Saved foods — reusable quick-add favorites that can be tracked into entries (`handler/saved_foods.go`, `/api/saved-foods`)
+- Copy entries and recent foods — copy selected entries or a whole day to another day in one atomic call, and re-log a recent food with one tap; own entries only (`handler/entries_copy.go`, `POST /entries/copy`, `GET /entries/recent`, v1 `/api/v1/entries/copy` and `/recent`)
 - Recurring per-day todos (`handler/todos.go`, `service/todos.go`, `/api/todos`)
 - Weight tracking
 - Body-fat percentage per weight entry (`weight_entries.body_fat`, opt-in via `users.body_fat_enabled`) — drives lean/fat mass and a Katch-McArdle BMR in the planner (`service/bodycomp.go`)
@@ -265,7 +266,7 @@ unversioned and changes freely; this one is a contract.
    session surface and is step-up gated. If a token could create another token, one
    leaked read-only token would escalate to a permanent full-scope one.
 6. **Non-idempotent creates must honour `Idempotency-Key`.** Every v1 `POST` is
-   wrapped in `withIdempotency` — `POST /entries`, `/entries/{id}/save-as-food`,
+   wrapped in `withIdempotency` — `POST /entries`, `/entries/copy`, `/entries/{id}/save-as-food`,
    `/todos`, `/saved-foods`, `/saved-foods/{id}/track`, `/link-requests`,
    `/link-requests/{id}/accept`, `/plan/goal/apply-budget`, and `/ai/estimate`
    (via `withIdempotencyLimit`, which buffers up to 10 MB for the photo). If you add another endpoint that creates something, wrap it

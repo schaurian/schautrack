@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/types';
@@ -111,6 +111,25 @@ describe('EntryList copy', () => {
     renderList({ canEdit: false, todayStr: undefined });
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy day to today' })).toBeNull();
+  });
+
+  it('Copy to… copies to a chosen past day and refuses a typed future one', async () => {
+    const user = userEvent.setup();
+    vi.mocked(copyEntries).mockResolvedValue({ ok: true, date: '2026-12-22', ids: [31] });
+    const { onCopied } = renderList();
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bread' }));
+    await user.click(screen.getByRole('button', { name: 'Copy to…' }));
+    const field = screen.getByLabelText('Copy to date');
+    const confirm = screen.getByTestId('copy-to-date-confirm');
+
+    fireEvent.change(field, { target: { value: '2026-12-26' } });
+    expect(confirm).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: '2026-12-22' } });
+    await user.click(confirm);
+    expect(copyEntries).toHaveBeenCalledWith({ entry_ids: [2], target_date: '2026-12-22' });
+    await waitFor(() => expect(onCopied).toHaveBeenCalledWith('2026-12-22'));
   });
 
   it('copies one entry from its menu, and Undo deletes exactly the copies', async () => {

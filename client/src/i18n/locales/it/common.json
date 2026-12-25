@@ -210,7 +210,9 @@
     "passkeyMayBeCopied": "Questa passkey è stata rifiutata perché potrebbe essere stata copiata. Accedi in un altro modo e rimuovila in Impostazioni.",
     "caloriesComputed": "Le calorie di questa voce sono calcolate da proteine, carboidrati e grassi.",
     "savedFoodEmpty": "Una voce richiede almeno un valore di calorie o un macro. Questo alimento salvato non ha né l'uno né l'altro.",
-    "noFoodInDescription": "Non è stato possibile riconoscere cibo nella descrizione."
+    "noFoodInDescription": "Non è stato possibile riconoscere cibo nella descrizione.",
+    "entryNotFound": "Questa voce non esiste più.",
+    "nothingToCopy": "Quel giorno non ha voci da copiare."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Questo dispositivo ha già una passkey per il tuo account.",

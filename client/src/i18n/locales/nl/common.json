@@ -210,7 +210,9 @@
     "passkeyMayBeCopied": "Deze passkey is geweigerd omdat hij mogelijk is gekopieerd. Log op een andere manier in en verwijder hem in Instellingen.",
     "caloriesComputed": "De calorieën van dit item worden berekend uit eiwitten, koolhydraten en vet.",
     "savedFoodEmpty": "Een item heeft minstens een caloriewaarde of één macro nodig. Dit opgeslagen voedingsmiddel heeft geen van beide.",
-    "noFoodInDescription": "Er is geen eten herkend in de beschrijving."
+    "noFoodInDescription": "Er is geen eten herkend in de beschrijving.",
+    "entryNotFound": "Dat item bestaat niet meer.",
+    "nothingToCopy": "Die dag heeft geen items om te kopiëren."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Dit apparaat heeft al een passkey voor je account.",

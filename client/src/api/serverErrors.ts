@@ -68,6 +68,9 @@ const SERVER_ERRORS: Record<string, () => string> = {
   'Image too large. Maximum size is 10MB.': () => i18n.t('serverErrors.imageTooLarge', { ns: 'common' }),
   'Invalid barcode format.': () => i18n.t('serverErrors.invalidBarcode', { ns: 'common' }),
   'Could not identify food in the description.': () => i18n.t('serverErrors.noFoodInDescription', { ns: 'common' }),
+  // Copying entries (a recent food or a selection whose entry was deleted meanwhile)
+  'Entry not found': () => i18n.t('serverErrors.entryNotFound', { ns: 'common' }),
+  'No entries to copy': () => i18n.t('serverErrors.nothingToCopy', { ns: 'common' }),
 };
 
 /** The server's message in the UI language when it is a known one, else unchanged. */

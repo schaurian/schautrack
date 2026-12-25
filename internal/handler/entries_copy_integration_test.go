@@ -332,3 +332,25 @@ func TestSessionCopyEntriesAndRecentFoods(t *testing.T) {
 		t.Errorf("recent: status %d body %s", rec.Code, rec.Body.String())
 	}
 }
+
+// A copy that fails part-way — here the second entry's calories, computed
+// from its macros under auto-calc, exceed the per-entry maximum after the
+// first copy was already inserted — rolls back whole: nothing lands.
+func TestV1CopyEntriesRollsBackWhenALaterEntryFails(t *testing.T) {
+	e := newV1Env(t)
+	e.enableAutoCalc()
+	token := e.token(service.ScopeEntriesWrite)
+	day := utcDay(-1)
+
+	fine := e.seedEntry(e.UserID, day, sp("Fine"), 100, nil, nil, nil, nil, nil, time.Now().Add(-27*time.Hour))
+	huge := e.seedEntry(e.UserID, day, sp("Huge"), 100, ip(999), ip(999), ip(999), nil, nil, time.Now().Add(-26*time.Hour))
+
+	p := requireProblem(t, e.post("/api/v1/entries/copy", token, fmt.Sprintf(`{"entry_ids":[%d,%d]}`, fine, huge)),
+		http.StatusUnprocessableEntity)
+	if len(p.InvalidParams) == 0 || p.InvalidParams[0].Name != "entry_ids" {
+		t.Errorf("invalid_params = %+v, want entry_ids", p.InvalidParams)
+	}
+	if n := e.entryCountOn(e.UserID, utcDay(0)); n != 0 {
+		t.Errorf("today has %d entries, want 0: the copy of Fine must roll back with Huge", n)
+	}
+}

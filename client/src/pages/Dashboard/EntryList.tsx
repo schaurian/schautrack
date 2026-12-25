@@ -237,7 +237,8 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
                 />
                 <Button
                   type="button"
-                  disabled={!copyTarget || copying}
+                  // max only bounds the picker; a typed later day is refused here.
+                  disabled={!copyTarget || (!!todayStr && copyTarget > todayStr) || copying}
                   onClick={() => { setCopyToOpen(false); void runCopy(visibleSelected, copyTarget); }}
                   data-testid="copy-to-date-confirm"
                 >
