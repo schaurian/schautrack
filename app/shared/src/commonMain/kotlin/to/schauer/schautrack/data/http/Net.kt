@@ -175,7 +175,16 @@ class HttpReply(val code: Int, private val headers: Map<String, List<String>>, v
 class TransportFailure(cause: Throwable?) : IOException(cause?.message, cause)
 
 /** An open event stream: its status and headers, and its body as lines until the server closes it. */
-class StreamReply(val code: Int, val contentType: String?, val lines: Flow<String>)
+class StreamReply(
+    val code: Int,
+    val contentType: String?,
+    val lines: Flow<String>,
+    private val headers: Map<String, List<String>> = emptyMap(),
+) {
+    /** The first value of header [name], compared case-insensitively. */
+    fun header(name: String): String? =
+        headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.firstOrNull()
+}
 
 interface HttpTransport {
     /** Sends [call] and reads the whole body. Throws [TransportFailure] when no response arrived. */

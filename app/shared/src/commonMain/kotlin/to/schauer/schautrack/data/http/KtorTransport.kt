@@ -57,7 +57,7 @@ class KtorTransport(
      */
     override suspend fun <T> stream(call: HttpCall, readTimeoutMs: Long, consume: suspend (StreamReply) -> T): T = guarded {
         coroutineScope {
-            val head = CompletableDeferred<Pair<Int, String?>>()
+            val head = CompletableDeferred<Pair<Int, Map<String, List<String>>>>()
             val lines = Channel<String>(Channel.RENDEZVOUS)
             val reader = launch {
                 try {
@@ -68,7 +68,7 @@ class KtorTransport(
                             requestTimeoutMillis = Long.MAX_VALUE
                         }
                     }.execute { r ->
-                        head.complete(r.status.value to r.headers[HttpHeaders.ContentType])
+                        head.complete(r.status.value to r.headerMap())
                         val channel = r.bodyAsChannel()
                         while (true) lines.send(channel.readUTF8Line() ?: break)
                     }
@@ -86,8 +86,9 @@ class KtorTransport(
                 }
             }
             try {
-                val (code, contentType) = head.await()
-                consume(StreamReply(code, contentType, lines.receiveAsFlow()))
+                val (code, headers) = head.await()
+                val contentType = headers.entries.firstOrNull { it.key.equals(HttpHeaders.ContentType, ignoreCase = true) }?.value?.firstOrNull()
+                consume(StreamReply(code, contentType, lines.receiveAsFlow(), headers))
             } finally {
                 reader.cancel()
             }

@@ -66,7 +66,12 @@ fun StepUpSheet(
 ) {
     val scope = rememberCoroutineScope()
     val platform = LocalPlatform.current
-    val model = remember(required) { StepUpModel(apis, required, scope, platformApiLevel) }
+    val model = remember(required) {
+        StepUpModel(
+            apis, required, scope, platformApiLevel,
+            StepUpSsoSlot(load = { nav.kept(NavState.STEP_UP_SSO_KEY) }, save = { nav.keep(NavState.STEP_UP_SSO_KEY, it) }),
+        )
+    }
     val s by model.state.collectAsStateWithLifecycle()
     var password by remember(required) { mutableStateOf("") }
     var totp by remember(required) { mutableStateOf("") }

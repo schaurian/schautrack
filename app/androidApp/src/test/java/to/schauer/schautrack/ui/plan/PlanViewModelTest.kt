@@ -104,9 +104,9 @@ class PlanViewModelTest {
     fun `apply budget refetches the plan and me, and publishes the new goal`() = runTest {
         val api = FakePlanApi(Plan(metrics = complete, goal = goal(75.0, 0.5), currentWeight = 80.0, currentCalorieGoal = 2000))
         val meApi = FakeMeApi()
-        val vm = PlanViewModel(api, meApi, newKey = { "key-1" })
         val got = mutableListOf<Me>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.meUpdates.toList(got) }
+        // No collector: the shell gets the new goal even when Plan was left before me answered.
+        val vm = PlanViewModel(api, meApi, newKey = { "key-1" }, onMeChanged = { got += it })
         val after = fakeMe().let { it.copy(user = it.user.copy(dailyGoal = 1800, goals = it.user.goals.copy(calories = 1800))) }
         meApi.me = after
         api.plan = api.plan.copy(currentCalorieGoal = 1800)

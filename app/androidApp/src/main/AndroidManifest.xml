@@ -31,17 +31,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The OIDC handoff's redirect (RFC 8252 private-use scheme, PKCE):
-                 <applicationId>:/oidc-done?code=… A path filter needs a host, which
-                 this URI has none of, so the filter matches the scheme only;
-                 OidcRedirectBus checks the scheme and the path itself, since any
-                 app can send this intent. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="${applicationId}" />
-            </intent-filter>
             <!-- Invite links (https://<hosted server>/register?invite=CODE) open Register. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -51,6 +40,25 @@
                 <data android:host="production.schautrack.com" />
                 <data android:host="staging.schautrack.com" />
                 <data android:path="/register" />
+            </intent-filter>
+        </activity>
+        <!-- The OIDC handoff's redirect (RFC 8252 private-use scheme, PKCE):
+             <applicationId>:/oidc-done?code=… A path filter needs a host, which
+             this URI has none of, so the filter matches the scheme only;
+             OidcRedirectBus checks the scheme and the path itself, since any
+             app can send this intent. OidcRedirectActivity forwards it to the
+             MainActivity under the Custom Tab (see its KDoc). -->
+        <activity
+            android:name=".OidcRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" />
             </intent-filter>
         </activity>
 

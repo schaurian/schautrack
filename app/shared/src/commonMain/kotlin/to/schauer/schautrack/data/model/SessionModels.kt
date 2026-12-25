@@ -1,8 +1,10 @@
 package to.schauer.schautrack.data.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 
 // The session surface (cookie + CSRF): the JSON the Go handlers write, which
 // is camelCase in most places. Only what the app reads is modelled; unknown
@@ -117,13 +119,19 @@ data class SessionUser(
     val authMethod: String = "",
 )
 
-/** service.OIDCAccount has no json tags, so its keys are the Go field names. */
+/**
+ * service.OIDCAccount. Its keys were the Go field names (`ID`, `Provider`, …) until
+ * server #900 gave it json tags (`id`, `provider`, …); both are read, so the Account
+ * screen opens against either server. With only `ID` the app crashed there for every
+ * account with an SSO link on a server with #900.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class OidcAccount(
-    @SerialName("ID") val id: Long,
-    @SerialName("Provider") val provider: String = "",
-    @SerialName("Email") val email: String = "",
-    @SerialName("CreatedAt") val createdAt: String = "",
+    @SerialName("id") @JsonNames("ID") val id: Long,
+    @SerialName("provider") @JsonNames("Provider") val provider: String = "",
+    @SerialName("email") @JsonNames("Email") val email: String = "",
+    @SerialName("createdAt") @JsonNames("CreatedAt") val createdAt: String = "",
 )
 
 data class AccountSettings(
