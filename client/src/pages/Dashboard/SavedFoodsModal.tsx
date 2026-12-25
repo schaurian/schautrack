@@ -482,6 +482,9 @@ function SavedFoodRow({
               onKeyDown={handleKeyDown}
               maxLength={80}
               aria-label={t('entries.nameFieldLabel')}
+              // A new food opens straight into this field: without a hint it
+              // was an unlabelled empty box.
+              placeholder={draft ? t('savedFoods.draftNamePlaceholder') : undefined}
               autoFocus
             />
           ) : (

@@ -367,6 +367,7 @@
     "daysAgo_other": "vor {{count}} Tagen",
     "deleteButton": "Löschen",
     "deleteEntryTitle": "Gewichtseintrag löschen",
+    "invalidWeight": "Gib ein Gewicht über 0 ein.",
     "sectionTitle": "Gewicht",
     "toastBodyFatCleared": "Körperfett entfernt",
     "toastBodyFatInvalid": "Körperfett muss zwischen 0 und {{max}} % liegen",

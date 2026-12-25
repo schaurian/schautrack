@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadingButton } from '@/components/app/LoadingButton';
+import { ErrorState } from '@/components/app/ErrorState';
 import { formatDate } from '@/lib/format';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isAtTokenLimit, isTokenExpired } from '@/lib/apiTokenLimits';
@@ -42,6 +43,10 @@ export default function ApiTokenSettings() {
   const [scopes, setScopes] = useState<ScopeInfo[]>([]);
   const [max, setMax] = useState(20);
   const [loaded, setLoaded] = useState(false);
+  // A failed load is not "no tokens": an empty list there told the user they
+  // had none (and invited a duplicate) when the request had simply failed.
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [retrying, setRetrying] = useState(false);
 
   const [creating, setCreating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -65,8 +70,9 @@ export default function ApiTokenSettings() {
       setTokens(data.tokens || []);
       setScopes(data.scopes || []);
       setMax(data.max || 20);
-    } catch {
-      /* The card simply stays empty; the page has other content. */
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err);
     } finally {
       setLoaded(true);
     }
@@ -134,6 +140,21 @@ export default function ApiTokenSettings() {
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-11 w-full" />
       </div>
+    );
+  }
+
+  // Never over the one-time secret: it is shown once and must stay readable.
+  if (loadError && !freshToken) {
+    return (
+      <ErrorState
+        error={loadError}
+        retrying={retrying}
+        onRetry={async () => {
+          setRetrying(true);
+          await refresh();
+          setRetrying(false);
+        }}
+      />
     );
   }
 

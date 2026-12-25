@@ -195,7 +195,8 @@
       "todos": "Taken",
       "notes": "Notities",
       "updateFailed": "Bijwerken van delen mislukt",
-      "savedfoods": "Opgeslagen voeding"
+      "savedfoods": "Opgeslagen voeding",
+      "hint": "Ieder kiest zelf wat hij deelt. Hun dag verschijnt op je dashboard zodra ze iets met je delen."
     },
     "confirmRemove": {
       "title": "{{name}} verwijderen?",

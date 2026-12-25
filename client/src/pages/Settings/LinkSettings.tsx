@@ -259,6 +259,9 @@ function LinkRow({ link, onRemove, onUpdate }: { link: AcceptedLink; onRemove: (
             </Label>
           ))}
         </div>
+        {/* Shares start off on both sides, so an accepted link showed nothing
+            on either dashboard and nothing said why. */}
+        <p className="text-sm text-muted-foreground">{t('link.share.hint')}</p>
       </form>
     </div>
   );

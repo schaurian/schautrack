@@ -195,7 +195,8 @@
       "todos": "Tâches",
       "notes": "Notes",
       "updateFailed": "Échec de la mise à jour du partage",
-      "savedfoods": "Aliments enregistrés"
+      "savedfoods": "Aliments enregistrés",
+      "hint": "Chacun choisit ce qu'il partage. Sa journée apparaît sur votre tableau de bord dès qu'il partage quelque chose avec vous."
     },
     "confirmRemove": {
       "title": "Retirer {{name}} ?",

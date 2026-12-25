@@ -195,7 +195,8 @@
       "todos": "Tareas",
       "notes": "Notas",
       "updateFailed": "No se pudo actualizar el uso compartido",
-      "savedfoods": "Alimentos guardados"
+      "savedfoods": "Alimentos guardados",
+      "hint": "Cada uno elige qué compartir. Su día aparece en tu panel en cuanto comparta algo contigo."
     },
     "confirmRemove": {
       "title": "¿Quitar a {{name}}?",

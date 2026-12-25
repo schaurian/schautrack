@@ -367,6 +367,7 @@
     "daysAgo_other": "{{count}} dagen geleden",
     "deleteButton": "Verwijderen",
     "deleteEntryTitle": "Gewichtsitem verwijderen",
+    "invalidWeight": "Voer een gewicht boven 0 in.",
     "sectionTitle": "Gewicht",
     "toastBodyFatCleared": "Vetpercentage verwijderd",
     "toastBodyFatInvalid": "Vetpercentage moet tussen 0 en {{max}} % liggen",

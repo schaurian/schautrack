@@ -37,3 +37,30 @@ describe('api() fallback error message', () => {
     await expect(api('/api/anything')).rejects.toThrow('Invalid date');
   });
 });
+
+// fetch() rejects with a bare TypeError ("Failed to fetch") when the server
+// cannot be reached; that text went straight into the toast.
+describe('api() when the server cannot be reached', () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await i18n.changeLanguage('en');
+  });
+
+  it('says the user appears to be offline instead of "Failed to fetch"', async () => {
+    await i18nReady;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    await expect(api('/api/anything')).rejects.toThrow('You appear to be offline. Check your connection and try again.');
+  });
+
+  it('says so on a write too, before any CSRF token is cached', async () => {
+    await i18nReady;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    await expect(api('/entries', { method: 'POST', body: '{}' })).rejects.toThrow(/appear to be offline/);
+  });
+
+  it('lets an abort through unchanged', async () => {
+    await i18nReady;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new DOMException('aborted', 'AbortError'))));
+    await expect(api('/api/anything')).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

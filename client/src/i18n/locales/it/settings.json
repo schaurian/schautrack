@@ -195,7 +195,8 @@
       "todos": "Cose da fare",
       "notes": "Note",
       "updateFailed": "Impossibile aggiornare la condivisione",
-      "savedfoods": "Alimenti salvati"
+      "savedfoods": "Alimenti salvati",
+      "hint": "Ognuno sceglie cosa condividere. La sua giornata compare nella tua dashboard non appena condivide qualcosa con te."
     },
     "confirmRemove": {
       "title": "Rimuovere {{name}}?",

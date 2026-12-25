@@ -70,6 +70,9 @@ export default function App() {
             // Undo must stay clickable over it (saved-food-undo spec).
             toast: 'pointer-events-auto bg-popover text-popover-foreground border',
             error: 'text-destructive',
+            // Undo is the only way back from a delete, and sonner draws it 24px
+            // tall: give it the 44px touch target below lg like every button.
+            actionButton: 'min-h-11 min-w-11 lg:min-h-6 lg:min-w-0',
           },
         }}
       />

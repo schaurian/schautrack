@@ -367,6 +367,7 @@
     "daysAgo_other": "Il y a {{count}} jours",
     "deleteButton": "Supprimer",
     "deleteEntryTitle": "Supprimer l'entrée de poids",
+    "invalidWeight": "Saisissez un poids supérieur à 0.",
     "sectionTitle": "Poids",
     "toastBodyFatCleared": "Masse grasse supprimée",
     "toastBodyFatInvalid": "La masse grasse doit être comprise entre 0 et {{max}} %",
