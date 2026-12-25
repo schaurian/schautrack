@@ -8,10 +8,21 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Version name/code are supplied by CI (VERSION_NAME / VERSION_CODE); fall back
-// to sane defaults for local builds.
-val resolvedVersionName: String = System.getenv("VERSION_NAME") ?: "1.0.0"
-val resolvedVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+// Version name/code come from the committed app/version.properties, so a build of an
+// android-v* tag (F-Droid builds from source, with no environment) carries that release's
+// version. app/scripts/release_version.py bumps and checks it. VERSION_NAME /
+// VERSION_CODE still override it: android-staging.yml versions the staging package itself.
+val versionProps = java.util.Properties().apply {
+    load(
+        java.io.StringReader(
+            providers.fileContents(rootProject.layout.projectDirectory.file("version.properties")).asText.get(),
+        ),
+    )
+}
+val resolvedVersionName: String = System.getenv("VERSION_NAME")
+    ?: requireNotNull(versionProps.getProperty("versionName")) { "version.properties has no versionName" }
+val resolvedVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull()
+    ?: requireNotNull(versionProps.getProperty("versionCode")?.toIntOrNull()) { "version.properties has no integer versionCode" }
 
 android {
     namespace = "to.schauer.schautrack"
@@ -91,6 +102,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // java.time (kotlinx-datetime on the JVM) on minSdk 24.
         isCoreLibraryDesugaringEnabled = true
+    }
+    // No Google "Dependency Info" block: it is an encrypted dependency list in the APK
+    // signing block (ID 0x504B4453) and in the AAB (BUNDLE-METADATA/.../dependencies.pb)
+    // that only Google can read. F-Droid refuses an APK with an extra signing block, and
+    // Play does not require it (it only feeds the Console's SDK insights).
+    // app/scripts/check_dependency_info.py checks the built artefacts.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures {
         buildConfig = true
