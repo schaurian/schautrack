@@ -1,7 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"math"
+	"net/mail"
 	"net/url"
 	"os"
 	"regexp"
@@ -110,64 +113,77 @@ func Load() (*Config, error) {
 		port = "3000"
 	}
 
-	aiDailyLimit, _ := strconv.Atoi(os.Getenv("AI_DAILY_LIMIT"))
-	passwordHashConcurrency, _ := strconv.Atoi(os.Getenv("PASSWORD_HASH_CONCURRENCY"))
-	// Parsed as 32-bit: pgxpool stores MaxConns as int32.
-	dbPoolMaxConns64, _ := strconv.ParseInt(os.Getenv("DB_POOL_MAX_CONNS"), 10, 32)
-	dbPoolMaxConns := int(dbPoolMaxConns64)
-
-	rateLimitAuth, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_AUTH"))
-	if rateLimitAuth == 0 {
-		rateLimitAuth = 10
+	// Every integer setting goes through envInt, which refuses a value that is
+	// not a whole number instead of quietly falling back. Before, a typo such
+	// as AI_DAILY_LIMIT=ten parsed as 0 — "unlimited" — and RATE_LIMIT_AUTH=1O
+	// (letter O) as the default, with nothing in the log to say so. All bad
+	// values are collected so one restart reports every one of them.
+	var errs []error
+	intSetting := func(name string, def int) int {
+		n, err := envInt(name, def)
+		if err != nil {
+			errs = append(errs, err)
+		}
+		return n
 	}
 
-	rateLimitStrict, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_STRICT"))
-	if rateLimitStrict == 0 {
-		rateLimitStrict = 5
+	// 0 or unset = unlimited, so the default is 0.
+	aiDailyLimit := intSetting("AI_DAILY_LIMIT", 0)
+
+	// 0 or unset leaves the choice to the consumer: GOMAXPROCS for the hash
+	// gate, database.DefaultMaxConns for the pool.
+	passwordHashConcurrency := intSetting("PASSWORD_HASH_CONCURRENCY", 0)
+	dbPoolMaxConns := intSetting("DB_POOL_MAX_CONNS", 0)
+	// pgxpool stores MaxConns as int32.
+	if dbPoolMaxConns > math.MaxInt32 {
+		errs = append(errs, fmt.Errorf("DB_POOL_MAX_CONNS=%d is too large (at most %d)", dbPoolMaxConns, math.MaxInt32))
 	}
+
+	// For the rate limits, 0 or unset means the default.
+	rateLimitAuth := intSetting("RATE_LIMIT_AUTH", 10)
+	rateLimitStrict := intSetting("RATE_LIMIT_STRICT", 5)
 
 	// Requests per IP per minute on /api/v1. Set well above the auth limiters:
 	// a script syncing a day of entries makes dozens of calls in a burst, which
 	// is normal behaviour for an API and abuse for a login form.
-	rateLimitAPI, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_API"))
-	if rateLimitAPI == 0 {
-		rateLimitAPI = 120
-	}
+	rateLimitAPI := intSetting("RATE_LIMIT_API", 120)
 
 	// Per-token ceiling. Lower than the per-IP one on purpose: the IP limiter
 	// has to accommodate several tokens sharing an address, while a single
 	// token has no such excuse.
-	rateLimitAPIToken, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_API_TOKEN"))
-	if rateLimitAPIToken == 0 {
-		rateLimitAPIToken = 60
-	}
+	rateLimitAPIToken := intSetting("RATE_LIMIT_API_TOKEN", 60)
 
 	// The barcode limiter was the only one in the app with no environment
 	// variable (#366), so an operator whose users hit "too many requests" on
 	// scanning had no way to raise it short of rebuilding. 30/min matches the
 	// literal it replaces, and 0/unset means the default, exactly like the
 	// four above.
-	rateLimitBarcode, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_BARCODE"))
-	if rateLimitBarcode == 0 {
-		rateLimitBarcode = 30
-	}
+	rateLimitBarcode := intSetting("RATE_LIMIT_BARCODE", 30)
 
 	// Link requests are an account-existence oracle ("no account for that
 	// email"), so they are metered per account per hour. 10 comfortably covers
 	// MaxLinks (10) plus typos; 0/unset means the default, like the others.
-	rateLimitLinkRequest, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_LINK_REQUEST"))
-	if rateLimitLinkRequest == 0 {
-		rateLimitLinkRequest = 10
+	rateLimitLinkRequest := intSetting("RATE_LIMIT_LINK_REQUEST", 10)
+
+	smtpPort := intSetting("SMTP_PORT", 587)
+	if smtpPort > 65535 {
+		errs = append(errs, fmt.Errorf("SMTP_PORT=%d is not a port number (1-65535)", smtpPort))
+	}
+
+	if err := validateSMTPFrom(os.Getenv("SMTP_FROM")); err != nil {
+		errs = append(errs, err)
+	}
+	if err := validateRPID(os.Getenv("PASSKEYS_RP_ID")); err != nil {
+		errs = append(errs, err)
 	}
 
 	iosAppIDs, err := parseIOSAppIDs(os.Getenv("IOS_APP_IDS"))
 	if err != nil {
-		return nil, err
+		errs = append(errs, err)
 	}
 
-	smtpPort, _ := strconv.Atoi(os.Getenv("SMTP_PORT"))
-	if smtpPort == 0 {
-		smtpPort = 587
+	if len(errs) > 0 {
+		return nil, fmt.Errorf("FATAL: invalid configuration: %w", errors.Join(errs...))
 	}
 
 	return &Config{
@@ -177,8 +193,8 @@ func Load() (*Config, error) {
 		BuildVersion: envOr("BUILD_VERSION", "dev"),
 
 		PprofAddr:               strings.TrimSpace(os.Getenv("PPROF_ADDR")),
-		PasswordHashConcurrency: max(passwordHashConcurrency, 0),
-		DBPoolMaxConns:          max(dbPoolMaxConns, 0),
+		PasswordHashConcurrency: passwordHashConcurrency,
+		DBPoolMaxConns:          dbPoolMaxConns,
 
 		RobotsIndex: os.Getenv("ROBOTS_INDEX") == "true",
 		BaseURL:     os.Getenv("BASE_URL"),
@@ -243,10 +259,62 @@ func parseIOSAppIDs(s string) ([]string, error) {
 	ids := parseCSV(s)
 	for _, id := range ids {
 		if !iosAppIDPattern.MatchString(id) {
-			return nil, fmt.Errorf("FATAL: IOS_APP_IDS entry %q is not TEAMID.bundle.id", id)
+			return nil, fmt.Errorf("IOS_APP_IDS entry %q is not TEAMID.bundle.id", id)
 		}
 	}
 	return ids, nil
+}
+
+// envInt reads a whole-number setting. Unset, empty or 0 gives def; anything
+// that is not a non-negative integer is an error naming the variable, so a
+// typo stops startup instead of silently becoming the default (or, for
+// AI_DAILY_LIMIT, "unlimited").
+func envInt(name string, def int) (int, error) {
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return def, fmt.Errorf("%s=%q is not a whole number (0 or more)", name, v)
+	}
+	if n == 0 {
+		return def, nil
+	}
+	return n, nil
+}
+
+// validateSMTPFrom requires a bare address. The value is sent verbatim as the
+// SMTP envelope sender (MAIL FROM), where the display-name form
+// "Schautrack <noreply@example.com>" is a syntax error: the server rejects
+// every message, and the operator finds out when the first sign-up cannot get
+// its verification code. The admin panel already refuses that form
+// (handler.validEmail); this is the same rule for the environment.
+func validateSMTPFrom(v string) error {
+	if v == "" {
+		return nil
+	}
+	addr, err := mail.ParseAddress(v)
+	if err != nil || addr.Name != "" || addr.Address != v {
+		return fmt.Errorf("SMTP_FROM=%q must be a bare email address such as noreply@example.com (no display name or angle brackets)", v)
+	}
+	return nil
+}
+
+// validateRPID requires PASSKEYS_RP_ID to be a bare host name. The WebAuthn
+// RP ID is a domain, and a scheme, port or path in it ("https://example.com",
+// "example.com:8443") makes every passkey ceremony fail in the browser with a
+// SecurityError that does not name the setting. The admin panel's validRPID
+// enforces the stricter hostname grammar; this catches the mistakes people
+// actually make when copying a URL.
+func validateRPID(v string) error {
+	if v == "" {
+		return nil
+	}
+	if strings.ContainsAny(v, ":/ \t") {
+		return fmt.Errorf("PASSKEYS_RP_ID=%q must be a bare domain such as schautrack.example.com (no scheme, port or path)", v)
+	}
+	return nil
 }
 
 func envOr(key, fallback string) string {

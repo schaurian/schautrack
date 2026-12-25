@@ -89,17 +89,27 @@ docker compose up -d
 
 App is available at http://localhost:8080.
 
+Next steps — the first admin account (`ADMIN_EMAIL`), HTTPS behind Caddy, nginx
+or Traefik, email, SSO, passkeys, backups, upgrades and troubleshooting — are in
+**[docs/self-hosting.md](docs/self-hosting.md)**. After editing `.env`, apply it
+with `docker compose up -d`; `docker compose restart` keeps the old values.
+
 > **Upgrading from an earlier `compose.yml`?** The database volume now mounts at
 > `/var/lib/postgresql` instead of `/var/lib/postgresql/data` (required for the
 > PostgreSQL 18 image to persist data). If your `db` container is still running
-> with data, back it up **before** pulling the new `compose.yml`:
+> with data, back it up **before** pulling the new `compose.yml`, and restore it
+> into the new stack before the app starts:
 >
 > ```bash
-> docker compose exec -T db pg_dumpall -U "$POSTGRES_USER" > schautrack-backup.sql
-> # update compose.yml, recreate the stack, then restore:
+> docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > schautrack-backup.dump
+> # update compose.yml, then:
+> docker compose up -d --wait db
+> docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < schautrack-backup.dump
 > docker compose up -d
-> cat schautrack-backup.sql | docker compose exec -T db psql -U "$POSTGRES_USER"
 > ```
+>
+> The single quotes matter: the variables are set inside the container, not in
+> your shell. See [Backups](docs/self-hosting.md#backups).
 
 ## Kubernetes (Helm)
 
@@ -136,6 +146,8 @@ docker compose -f compose.dev.yml up --build
 
 ## Environment Variables
 
+Integer settings (`AI_DAILY_LIMIT`, `SMTP_PORT`, the `RATE_LIMIT_*` limits) must be whole numbers; a value such as `ten` stops startup with an error naming the variable instead of silently falling back to the default.
+
 Settings follow a strict priority hierarchy: **environment variables** > **admin panel** (`/admin`) > **user preferences**. When a higher-priority source sets a value, lower-priority sources are ignored and their UI controls are disabled. Admin-panel settings marked *restart* (SMTP, OIDC, passkeys, `TRUST_PROXY`, `STEP_UP_TTL`, `RATE_LIMIT_AUTH`, `BASE_URL`, `ROBOTS_INDEX`, `SUPPORT_EMAIL`) are read at startup, so a change takes effect after the next restart; the others apply at once on every replica (within a minute at worst, if a replica misses the change notification). `AI_KEY_ENCRYPTION_SECRET` is environment-only.
 
 ### Required
@@ -149,9 +161,9 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `3000` | Port to listen on |
-| `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page |
+| `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page. Register that account first; there is no built-in admin user. |
 | `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `BASE_URL`, then the project page). Not shown to users. |
-| `BASE_URL` | *(auto-detect)* | Base URL for SEO meta tags (e.g., `https://schautrack.example.com`). Auto-detects from request if not set. |
+| `BASE_URL` | *(auto-detect)* | Public URL of the instance (e.g., `https://schautrack.example.com`), for SEO meta tags, the API docs and the OIDC callback. Auto-detects from the request for SEO if not set, but **OIDC needs it** (or `OIDC_REDIRECT_URL`). |
 | `DB_POOL_MAX_CONNS` | `20` | Database connections per replica. Each replica also holds one more for the realtime `LISTEN`, so keep `(replicas + 1) × (DB_POOL_MAX_CONNS + 1)` (the `+ 1` replica is the one a rolling update adds) below the server's `max_connections`, minus its reserved slots. See [docs/load-testing.md](docs/load-testing.md). |
 | `PASSWORD_HASH_CONCURRENCY` | *(CPU limit)* | How many password hashes or checks (argon2id, 64 MiB each) may run at once; the rest queue. Defaults to `GOMAXPROCS`, which follows the container's CPU limit. Peak memory for logins is about this × 64 MiB. |
 | `PPROF_ADDR` | *(off)* | Serve Go's `net/http/pprof` on its own listener at this **loopback** address (e.g. `127.0.0.1:6060`); any other address is refused. Reach it with `kubectl port-forward` or `docker exec`. For load tests; leave unset in production. |
@@ -183,7 +195,7 @@ Configuring SMTP enables all transactional email flows: password reset, registra
 | `SMTP_PORT` | `587` | SMTP port |
 | `SMTP_USER` | *(empty)* | SMTP username |
 | `SMTP_PASS` | *(empty)* | SMTP password |
-| `SMTP_FROM` | *(empty)* | From address for emails. **Required**: SMTP stays disabled unless both `SMTP_HOST` and `SMTP_FROM` are set. |
+| `SMTP_FROM` | *(empty)* | From address for emails, as a bare address (`noreply@example.com`, not `Name <noreply@example.com>`; that form stops startup). **Required**: SMTP stays disabled unless both `SMTP_HOST` and `SMTP_FROM` are set. |
 | `SMTP_SECURE` | `false` | Set to `true` for SSL/TLS |
 
 ### Features
@@ -208,7 +220,7 @@ Generic OpenID Connect — works with Google, Microsoft, GitHub, GitLab, Apple, 
 | `OIDC_CLIENT_SECRET` | *(empty)* | OAuth2 client secret |
 | `OIDC_LABEL` | *(derived)* | Button label. Defaults to a capitalized brand name inferred from the issuer host. |
 | `OIDC_REQUIRE_INVITE` | `false` | Require invite code for OIDC registration (default: OIDC bypasses invite-only) |
-| `OIDC_REDIRECT_URL` | *(auto)* | Callback URL. Auto-built as `<BASE_URL>/auth/oidc/callback` when unset. |
+| `OIDC_REDIRECT_URL` | *(auto)* | Callback URL. Auto-built as `<BASE_URL>/auth/oidc/callback` when unset; with neither set, the provider rejects the sign-in. |
 
 A logo is auto-selected from a small bundled set (Google, Microsoft, GitHub, GitLab, Apple, Keycloak, Authentik, Authelia, Zitadel) when the issuer URL contains the brand name. Otherwise the button shows text only.
 
@@ -227,7 +239,7 @@ WebAuthn-based passwordless login with biometric verification. Users can registe
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PASSKEYS_RP_ID` | *(empty)* | Relying Party ID — your domain (e.g., `schautrack.example.com`). **Enables passkeys when set.** |
+| `PASSKEYS_RP_ID` | *(empty)* | Relying Party ID — your domain only (e.g., `schautrack.example.com`; a scheme, port or path stops startup). Needs HTTPS. **Enables passkeys when set.** |
 | `PASSKEYS_RP_NAME` | `Schautrack` | Display name shown in passkey dialogs |
 | `PASSKEYS_RP_ORIGINS` | `https://<RP_ID>` | Allowed origins (comma-separated, for multi-domain setups) |
 

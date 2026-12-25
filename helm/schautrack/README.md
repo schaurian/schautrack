@@ -79,6 +79,19 @@ helm install schautrack oci://ghcr.io/schaurian/charts/schautrack --version <rel
 
 > **Tip:** For production, use [sealed-secrets](https://github.com/bitnami-labs/sealed-secrets) or [external-secrets](https://external-secrets.io/) to manage sensitive values. See [Using an existing secret](#using-an-existing-secret) below.
 
+### Reaching the app
+
+Without an ingress, the Service listens on port 3000:
+
+```bash
+kubectl port-forward svc/schautrack 8080:3000
+```
+
+and the app is on http://localhost:8080. For the first admin account,
+reverse-proxy notes (`config.trustProxy`, server-sent events) and
+troubleshooting, see [docs/self-hosting.md](../../docs/self-hosting.md); the
+app behaves the same under Kubernetes.
+
 ## Uninstalling
 
 ```bash
@@ -580,6 +593,23 @@ possibly mid-rollout.
 
 The chart is versioned with the application. `helm upgrade` in place is safe
 unless a section below says otherwise.
+
+Pass your values file again, or use `--reset-then-reuse-values` (Helm 3.14+).
+**Do not use `--reuse-values`:** it also reuses the previous chart's
+*defaults*, so new defaults never arrive. Upgrading 2.11.4 to the current chart
+with `--reuse-values` left out the new `startupProbe` and kept the readiness
+probe's old 1 s timeout; `--reset-then-reuse-values` applied both.
+
+```bash
+helm upgrade schautrack oci://ghcr.io/schaurian/charts/schautrack \
+  --version <new release> -f values.yaml
+```
+
+The app migrates its schema on startup, and there is no downgrade. Take a
+database backup first: a dump for `mode: bundled`, as in
+[the Compose backup section](../../docs/self-hosting.md#backups) with
+`kubectl exec deploy/schautrack-postgresql` in place of
+`docker compose exec db`, or a CloudNativePG backup for `mode: cnpg`.
 
 ### Next release
 
