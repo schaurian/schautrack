@@ -135,6 +135,11 @@
     <string name="common__macros_overtarget">%1$s boven doel</string>
     <string name="common__macros_protein">Eiwitten</string>
     <string name="common__macros_remaining">%1$s resterend</string>
+    <string name="common__macros_short_carbs">K</string>
+    <string name="common__macros_short_fat">V</string>
+    <string name="common__macros_short_fiber">Ve</string>
+    <string name="common__macros_short_protein">E</string>
+    <string name="common__macros_short_sugar">S</string>
     <string name="common__macros_sugar">Suiker</string>
     <string name="common__nav_account">Account</string>
     <string name="common__nav_admin">Beheer</string>
@@ -546,7 +551,7 @@
     <string name="dashboard__timeline_legend_overthreshold">Ruim boven een limiet</string>
     <string name="dashboard__timeline_legend_pending">Vandaag, nog open</string>
     <string name="dashboard__timeline_legend_under">Op doel</string>
-    <string name="dashboard__timeline_legend_zero">Niets gelogd</string>
+    <string name="dashboard__timeline_legend_zero">Niets bijgehouden</string>
     <string name="dashboard__timeline_macroofgoal">%1$s %2$s van %3$s g</string>
     <string name="dashboard__timeline_nextweek">Volgende week</string>
     <string name="dashboard__timeline_openday">Dag openen</string>
@@ -554,8 +559,8 @@
     <string name="dashboard__timeline_summary">gem. %1$s · %2$s van %3$s binnen doel</string>
     <string name="dashboard__timeline_summarygoals">%1$s van %2$s binnen doel</string>
     <plurals name="dashboard__timeline_summarynogoal">
-        <item quantity="one">gem. %1$s · %2$s dag gelogd</item>
-        <item quantity="other">gem. %1$s · %2$s dagen gelogd</item>
+        <item quantity="one">gem. %1$s · %2$s dag bijgehouden</item>
+        <item quantity="other">gem. %1$s · %2$s dagen bijgehouden</item>
     </plurals>
     <string name="dashboard__timeline_thisweek">Deze week</string>
     <plurals name="dashboard__timeline_weeksago">
@@ -738,8 +743,8 @@
     <string name="settings__ai_apikeymaskedplaceholder">••••%1$s</string>
     <string name="settings__ai_apikeyplaceholder">Voer API-sleutel in</string>
     <string name="settings__ai_clearfailed">Wissen van AI-instellingen mislukt</string>
-    <string name="settings__ai_consentgiven">Eetfoto’s gaan naar %1$s als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.</string>
-    <string name="settings__ai_consentwithdraw">Toestemming voor foto’s intrekken</string>
+    <string name="settings__ai_consentgiven">Eetfoto's gaan naar %1$s als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.</string>
+    <string name="settings__ai_consentwithdraw">Toestemming voor foto's intrekken</string>
     <string name="settings__ai_consentwithdrawn">Toestemming ingetrokken. Schautrack vraagt het opnieuw voor de volgende foto-schatting.</string>
     <string name="settings__ai_globalkeynotice">Er is een globale API-sleutel geconfigureerd. AI-functies werken zonder dat je een eigen sleutel instelt.</string>
     <string name="settings__ai_heading">AI-instellingen</string>

@@ -80,7 +80,14 @@
     "goalMet": "Ziel erreicht",
     "overTarget": "{{amount}} über dem Ziel",
     "remaining": "{{amount}} übrig",
-    "over": "{{amount}} über"
+    "over": "{{amount}} über",
+    "short": {
+      "protein": "P",
+      "carbs": "KH",
+      "fat": "F",
+      "fiber": "B",
+      "sugar": "Z"
+    }
   },
   "onboarding": {
     "back": "Zurück",

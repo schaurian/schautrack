@@ -192,13 +192,14 @@ private fun EntryRow(e: Entry, s: TodayState, onEdit: (Metric?) -> Unit, onDelet
 
 private val MacroPadX = 12.dp
 
-/** The web's macro letters on the entry row ("Fi" keeps fiber apart from fat). */
+/** The web's macro letters on the entry row, in the UI language (de "KH", pl "W"). */
+@Composable
 private fun macroShort(m: Metric): String = when (m) {
-    Metric.Protein -> "P"
-    Metric.Carbs -> "C"
-    Metric.Fat -> "F"
-    Metric.Fiber -> "Fi"
-    Metric.Sugar -> "S"
+    Metric.Protein -> stringResource(Res.string.common__macros_short_protein)
+    Metric.Carbs -> stringResource(Res.string.common__macros_short_carbs)
+    Metric.Fat -> stringResource(Res.string.common__macros_short_fat)
+    Metric.Fiber -> stringResource(Res.string.common__macros_short_fiber)
+    Metric.Sugar -> stringResource(Res.string.common__macros_short_sugar)
     Metric.Calories -> "kcal"
 }
 

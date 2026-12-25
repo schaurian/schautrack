@@ -135,6 +135,11 @@
     <string name="common__macros_overtarget">%1$s über dem Ziel</string>
     <string name="common__macros_protein">Protein</string>
     <string name="common__macros_remaining">%1$s übrig</string>
+    <string name="common__macros_short_carbs">KH</string>
+    <string name="common__macros_short_fat">F</string>
+    <string name="common__macros_short_fiber">B</string>
+    <string name="common__macros_short_protein">P</string>
+    <string name="common__macros_short_sugar">Z</string>
     <string name="common__macros_sugar">Zucker</string>
     <string name="common__nav_account">Konto</string>
     <string name="common__nav_admin">Admin</string>

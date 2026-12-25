@@ -2,3 +2,4 @@
 client/src/i18n/locales of the redesign Foundation (branch redesign/foundation, PR #724) at 9898f8ba, refreshed by Task F on 2026-12-06. main does not carry the redesign yet, so the snapshot is taken from the Foundation; refresh it from main once #724 merges.
 settings.json preferences.weekStart (all locales) added from main at c022809d (#816), for the Android week-start picker.
 dashboard.json addFood.trackHint (all locales) from the web sweep, PR #847 (branch fix-web-sweep), 2026-12-22: "Enter calories or macros to track."
+Translation quality pass, PR #908 (branch i18n-quality-pass), 2026-12-25: its value changes applied to every key this snapshot shares with main (where the snapshot still had main's old value), the CLDR `many` plural forms for es/fr/it/pt, and common.json macros.short.* (all locales).

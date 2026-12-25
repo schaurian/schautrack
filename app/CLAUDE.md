@@ -44,7 +44,7 @@ apply here too; this file adds only what is specific to the app.
 ## Strings
 
 - The web's locale JSON is the one wording table. Never edit `strings_web.xml` by hand: refresh `strings-source/` from the web's `client/src/i18n/locales` (record the commit in `SOURCE_REF`) and run `python3 app/scripts/gen_strings.py`. CI runs it with `--check`.
-- App-only wording (no web counterpart) goes in `composeResources/values/strings_app.xml`, English only, except notices every user sees (sign-out, session ended): those also go in `values-<lang>/strings_app.xml` for all eight languages, with real translations (`AppStringsLocalesTest` keeps the keys in step). Never change a web key's English value for the app's sake.
+- App-only wording (no web counterpart) goes in `composeResources/values/strings_app.xml` and, translated with the web catalogue's terms, in `values-<lang>/strings_app.xml` for all seven other languages. `AppStringsLocalesTest` fails on a missing key, a changed placeholder, or the English text copied over (a short allowlist holds words that are the same in a language, like fr "Graphite"). Never change a web key's English value for the app's sake.
 
 ## Emulator on w0
 

@@ -121,6 +121,16 @@ class EntryRowMacrosTest {
         assertEquals(listOf("Protein –"), described)
     }
 
+    /** The letters are the UI language's, as on the web: German carbs are "KH", fiber "B". */
+    @Test
+    @Config(qualifiers = "de")
+    fun `the macro letters follow the UI language`() {
+        show()
+        assertEquals("KH–", text("entry-macro-5-carbs"))
+        assertEquals("B–", text("entry-macro-6-fiber"))
+        assertEquals("P30", text("entry-macro-5-protein"))
+    }
+
     @Test
     fun `tapping a macro chip opens the edit sheet on that macro`() {
         show()

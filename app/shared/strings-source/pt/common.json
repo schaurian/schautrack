@@ -80,7 +80,14 @@
     "goalMet": "Objetivo atingido",
     "overTarget": "{{amount}} acima do objetivo",
     "remaining": "{{amount}} restante",
-    "over": "{{amount}} acima"
+    "over": "{{amount}} acima",
+    "short": {
+      "protein": "P",
+      "carbs": "HC",
+      "fat": "G",
+      "fiber": "Fi",
+      "sugar": "A"
+    }
   },
   "onboarding": {
     "back": "Voltar",
@@ -123,7 +130,7 @@
         "title": "Um dia de cada vez"
       }
     },
-    "setGoal": "Defina sua meta"
+    "setGoal": "Defina o seu objetivo"
   },
   "ui": {
     "cancel": "Cancelar",

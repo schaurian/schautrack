@@ -1,8 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
-     the rest of the app-only wording stays English. Keep the keys in step with
-     the other languages (AppStringsLocalesTest). -->
+<!-- Translations of every app-only string (values/strings_app.xml). Keep the
+     keys in step with the English file (AppStringsLocalesTest). -->
 <resources>
+    <string name="theme_base_black">Czarny</string>
+    <string name="theme_base_dark_grey">Ciemnoszary</string>
+    <string name="theme_base_graphite">Grafitowy</string>
+    <string name="theme_dark_background">Ciemne tło</string>
+    <string name="rescope_title">Zaloguj się ponownie, aby włączyć nowe funkcje</string>
+    <string name="rescope_body">Ta wersja aplikacji potrafi więcej. Zaloguj się jeszcze raz, aby mogła poprosić serwer o dostęp.</string>
+    <string name="open_in_browser">Otwiera się w przeglądarce</string>
+    <string name="rescope_later">Nie teraz</string>
+    <string name="server_too_old_title">Ten serwer jest zbyt stary dla aplikacji</string>
+    <string name="server_too_old_body">Serwer działa w wersji %1$s; ta aplikacja wymaga wersji %2$s lub nowszej. Poproś administratora o aktualizację albo do tego czasu korzystaj z wersji webowej.</string>
+    <string name="server_too_old_open">Otwórz wersję webową</string>
+    <string name="login_server_label">Adres serwera</string>
+    <string name="login_server_placeholder">https://twoj-serwer.example</string>
+    <string name="login_server_help">Adres serwera Schautrack, z którego korzystasz. Jeśli nie masz pewności, zapytaj osobę, która go prowadzi. Aplikacja go zapamięta.</string>
+    <string name="passkey_needs_android14">Klucze dostępu wymagają na tym urządzeniu Androida 14 lub nowszego.</string>
+    <string name="app_language_automatic">Automatycznie (język urządzenia)</string>
+    <string name="plan_edit_goal">Edytuj cel</string>
+    <string name="plan_set_goal">Ustaw cel</string>
+    <string name="weight_history_title">Historia wagi</string>
+    <string name="weight_history_empty">Nie zapisano jeszcze wagi.</string>
+    <string name="timezone_use_device">Użyj strefy czasowej urządzenia (%1$s)</string>
+    <string name="tokens_this_device">To urządzenie</string>
+    <string name="export_saved">Eksport zapisany.</string>
+    <string name="reauth_other_account">To logowanie należy do innego konta. Zaloguj się ponownie na konto pokazane powyżej.</string>
     <string name="signout_token_not_revoked">Wylogowano na tym urządzeniu. Nie udało się unieważnić tokena dostępu aplikacji na serwerze; możesz go unieważnić w Konto → Tokeny API.</string>
     <string name="session_ended">Twoja sesja została zakończona. Zaloguj się ponownie.</string>
 </resources>
