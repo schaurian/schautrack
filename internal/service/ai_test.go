@@ -83,7 +83,7 @@ func TestCallAIProvider_TokenLimitParam(t *testing.T) {
 				if !ok {
 					t.Fatalf("openai request missing max_completion_tokens; body keys: %v", keys(body))
 				}
-				if n, _ := v.(float64); n != aiMaxOutputTokens {
+				if n, _ := v.(float64); n != 16000 {
 					t.Errorf("max_completion_tokens = %v, want %d", v, aiMaxOutputTokens)
 				}
 			},
@@ -101,7 +101,7 @@ func TestCallAIProvider_TokenLimitParam(t *testing.T) {
 				if !ok {
 					t.Fatalf("claude request missing max_tokens")
 				}
-				if n, _ := v.(float64); n != aiMaxOutputTokens {
+				if n, _ := v.(float64); n != 16000 {
 					t.Errorf("max_tokens = %v, want %d", v, aiMaxOutputTokens)
 				}
 			},
@@ -178,7 +178,7 @@ func TestCallAIProvider_GeminiRequest(t *testing.T) {
 		t.Errorf("text part = %#v, want describe", textPart["text"])
 	}
 	config, _ := captured["generationConfig"].(map[string]any)
-	if config["responseMimeType"] != "application/json" || config["maxOutputTokens"] != float64(aiMaxOutputTokens) {
+	if config["responseMimeType"] != "application/json" || config["maxOutputTokens"] != float64(16000) {
 		t.Errorf("generationConfig = %#v, want JSON and %d tokens", config, aiMaxOutputTokens)
 	}
 }
