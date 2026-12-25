@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -292,9 +293,12 @@ func TestSessionDeletesUseTheUserIndex(t *testing.T) {
 	}
 
 	for name, sql := range map[string]string{"all": deleteUserSessionsSQL, "except": deleteUserSessionsExceptSQL} {
+		// Not just the index name: with sequential scans priced out the
+		// planner walks the partial index whole for any predicate. The
+		// account must be the index condition.
 		plan := explainGeneric(t, e, sql)
-		if !strings.Contains(plan, "session_user_id_idx") {
-			t.Errorf("%s: the plan does not use session_user_id_idx:\n%s", name, plan)
+		if !strings.Contains(plan, "session_user_id_idx") || !regexp.MustCompile(`Index Cond: .*'userId'.*= `).MatchString(plan) {
+			t.Errorf("%s: the plan does not look the account up in session_user_id_idx:\n%s", name, plan)
 		}
 	}
 }
