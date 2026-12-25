@@ -15,13 +15,10 @@ import {
 // Every test makes its own identities and users (fixtures/oidc.ts newIdentity),
 // so the tests run in parallel and a retry starts from a clean slate.
 //
-// NOT covered yet — `auth_time` (draft #882, fix-oidc-fresh-stepup): SSO step-up
-// is accepted below on any successful IdP round trip, even when the IdP only
-// replayed an old login. Once #882 makes step-up demand a fresh `auth_time`,
-// add a test here that signs in at the IdP with
-//   signInAtIdP(page, idp, { auth_time: Math.floor(Date.now() / 1000) - 3600 })
-// (the mock copies any claim from the form into the ID token) and expects the
-// step-up to be refused, plus the same with a current auth_time accepted.
+// SSO step-up must prove a fresh sign-in at the IdP (#882): the server sends
+// max_age=0 and refuses an ID token whose `auth_time` predates the step-up, or
+// has none. The mock copies any claim from its form into the ID token and adds
+// no auth_time of its own, so each test chooses fresh, stale or missing.
 
 const made: IdPIdentity[] = [];
 test.afterAll(() => deleteUsers(...made));
@@ -43,6 +40,9 @@ async function submitPasswordChange(page: Page, newPassword: string) {
 }
 
 const stepUpDialog = (page: Page) => page.getByRole('dialog', { name: /confirm it's you/i });
+
+/** Unix seconds, as the auth_time claim carries them. */
+const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 test.describe('SSO and an existing account (#879)', () => {
   test('an unverified IdP email does not take over the password account with that email', async ({ browser }) => {
@@ -200,7 +200,7 @@ test.describe('SSO step-up', () => {
     const modal = stepUpDialog(page);
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: `Continue with ${OIDC_LABEL}` }).click();
-    await signInAtIdP(page, idp);
+    await signInAtIdP(page, idp, { auth_time: nowSeconds() });
     await page.waitForURL(/\/account/, { timeout: 15000 });
     await expect(page.getByText('Re-authenticated. You can try your action again now.')).toBeVisible();
     // Read the elevation from the session row rather than retrying the
@@ -221,9 +221,46 @@ test.describe('SSO step-up', () => {
 
     await submitPasswordChange(page, 'stepup-new-password-2');
     await stepUpDialog(page).getByRole('button', { name: `Continue with ${OIDC_LABEL}` }).click();
-    await signInAtIdP(page, stranger);
+    await signInAtIdP(page, stranger, { auth_time: nowSeconds() });
     await page.waitForURL(/\/account/, { timeout: 15000 });
     await expect(page.getByText('That sign-in account is not linked to your user.')).toBeVisible();
+    expect(lastStepUpAt(userId)).toBe(0);
+    await context.close();
+  });
+  // The IdP answered from a sign-in that happened before the step-up began
+  // (a live IdP session replayed): no credential was entered, so no elevation.
+  test('an IdP sign-in older than the step-up does not elevate the session', async ({ browser }) => {
+    const idp = identity('stepup-stale');
+    const userId = createPasswordUser(idp, { linked: true });
+
+    const { context, page } = await freshPage(browser);
+    await passwordLogin(page, idp.email, PASSWORD);
+    expireStepUpGrace(userId);
+
+    await submitPasswordChange(page, 'stepup-new-password-3');
+    await stepUpDialog(page).getByRole('button', { name: `Continue with ${OIDC_LABEL}` }).click();
+    await signInAtIdP(page, idp, { auth_time: nowSeconds() - 3600 });
+    await page.waitForURL(/\/account/, { timeout: 15000 });
+    await expect(page.getByText('Your sign-in provider did not confirm a fresh sign-in.')).toBeVisible();
+    expect(lastStepUpAt(userId)).toBe(0);
+    await context.close();
+  });
+
+  // max_age=0 makes auth_time mandatory (OIDC Core 3.1.2.1), so an ID token
+  // without it proves nothing about when the user signed in: refused.
+  test('an ID token without auth_time does not elevate the session', async ({ browser }) => {
+    const idp = identity('stepup-no-auth-time');
+    const userId = createPasswordUser(idp, { linked: true });
+
+    const { context, page } = await freshPage(browser);
+    await passwordLogin(page, idp.email, PASSWORD);
+    expireStepUpGrace(userId);
+
+    await submitPasswordChange(page, 'stepup-new-password-4');
+    await stepUpDialog(page).getByRole('button', { name: `Continue with ${OIDC_LABEL}` }).click();
+    await signInAtIdP(page, idp);
+    await page.waitForURL(/\/account/, { timeout: 15000 });
+    await expect(page.getByText('Your sign-in provider did not confirm a fresh sign-in.')).toBeVisible();
     expect(lastStepUpAt(userId)).toBe(0);
     await context.close();
   });
