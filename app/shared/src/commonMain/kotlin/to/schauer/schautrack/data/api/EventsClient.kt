@@ -59,7 +59,7 @@ class EventsClient(
     private suspend fun connectOnce(onEvent: suspend (ServerEvent) -> Unit): Long {
         val call = HttpCall("GET", http.url("events"), listOf(http.authorization(), "Accept" to "text/event-stream"))
         // The server pings every 25 s, so a read gap past 60 s means the stream is dead.
-        http.transport.stream(call, readTimeoutMs = 60_000) { r ->
+        return http.transport.stream(call, readTimeoutMs = 60_000) { r ->
             if (r.code == 401) http.unauthorized()
             if (r.code == 401 || r.code == 403) throw ApiException(r.code, null, "The event stream was refused (${r.code}).")
             val retryAfter = retryAfterMs(r.header("Retry-After"))
