@@ -750,13 +750,29 @@ func schemas() map[string]*Schema {
 				"(`422` when there is none); `false` withdraws it."),
 		}),
 
-		"EstimateInput": object("A food photo to estimate.", map[string]*Schema{
-			"image":   str("The photo as a `data:image/...;base64,...` URI. Maximum 10 MB."),
-			"context": {Type: "string", Description: "Optional hint, e.g. \"a large bowl\". Up to 200 characters.", MaxLength: intp(200)},
-		}, "image"),
+		"EstimateInput": object("A food photo, or a description of the meal in words, to estimate. "+
+			"Send `image` (with `context` as an optional hint), or `context` alone. A request with neither is a 400.", map[string]*Schema{
+			"image": str("The photo as a `data:image/...;base64,...` URI. Maximum 10 MB. Omit it to estimate from `context` alone."),
+			"context": {Type: "string", Description: "With `image`: an optional hint, e.g. \"a large bowl\", up to 200 characters. " +
+				"Without `image`: the meal itself, e.g. \"two eggs, a slice of rye bread with butter, black coffee\", " +
+				"1 to 1000 characters after trimming. Either way the text is sent to the AI provider.", MaxLength: intp(1000)},
+		}),
 		"Estimate": {
-			Type:                 "object",
-			Description:          "The model's nutrition estimate. Shape follows the app's AI response.",
+			Type:        "object",
+			Description: "The model's nutrition estimate. Shape follows the app's AI response.",
+			Properties: map[string]*Schema{
+				"calories":   integer("Total kcal. For a description, the sum of `items[].calories`."),
+				"food":       str("A short name for the food or meal."),
+				"confidence": str("`high`, `medium` or `low`."),
+				"macros":     {Type: "object", Description: "Total grams of each macro the account tracks (whole numbers); `null` when it tracks none.", AdditionalProperties: true},
+				"items": array(object("One food of a described meal.", map[string]*Schema{
+					"name":     str("The food, in the description's language."),
+					"grams":    integer("The model's weight for it, in grams."),
+					"calories": integer("kcal for those grams."),
+					"macros":   {Type: "object", Description: "Grams of each tracked macro for those grams, to one decimal. Scale by grams to rescale the item.", AdditionalProperties: true},
+				}), "Present only on an estimate from a description (no `image`): the meal split into foods, which the totals add up to. "+
+					"Empty when the model gave no breakdown."),
+			},
 			AdditionalProperties: true,
 		},
 		"BarcodeProduct": {
@@ -1416,7 +1432,7 @@ func paths() map[string]*PathItem {
 		}},
 
 		"/ai/estimate": {Post: &Operation{
-			OperationID: "estimateFromPhoto", Summary: "Estimate nutrition from a food photo",
+			OperationID: "estimateFromPhoto", Summary: "Estimate nutrition from a food photo or a description",
 			Description: "Requires the `ai:estimate` scope, which no other scope implies — every call " +
 				"spends the operator's AI budget, so it must be granted deliberately. The account's " +
 				"daily AI limit applies here exactly as it does in the app, as does a per-account " +
@@ -1426,7 +1442,10 @@ func paths() map[string]*PathItem {
 				"`server.features.ai_estimate`. " +
 				"Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried " +
 				"estimate would spend the AI budget twice and burn a second slot in the account's " +
-				"daily cap, for a photo already analysed.",
+				"daily cap, for a photo already analysed. " +
+				"Without `image`, `context` is the meal described in words and the answer adds `items`, " +
+				"the foods with their grams, for the user to correct before logging; it is one estimate " +
+				"against the same allowance and limits as a photo.",
 			Tags: []string{"AI"}, Scope: service.ScopeAIEstimate,
 			Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeAIEstimate}}},
 			Parameters:  []Parameter{idempotencyParam},

@@ -20,7 +20,7 @@ Schautrack is built to stay out of your way. Log calories and macros, set goals,
 - Log calories and macros (protein, carbs, fat, fiber, sugar)
 - Saved foods for one-tap quick-add of frequent meals
 - Daily goals with color-coded progress tracking
-- AI-powered nutrition estimation from food photos (OpenAI, Claude, Gemini, or Ollama)
+- AI-powered nutrition estimation from food photos or a meal described in words, typed or dictated (OpenAI, Claude, Gemini, or Ollama)
 - Barcode scanning via OpenFoodFacts
 - Weight tracking with unit preference (kg/lbs)
 - Optional body-fat percentage per weigh-in — lean/fat mass, category bands, and a Katch-McArdle calorie budget that beats the height/age estimate
@@ -155,7 +155,7 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 
 ### AI Features
 
-Photo-based nutrition estimation with support for OpenAI, Claude, Gemini, and Ollama.
+Nutrition estimation from a photo, or from a meal described in words ("two eggs, a slice of rye bread with butter, black coffee"; the phone keyboard's dictation works for speaking it), with support for OpenAI, Claude, Gemini, and Ollama. A description comes back as foods with grams you can correct before logging, and counts as one estimate against the same daily limit as a photo.
 
 > **Configuration priority:** Environment variables > admin panel settings > user settings. When a global AI key is set (`AI_KEY` or the admin panel), it is used for everyone and personal keys are ignored; the global endpoint and model apply too. Users can bring their own API key only when no global key exists, and only when `AI_KEY_ENCRYPTION_SECRET` is set: without it the server refuses to store personal keys, and Settings says so.
 

@@ -228,7 +228,7 @@ than retrying blindly.
 | [`GET /links`](#listlinks) | `links:read` | List linked accounts |
 | [`PATCH /links/{user_id}`](#updatelink) | `links:write` | Rename a link or change what you share |
 | [`DELETE /links/{user_id}`](#deletelink) | `links:write` | Remove a link |
-| [`POST /ai/estimate`](#estimatefromphoto) | `ai:estimate` | Estimate nutrition from a food photo |
+| [`POST /ai/estimate`](#estimatefromphoto) | `ai:estimate` | Estimate nutrition from a food photo or a description |
 | [`GET /events`](#streamevents) | — | Change notifications |
 | [`GET /docs`](#getdocs) | — | This document, rendered for humans |
 | [`GET /openapi.json`](#getopenapi) | — | This document |
@@ -1235,7 +1235,7 @@ Unlinks the two accounts. Neither sees the other's data afterwards.
 
 Nutrition estimation from photos.
 
-### Estimate nutrition from a food photo
+### Estimate nutrition from a food photo or a description
 
 ```http
 POST /api/v1/ai/estimate
@@ -1243,7 +1243,7 @@ POST /api/v1/ai/estimate
 
 **Scope:** `ai:estimate`
 
-Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed.
+Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed. Without `image`, `context` is the meal described in words and the answer adds `items`, the foods with their grams, for the user to correct before logging; it is one estimate against the same allowance and limits as a photo.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -1508,16 +1508,22 @@ Fields to change. Omit a field to leave it alone; send `null` to clear a macro o
 
 The model's nutrition estimate. Shape follows the app's AI response.
 
-Free-form object; see `GET /api/v1/openapi.json` for the served shape.
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `calories` | `integer` |  | Total kcal. For a description, the sum of `items[].calories`. |
+| `confidence` | `string` |  | `high`, `medium` or `low`. |
+| `food` | `string` |  | A short name for the food or meal. |
+| `items` | array of `object` |  | Present only on an estimate from a description (no `image`): the meal split into foods, which the totals add up to. Empty when the model gave no breakdown. |
+| `macros` | `object` |  | Total grams of each macro the account tracks (whole numbers); `null` when it tracks none. |
 
 ### EstimateInput
 
-A food photo to estimate.
+A food photo, or a description of the meal in words, to estimate. Send `image` (with `context` as an optional hint), or `context` alone. A request with neither is a 400.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `context` | `string` |  | Optional hint, e.g. "a large bowl". Up to 200 characters. |
-| `image` | `string` | yes | The photo as a `data:image/...;base64,...` URI. Maximum 10 MB. |
+| `context` | `string` |  | With `image`: an optional hint, e.g. "a large bowl", up to 200 characters. Without `image`: the meal itself, e.g. "two eggs, a slice of rye bread with butter, black coffee", 1 to 1000 characters after trimming. Either way the text is sent to the AI provider. |
+| `image` | `string` |  | The photo as a `data:image/...;base64,...` URI. Maximum 10 MB. Omit it to estimate from `context` alone. |
 
 ### FeaturesPatch
 
