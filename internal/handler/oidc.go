@@ -162,8 +162,10 @@ func (h *OIDCHandler) reauthAuthCodeURL(sess *session.Session, state, nonce stri
 		// providers max_age alone makes it mandatory (OIDC Core 3.1.2.1).
 		oauth2.SetAuthURLParam("claims", `{"id_token":{"auth_time":{"essential":true}}}`),
 	}
-	// Google rejects prompt=login (it accepts only none, consent and
-	// select_account); max_age=0 asks it for the same fresh sign-in.
+	// Google documents only none, consent and select_account for prompt,
+	// and neither max_age nor reauth requests ("Google does not support
+	// Google Account reauth requests"); see #882 before relying on this
+	// check with Google.
 	if h.providerSlug != "google" {
 		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"))
 	}
