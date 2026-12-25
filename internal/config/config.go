@@ -169,13 +169,13 @@ func Load() (*Config, error) {
 	}
 
 	return &Config{
-		DatabaseURL:  dbURL,
-		Port:         port,
-		PprofAddr:    strings.TrimSpace(os.Getenv("PPROF_ADDR")),
+		DatabaseURL:             dbURL,
+		Port:                    port,
+		PprofAddr:               strings.TrimSpace(os.Getenv("PPROF_ADDR")),
 		PasswordHashConcurrency: max(passwordHashConcurrency, 0),
 		DBPoolMaxConns:          max(dbPoolMaxConns, 0),
-		AdminEmail:   os.Getenv("ADMIN_EMAIL"),
-		BuildVersion: envOr("BUILD_VERSION", "dev"),
+		AdminEmail:              os.Getenv("ADMIN_EMAIL"),
+		BuildVersion:            envOr("BUILD_VERSION", "dev"),
 
 		RobotsIndex: os.Getenv("ROBOTS_INDEX") == "true",
 		BaseURL:     os.Getenv("BASE_URL"),
