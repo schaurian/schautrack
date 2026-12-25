@@ -111,10 +111,13 @@ jobs:
         env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          # versionCode: the same time-based scheme as android-release.yml and
-          # the old repo's staging.yml (1.8e9 + 10-second ticks since
-          # 2025-07-01 UTC), so it keeps rising above every code already on
-          # the staging package. Play rejects a code that is not higher.
+          # versionCode: the old repo's time-based scheme (1.8e9 + 10-second
+          # ticks since 2025-07-01 UTC), so it keeps rising above every code
+          # already on the staging package. Play rejects a code that is not
+          # higher. The prod release no longer uses it: its version is committed
+          # in app/version.properties (app/scripts/release_version.py). Staging is
+          # a separate package, so the two code lines never meet; VERSION_NAME /
+          # VERSION_CODE override that file for this upload.
           code=$(( 1800000000 + ( $(date +%s) - 1751328000 ) / 10 ))
           # Last code the old repo uploaded (run 61, 2026-11-03).
           if [ "$code" -le 1804239857 ]; then
