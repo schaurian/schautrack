@@ -156,6 +156,8 @@ def changelog_draft(root, last_tag):
     subjects = git(root, "log", "--format=%s", f"{last_tag}..HEAD", "--", "android", "app").stdout.splitlines()
     lines = []
     for s in subjects:
+        if re.match(r"^(chore|ci|test|tests|docs|build|refactor|style)(\([^)]*\))?!?:", s, re.I):
+            continue  # not user-facing; the draft lists feat/fix/perf and unprefixed subjects
         s = re.sub(r"^[a-zA-Z]+(\([^)]*\))?!?:\s*", "", s).strip()
         s = re.sub(r"\s*\(#\d+\)$", "", s)
         if s:

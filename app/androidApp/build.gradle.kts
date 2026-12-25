@@ -1,5 +1,7 @@
 import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import com.github.triplet.gradle.androidpublisher.ResolutionStrategy
+import java.io.StringReader
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -12,9 +14,9 @@ plugins {
 // android-v* tag (F-Droid builds from source, with no environment) carries that release's
 // version. app/scripts/release_version.py bumps and checks it. VERSION_NAME /
 // VERSION_CODE still override it: android-staging.yml versions the staging package itself.
-val versionProps = java.util.Properties().apply {
+val versionProps = Properties().apply {
     load(
-        java.io.StringReader(
+        StringReader(
             providers.fileContents(rootProject.layout.projectDirectory.file("version.properties")).asText.get(),
         ),
     )

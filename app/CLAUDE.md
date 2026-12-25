@@ -21,7 +21,7 @@ apply here too; this file adds only what is specific to the app.
 - `app/shared/src/commonMain/kotlin/to/schauer/schautrack/ui/` - screens (`today`, `addfood`, `todos`, `notes`, `plan`, `weight`, `settings`, `sharing`, `account`, `admin`, `login`, `auth`), the shell (`shell/`), the design system (`design/`, `theme/`)
 - `app/shared/strings-source/` - vendored web locale catalogue (`SOURCE_REF` names the commit); `app/scripts/gen_strings.py` turns it into `app/shared/src/commonMain/composeResources/values*/strings_web.xml` (`Res.string.*`)
 - `app/fastlane/metadata/android/` - store / F-Droid listing metadata
-- `app/scripts/` - `bump-version.sh` and `generate-changelog.sh`, used by the release workflow
+- `app/scripts/` - `bump-version.sh`, `generate-changelog.sh` and `release_version.py` (the committed `app/version.properties`), used by the release workflow
 - `.github/workflows/android-ci.yml`, `.github/workflows/android-release.yml` - Android CI/CD
 
 ## Architecture
@@ -78,6 +78,8 @@ w0 '~/bin/schautrack-emu down'                     # always finish with down
 
 - `app-ci.yml` runs `gen_strings.py --check`, then `:androidApp:assembleProdDebug lintProdDebug testProdDebugUnitTest` and `:shared:testAndroidHostTest` (job `android`), and `:shared:iosSimulatorArm64Test` plus `app/iosApp/build.sh --simulator` on the w7 runner (job `ios`), on pushes and pull requests that touch `app/**`; keep lint error-clean so it stays green
 - `android-release.yml` (manual dispatch on `main`) publishes to Google Play and creates a GitHub Release tagged `android-vX.Y.Z` with the signed APK. Android tags are always `android-v*`: plain `v*` tags belong to the backend and trigger `build.yml`'s container/Helm release
+- **The version is committed, not computed at release time:** `app/version.properties` holds `versionName` and `versionCode`, Gradle reads it, and F-Droid builds the `android-v*` tag from it. Releasing is two steps: (1) `python3 app/scripts/release_version.py bump` writes the next version (semver from `bump-version.sh`; versionCode `1810000000 + major*1e6 + minor*1e3 + patch`, above the old time-based codes, last 1804663047 for 0.9.1) and a draft `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (max 500 characters; edit it), in a PR; (2) after the merge, dispatch `android-release.yml`, which only checks the file (`release_version.py check --release`) and refuses an unbumped version, an existing tag, a code not above the last release's, or a missing changelog. `app-ci.yml` runs `release_version.py check` on every change. `VERSION_NAME`/`VERSION_CODE` env vars still override the file (`android-staging.yml` uses them). Details: [docs/fdroid.md](docs/fdroid.md)
+- No Google "Dependency Info" block (`dependenciesInfo` in `androidApp/build.gradle.kts`): F-Droid rejects it. `scripts/check_dependency_info.py` checks the APK and AAB in the release run before the Play upload
 - **Every Android release also refreshes the pictures:** the Play listing screenshots and feature graphic (`fastlane/metadata/android/en-US/images/`, ≤2:1, opaque PNG) and `assets/screenshot-1..3.png`, captured with `StoreShotsFlow` on the w0 emulator and framed by `scripts/store-frames.ts`. Commands: root `CLAUDE.md` > Deployment step 5 and [docs/screenshots/README.md](../docs/screenshots/README.md#regenerate-on-w0). Upload them in Play Console by hand.
 - Required GitHub secrets for Google Play publishing:
   - `PLAY_SERVICE_ACCOUNT_JSON_B64`
