@@ -2,12 +2,13 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // OIDCAccount is one linked SSO identity. GET /api/settings sends these as
-// `oidcAccounts`, and the client unlinks by `id` — without the tags the keys
+// `oidcAccounts`, and the web client unlinks by `id` — without the tags the keys
 // were "ID", "Provider", …, the client read `id` as undefined, and every web
 // unlink failed with 400 "Invalid request."
 type OIDCAccount struct {
@@ -17,6 +18,41 @@ type OIDCAccount struct {
 	Subject   string `json:"subject"`
 	Email     string `json:"email"`
 	CreatedAt string `json:"createdAt,omitempty"`
+}
+
+// oidcAccountWire is what OIDCAccount marshals to: the lower-case keys the web
+// client reads, plus the capitalized keys every server up to v2.11.4 sent
+// (the untagged Go field names, CreatedAt always present).
+//
+// The capitalized half is for installed Android apps: 0.8.0 through 0.9.1
+// decode each account with a required "ID" and crash on the Account screen for
+// every SSO-linked user when it is missing. Newer apps read either spelling.
+// Keep both until those app versions have aged out of use; then drop the
+// Legacy* fields and TestOIDCAccountJSONKeys' legacy half together.
+type oidcAccountWire struct {
+	ID        int    `json:"id"`
+	UserID    int    `json:"userId"`
+	Provider  string `json:"provider"`
+	Subject   string `json:"subject"`
+	Email     string `json:"email"`
+	CreatedAt string `json:"createdAt,omitempty"`
+
+	LegacyID        int    `json:"ID"`
+	LegacyUserID    int    `json:"UserID"`
+	LegacyProvider  string `json:"Provider"`
+	LegacySubject   string `json:"Subject"`
+	LegacyEmail     string `json:"Email"`
+	LegacyCreatedAt string `json:"CreatedAt"`
+}
+
+// MarshalJSON emits both key spellings; see oidcAccountWire. A value receiver,
+// so an OIDCAccount marshals the same whether it is reached by value or pointer.
+func (a OIDCAccount) MarshalJSON() ([]byte, error) {
+	return json.Marshal(oidcAccountWire{
+		ID: a.ID, UserID: a.UserID, Provider: a.Provider, Subject: a.Subject, Email: a.Email, CreatedAt: a.CreatedAt,
+		LegacyID: a.ID, LegacyUserID: a.UserID, LegacyProvider: a.Provider, LegacySubject: a.Subject,
+		LegacyEmail: a.Email, LegacyCreatedAt: a.CreatedAt,
+	})
 }
 
 func FindOIDCAccount(ctx context.Context, pool *pgxpool.Pool, provider, subject string) (*OIDCAccount, error) {
