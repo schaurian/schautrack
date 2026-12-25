@@ -17,6 +17,12 @@ export const MAX_DESCRIPTION_CHARS = 1000;
 
 interface Props {
   onResult: (result: ScanResult) => void;
+  /**
+   * Every answer the server billed: it took a slot of the daily allowance
+   * whether or not the user goes on to use it (they may edit and estimate
+   * again, or go Back), so the count follows answers, not onResult.
+   */
+  onEstimated?: () => void;
   /** Leaves the view for the Add food form. */
   onBack: () => void;
   enabledMacros: string[];
@@ -46,7 +52,7 @@ interface Row extends ReviewItem {
  * Enter-to-send, no silent maxLength cut), at 16 px so iOS does not zoom, in
  * the UI language so dictation and autocorrect pick the right one.
  */
-export function AIDescribePanel({ onResult, onBack, enabledMacros, providerName, consented = false, onConsent, isOpen = true }: Props) {
+export function AIDescribePanel({ onResult, onEstimated, onBack, enabledMacros, providerName, consented = false, onConsent, isOpen = true }: Props) {
   const { t, i18n } = useTranslation('dashboard');
   const needsConsent = providerName != null && !consented;
   const [phase, setPhase] = useState<Phase>('input');
@@ -91,6 +97,7 @@ export function AIDescribePanel({ onResult, onBack, enabledMacros, providerName,
         setPhase('error');
         return;
       }
+      onEstimated?.();
       const items = res.items ?? [];
       if (items.length === 0) {
         // No breakdown (an older model or proxy): the totals go straight to the form.

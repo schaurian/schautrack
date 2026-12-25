@@ -145,6 +145,28 @@ describe('AI describe: estimate and review', () => {
     expect(screen.getByRole('button', { name: 'Use these values' })).toBeDisabled();
   });
 
+  it('counts every billed answer, including one that is re-estimated or left unused', async () => {
+    const user = userEvent.setup();
+    const onEstimated = vi.fn();
+    const onResult = vi.fn();
+    estimate.mockResolvedValue(ANSWER);
+    render(panel({ onEstimated, onResult }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: MEAL } });
+    await user.click(screen.getByRole('button', { name: 'Estimate' }));
+    await screen.findByTestId('ai-describe-review');
+    await user.click(screen.getByRole('button', { name: 'Edit description' }));
+    await user.click(screen.getByRole('button', { name: 'Estimate' }));
+    await screen.findByTestId('ai-describe-review');
+    expect(onEstimated).toHaveBeenCalledTimes(2);
+    expect(onResult).not.toHaveBeenCalled();
+
+    estimate.mockResolvedValue({ ok: false, error: 'Could not identify food in the description.' });
+    await user.click(screen.getByRole('button', { name: 'Edit description' }));
+    await user.click(screen.getByRole('button', { name: 'Estimate' }));
+    await screen.findByText('Could not identify food in the description.');
+    expect(onEstimated).toHaveBeenCalledTimes(2);
+  });
+
   it('Edit description goes back with the text kept', async () => {
     const { user } = await describeMeal();
     await user.click(screen.getByRole('button', { name: 'Edit description' }));

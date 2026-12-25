@@ -128,10 +128,14 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
     setView('log');
   };
 
-  // A photo and a description draw on the same daily allowance.
+  // A photo and a description draw on the same daily allowance. A photo's
+  // answer always fills the form; a description's is counted when it arrives,
+  // since it may be re-estimated or left without filling anything.
+  const countEstimate = () =>
+    setAiUsage((u) => (u && u.limit > 0 ? { ...u, used: u.used + 1, remaining: Math.max(0, u.remaining - 1) } : u));
   const applyEstimate = (result: ScanResult) => {
     applyResult(result);
-    setAiUsage((u) => (u && u.limit > 0 ? { ...u, used: u.used + 1, remaining: Math.max(0, u.remaining - 1) } : u));
+    countEstimate();
   };
   const recordConsent = async () => {
     await setAIPhotoConsent(true);
@@ -245,7 +249,8 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
           <Suspense fallback={<PanelSkeleton />}>
             <AIDescribePanel
               isOpen={view === 'describe'}
-              onResult={applyEstimate}
+              onResult={applyResult}
+              onEstimated={countEstimate}
               onBack={back}
               enabledMacros={config.enabledMacros}
               providerName={config.aiProviderName}

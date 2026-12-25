@@ -39,8 +39,11 @@ vi.mock('./AIPhotoModal', () => ({
 }));
 
 vi.mock('./AIDescribePanel', () => ({
-  AIDescribePanel: ({ onResult, isOpen }: { onResult: (r: unknown) => void; isOpen: boolean }) => (
-    <button type="button" data-open={String(isOpen)} onClick={() => onResult({ calories: 330, name: 'Eggs on rye', macros: { protein: 19 } })}>Fake describe</button>
+  AIDescribePanel: ({ onResult, onEstimated }: { onResult: (r: unknown) => void; onEstimated: () => void }) => (
+    <div>
+      <button type="button" onClick={() => onEstimated()}>Fake answer</button>
+      <button type="button" onClick={() => onResult({ calories: 330, name: 'Eggs on rye', macros: { protein: 19 } })}>Fake describe</button>
+    </div>
   ),
 }));
 
@@ -217,10 +220,14 @@ describe.each([
     const describe = screen.getByRole('button', { name: 'Describe' });
     expect(screen.getByRole('group', { name: 'Ways to add' })).toContainElement(describe);
     await user.click(describe);
-    await user.click(await screen.findByRole('button', { name: 'Fake describe' }));
+    // The server answered: one slot is spent, before anything fills the form.
+    await user.click(await screen.findByRole('button', { name: 'Fake answer' }));
+    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 AI estimates left today$/);
+    await user.click(screen.getByRole('button', { name: 'Fake describe' }));
     await waitFor(() => expect(screen.getByTestId('entry-calories')).toHaveValue('330'));
     expect(nameField().value).toBe('Eggs on rye');
     expect(screen.getByTestId('entry-macro-protein')).toHaveValue('19');
+    // Using the answer does not count it a second time.
     expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 AI estimates left today$/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Describe' })).toHaveFocus());
   });
