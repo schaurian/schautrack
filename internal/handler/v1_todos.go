@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -173,35 +174,18 @@ func (h *V1Handler) TodosForDayV1(w http.ResponseWriter, r *http.Request) {
 			ids[i] = t.ID
 		}
 
-		// One query for all completion history up to the date; streaks are
+		// One query for the completion history streaks can read; streaks are
 		// computed in Go from it. Per-todo queries here would be N+1.
-		hist, err := h.Pool.Query(r.Context(),
-			`SELECT todo_id, completion_date FROM todo_completions
-			 WHERE todo_id = ANY($1) AND completion_date <= $2
-			 ORDER BY completion_date DESC`, ids, date)
+		datesByTodo, err := loadStreakHistory(r.Context(), h.Pool, ids, date)
 		if err != nil {
 			apierr.Write(w, r, dbFail("load completions", err))
 			return
 		}
-		defer hist.Close()
-
-		datesByTodo := map[int][]string{}
 		doneToday := map[int]bool{}
-		for hist.Next() {
-			var id int
-			var d string
-			if err := hist.Scan(&id, &d); err != nil {
-				apierr.Write(w, r, dbFail("scan completion", err))
-				return
-			}
-			datesByTodo[id] = append(datesByTodo[id], d)
-			if d == date {
+		for id, dates := range datesByTodo {
+			if slices.Contains(dates, date) {
 				doneToday[id] = true
 			}
-		}
-		if err := hist.Err(); err != nil {
-			apierr.Write(w, r, dbFail("iterate completions", err))
-			return
 		}
 
 		// The owner's calendar decides the creation day, so a linked

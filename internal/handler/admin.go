@@ -141,7 +141,7 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Clean up sessions (not FK-linked to users)
-	if _, err := tx.Exec(r.Context(), `DELETE FROM "session" WHERE (sess::jsonb->>'userId')::int = $1`, userID); err != nil {
+	if _, err := tx.Exec(r.Context(), deleteUserSessionsSQL, userID); err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to delete user.")
 		return
 	}

@@ -460,7 +460,7 @@ func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		// Sessions aren't FK-linked to users: delete them explicitly so no
 		// other device stays "logged in" as a deleted account (matches
 		// admin.go's DeleteUser).
-		`DELETE FROM "session" WHERE (sess::jsonb->>'userId')::int = $1`,
+		deleteUserSessionsSQL,
 		"DELETE FROM users WHERE id = $1",
 	}
 	for _, q := range tables {

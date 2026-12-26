@@ -2,11 +2,13 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // The helpers below make a re-run of the migrations take no ACCESS EXCLUSIVE
@@ -140,7 +142,7 @@ func createIndexes(ctx context.Context, tx pgx.Tx, stmts ...string) error {
 	for _, stmt := range stmts {
 		name, err := indexName(stmt)
 		if err != nil {
-			return err
+			return fmt.Errorf("createIndexes: %w", err)
 		}
 		var exists bool
 		if err := tx.QueryRow(ctx, `
@@ -164,6 +166,18 @@ func createIndexes(ctx context.Context, tx pgx.Tx, stmts ...string) error {
 // "IF NOT EXISTS", unquoted, or folded to lower case when it is not quoted —
 // as Postgres itself resolves the identifier.
 func indexName(stmt string) (string, error) {
+	return parseIndexName(stmt, false)
+}
+
+// parseIndexName is indexName for a statement with (concurrently) or without
+// the CONCURRENTLY keyword; the other form is an error, because each kind is
+// run by a helper that cannot run the other (a transaction cannot hold a
+// CREATE INDEX CONCURRENTLY, and createIndexesConcurrently has no transaction).
+func parseIndexName(stmt string, concurrently bool) (string, error) {
+	want := "CREATE [UNIQUE] INDEX IF NOT EXISTS"
+	if concurrently {
+		want = "CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS"
+	}
 	f := strings.Fields(stmt)
 	i := 0
 	if i < len(f) && strings.EqualFold(f[i], "CREATE") {
@@ -172,13 +186,98 @@ func indexName(stmt string) (string, error) {
 	if i < len(f) && strings.EqualFold(f[i], "UNIQUE") {
 		i++
 	}
-	if i+4 >= len(f) || !strings.EqualFold(f[i], "INDEX") || !strings.EqualFold(f[i+1], "IF") ||
-		!strings.EqualFold(f[i+2], "NOT") || !strings.EqualFold(f[i+3], "EXISTS") {
-		return "", fmt.Errorf("createIndexes: not a CREATE [UNIQUE] INDEX IF NOT EXISTS statement: %q", stmt)
+	if i >= len(f) || !strings.EqualFold(f[i], "INDEX") {
+		return "", fmt.Errorf("not a %s statement: %q", want, stmt)
 	}
-	name := f[i+4]
+	i++
+	if concurrently {
+		if i >= len(f) || !strings.EqualFold(f[i], "CONCURRENTLY") {
+			return "", fmt.Errorf("not a %s statement: %q", want, stmt)
+		}
+		i++
+	}
+	if i+3 >= len(f) || !strings.EqualFold(f[i], "IF") ||
+		!strings.EqualFold(f[i+1], "NOT") || !strings.EqualFold(f[i+2], "EXISTS") {
+		return "", fmt.Errorf("not a %s statement: %q", want, stmt)
+	}
+	name := f[i+3]
 	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
 		return name[1 : len(name)-1], nil
 	}
 	return strings.ToLower(name), nil
+}
+
+// createIndexesConcurrently runs each "CREATE [UNIQUE] INDEX CONCURRENTLY IF
+// NOT EXISTS <name> ON ..." statement whose index is missing or invalid, each
+// in its own implicit transaction on the pool.
+//
+// It is for indexes added to tables that already hold production data. A plain
+// CREATE INDEX (createIndexes) locks the table SHARE for the whole build, so
+// every INSERT, UPDATE and DELETE on it waits until the index is done; CREATE
+// INDEX CONCURRENTLY takes SHARE UPDATE EXCLUSIVE, which writers do not
+// conflict with. It cannot run inside a transaction block, so the migration
+// step that calls this must not open one.
+//
+// A concurrent build that fails or is interrupted (the pod is killed mid-build)
+// leaves an INVALID index behind under the final name. IF NOT EXISTS would then
+// skip it on every later boot and the index would never be used, so an invalid
+// one is dropped (concurrently) and rebuilt. That is safe only because
+// migrations run under the migration advisory lock (runAllMigrations): no
+// other replica can be building the same index at that moment.
+//
+// The existence check comes first for the same reason as in createIndexes: a
+// re-run on a finished schema must take no lock at all.
+func createIndexesConcurrently(ctx context.Context, pool *pgxpool.Pool, stmts ...string) error {
+	for _, stmt := range stmts {
+		name, err := parseIndexName(stmt, true)
+		if err != nil {
+			return fmt.Errorf("createIndexesConcurrently: %w", err)
+		}
+		var exists, valid bool
+		err = pool.QueryRow(ctx, `
+			SELECT TRUE, i.indisvalid
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_index i ON i.indexrelid = c.oid
+			WHERE n.nspname = current_schema() AND c.relname = $1`, name).Scan(&exists, &valid)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if exists && valid {
+			continue
+		}
+		if exists {
+			slog.Warn("rebuilding an invalid index left by an interrupted concurrent build", "index", name)
+			if _, err := pool.Exec(ctx, `DROP INDEX CONCURRENTLY IF EXISTS `+pgx.Identifier{name}.Sanitize()); err != nil {
+				return err
+			}
+		}
+		if _, err := pool.Exec(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dropIndexesConcurrently drops each named index that exists, without taking
+// a lock that blocks reads or writes of its table for longer than the catalog
+// update. An index that is already gone costs one catalog lookup and no lock.
+func dropIndexesConcurrently(ctx context.Context, pool *pgxpool.Pool, names ...string) error {
+	for _, name := range names {
+		var exists bool
+		if err := pool.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+				WHERE n.nspname = current_schema() AND c.relname = $1 AND c.relkind IN ('i', 'I')
+			)`, name).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			continue
+		}
+		if _, err := pool.Exec(ctx, `DROP INDEX CONCURRENTLY IF EXISTS `+pgx.Identifier{name}.Sanitize()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

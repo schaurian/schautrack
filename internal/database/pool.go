@@ -43,6 +43,26 @@ func NewPoolSized(ctx context.Context, databaseURL string, maxConns int) (*pgxpo
 	return pool, nil
 }
 
+// NewPoolWithTracer is NewPool with a query tracer on every connection. Tests
+// use it to count the statements a request runs (dbtest.QueryCounter), which is
+// how the batched hot paths are kept from sliding back into a query per row.
+func NewPoolWithTracer(ctx context.Context, databaseURL string, tracer pgx.QueryTracer) (*pgxpool.Pool, error) {
+	cfg, err := buildPoolConfig(databaseURL, 0)
+	if err != nil {
+		return nil, err
+	}
+	cfg.ConnConfig.Tracer = tracer
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create pool: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping database: %w", err)
+	}
+	return pool, nil
+}
+
 // buildPoolConfig parses databaseURL and applies Schautrack's pool tuning.
 func buildPoolConfig(databaseURL string, maxConns int) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)

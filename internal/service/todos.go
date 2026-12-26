@@ -73,6 +73,7 @@ func IsScheduledForDate(scheduleJSON json.RawMessage, dateStr string) bool {
 //
 // An unparseable asOf yields (0, "").
 func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf, createdOn string) (streak int, missedSince string) {
+	// The walks below read no date before StreakWindowStart(asOf).
 	start, err := time.Parse("2006-01-02", asOf)
 	if err != nil {
 		return 0, ""
@@ -86,7 +87,7 @@ func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf,
 	// Streak: walk backwards from asOf (inclusive), counting consecutive
 	// scheduled days that have a completion. Stop at the first scheduled,
 	// uncompleted day. Unscheduled days are skipped.
-	for i := 0; i < 365; i++ {
+	for i := 0; i < StreakLookbackDays; i++ {
 		d := start.AddDate(0, 0, -i).Format("2006-01-02")
 		if !IsScheduledForDate(scheduleJSON, d) {
 			continue
@@ -119,6 +120,23 @@ func ComputeStreak(scheduleJSON json.RawMessage, completionDates []string, asOf,
 	}
 
 	return streak, missedSince
+}
+
+// StreakLookbackDays is how many days, asOf included, ComputeStreak looks at:
+// a streak is capped there, and missedSince looks back 30 days, well inside.
+const StreakLookbackDays = 365
+
+// StreakWindowStart is the earliest date ComputeStreak can read for asOf, so
+// callers load completion history from that day on instead of the todo's whole
+// life (years of rows for a daily todo, all discarded). An unparseable asOf
+// yields "", which loads nothing older than nothing: ComputeStreak returns
+// (0, "") for it anyway.
+func StreakWindowStart(asOf string) string {
+	t, err := time.Parse("2006-01-02", asOf)
+	if err != nil {
+		return ""
+	}
+	return t.AddDate(0, 0, -(StreakLookbackDays - 1)).Format("2006-01-02")
 }
 
 // TodoShownOn reports whether a todo scheduled for date belongs on that day's

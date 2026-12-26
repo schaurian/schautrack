@@ -246,8 +246,8 @@ func getTotalsByDate(r *http.Request, pool *pgxpool.Pool, userID int, oldest, ne
 
 // getTotalsAndMacrosByDate scans the calorie_entries range a single time and
 // returns both the per-day calorie totals and the per-day macro totals. It
-// replaces the two separate range scans (getTotalsByDate + GetMacroTotalsByDate)
-// on the Dashboard's hot path. The macro map is always populated; callers with
+// replaces two separate range scans (a calorie and a macro SUM per date)
+// on the Dashboard and /overview. The macro map is always populated; callers with
 // no macros enabled simply ignore it. The results are byte-for-byte identical to
 // the two-query version (SUM(amount) and the COALESCE'd macro SUMs, grouped by
 // entry_date over the same user_id/date range).
@@ -259,8 +259,36 @@ func getTotalsAndMacrosByDate(ctx context.Context, pool *pgxpool.Pool, userID in
 // getDayRollup is getTotalsAndMacrosByDate plus the number of entries per day,
 // from the same single grouped scan. GET /api/v1/days reports the count.
 func getDayRollup(ctx context.Context, pool *pgxpool.Pool, userID int, oldest, newest string) (map[string]int, map[string]map[string]int, map[string]int, error) {
+	all, err := getDayRollups(ctx, pool, []int{userID}, oldest, newest)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	d := all[userID]
+	return d.totals, d.macros, d.counts, nil
+}
+
+// dayRollup is one account's per-day sums over a date range, keyed by date.
+type dayRollup struct {
+	totals map[string]int
+	macros map[string]map[string]int
+	counts map[string]int
+}
+
+// getDayRollups is getDayRollup for several accounts in one grouped scan. The
+// dashboard draws a day strip for each linked friend; one query per friend
+// made the request cost 1 + friends queries (up to MaxLinks) and as many pool
+// connections at once. Every requested account gets an entry, with empty
+// (non-nil) maps when it has no entries in the range.
+func getDayRollups(ctx context.Context, pool *pgxpool.Pool, userIDs []int, oldest, newest string) (map[int]dayRollup, error) {
+	out := make(map[int]dayRollup, len(userIDs))
+	for _, id := range userIDs {
+		out[id] = dayRollup{totals: map[string]int{}, macros: map[string]map[string]int{}, counts: map[string]int{}}
+	}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
 	rows, err := pool.Query(ctx, `
-		SELECT entry_date,
+		SELECT user_id, entry_date,
 			COUNT(*)::int AS entry_count,
 			SUM(amount) AS total,
 			COALESCE(SUM(protein_g), 0) AS protein,
@@ -269,33 +297,35 @@ func getDayRollup(ctx context.Context, pool *pgxpool.Pool, userID int, oldest, n
 			COALESCE(SUM(fiber_g), 0) AS fiber,
 			COALESCE(SUM(sugar_g), 0) AS sugar
 		FROM calorie_entries
-		WHERE user_id = $1 AND entry_date BETWEEN $2 AND $3
-		GROUP BY entry_date`, userID, oldest, newest)
+		WHERE user_id = ANY($1) AND entry_date BETWEEN $2 AND $3
+		GROUP BY user_id, entry_date`, userIDs, oldest, newest)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	defer rows.Close()
 
-	totals := map[string]int{}
-	counts := map[string]int{}
-	macros := make(map[string]map[string]int)
 	for rows.Next() {
+		var userID int
 		var date string
 		var count, total, protein, carbs, fat, fiber, sugar int
-		if err := rows.Scan(&date, &count, &total, &protein, &carbs, &fat, &fiber, &sugar); err != nil {
+		if err := rows.Scan(&userID, &date, &count, &total, &protein, &carbs, &fat, &fiber, &sugar); err != nil {
 			continue
 		}
-		totals[date] = total
-		counts[date] = count
-		macros[date] = map[string]int{
+		d, ok := out[userID]
+		if !ok {
+			continue
+		}
+		d.totals[date] = total
+		d.counts[date] = count
+		d.macros[date] = map[string]int{
 			"protein": protein, "carbs": carbs, "fat": fat, "fiber": fiber, "sugar": sugar,
 		}
 	}
 	// Propagate mid-iteration errors instead of returning partial totals.
 	if err := rows.Err(); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	return totals, macros, counts, nil
+	return out, nil
 }
 
 // buildDailyStats rates each day. today is the account's own current date (in
