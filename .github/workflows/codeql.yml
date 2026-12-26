@@ -111,11 +111,23 @@ jobs:
       # security-extended: the extended suite trades precision for recall, and
       # low-precision findings are alerts nobody triages. A check only stays
       # meaningful while its findings stay actionable.
+      #
+      # `ram` and `threads` are set because CodeQL otherwise sizes itself from
+      # the machine, not the container. On w0's runner the container sees no
+      # memory limit (memory.max=max) and the host's 32 GB, while its slice
+      # caps at 3.5 GB: every CodeQL job that landed there (10 of 10,
+      # 2026-12-22..23) was killed about 10 minutes in, exit 137, and GitHub
+      # reported "The self-hosted runner lost communication with the server".
+      # 2048 MB fits under w0's slice and ARC's 3 GiB pod limit with room for
+      # the runner and the Go autobuild; init passes both values on to analyze,
+      # and analyze repeats them so neither step depends on that hand-off.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          ram: 2048
+          threads: 2
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
@@ -123,3 +135,5 @@ jobs:
           # One category per matrix leg so the two SARIF uploads register as
           # distinct analyses instead of overwriting each other.
           category: "/language:${{ matrix.language }}"
+          ram: 2048
+          threads: 2
