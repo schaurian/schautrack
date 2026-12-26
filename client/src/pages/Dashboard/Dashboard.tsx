@@ -116,20 +116,32 @@ export default function Dashboard() {
   // isPlaceholderData they are shown dimmed and `inert` (no clicks, no focus;
   // the layout does not change), or a delete on a slow network hit the previous
   // day's entry (sweep WEB-4). Same for the weight card.
-  const { data: dayData, isPlaceholderData: entriesStale } = useQuery({
+  const dayQuery = useQuery({
     queryKey: ['day-entries', userId, selectedDate],
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- `enabled` below gates this queryFn on userId being set
     queryFn: () => getDayEntries(userId!, selectedDate),
     enabled: !!userId && !!selectedDate,
     placeholderData: keepPreviousData,
   });
+  const { data: dayData, isPlaceholderData: entriesStale } = dayQuery;
 
-  const { data: weightData, isPlaceholderData: weightStale } = useQuery({
+  const weightQuery = useQuery({
     queryKey: ['weight', userId, selectedDate],
     queryFn: () => getWeightDay(selectedDate, userId),
     enabled: !!userId && !!selectedDate,
     placeholderData: keepPreviousData,
   });
+  const { data: weightData, isPlaceholderData: weightStale } = weightQuery;
+
+  // A day that cannot load: offline (TanStack pauses the query, so the
+  // placeholder above would stay forever) or failed. Dimmed old rows are fine
+  // for the moment a fetch takes, not as the answer: the ring and totals are
+  // summed from them, and showed the previous day's numbers under the new
+  // date. Such a day shows ErrorState instead; the header still pages.
+  const cannotLoad = (q: { data: unknown; isPlaceholderData: boolean; isError: boolean; fetchStatus: string }) =>
+    (q.data === undefined || q.isPlaceholderData) && (q.isError || q.fetchStatus === 'paused');
+  const dayUnavailable = cannotLoad(dayQuery);
+  const weightUnavailable = cannotLoad(weightQuery);
 
   // A friend's macros: only the ones they track travel with their entries.
   // The link list says which those are; until it has loaded, nothing is drawn.
@@ -233,7 +245,11 @@ export default function Dashboard() {
   // keep the apps' order, after Todos (design review r1 #19).
   const dayCards = (
     <>
-      {showCat('weight') && (
+      {showCat('weight') && weightUnavailable && !(dayUnavailable && showCat('nutrition')) && (
+        <ErrorState error={weightQuery.error} onRetry={() => void weightQuery.refetch()} retrying={weightQuery.isFetching} />
+      )}
+      {/* The day's ErrorState above already says this day did not load. */}
+      {showCat('weight') && !weightUnavailable && (
         <div inert={weightStale || undefined} aria-busy={weightStale || undefined} className={cn(weightStale && 'opacity-60')} data-stale={weightStale || undefined}>
           <WeightRow
             weightEntry={weightData?.entry || null}
@@ -266,7 +282,20 @@ export default function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6" data-testid="today-grid">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7 lg:gap-6">
-          {showCat('nutrition') && (
+          {showCat('nutrition') && dayUnavailable && (
+            <div data-testid="day-unavailable">
+              <ErrorState
+                error={dayQuery.error}
+                onRetry={() => {
+                  void dayQuery.refetch();
+                  void weightQuery.refetch();
+                }}
+                retrying={dayQuery.isFetching}
+              />
+            </div>
+          )}
+
+          {showCat('nutrition') && !dayUnavailable && (
             <TodayPanel
               dailyGoal={viewGoal}
               todayTotal={selectedTotal}
@@ -283,7 +312,7 @@ export default function Dashboard() {
             />
           )}
 
-          {showCat('nutrition') && (
+          {showCat('nutrition') && !dayUnavailable && (
             <section aria-labelledby="entries-heading" className={CARD}>
               <div className="flex items-baseline justify-between gap-3">
                 <h2 id="entries-heading" tabIndex={-1} className="flex items-baseline gap-2 text-base font-semibold outline-none">

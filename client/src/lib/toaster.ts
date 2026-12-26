@@ -13,3 +13,11 @@ export function toasterPlacement(isDesktop: boolean): Pick<ToasterProps, 'positi
   const lift = { bottom: 'calc(8.5rem + env(safe-area-inset-bottom))' };
   return { position: 'bottom-center', offset: lift, mobileOffset: lift };
 }
+
+/**
+ * sonner draws its toaster at z-index 999999999, over every dialog and menu.
+ * A menu the user has open is what they are acting on, so it goes one above:
+ * the entry menu's Delete was under the "Entry tracked" toast on a phone.
+ * (Tailwind needs the literal class; tailwind-merge drops the menu's z-50.)
+ */
+export const ABOVE_TOASTS = 'z-[1000000000]';
