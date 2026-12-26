@@ -25,6 +25,7 @@ This document contains important context and decisions for Claude Code when work
 - Timezone-aware entry timestamps
 - Real-time updates via Server-Sent Events (SSE)
 - Invite-only registration mode (configurable via env var or admin panel)
+- MCP endpoint for AI assistants at `/api/mcp` — a stateless adapter whose tools call `/api/v1` in-process with the caller's bearer token (`handler/mcp.go`, `docs/mcp.md`)
 
 ## Project Structure
 
@@ -301,6 +302,8 @@ internal/openapi/           the OpenAPI 3.1 document, built as typed Go values; 
                             Markdown (docs/api-v1.md) and as the served GET /api/v1/docs
                             HTML page (zero-JS, CSP-clean)
 internal/handler/v1_*.go    the v1 handlers; v1_router.go holds the whole route table
+internal/handler/mcp.go     /api/mcp (MCP, go-sdk): every tool is an in-process v1 request with
+                            the caller's own Authorization header; no token tools
 internal/handler/api_tokens.go  session-authed token management
 internal/middleware/apiauth.go  RequireAPIToken + RequireScope
 internal/service/apitoken.go    scopes, minting, hashing, lookup

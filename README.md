@@ -33,6 +33,7 @@ Schautrack is built to stay out of your way. Log calories and macros, set goals,
 - Welcome tour on first login, replayable any time from Settings
 - Real-time updates via Server-Sent Events (SSE)
 - Public REST API with scoped personal access tokens ([docs](docs/api-v1.md))
+- MCP endpoint for AI assistants such as Claude, on the same tokens ([setup](docs/mcp.md))
 - Docker and Kubernetes ready (~21MB image)
 - Android app on Google Play
 
