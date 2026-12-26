@@ -211,8 +211,8 @@
     "caloriesComputed": "Les calories de cette entrée sont calculées à partir des protéines, des glucides et des lipides.",
     "savedFoodEmpty": "Une entrée a besoin d'au moins une valeur de calories ou un macronutriment. Cet aliment enregistré n'a ni l'un ni l'autre.",
     "noFoodInDescription": "Aucun aliment n'a été reconnu dans la description.",
-    "entryNotFound": "Cette entrée n’existe plus.",
-    "nothingToCopy": "Cette journée n’a aucune entrée à copier."
+    "entryNotFound": "Cette entrée n'existe plus.",
+    "nothingToCopy": "Cette journée n'a aucune entrée à copier."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Cet appareil possède déjà une clé d'accès pour votre compte.",

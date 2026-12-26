@@ -505,6 +505,7 @@
   },
   "copy": {
     "clearSelection": "Borrar selección",
+    "copyButton_many": "Copiar {{count}} entradas",
     "copyButton_one": "Copiar {{count}} entrada",
     "copyButton_other": "Copiar {{count}} entradas",
     "copyDay": "Copiar el día a hoy",
@@ -514,9 +515,11 @@
     "select": "Seleccionar",
     "selectAll": "Seleccionar todo",
     "selectEntryAriaLabel": "Seleccionar {{name}}",
+    "selectedCount_many": "{{count}} seleccionadas",
     "selectedCount_one": "{{count}} seleccionada",
     "selectedCount_other": "{{count}} seleccionadas",
     "targetDateLabel": "Fecha de destino",
+    "toastCopied_many": "Se copiaron {{count}} entradas al {{date}}",
     "toastCopied_one": "Se copió {{count}} entrada al {{date}}",
     "toastCopied_other": "Se copiaron {{count}} entradas al {{date}}",
     "toastCopyFailed": "No se pudo copiar",
@@ -525,6 +528,7 @@
     "toolbarLabel": "Copiar entradas"
   },
   "recentFoods": {
+    "chipHint_many": "registrado {{count}} veces en los últimos 30 días · toca para registrarlo de nuevo",
     "chipHint_one": "registrado una vez en los últimos 30 días · toca para registrarlo de nuevo",
     "chipHint_other": "registrado {{count}} veces en los últimos 30 días · toca para registrarlo de nuevo",
     "title": "Recientes"
