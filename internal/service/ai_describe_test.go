@@ -45,11 +45,11 @@ func isImagePart(p map[string]any) bool {
 func requestSchema(provider string, b map[string]any) any {
 	switch provider {
 	case "claude":
-		return path(b, "output_config", "format", "schema")
+		return jsonPath(b, "output_config", "format", "schema")
 	case "gemini":
-		return path(b, "generationConfig", "responseJsonSchema")
+		return jsonPath(b, "generationConfig", "responseJsonSchema")
 	default:
-		return path(b, "response_format", "json_schema", "schema")
+		return jsonPath(b, "response_format", "json_schema", "schema")
 	}
 }
 
@@ -69,7 +69,7 @@ func TestCallAIProvider_DescriptionSendsTextOnlyAndAsksForItems(t *testing.T) {
 			if parts[0]["text"] != "describe prompt" {
 				t.Errorf("text part = %v, want the prompt", parts[0])
 			}
-			if path(requestSchema(provider, b).(map[string]any), "properties", "items") == nil {
+			if jsonPath(requestSchema(provider, b).(map[string]any), "properties", "items") == nil {
 				t.Errorf("schema has no items: %v", requestSchema(provider, b))
 			}
 		})
@@ -94,7 +94,7 @@ func TestCallAIProvider_PhotoKeepsImageAndSchemaWithoutItems(t *testing.T) {
 			if images != 1 {
 				t.Errorf("image parts = %d, want 1", images)
 			}
-			if path(requestSchema(provider, b).(map[string]any), "properties", "items") != nil {
+			if jsonPath(requestSchema(provider, b).(map[string]any), "properties", "items") != nil {
 				t.Errorf("a photo estimate's schema must not change: it gained items")
 			}
 		})

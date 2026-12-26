@@ -166,7 +166,7 @@ func captureProvider(t *testing.T, ok string, statuses ...int) (string, *[]map[s
 	return srv.URL, &bodies, calls
 }
 
-func path(m map[string]any, keys ...string) any {
+func jsonPath(m map[string]any, keys ...string) any {
 	var cur any = m
 	for _, k := range keys {
 		mm, ok := cur.(map[string]any)
@@ -197,21 +197,21 @@ func TestCallAIProvider_TunedRequest(t *testing.T) {
 			if b["reasoning_effort"] != "low" {
 				t.Errorf("reasoning_effort = %v, want low", b["reasoning_effort"])
 			}
-			if path(b, "response_format", "type") != "json_schema" || path(b, "response_format", "json_schema", "strict") != true {
+			if jsonPath(b, "response_format", "type") != "json_schema" || jsonPath(b, "response_format", "json_schema", "strict") != true {
 				t.Errorf("response_format = %v, want strict json_schema", b["response_format"])
 			}
-			content, _ := path(b, "messages").([]any)
+			content, _ := jsonPath(b, "messages").([]any)
 			parts, _ := content[0].(map[string]any)["content"].([]any)
 			img, _ := parts[1].(map[string]any)
-			if path(img, "image_url", "detail") != "high" {
-				t.Errorf("image detail = %v, want high (low is 512 px)", path(img, "image_url", "detail"))
+			if jsonPath(img, "image_url", "detail") != "high" {
+				t.Errorf("image detail = %v, want high (low is 512 px)", jsonPath(img, "image_url", "detail"))
 			}
 		}},
 		{"openai gpt-4o gets no reasoning_effort", "openai", "gpt-4o", func(t *testing.T, b map[string]any) {
 			if _, ok := b["reasoning_effort"]; ok {
 				t.Errorf("gpt-4o must not get reasoning_effort (it rejects it)")
 			}
-			if path(b, "response_format", "type") != "json_schema" {
+			if jsonPath(b, "response_format", "type") != "json_schema" {
 				t.Errorf("gpt-4o should still get the schema")
 			}
 		}},
@@ -219,33 +219,33 @@ func TestCallAIProvider_TunedRequest(t *testing.T) {
 			if _, ok := b["thinking"]; ok {
 				t.Errorf("thinking must be omitted: {type: disabled} is a 400 on current models")
 			}
-			if path(b, "output_config", "effort") != "low" {
-				t.Errorf("output_config.effort = %v, want low", path(b, "output_config", "effort"))
+			if jsonPath(b, "output_config", "effort") != "low" {
+				t.Errorf("output_config.effort = %v, want low", jsonPath(b, "output_config", "effort"))
 			}
-			if path(b, "output_config", "format", "type") != "json_schema" || path(b, "output_config", "format", "schema") == nil {
-				t.Errorf("output_config.format = %v, want a json_schema", path(b, "output_config", "format"))
+			if jsonPath(b, "output_config", "format", "type") != "json_schema" || jsonPath(b, "output_config", "format", "schema") == nil {
+				t.Errorf("output_config.format = %v, want a json_schema", jsonPath(b, "output_config", "format"))
 			}
 		}},
 		{"claude haiku 4.5 gets no effort", "claude", "claude-haiku-4-5", func(t *testing.T, b map[string]any) {
-			if path(b, "output_config", "effort") != nil {
+			if jsonPath(b, "output_config", "effort") != nil {
 				t.Errorf("claude-haiku-4-5 must not get effort (it rejects it)")
 			}
 		}},
 		{"gemini 3+ thinks low", "gemini", "gemini-3.8-flash", func(t *testing.T, b map[string]any) {
-			if path(b, "generationConfig", "thinkingConfig", "thinkingLevel") != "LOW" {
-				t.Errorf("thinkingLevel = %v, want LOW", path(b, "generationConfig", "thinkingConfig"))
+			if jsonPath(b, "generationConfig", "thinkingConfig", "thinkingLevel") != "LOW" {
+				t.Errorf("thinkingLevel = %v, want LOW", jsonPath(b, "generationConfig", "thinkingConfig"))
 			}
-			if path(b, "generationConfig", "responseJsonSchema") == nil {
+			if jsonPath(b, "generationConfig", "responseJsonSchema") == nil {
 				t.Errorf("responseJsonSchema missing")
 			}
 		}},
 		{"gemini 2.5 gets no thinkingLevel", "gemini", "gemini-2.5-flash", func(t *testing.T, b map[string]any) {
-			if path(b, "generationConfig", "thinkingConfig") != nil {
+			if jsonPath(b, "generationConfig", "thinkingConfig") != nil {
 				t.Errorf("gemini-2.5 must not get thinkingLevel (Google: errors before Gemini 3)")
 			}
 		}},
 		{"ollama: schema, no OpenAI-only knobs", "ollama", "qwen3-vl:8b", func(t *testing.T, b map[string]any) {
-			if path(b, "response_format", "type") != "json_schema" {
+			if jsonPath(b, "response_format", "type") != "json_schema" {
 				t.Errorf("response_format = %v, want json_schema", b["response_format"])
 			}
 			for _, k := range []string{"reasoning_effort", "max_completion_tokens"} {
@@ -284,7 +284,7 @@ func TestCallAIProvider_RetriesPlainOn400(t *testing.T) {
 					t.Errorf("retry still carries %s", k)
 				}
 			}
-			if path(retry, "generationConfig", "responseJsonSchema") != nil || path(retry, "generationConfig", "thinkingConfig") != nil {
+			if jsonPath(retry, "generationConfig", "responseJsonSchema") != nil || jsonPath(retry, "generationConfig", "thinkingConfig") != nil {
 				t.Errorf("gemini retry still carries the schema or thinking config")
 			}
 		})
