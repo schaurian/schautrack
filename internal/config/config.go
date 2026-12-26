@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"math"
 	"net/mail"
 	"net/url"
 	"os"
@@ -134,10 +133,6 @@ func Load() (*Config, error) {
 	// gate, database.DefaultMaxConns for the pool.
 	passwordHashConcurrency := intSetting("PASSWORD_HASH_CONCURRENCY", 0)
 	dbPoolMaxConns := intSetting("DB_POOL_MAX_CONNS", 0)
-	// pgxpool stores MaxConns as int32.
-	if dbPoolMaxConns > math.MaxInt32 {
-		errs = append(errs, fmt.Errorf("DB_POOL_MAX_CONNS=%d is too large (at most %d)", dbPoolMaxConns, math.MaxInt32))
-	}
 
 	// For the rate limits, 0 or unset means the default.
 	rateLimitAuth := intSetting("RATE_LIMIT_AUTH", 10)
@@ -274,7 +269,10 @@ func envInt(name string, def int) (int, error) {
 	if v == "" {
 		return def, nil
 	}
-	n, err := strconv.Atoi(v)
+	// 32-bit: no setting needs more, and pgxpool stores DB_POOL_MAX_CONNS as
+	// int32, so a larger value is refused here rather than truncated there.
+	n64, err := strconv.ParseInt(v, 10, 32)
+	n := int(n64)
 	if err != nil || n < 0 {
 		return def, fmt.Errorf("%s=%q is not a whole number (0 or more)", name, v)
 	}
