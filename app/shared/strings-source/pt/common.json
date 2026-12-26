@@ -166,5 +166,8 @@
     "title": "Sobre",
     "version": "Versão {{version}}",
     "source": "Código-fonte"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Não foi possível identificar comida na descrição."
   }
 }

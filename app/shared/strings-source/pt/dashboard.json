@@ -15,11 +15,31 @@
     "errorProcessImage": "Falha ao processar a imagem.",
     "errorEstimationFailed": "A estimativa falhou.",
     "errorEstimationFailedRetry": "A estimativa falhou. Tente novamente.",
-    "consentTitle": "Antes da sua primeira estimativa por foto",
-    "consentBody": "O Schautrack envia a foto e a sua descrição opcional apenas quando toca em Estimar.",
+    "consentTitle": "Antes da sua primeira estimativa com IA",
+    "consentBody": "O Schautrack envia uma foto ou uma descrição apenas quando toca em Estimar.",
     "consentAccept": "Concordar e continuar",
     "consentDecline": "Agora não",
-    "consentFailed": "Não foi possível guardar a sua escolha. Tente novamente."
+    "consentFailed": "Não foi possível guardar a sua escolha. Tente novamente.",
+    "consentNotice": "As suas fotos e descrições de refeições serão enviadas para {{provider}} para análise"
+  },
+  "aiDescribe": {
+    "title": "Descreva a sua refeição",
+    "label": "O que comeu?",
+    "placeholder": "p. ex. dois ovos, uma fatia de pão de centeio com manteiga, café simples",
+    "dictationHint": "Dica: toque no microfone do teclado para falar em vez de escrever.",
+    "charCount": "{{used}} de {{max}} caracteres",
+    "tooLong": "Encurte a descrição para {{max}} caracteres.",
+    "reviewHint": "Verifique as quantidades. As calorias e os macros acompanham os gramas.",
+    "itemsLabel": "Alimentos estimados",
+    "gramsOf": "Gramas de {{name}}",
+    "removeItem": "Remover {{name}}",
+    "total": "Total: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Introduza os gramas como número.",
+    "noItems": "Não resta nada. Edite a descrição para tentar de novo.",
+    "useButton": "Usar estes valores",
+    "editButton": "Editar descrição",
+    "sentToProviderNotice": "A sua descrição será enviada para {{provider}} para análise"
   },
   "barcodeScan": {
     "modalTitle": "Ler código de barras",
@@ -410,15 +430,17 @@
   },
   "addFood": {
     "methods": "Formas de adicionar",
-    "photoEstimatesLeft_one": "Resta {{count}} estimativa por foto hoje",
-    "photoEstimatesLeft_many": "Restam {{count}} estimativas por foto hoje",
-    "photoEstimatesLeft_other": "Restam {{count}} estimativas por foto hoje",
+    "aiEstimatesLeft_one": "Resta {{count}} estimativa com IA hoje",
+    "aiEstimatesLeft_other": "Restam {{count}} estimativas com IA hoje",
+    "aiEstimatesLeft_many": "Restam {{count}} estimativas com IA hoje",
     "scan": "Ler código de barras",
     "photo": "Foto",
     "saved": "Alimentos guardados",
     "backToForm": "Voltar ao formulário",
     "trackHint": "Introduza calorias ou macros para registar.",
-    "date": "Data"
+    "date": "Data",
+    "describe": "Descrever",
+    "describeTitle": "Descreva o que comeu e deixe a IA estimar"
   },
   "emptyDay": {
     "title": "Ainda nada registado",

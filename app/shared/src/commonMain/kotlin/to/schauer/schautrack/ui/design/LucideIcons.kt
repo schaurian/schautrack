@@ -119,6 +119,16 @@ object LucideIcons {
             "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41",
         )
     }
+    /** Lucide `message-square-text` (lucide-react 1.65.0): the Describe method, as on the web. */
+    val MessageSquareText by lazy {
+        icon(
+            "message-square-text",
+            "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+            "M7 11h10", "M7 15h6", "M7 7h8",
+        )
+    }
+    /** Lucide `mic` (lucide-react 1.65.0): the dictation hint. */
+    val Mic by lazy { icon("mic", "M12 19v3", "M19 10v2a7 7 0 0 1-14 0v-2", rect(9f, 2f, 6f, 13f, 3f)) }
     val Moon by lazy { icon("moon", "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z") }
     val Monitor by lazy {
         icon("monitor", "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 21h8", "M12 17v4")
@@ -145,7 +155,7 @@ object LucideIcons {
             "external-link" to ExternalLink, "log-out" to LogOut, "scan-barcode" to ScanBarcode, "camera" to Camera,
             "star" to Star, "clock" to Clock, "lock" to Lock, "link" to Link, "sun" to Sun, "moon" to Moon,
             "download" to Download, "upload" to Upload, "wifi-off" to WifiOff, "list-checks" to ListChecks,
-            "bookmark" to Bookmark,
+            "bookmark" to Bookmark, "message-square-text" to MessageSquareText, "mic" to Mic,
         )
 }
 

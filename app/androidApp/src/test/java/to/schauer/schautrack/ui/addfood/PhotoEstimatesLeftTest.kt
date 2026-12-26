@@ -24,7 +24,7 @@ import to.schauer.schautrack.data.model.AiUsage
 import to.schauer.schautrack.ui.theme.SchautrackTheme
 import java.time.Duration
 
-/** Design review r1 #22: the remaining photo estimates are a sentence, not a bare "10" or "0 / 10". */
+/** Design review r1 #22: the remaining AI estimates (photos and descriptions) are a sentence, not a bare "10" or "0 / 10". */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,7 +56,7 @@ class PhotoEstimatesLeftTest {
     @Test
     fun `a daily limit reads as estimates left today, singular and plural`() {
         assertEquals(
-            listOf("10 photo estimates left today", "1 photo estimate left today", "0 photo estimates left today"),
+            listOf("10 AI estimates left today", "1 AI estimate left today", "0 AI estimates left today"),
             texts(AiUsage(usedToday = 0, dailyLimit = 10, remaining = 10), AiUsage(9, 10, 1), AiUsage(10, 10, 0)),
         )
     }

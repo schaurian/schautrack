@@ -15,11 +15,31 @@
     "errorProcessImage": "Bild konnte nicht verarbeitet werden.",
     "errorEstimationFailed": "Schätzung fehlgeschlagen.",
     "errorEstimationFailedRetry": "Schätzung fehlgeschlagen. Bitte versuche es erneut.",
-    "consentTitle": "Vor deiner ersten Foto-Schätzung",
-    "consentBody": "Schautrack sendet das Foto und deine optionale Beschreibung nur, wenn du auf Schätzen tippst.",
+    "consentTitle": "Vor deiner ersten KI-Schätzung",
+    "consentBody": "Schautrack sendet ein Foto oder eine Beschreibung nur, wenn du auf Schätzen tippst.",
     "consentAccept": "Zustimmen und weiter",
     "consentDecline": "Nicht jetzt",
-    "consentFailed": "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut."
+    "consentFailed": "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "consentNotice": "Deine Essensfotos und -beschreibungen werden zur Analyse an {{provider}} gesendet"
+  },
+  "aiDescribe": {
+    "title": "Beschreibe deine Mahlzeit",
+    "label": "Was hast du gegessen?",
+    "placeholder": "z. B. zwei Eier, eine Scheibe Roggenbrot mit Butter, schwarzer Kaffee",
+    "dictationHint": "Tipp: Tippe auf das Mikrofon deiner Tastatur, um zu sprechen statt zu tippen.",
+    "charCount": "{{used}} von {{max}} Zeichen",
+    "tooLong": "Kürze die Beschreibung auf {{max}} Zeichen.",
+    "reviewHint": "Prüfe die Mengen. Kalorien und Makros richten sich nach den Gramm.",
+    "itemsLabel": "Geschätzte Lebensmittel",
+    "gramsOf": "Gramm von {{name}}",
+    "removeItem": "{{name}} entfernen",
+    "total": "Gesamt: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Gib die Gramm als Zahl ein.",
+    "noItems": "Nichts mehr übrig. Bearbeite die Beschreibung, um es erneut zu versuchen.",
+    "useButton": "Werte übernehmen",
+    "editButton": "Beschreibung bearbeiten",
+    "sentToProviderNotice": "Deine Beschreibung wird zur Analyse an {{provider}} gesendet"
   },
   "barcodeScan": {
     "modalTitle": "Barcode scannen",
@@ -401,14 +421,16 @@
   },
   "addFood": {
     "methods": "Hinzufügen per",
-    "photoEstimatesLeft_one": "Heute noch {{count}} Foto-Schätzung",
-    "photoEstimatesLeft_other": "Heute noch {{count}} Foto-Schätzungen",
+    "aiEstimatesLeft_one": "Heute noch {{count}} KI-Schätzung",
+    "aiEstimatesLeft_other": "Heute noch {{count}} KI-Schätzungen",
     "scan": "Barcode scannen",
     "photo": "Foto",
     "saved": "Gespeicherte Lebensmittel",
     "backToForm": "Zurück zum Formular",
     "trackHint": "Gib Kalorien oder Makros ein, um zu erfassen.",
-    "date": "Datum"
+    "date": "Datum",
+    "describe": "Beschreiben",
+    "describeTitle": "Beschreibe, was du gegessen hast, und lass die KI schätzen"
   },
   "emptyDay": {
     "title": "Noch nichts erfasst",

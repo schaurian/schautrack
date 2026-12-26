@@ -166,5 +166,8 @@
     "title": "Over",
     "version": "Versie {{version}}",
     "source": "Broncode"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Er is geen eten herkend in de beschrijving."
   }
 }

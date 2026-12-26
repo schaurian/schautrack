@@ -15,11 +15,31 @@
     "errorProcessImage": "Nie udało się przetworzyć obrazu.",
     "errorEstimationFailed": "Szacowanie nie powiodło się.",
     "errorEstimationFailedRetry": "Szacowanie nie powiodło się. Spróbuj ponownie.",
-    "consentTitle": "Przed pierwszą wyceną ze zdjęcia",
-    "consentBody": "Schautrack wysyła zdjęcie i opcjonalny opis tylko po dotknięciu Oszacuj.",
+    "consentTitle": "Przed pierwszym oszacowaniem AI",
+    "consentBody": "Schautrack wysyła zdjęcie lub opis tylko po dotknięciu Oszacuj.",
     "consentAccept": "Zgadzam się i dalej",
     "consentDecline": "Nie teraz",
-    "consentFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie."
+    "consentFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie.",
+    "consentNotice": "Twoje zdjęcia i opisy posiłków zostaną wysłane do {{provider}} w celu analizy"
+  },
+  "aiDescribe": {
+    "title": "Opisz posiłek",
+    "label": "Co zjadłeś?",
+    "placeholder": "np. dwa jajka, kromka chleba żytniego z masłem, czarna kawa",
+    "dictationHint": "Wskazówka: dotknij mikrofonu na klawiaturze, aby mówić zamiast pisać.",
+    "charCount": "{{used}} z {{max}} znaków",
+    "tooLong": "Skróć opis do {{max}} znaków.",
+    "reviewHint": "Sprawdź ilości. Kalorie i makro zmieniają się razem z gramami.",
+    "itemsLabel": "Oszacowane produkty",
+    "gramsOf": "Gramy: {{name}}",
+    "removeItem": "Usuń: {{name}}",
+    "total": "Razem: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Wpisz gramy jako liczbę.",
+    "noItems": "Nic nie zostało. Edytuj opis, aby spróbować ponownie.",
+    "useButton": "Użyj tych wartości",
+    "editButton": "Edytuj opis",
+    "sentToProviderNotice": "Twój opis zostanie wysłany do {{provider}} w celu analizy"
   },
   "barcodeScan": {
     "modalTitle": "Skanuj kod kreskowy",
@@ -419,16 +439,18 @@
   },
   "addFood": {
     "methods": "Sposoby dodawania",
-    "photoEstimatesLeft_few": "Dziś zostały {{count}} oszacowania ze zdjęcia",
-    "photoEstimatesLeft_many": "Dziś zostało {{count}} oszacowań ze zdjęcia",
-    "photoEstimatesLeft_one": "Dziś zostało {{count}} oszacowanie ze zdjęcia",
-    "photoEstimatesLeft_other": "Dziś zostało {{count}} oszacowań ze zdjęcia",
+    "aiEstimatesLeft_one": "Dziś zostało {{count}} oszacowanie AI",
+    "aiEstimatesLeft_few": "Dziś zostały {{count}} oszacowania AI",
+    "aiEstimatesLeft_many": "Dziś zostało {{count}} oszacowań AI",
+    "aiEstimatesLeft_other": "Dziś zostało {{count}} oszacowań AI",
     "scan": "Skanuj kod kreskowy",
     "photo": "Zdjęcie",
     "saved": "Zapisane produkty",
     "backToForm": "Wróć do formularza",
     "trackHint": "Wpisz kalorie lub makroskładniki, aby zapisać.",
-    "date": "Data"
+    "date": "Data",
+    "describe": "Opisz",
+    "describeTitle": "Opisz, co zjadłeś, a AI to oszacuje"
   },
   "emptyDay": {
     "title": "Jeszcze nic nie zapisano",

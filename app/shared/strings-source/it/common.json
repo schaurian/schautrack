@@ -166,5 +166,8 @@
     "title": "Informazioni",
     "version": "Versione {{version}}",
     "source": "Codice sorgente"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Non è stato possibile riconoscere cibo nella descrizione."
   }
 }

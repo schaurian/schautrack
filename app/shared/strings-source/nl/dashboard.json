@@ -15,11 +15,31 @@
     "errorProcessImage": "Verwerken van afbeelding mislukt.",
     "errorEstimationFailed": "Schatting mislukt.",
     "errorEstimationFailedRetry": "Schatting mislukt. Probeer het opnieuw.",
-    "consentTitle": "Voor je eerste schatting met een foto",
-    "consentBody": "Schautrack stuurt de foto en je optionele beschrijving alleen wanneer je op Schatten tikt.",
+    "consentTitle": "Voor je eerste AI-schatting",
+    "consentBody": "Schautrack stuurt een foto of beschrijving alleen wanneer je op Schatten tikt.",
     "consentAccept": "Akkoord en doorgaan",
     "consentDecline": "Niet nu",
-    "consentFailed": "Je keuze kon niet worden opgeslagen. Probeer het opnieuw."
+    "consentFailed": "Je keuze kon niet worden opgeslagen. Probeer het opnieuw.",
+    "consentNotice": "Je foto's en beschrijvingen van eten worden voor analyse naar {{provider}} gestuurd"
+  },
+  "aiDescribe": {
+    "title": "Beschrijf je maaltijd",
+    "label": "Wat heb je gegeten?",
+    "placeholder": "bijv. twee eieren, een snee roggebrood met boter, zwarte koffie",
+    "dictationHint": "Tip: tik op de microfoon van je toetsenbord om te spreken in plaats van te typen.",
+    "charCount": "{{used}} van {{max}} tekens",
+    "tooLong": "Kort de beschrijving in tot {{max}} tekens.",
+    "reviewHint": "Controleer de hoeveelheden. Calorieën en macro's volgen de grammen.",
+    "itemsLabel": "Geschatte voedingsmiddelen",
+    "gramsOf": "Gram {{name}}",
+    "removeItem": "{{name}} verwijderen",
+    "total": "Totaal: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Vul de grammen in als getal.",
+    "noItems": "Er is niets meer over. Pas de beschrijving aan om het opnieuw te proberen.",
+    "useButton": "Deze waarden gebruiken",
+    "editButton": "Beschrijving aanpassen",
+    "sentToProviderNotice": "Je beschrijving wordt voor analyse naar {{provider}} gestuurd"
   },
   "barcodeScan": {
     "modalTitle": "Barcode scannen",
@@ -401,14 +421,16 @@
   },
   "addFood": {
     "methods": "Manieren om toe te voegen",
-    "photoEstimatesLeft_one": "Vandaag nog {{count}} foto-schatting",
-    "photoEstimatesLeft_other": "Vandaag nog {{count}} foto-schattingen",
+    "aiEstimatesLeft_one": "Vandaag nog {{count}} AI-schatting",
+    "aiEstimatesLeft_other": "Vandaag nog {{count}} AI-schattingen",
     "scan": "Barcode scannen",
     "photo": "Foto",
     "saved": "Opgeslagen voeding",
     "backToForm": "Terug naar het formulier",
     "trackHint": "Vul calorieën of macro's in om te registreren.",
-    "date": "Datum"
+    "date": "Datum",
+    "describe": "Beschrijven",
+    "describeTitle": "Beschrijf wat je hebt gegeten en laat de AI het schatten"
   },
   "emptyDay": {
     "title": "Nog niets geregistreerd",

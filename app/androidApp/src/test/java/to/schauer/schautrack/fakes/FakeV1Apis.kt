@@ -145,6 +145,17 @@ class FakeFoodsApi : FakeBase(), FoodsApi {
     override suspend fun estimate(imageDataUri: String, context: String?, idempotencyKey: String): Estimate {
         record("estimate", imageDataUri, context, idempotencyKey); return estimateResult
     }
+
+    var describeResult = Estimate("Eggs and toast", 330, "medium", emptyMap())
+
+    /** While set, a describe call waits for it: an answer can then land after the user left. */
+    var describeGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    override suspend fun describe(description: String, idempotencyKey: String): Estimate {
+        record("describe", description, idempotencyKey)
+        describeGate?.await()
+        return describeResult
+    }
 }
 
 class FakeTodosApi : FakeBase(), TodosApi {

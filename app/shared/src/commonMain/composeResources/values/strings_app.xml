@@ -33,4 +33,5 @@
     <string name="signout_token_not_revoked">Signed out on this device. The app's access token could not be revoked on the server; you can revoke it under Account → API tokens.</string>
     <string name="session_ended">Your session has ended. Please sign in again.</string>
     <string name="privacy_policy">Privacy policy</string>
+    <string name="ai_describe_server_too_old">This server cannot estimate a described meal yet. Ask its admin to update it, or use a photo.</string>
 </resources>

@@ -166,5 +166,8 @@
     "off": "Off",
     "on": "On",
     "save": "Save"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Could not identify food in the description."
   }
 }

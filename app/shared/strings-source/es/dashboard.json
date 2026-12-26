@@ -15,11 +15,31 @@
     "errorProcessImage": "Error al procesar la imagen.",
     "errorEstimationFailed": "La estimación falló.",
     "errorEstimationFailedRetry": "La estimación falló. Inténtalo de nuevo.",
-    "consentTitle": "Antes de tu primera estimación por foto",
-    "consentBody": "Schautrack envía la foto y tu descripción opcional solo cuando tocas Estimar.",
+    "consentTitle": "Antes de tu primera estimación con IA",
+    "consentBody": "Schautrack envía una foto o una descripción solo cuando tocas Estimar.",
     "consentAccept": "Aceptar y continuar",
     "consentDecline": "Ahora no",
-    "consentFailed": "No se pudo guardar tu elección. Inténtalo de nuevo."
+    "consentFailed": "No se pudo guardar tu elección. Inténtalo de nuevo.",
+    "consentNotice": "Tus fotos y descripciones de comida se enviarán a {{provider}} para su análisis"
+  },
+  "aiDescribe": {
+    "title": "Describe tu comida",
+    "label": "¿Qué comiste?",
+    "placeholder": "p. ej. dos huevos, una rebanada de pan de centeno con mantequilla, café solo",
+    "dictationHint": "Consejo: toca el micrófono del teclado para hablar en lugar de escribir.",
+    "charCount": "{{used}} de {{max}} caracteres",
+    "tooLong": "Acorta la descripción a {{max}} caracteres.",
+    "reviewHint": "Revisa las cantidades. Las calorías y los macros siguen a los gramos.",
+    "itemsLabel": "Alimentos estimados",
+    "gramsOf": "Gramos de {{name}}",
+    "removeItem": "Quitar {{name}}",
+    "total": "Total: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Introduce los gramos como número.",
+    "noItems": "No queda nada. Edita la descripción para volver a intentarlo.",
+    "useButton": "Usar estos valores",
+    "editButton": "Editar descripción",
+    "sentToProviderNotice": "Tu descripción se enviará a {{provider}} para su análisis"
   },
   "barcodeScan": {
     "modalTitle": "Escanear código de barras",
@@ -410,15 +430,17 @@
   },
   "addFood": {
     "methods": "Formas de añadir",
-    "photoEstimatesLeft_one": "Te queda {{count}} estimación por foto hoy",
-    "photoEstimatesLeft_many": "Te quedan {{count}} estimaciones por foto hoy",
-    "photoEstimatesLeft_other": "Te quedan {{count}} estimaciones por foto hoy",
+    "aiEstimatesLeft_one": "Te queda {{count}} estimación con IA hoy",
+    "aiEstimatesLeft_other": "Te quedan {{count}} estimaciones con IA hoy",
+    "aiEstimatesLeft_many": "Te quedan {{count}} estimaciones con IA hoy",
     "scan": "Escanear código de barras",
     "photo": "Foto",
     "saved": "Alimentos guardados",
     "backToForm": "Volver al formulario",
     "trackHint": "Introduce calorías o macros para registrar.",
-    "date": "Fecha"
+    "date": "Fecha",
+    "describe": "Describir",
+    "describeTitle": "Describe lo que comiste y deja que la IA lo estime"
   },
   "emptyDay": {
     "title": "Aún no hay registros",

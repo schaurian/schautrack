@@ -1,5 +1,6 @@
 package to.schauer.schautrack.data.api
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,6 +14,7 @@ import to.schauer.schautrack.data.http.V1Http
 import to.schauer.schautrack.data.model.BarcodeFood
 import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.Estimate
+import to.schauer.schautrack.data.model.EstimateItem
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.SavedFood
@@ -60,6 +62,13 @@ class FoodsClient(private val http: V1Http) : FoodsApi {
         return parseEstimate(ApiJson.parseToJsonElement(text).jsonObject)
     }
 
+    override suspend fun describe(description: String, idempotencyKey: String): Estimate {
+        // No image part at all: the server reads `context` alone as the meal.
+        val body = buildJsonObject { put("context", JsonPrimitive(description.trim())) }
+        val text = http.send("POST", http.url("ai/estimate"), body.toString(), idempotencyKey, readTimeoutMs = Timeouts.LONG_READ_MS)
+        return parseEstimate(ApiJson.parseToJsonElement(text).jsonObject)
+    }
+
     companion object {
         /** `handler/barcode.go`'s keys: name, caloriesPer100g, macrosPer100g{protein,…}, servingSize, servingQuantity, note. */
         fun parseBarcode(obj: JsonObject): BarcodeFood {
@@ -92,6 +101,22 @@ class FoodsClient(private val http: V1Http) : FoodsApi {
                 food = obj.string("food"),
                 calories = obj["calories"].number()?.roundToInt(),
                 confidence = obj.string("confidence"),
+                macros = macros,
+                items = (obj["items"] as? JsonArray).orEmpty().mapNotNull { parseItem(it as? JsonObject ?: return@mapNotNull null) },
+            )
+        }
+
+        /** One `items[]` entry `{name, grams, calories, macros:{protein,…}}`; nameless ones are dropped. */
+        private fun parseItem(o: JsonObject): EstimateItem? {
+            val name = o.string("name") ?: return null
+            val m = o["macros"] as? JsonObject
+            val macros = buildMap {
+                if (m != null) for (metric in Metric.macros) m[metric.key].number()?.let { put(metric, it) }
+            }
+            return EstimateItem(
+                name = name,
+                grams = o["grams"].number() ?: 0.0,
+                calories = o["calories"].number() ?: 0.0,
                 macros = macros,
             )
         }
