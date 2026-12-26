@@ -12,7 +12,7 @@ This document contains important context and decisions for Claude Code when work
 - Email verification and transactional email — registration verification, email-change verification, password reset, and 2FA-reset emails (`handler/auth_email.go`, `service/email.go`; requires SMTP)
 - Captcha — SVG challenge on login / registration / verification-resend for brute-force protection (`service/captcha.go`, `GET /auth/captcha`)
 - Calorie entry tracking with daily goals
-- AI-powered calorie estimation from food photos, or from a meal described in words (typed or dictated; answered as items with grams the user corrects), via OpenAI, Claude, Gemini, or Ollama — `POST /api/ai/estimate` with `context` and no `image`
+- AI-powered calorie estimation from food photos (OpenAI, Claude, Gemini, or Ollama)
 - Macro (macronutrient) tracking — protein, carbs, fat, fiber, sugar (`service/macros.go`, `POST /settings/macros`)
 - Saved foods — reusable quick-add favorites that can be tracked into entries (`handler/saved_foods.go`, `/api/saved-foods`)
 - Recurring per-day todos (`handler/todos.go`, `service/todos.go`, `/api/todos`)

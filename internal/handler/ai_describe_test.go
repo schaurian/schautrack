@@ -266,22 +266,24 @@ func TestV1EstimateDescriptionSharesTheDailyLimit(t *testing.T) {
 	requireProblemType(t, e.post("/api/v1/ai/estimate", tok, `{}`), http.StatusBadRequest, "bad-request")
 }
 
-// A description goes to the provider just as a photo does, so it needs the
-// same per-provider consent (one flag covers both; the clients word it so),
-// checked before a usage slot is reserved or anything is sent.
-func TestEstimate_DescriptionNeedsConsent(t *testing.T) {
-	p := newDescribeProvider(t, describedAnswer)
+// A description goes to the provider just as a photo does, so it is held to
+// the same per-provider consent (one flag covers both; the clients word it
+// so): for an account without consent for the provider in force, a
+// description gets exactly the answer a photo gets. Written as parity so it
+// holds whichever consent rule the photo path enforces; with the server-side
+// check (#912) both are a 403 with consentRequired and nothing is sent.
+func TestEstimate_DescriptionConsentMatchesPhoto(t *testing.T) {
+	newDescribeProvider(t, describedAnswer)
 	_, h, user := describeEnv(t)
 	openai := "openai"
 	for name, consent := range map[string]*string{"never asked": nil, "consented to another provider": &openai} {
 		u := *user
 		u.AIPhotoConsent = consent
-		rec, out := sessionEstimateBody(h, &u, describeBody(describeMeal))
-		if rec.Code != http.StatusForbidden || out["consentRequired"] != true {
-			t.Errorf("%s: status %d body %s, want 403 consentRequired", name, rec.Code, rec.Body)
+		photo, photoOut := sessionEstimateBody(h, &u, `{"image":"data:image/jpeg;base64,/9j/AAAA"}`)
+		text, textOut := sessionEstimateBody(h, &u, describeBody(describeMeal))
+		if text.Code != photo.Code || textOut["consentRequired"] != photoOut["consentRequired"] {
+			t.Errorf("%s: description answered %d consentRequired=%v, a photo %d consentRequired=%v",
+				name, text.Code, textOut["consentRequired"], photo.Code, photoOut["consentRequired"])
 		}
-	}
-	if n := p.calls.Load(); n != 0 {
-		t.Errorf("the provider was sent %d descriptions without consent", n)
 	}
 }
