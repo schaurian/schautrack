@@ -490,5 +490,31 @@
     "thisWeek": "Diese Woche",
     "weeksAgo_one": "Vor {{count}} Woche",
     "weeksAgo_other": "Vor {{count}} Wochen"
+  },
+  "copy": {
+    "clearSelection": "Auswahl aufheben",
+    "copyButton_one": "{{count}} Eintrag kopieren",
+    "copyButton_other": "{{count}} Einträge kopieren",
+    "copyDay": "Tag nach heute kopieren",
+    "copyToDate": "Kopieren nach…",
+    "copyToToday": "Nach heute kopieren",
+    "done": "Fertig",
+    "select": "Auswählen",
+    "selectAll": "Alle auswählen",
+    "selectEntryAriaLabel": "{{name}} auswählen",
+    "selectedCount_one": "{{count}} ausgewählt",
+    "selectedCount_other": "{{count}} ausgewählt",
+    "targetDateLabel": "Zieldatum",
+    "toastCopied_one": "{{count}} Eintrag nach {{date}} kopiert",
+    "toastCopied_other": "{{count}} Einträge nach {{date}} kopiert",
+    "toastCopyFailed": "Kopieren fehlgeschlagen",
+    "toastLogged": "{{name}} erneut getrackt",
+    "toastUndoFailed": "Kopie konnte nicht rückgängig gemacht werden",
+    "toolbarLabel": "Einträge kopieren"
+  },
+  "recentFoods": {
+    "chipHint_one": "in den letzten 30 Tagen einmal getrackt · tippen, um es erneut zu tracken",
+    "chipHint_other": "in den letzten 30 Tagen {{count}}-mal getrackt · tippen, um es erneut zu tracken",
+    "title": "Zuletzt"
   }
 }

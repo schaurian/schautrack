@@ -77,6 +77,27 @@
     "tryAgainButton": "Try again",
     "uploadPhotoText": "Upload a photo of a barcode"
   },
+  "copy": {
+    "clearSelection": "Clear selection",
+    "copyButton_one": "Copy {{count}} entry",
+    "copyButton_other": "Copy {{count}} entries",
+    "copyDay": "Copy day to today",
+    "copyToDate": "Copy to…",
+    "copyToToday": "Copy to today",
+    "done": "Done",
+    "select": "Select",
+    "selectAll": "Select all",
+    "selectedCount_one": "{{count}} selected",
+    "selectedCount_other": "{{count}} selected",
+    "selectEntryAriaLabel": "Select {{name}}",
+    "targetDateLabel": "Copy to date",
+    "toastCopied_one": "Copied {{count}} entry to {{date}}",
+    "toastCopied_other": "Copied {{count}} entries to {{date}}",
+    "toastCopyFailed": "Could not copy",
+    "toastLogged": "Logged {{name}} again",
+    "toastUndoFailed": "Could not undo the copy",
+    "toolbarLabel": "Copy entries"
+  },
   "dashboard": {
     "cameraTab": "Camera",
     "changeDateAriaLabel": "Change date, currently {{date}}",
@@ -348,6 +369,11 @@
     "body": "Add your height, weight and goal to get a daily budget.",
     "goalsLink": "Calorie and macro goals",
     "title": "Complete your details"
+  },
+  "recentFoods": {
+    "chipHint_one": "logged once in the last 30 days · tap to log again",
+    "chipHint_other": "logged {{count}} times in the last 30 days · tap to log again",
+    "title": "Recent"
   },
   "savedFoods": {
     "addButton": "Add",

@@ -514,5 +514,39 @@
     "weeksAgo_many": "{{count}} tygodni temu",
     "weeksAgo_one": "{{count}} tydzień temu",
     "weeksAgo_other": "{{count}} tygodnia temu"
+  },
+  "copy": {
+    "clearSelection": "Wyczyść zaznaczenie",
+    "copyButton_few": "Kopiuj {{count}} wpisy",
+    "copyButton_many": "Kopiuj {{count}} wpisów",
+    "copyButton_one": "Kopiuj {{count}} wpis",
+    "copyButton_other": "Kopiuj {{count}} wpisu",
+    "copyDay": "Kopiuj dzień na dziś",
+    "copyToDate": "Kopiuj na…",
+    "copyToToday": "Kopiuj na dziś",
+    "done": "Gotowe",
+    "select": "Zaznacz",
+    "selectAll": "Zaznacz wszystko",
+    "selectEntryAriaLabel": "Zaznacz {{name}}",
+    "selectedCount_few": "Zaznaczono {{count}}",
+    "selectedCount_many": "Zaznaczono {{count}}",
+    "selectedCount_one": "Zaznaczono {{count}}",
+    "selectedCount_other": "Zaznaczono {{count}}",
+    "targetDateLabel": "Data docelowa",
+    "toastCopied_few": "Skopiowano {{count}} wpisy na {{date}}",
+    "toastCopied_many": "Skopiowano {{count}} wpisów na {{date}}",
+    "toastCopied_one": "Skopiowano {{count}} wpis na {{date}}",
+    "toastCopied_other": "Skopiowano {{count}} wpisu na {{date}}",
+    "toastCopyFailed": "Nie udało się skopiować",
+    "toastLogged": "Ponownie zapisano {{name}}",
+    "toastUndoFailed": "Nie udało się cofnąć kopiowania",
+    "toolbarLabel": "Kopiuj wpisy"
+  },
+  "recentFoods": {
+    "chipHint_few": "zapisano {{count}} razy w ciągu ostatnich 30 dni · dotknij, aby zapisać ponownie",
+    "chipHint_many": "zapisano {{count}} razy w ciągu ostatnich 30 dni · dotknij, aby zapisać ponownie",
+    "chipHint_one": "zapisano raz w ciągu ostatnich 30 dni · dotknij, aby zapisać ponownie",
+    "chipHint_other": "zapisano {{count}} razy w ciągu ostatnich 30 dni · dotknij, aby zapisać ponownie",
+    "title": "Ostatnie"
   }
 }

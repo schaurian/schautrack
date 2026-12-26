@@ -312,6 +312,8 @@ func main() {
 	r.With(middleware.RequireLogin, middleware.RequireLinkAuth(pool, service.ShareNutrition)).Get("/overview", entriesHandler.Overview)
 	r.With(middleware.RequireLogin, middleware.RequireLinkAuth(pool, service.ShareNutrition)).Get("/entries/day", entriesHandler.DayEntries)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/entries", entriesHandler.CreateEntry)
+	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/entries/copy", entriesHandler.CopyEntries)
+	r.With(middleware.RequireLogin).Get("/entries/recent", entriesHandler.RecentFoods)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/entries/{id}/update", entriesHandler.UpdateEntry)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/entries/{id}/delete", entriesHandler.DeleteEntry)
 	// Export and import both move whole-account data — gate them with step-up.

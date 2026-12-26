@@ -349,6 +349,9 @@ export default function Dashboard() {
                   caloriesEnabled={dashboard.caloriesEnabled}
                   autoCalcCalories={dashboard.autoCalcCalories}
                   headingId="entries-heading"
+                  todayStr={canEdit ? dashboard.todayStr : undefined}
+                  // The copies are on the target day: open it, so the result is in view.
+                  onCopied={(d) => { if (d !== selectedDate) setDate(d); }}
                 />
                 </div>
               )}

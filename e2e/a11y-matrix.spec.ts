@@ -130,6 +130,13 @@ for (const v of VARIANTS) {
       await checkAxe(page, 'dashboard, inline entry edit', v);
       await page.keyboard.press('Escape');
 
+      // Select mode, for copying entries: a checkbox per row and the toolbar.
+      await visible(page.getByRole('button', { name: 'Select', exact: true })).click();
+      await expect(page.getByTestId('copy-toolbar')).toBeVisible();
+      await checkAxe(page, 'dashboard, select entries to copy', v);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('copy-toolbar')).toHaveCount(0);
+
       // A friend's card label being renamed in place.
       await page.getByRole('button', { name: `Edit label for ${FRIEND_LABEL}` }).click();
       await checkAxe(page, 'dashboard, share-card label edit', v);

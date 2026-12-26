@@ -210,7 +210,9 @@
     "passkeyMayBeCopied": "Dieser Passkey wurde abgelehnt, weil er möglicherweise kopiert wurde. Melde dich auf anderem Weg an und entferne ihn in den Einstellungen.",
     "caloriesComputed": "Die Kalorien dieses Eintrags werden aus Protein, Kohlenhydraten und Fett berechnet.",
     "savedFoodEmpty": "Ein Eintrag braucht mindestens einen Kalorienwert oder ein Makro. Dieses gespeicherte Lebensmittel hat keins von beiden.",
-    "noFoodInDescription": "In der Beschreibung wurde kein Essen erkannt."
+    "noFoodInDescription": "In der Beschreibung wurde kein Essen erkannt.",
+    "entryNotFound": "Dieser Eintrag existiert nicht mehr.",
+    "nothingToCopy": "An diesem Tag gibt es keine Einträge zum Kopieren."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Dieses Gerät hat bereits einen Passkey für dein Konto.",

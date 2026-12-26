@@ -11,6 +11,7 @@ import { setAIPhotoConsent } from '@/api/ai';
 import type { AIUsage, DashboardData } from '@/types';
 import EntryForm, { type EntryFormHandle, type ScanResult } from './EntryForm';
 import SavedFoodsRow from './SavedFoodsRow';
+import RecentFoodsRow from './RecentFoodsRow';
 import { SavedFoodsManager, isLocalEscape } from './SavedFoodsModal';
 
 // Lazy so their chunks (the barcode panel pulls in the heavy quagga2 decoder)
@@ -202,6 +203,8 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
         )}
 
         <SavedFoodsRow selectedDate={formDate} onTracked={() => onOpenChange(false)} onManage={() => go('manage')} />
+
+        <RecentFoodsRow selectedDate={formDate} onTracked={() => onOpenChange(false)} />
 
         <EntryForm
           ref={formRef}
