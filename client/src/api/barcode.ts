@@ -8,6 +8,9 @@ export interface BarcodeResult {
   servingSize?: string | null;
   servingQuantity?: number | null;
   note?: string;
+  /** Where the data comes from (`openfoodfacts`), and the product's page there. */
+  source?: string;
+  sourceUrl?: string;
   error?: string;
   /** `NOT_FOUND` when the food database does not know the product. */
   code?: string;

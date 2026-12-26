@@ -150,7 +150,7 @@ Settings follow a strict priority hierarchy: **environment variables** > **admin
 |----------|---------|-------------|
 | `PORT` | `3000` | Port to listen on |
 | `ADMIN_EMAIL` | *(empty)* | Email that gets access to `/admin` page |
-| `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `noreply@schautrack.app`). Not shown to users. |
+| `SUPPORT_EMAIL` | *(empty)* | Contact address sent in the User-Agent of barcode lookups to OpenFoodFacts, as their API terms ask (falls back to `BASE_URL`, then the project page). Not shown to users. |
 | `BASE_URL` | *(auto-detect)* | Base URL for SEO meta tags (e.g., `https://schautrack.example.com`). Auto-detects from request if not set. |
 
 ### AI Features
@@ -165,7 +165,7 @@ Photo-based nutrition estimation with support for OpenAI, Claude, Gemini, and Ol
 | `AI_KEY` | *(empty)* | Global API key (used by all users; overrides personal keys) |
 | `AI_KEY_ENCRYPTION_SECRET` | *(empty)* | 64 hex characters (`openssl rand -hex 32`) that encrypt users' personal API keys. Without it personal keys cannot be saved. Keys an older version stored in plaintext are encrypted on the first start with it set. Changing it orphans every saved personal key. |
 | `AI_ENDPOINT` | *(empty)* | Custom endpoint override (e.g., `http://your-ollama-host:11434/v1`). Leave blank to use provider defaults. |
-| `AI_MODEL` | *(empty)* | Specify AI model to use (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemini-3.6-flash`, `gemma3:12b`). Required for OpenAI, Claude, and Gemini. |
+| `AI_MODEL` | *(empty)* | Specify AI model to use (e.g., `gpt-4o`, `claude-haiku-5-5`, `gemini-3.6-flash`, `gemma3:12b`). Required for OpenAI, Claude, and Gemini. |
 | `AI_DAILY_LIMIT` | *(unset → unlimited)* | Daily limit for AI requests per user when using global key (`0` or unset = unlimited). The app applies **no** limit unless this is set via env or the admin panel. Note: the Helm chart sets this to `10` by default. |
 
 **Note:** Ollama models must be downloaded before use. The docker-compose setup automatically pulls the model specified in `AI_MODEL`. Models specified only in API requests will fail if not pre-downloaded.

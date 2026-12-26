@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"regexp"
@@ -168,36 +169,9 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		mediaType = m[1]
 	}
 
-	// Build prompt
 	mu := service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold)
 	enabledMacros := service.GetEnabledMacros(mu)
-	requestedMacros := map[string]bool{"protein": true, "carbs": true, "fat": true}
-	for _, k := range enabledMacros {
-		requestedMacros[k] = true
-	}
-	var macroList []string
-	for k := range requestedMacros {
-		macroList = append(macroList, k)
-	}
-
-	contextHint := ""
-	if body.Context != "" {
-		contextHint = fmt.Sprintf("\n\nUser provided context: \"%s\"", body.Context)
-	}
-	prompt := fmt.Sprintf(`Analyze this food image and estimate the calories.%s
-
-Also estimate these macros (in grams, as whole numbers): %s.
-
-Respond in JSON format with these fields:
-- calories: estimated total calories (number, must be > 0 if food is detected)
-- food: brief description of the food items (string, max 50 chars)
-- confidence: your confidence level ("high", "medium", or "low")
-- macros: object with estimated values in grams for: %s
-
-If you cannot identify any food in the image, set calories to 0 and food to "No food detected".
-
-Only respond with the JSON object, no other text.`,
-		contextHint, strings.Join(macroList, ", "), strings.Join(macroList, ", "))
+	prompt := buildEstimatePrompt(body.Context)
 
 	// Resolve the applicable daily limit (0 = unlimited).
 	dailyLimit := 0
@@ -258,22 +232,18 @@ Only respond with the JSON object, no other text.`,
 		return
 	}
 
-	// Compute calories from macros
-	p := result.Macros["protein"]
-	c := result.Macros["carbs"]
-	f := result.Macros["fat"]
-	macroCalories := p*4 + c*4 + f*9
-	calories := result.Calories
-	if macroCalories > 0 {
-		calories = macroCalories
-	}
+	// The model's own total stands when its macros back it up; otherwise the
+	// macros win (service.ReconcileCalories has the rule).
+	calories := service.ReconcileCalories(result)
 
-	// Filter macros to enabled only
+	// Filter macros to enabled only. Grams are whole numbers everywhere
+	// downstream (the entry columns are INTEGER), so the model's decimals are
+	// rounded here, after the calorie check used them unrounded.
 	var macros map[string]any
 	if len(enabledMacros) > 0 {
 		macros = map[string]any{}
 		for _, k := range enabledMacros {
-			macros[k] = result.Macros[k]
+			macros[k] = int(math.Round(result.Macros[k]))
 		}
 	}
 
@@ -292,6 +262,31 @@ var aiClock = time.Now
 // the dashboard shows the usage under.
 func aiUsageDay(r *http.Request, user interface{ GetTimezone() string }) string {
 	return service.FormatDateInTz(aiClock(), getUserTimezone(r, user))
+}
+
+// buildEstimatePrompt is the instruction sent with every food photo. It asks
+// for all macros the structured-output schema requires (service.AIEstimateMacros)
+// whatever the user tracks; the handler drops the rest. Decimals are allowed:
+// rounding is done in code, after the calorie check.
+func buildEstimatePrompt(userContext string) string {
+	contextHint := ""
+	if userContext != "" {
+		contextHint = fmt.Sprintf("\n\nUser provided context: \"%s\"", userContext)
+	}
+	return fmt.Sprintf(`Analyze this food image and estimate the calories.%s
+
+Use the plate, cutlery, hands or packaging in the photo as a size reference, and include cooking oil, butter, sauces and dressings you can see or that the dish usually contains.
+
+Respond in JSON format with these fields:
+- calories: estimated total calories in kcal (number, must be > 0 if food is detected)
+- food: brief description of the food items (string, max 50 chars)
+- confidence: your confidence level ("high", "medium", or "low")
+- macros: object with estimated grams (decimals allowed) for: %s. carbs are available carbohydrates without fiber; alcohol is grams of ethanol (0 for food without alcohol).
+
+If you cannot identify any food in the image, set calories to 0 and food to "No food detected".
+
+Only respond with the JSON object, no other text.`,
+		contextHint, strings.Join(service.AIEstimateMacros, ", "))
 }
 
 func derefString(s *string) string {

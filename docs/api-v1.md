@@ -1342,9 +1342,12 @@ The plan's budget, now the account's calorie goal.
 
 ### BarcodeProduct
 
-The product as resolved from OpenFoodFacts, or a not-found result.
+The product as resolved from OpenFoodFacts, or a not-found result. Energy is in kcal; a product labelled only in kJ is converted. The data is Open Food Facts' (ODbL): show `source` with a link to `sourceUrl` wherever you display it.
 
-Free-form object; see `GET /api/v1/openapi.json` for the served shape.
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `source` | `string` |  | Always `openfoodfacts`. |
+| `sourceUrl` | `string` |  | The product's page on Open Food Facts. |
 
 ### BodyComposition
 

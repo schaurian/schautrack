@@ -37,6 +37,15 @@ interface ProductData {
   macrosPer100g: Record<string, number>;
   servingSize?: string | null;
   servingQuantity?: number | null;
+  sourceUrl?: string;
+}
+
+const OFF_HOME = 'https://world.openfoodfacts.org';
+
+/** The product's Open Food Facts page when the server named one, else the site. */
+function attributionHref(product: ProductData | null): string {
+  const url = product?.sourceUrl;
+  return url && url.startsWith(`${OFF_HOME}/product/`) ? url : OFF_HOME;
 }
 
 /** The Add food "Scan barcode" view: camera, photo upload or a typed code, then a portion. */
@@ -107,6 +116,7 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
         macrosPer100g: res.macrosPer100g || {},
         servingSize: res.servingSize,
         servingQuantity: res.servingQuantity,
+        sourceUrl: res.sourceUrl,
       };
       setProduct(p);
       setGrams(String(p.servingQuantity || 100));
@@ -460,7 +470,7 @@ export function BarcodePanel({ onResult, onBack, enabledMacros, isOpen = true }:
       {(phase === 'result' || phase === 'scanning') && (
         <p className="text-center text-xs text-muted-foreground">
           {t('barcodeScan.attributionPrefix')}{' '}
-          <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+          <a href={phase === 'result' ? attributionHref(product) : OFF_HOME} data-testid="barcode-attribution" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
             {t('barcodeScan.attributionLinkText')}
           </a>
           {' '}&middot; ODbL
