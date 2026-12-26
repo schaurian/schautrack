@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -170,7 +169,7 @@ func (h *OIDCHandler) appLogin(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_link_user")
 	sess.Set(oidcAppSessionKey, string(stJSON))
 
-	http.Redirect(w, r, h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce)), http.StatusFound)
+	http.Redirect(w, r, h.idpAuthURL(sess, state, nonce), http.StatusFound)
 }
 
 // appRedirect sends the browser to the app. The Location is built from the

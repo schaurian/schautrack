@@ -101,8 +101,7 @@ func (h *OIDCHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// callback can never turn into an app-code redirect.
 	clearOIDCAppState(sess)
 
-	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
-	http.Redirect(w, r, url, http.StatusFound)
+	http.Redirect(w, r, h.idpAuthURL(sess, state, nonce), http.StatusFound)
 }
 
 // LinkInit handles POST /auth/oidc/link {next}: it starts the IdP round-trip
@@ -145,7 +144,7 @@ func (h *OIDCHandler) LinkInit(w http.ResponseWriter, r *http.Request) {
 	sess.Set("oidc_link_next", safeNextPath(body.Next, "/settings"))
 	clearOIDCAppState(sess)
 
-	JSON(w, http.StatusOK, map[string]any{"ok": true, "url": h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))})
+	JSON(w, http.StatusOK, map[string]any{"ok": true, "url": h.idpAuthURL(sess, state, nonce)})
 }
 
 // safeNextPath returns next if it is a safe same-origin path to redirect the
@@ -210,8 +209,23 @@ func (h *OIDCHandler) StepUpInit(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_link_user")
 	clearOIDCAppState(sess)
 
-	url := h.oauth2Config.AuthCodeURL(state, oidc.Nonce(nonce))
-	http.Redirect(w, r, url, http.StatusFound)
+	http.Redirect(w, r, h.idpAuthURL(sess, state, nonce), http.StatusFound)
+}
+
+// oidcPKCEKey is the session key of the PKCE code_verifier (RFC 7636) for the
+// IdP round trip in flight.
+const oidcPKCEKey = "oidc_pkce_verifier"
+
+// idpAuthURL is the IdP authorize URL for every flow this server starts (web
+// login, link, step-up and the app's server-to-IdP leg). It binds the
+// authorization code to this session with PKCE S256: the verifier stays in
+// the session and only its hash goes to the IdP, so a code intercepted or
+// injected elsewhere cannot be redeemed (Callback sends the verifier).
+func (h *OIDCHandler) idpAuthURL(sess *session.Session, state, nonce string, extra ...oauth2.AuthCodeOption) string {
+	verifier := oauth2.GenerateVerifier()
+	sess.Set(oidcPKCEKey, verifier)
+	opts := append([]oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}, extra...)
+	return h.oauth2Config.AuthCodeURL(state, opts...)
 }
 
 func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
@@ -222,8 +236,10 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	app := loadOIDCAppState(sess)
 	linkUser, _ := sess.GetInt("oidc_link_user")
 	linkNext := safeNextPath(sess.GetString("oidc_link_next"), "/settings")
+	verifier := sess.GetString(oidcPKCEKey)
 
 	// Clean up session
+	sess.Delete(oidcPKCEKey)
 	sess.Delete("oidc_state")
 	sess.Delete("oidc_nonce")
 	sess.Delete("oidc_intent")
@@ -231,7 +247,9 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	sess.Delete("oidc_link_next")
 	clearOIDCAppState(sess)
 
-	if r.URL.Query().Get("state") != savedState || savedState == "" {
+	// No verifier means the flow was not started by idpAuthURL in this
+	// session; refuse rather than redeem a code without PKCE.
+	if r.URL.Query().Get("state") != savedState || savedState == "" || verifier == "" {
 		http.Redirect(w, r, "/login?error=invalid_state", http.StatusFound)
 		return
 	}
@@ -246,7 +264,7 @@ func (h *OIDCHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?error="+code, http.StatusFound)
 	}
 
-	token, err := h.oauth2Config.Exchange(r.Context(), r.URL.Query().Get("code"))
+	token, err := h.oauth2Config.Exchange(r.Context(), r.URL.Query().Get("code"), oauth2.VerifierOption(verifier))
 	if err != nil {
 		slog.Error("OIDC code exchange failed", "error", err)
 		fail("exchange_failed")
