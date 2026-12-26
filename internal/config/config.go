@@ -112,7 +112,9 @@ func Load() (*Config, error) {
 
 	aiDailyLimit, _ := strconv.Atoi(os.Getenv("AI_DAILY_LIMIT"))
 	passwordHashConcurrency, _ := strconv.Atoi(os.Getenv("PASSWORD_HASH_CONCURRENCY"))
-	dbPoolMaxConns, _ := strconv.Atoi(os.Getenv("DB_POOL_MAX_CONNS"))
+	// Parsed as 32-bit: pgxpool stores MaxConns as int32.
+	dbPoolMaxConns64, _ := strconv.ParseInt(os.Getenv("DB_POOL_MAX_CONNS"), 10, 32)
+	dbPoolMaxConns := int(dbPoolMaxConns64)
 
 	rateLimitAuth, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_AUTH"))
 	if rateLimitAuth == 0 {
