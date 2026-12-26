@@ -78,6 +78,10 @@ class PrivacyManifestTest(unittest.TestCase):
                 [str(p.relative_to(app)) for p in cpm.app_binaries(app)],
             )
 
+    def test_ci_expects_the_scan_to_see_user_defaults(self):
+        ci = (APP.parent / ".github" / "workflows" / "app-ci.yml").read_text()
+        self.assertIn("--expect NSPrivacyAccessedAPICategoryUserDefaults", ci)
+
     def test_an_undeclared_category_is_reported(self):
         used = cpm.used_categories({"_statfs"}, b"")
         self.assertEqual({"NSPrivacyAccessedAPICategoryDiskSpace": ["statfs"]}, cpm.undeclared(load_manifest(), used))
