@@ -137,7 +137,7 @@ jobs:
     # build if this block is ever removed while CI keeps reporting green.
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
