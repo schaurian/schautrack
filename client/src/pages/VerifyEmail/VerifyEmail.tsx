@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { verifyEmail, resendVerification } from '@/api/auth';
 import { useAuthStore } from '@/stores/authStore';
@@ -18,6 +18,12 @@ export default function VerifyEmail() {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const navigate = useNavigate();
+  // Register and Login pass the address along: a code "sent to your email"
+  // left someone who mistyped it no way to notice. A reload keeps it (history
+  // state); a direct visit falls back to the generic line.
+  const location = useLocation();
+  const state: unknown = location.state;
+  const email = state && typeof state === 'object' && 'email' in state && typeof state.email === 'string' ? state.email : '';
   const { fetchUser } = useAuthStore();
   const form = useForm<VerifyValues>({ defaultValues: { code: '' } });
 
@@ -50,7 +56,7 @@ export default function VerifyEmail() {
   };
 
   return (
-    <AuthCard title={t('verifyEmail.title')} description={t('verifyEmail.description')}>
+    <AuthCard title={t('verifyEmail.title')} description={email ? t('verifyEmail.descriptionWithEmail', { email }) : t('verifyEmail.description')}>
       {error && <ErrorAlert message={error} />}
       {success && <NoticeAlert message={success} />}
       <Form {...form}>

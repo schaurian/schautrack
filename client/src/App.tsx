@@ -9,7 +9,7 @@ import { queryClient } from './main';
 import { Toaster } from '@/components/ui/sonner';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toasterPlacement } from '@/lib/toaster';
-import StepUpModal from '@/components/StepUpModal';
+import StepUpGate from '@/components/StepUpGate';
 import AppRouter from './router';
 import i18n, { isSupportedLanguage } from '@/i18n';
 
@@ -70,10 +70,13 @@ export default function App() {
             // Undo must stay clickable over it (saved-food-undo spec).
             toast: 'pointer-events-auto bg-popover text-popover-foreground border',
             error: 'text-destructive',
+            // Undo is the only way back from a delete, and sonner draws it 24px
+            // tall: give it the 44px touch target below lg like every button.
+            actionButton: 'min-h-11 min-w-11 lg:min-h-6 lg:min-w-0',
           },
         }}
       />
-      <StepUpModal />
+      <StepUpGate />
       {isInitialized ? <AppRouter /> : <LoadingScreen />}
     </>
   );

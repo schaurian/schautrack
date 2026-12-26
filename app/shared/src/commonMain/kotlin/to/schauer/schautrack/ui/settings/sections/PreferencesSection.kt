@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,14 +130,16 @@ data class PreferencesState(
 /**
  * Settings → Preferences' server half: weight unit, timezone, language and first day of the week,
  * each saved on its own as soon as it is picked (a PATCH /me with that one
- * key). The echo goes to [echoes]; a failed save reverts the field.
+ * key). The echo goes straight to [onMeChanged] (the shell's `me`), not through a flow
+ * the screen must be collecting when it lands; a failed save reverts the field.
  */
-class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
+class PreferencesViewModel(
+    private val api: MeApi,
+    initial: Me,
+    private val onMeChanged: (Me) -> Unit = {},
+) : ViewModel() {
     private val _state = MutableStateFlow(fromMe(initial))
     val state: StateFlow<PreferencesState> = _state.asStateFlow()
-
-    private val _echoes = MutableSharedFlow<Me>(extraBufferCapacity = 8)
-    val echoes: SharedFlow<Me> = _echoes.asSharedFlow()
 
     /**
      * A language the server has stored: the app switches locale only then. The switch recreates
@@ -159,7 +160,7 @@ class PreferencesViewModel(private val api: MeApi, initial: Me) : ViewModel() {
             try {
                 val echo = api.patch(patch)
                 _state.value = fromMe(echo)
-                _echoes.tryEmit(echo)
+                onMeChanged(echo)
                 val lang = patch.language
                 if (lang is Optional.Value) _languageSaved.tryEmit(lang.v)
             } catch (e: ApiException) {
@@ -213,10 +214,8 @@ fun PreferencesSection(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: PreferencesViewModel = viewModel(key = "settings-preferences-${me.user.id}") { PreferencesViewModel(apis.me, me) }
+    val vm: PreferencesViewModel = viewModel(key = "settings-preferences-${me.user.id}") { PreferencesViewModel(apis.me, me, onMeChanged) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val onMe by rememberUpdatedState(onMeChanged)
-    LaunchedEffect(vm) { vm.echoes.collect { onMe(it) } }
     LaunchedEffect(me) { vm.onExternalMe(me) }
     var tzOpen by rememberSaveable { mutableStateOf(false) }
     val platform = LocalPlatform.current

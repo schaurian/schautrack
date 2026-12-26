@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { KeyRound } from 'lucide-react';
-import { startAuthentication } from '@simplewebauthn/browser';
 import { passkeyErrorMessage } from '@/lib/passkeyErrors';
 import { login, reset2fa } from '@/api/auth';
 import { getAuthInfo, passkeyLoginBegin, passkeyLoginFinish, type AuthInfo } from '@/api/passkeys';
@@ -72,6 +71,8 @@ export default function Login() {
     setError('');
     try {
       const options = await passkeyLoginBegin();
+      // Loaded on use: only a passkey sign-in needs the WebAuthn helpers.
+      const { startAuthentication } = await import('@simplewebauthn/browser');
       const credential = await startAuthentication({ optionsJSON: options });
       await passkeyLoginFinish(credential);
       await fetchUser();
@@ -98,7 +99,7 @@ export default function Login() {
         setLoading(false);
         return;
       }
-      if (result.requireVerification) { navigate('/verify-email'); return; }
+      if (result.requireVerification) { navigate('/verify-email', { state: { email } }); return; }
       if (result.ok) { await fetchUser(); navigate('/dashboard'); }
     } catch (err) {
       if (err instanceof ApiError) {

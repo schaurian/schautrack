@@ -275,7 +275,7 @@ describe('Dashboard day status', () => {
   it('leaves today under its limit neutral', async () => {
     renderAt('/dashboard', { ...DASHBOARD, dailyGoal: 3157, sharedViews: [self] } as DashboardData);
     const today = await screen.findByTestId('calorie-delta');
-    await waitFor(() => expect(today).toHaveTextContent('2287 left'));
+    await waitFor(() => expect(today).toHaveTextContent('2,287 left'));
     expect(today).toHaveAttribute('data-status', 'none');
   });
 
@@ -293,7 +293,7 @@ describe('Dashboard day status', () => {
     } as never);
     renderAt('/dashboard?date=2026-11-02', { ...DASHBOARD, dailyGoal: 3157, sharedViews: [self] } as DashboardData);
     const delta = await screen.findByTestId('calorie-delta');
-    await waitFor(() => expect(delta).toHaveTextContent('2287 left'));
+    await waitFor(() => expect(delta).toHaveTextContent('2,287 left'));
     expect(delta).toHaveAttribute('data-status', 'success');
   });
 });

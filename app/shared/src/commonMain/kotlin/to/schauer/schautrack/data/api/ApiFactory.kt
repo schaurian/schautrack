@@ -22,7 +22,7 @@ fun createApis(
     val jar = SessionCookieJar(session.serverUrl, session.sessionCookie, onSessionCookie)
     val sess = SessionHttp(session.serverUrl, http, jar)
     return Apis(
-        me = MeClient(v1),
+        me = OrderedMeApi(MeClient(v1)),
         days = DaysClient(v1),
         entries = EntriesClient(v1),
         weight = WeightClient(v1),

@@ -111,10 +111,13 @@ describe('MACRO_LABELS', () => {
     await i18nReady;
     await i18n.changeLanguage('en');
     expect(MACRO_LABELS.carbs.label).toBe('Carbs');
+    expect(MACRO_LABELS.carbs.short).toBe('C');
     await i18n.changeLanguage('de');
     try {
       expect(MACRO_LABELS.carbs.label).toBe('Kohlenhydrate');
       expect(MACRO_LABELS.fiber.label).toBe('Ballaststoffe');
+      // The entry row's chip letter too: German carbs are "KH", not "C".
+      expect(MACRO_LABELS.carbs.short).toBe('KH');
     } finally {
       await i18n.changeLanguage('en');
     }

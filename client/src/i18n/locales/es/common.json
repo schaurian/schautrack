@@ -82,7 +82,14 @@
     "goalMet": "Objetivo alcanzado",
     "overTarget": "{{amount}} por encima del objetivo",
     "remaining": "{{amount}} restante",
-    "over": "{{amount}} de más"
+    "over": "{{amount}} de más",
+    "short": {
+      "protein": "P",
+      "carbs": "C",
+      "fat": "G",
+      "fiber": "Fi",
+      "sugar": "A"
+    }
   },
   "onboarding": {
     "back": "Atrás",
@@ -159,6 +166,7 @@
     "toHome": "Ir a la página de inicio"
   },
   "about": {
+    "privacy": "Política de privacidad",
     "title": "Acerca de",
     "version": "Versión {{version}}",
     "source": "Código fuente"
@@ -204,10 +212,10 @@
     "savedFoodEmpty": "Una entrada necesita al menos un valor de calorías o un macro. Este alimento guardado no tiene ninguno de los dos."
   },
   "passkeyErrors": {
-    "alreadyRegistered": "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
-    "cancelled": "La solicitud de llave de acceso se canceló o caducó. Inténtalo de nuevo.",
-    "constraint": "Tu llave de seguridad o dispositivo no puede crear este tipo de llave de acceso. Prueba con otro dispositivo.",
-    "notSupported": "Este navegador o dispositivo no admite llaves de acceso.",
-    "security": "Las llaves de acceso no se pueden usar en esta dirección. Abre la app en su dirección habitual e inténtalo de nuevo."
+    "alreadyRegistered": "Este dispositivo ya tiene una cave de acceso para tu cuenta.",
+    "cancelled": "La solicitud de cave de acceso se canceló o caducó. Inténtalo de nuevo.",
+    "constraint": "Tu llave de seguridad o dispositivo no puede crear este tipo de cave de acceso. Prueba con otro dispositivo.",
+    "notSupported": "Este navegador o dispositivo no admite caves de acceso.",
+    "security": "Las caves de acceso no se pueden usar en esta dirección. Abre la app en su dirección habitual e inténtalo de nuevo."
   }
 }

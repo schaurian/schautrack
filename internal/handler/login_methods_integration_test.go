@@ -219,4 +219,17 @@ func TestBackupCodesAreSingleUseInBothFormats(t *testing.T) {
 			t.Fatalf("code %s was accepted a second time", code)
 		}
 	}
+
+	// A formatted paste of a code still matches: spaces and dashes are
+	// stripped before the shape check and the verification.
+	v2b, err := service.HashBackupCode("55556666")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO totp_backup_codes (user_id, code_hash) VALUES ($1, $2)`, e.UserID, v2b); err != nil {
+		t.Fatal(err)
+	}
+	if !verifyAndMarkBackupCode(r, e.Pool, e.UserID, " 5555-6666 ") {
+		t.Fatal("a dashed, padded paste of a valid code was refused")
+	}
 }

@@ -28,6 +28,7 @@ import (
 	"schautrack/internal/config"
 	"schautrack/internal/database"
 	"schautrack/internal/middleware"
+	"schautrack/internal/service"
 	"schautrack/internal/session"
 )
 
@@ -176,9 +177,12 @@ type fakeIdP struct {
 	key  *rsa.PrivateKey
 	mu   sync.Mutex
 	next idpIdentity
-	// codes maps an authorization code to the nonce it was issued for.
-	codes map[string]string
+	// codes maps an authorization code to the nonce and PKCE challenge it
+	// was issued for.
+	codes map[string]fakeIdPCode
 }
+
+type fakeIdPCode struct{ nonce, challenge string }
 
 func newFakeIdP(t *testing.T) *fakeIdP {
 	t.Helper()
@@ -186,7 +190,7 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeIdP{key: key, codes: map[string]string{}}
+	f := &fakeIdP{key: key, codes: map[string]fakeIdPCode{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		JSON(w, 200, map[string]any{
@@ -201,27 +205,32 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	})
 	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		// Strict PKCE, as a provider that requires it: no S256 challenge, no code.
+		if q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" {
+			http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"error": {"invalid_request"}, "state": {q.Get("state")}}.Encode(), http.StatusFound)
+			return
+		}
 		code, _ := generateRandomString(16)
 		f.mu.Lock()
-		f.codes[code] = q.Get("nonce")
+		f.codes[code] = fakeIdPCode{nonce: q.Get("nonce"), challenge: q.Get("code_challenge")}
 		f.mu.Unlock()
 		http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusFound)
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		f.mu.Lock()
-		nonce, ok := f.codes[r.Form.Get("code")]
+		issued, ok := f.codes[r.Form.Get("code")]
 		delete(f.codes, r.Form.Get("code"))
 		id := f.next
 		f.mu.Unlock()
-		if !ok {
+		if !ok || !service.VerifyPKCES256(r.Form.Get("code_verifier"), issued.challenge) {
 			JSON(w, 400, map[string]any{"error": "invalid_grant"})
 			return
 		}
 		JSON(w, 200, map[string]any{
 			"access_token": "at", "token_type": "Bearer", "expires_in": 300,
 			"id_token": f.sign(map[string]any{
-				"iss": f.srv.URL, "aud": "test-client", "sub": id.sub, "nonce": nonce,
+				"iss": f.srv.URL, "aud": "test-client", "sub": id.sub, "nonce": issued.nonce,
 				"email": id.email, "email_verified": id.verified,
 				"iat": time.Now().Unix(), "exp": time.Now().Add(5 * time.Minute).Unix(),
 			}),

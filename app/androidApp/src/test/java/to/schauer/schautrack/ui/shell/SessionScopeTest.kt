@@ -3,6 +3,7 @@ package to.schauer.schautrack.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -155,6 +156,32 @@ class SessionScopeTest {
         scope.relay(flowOf(ready, change, ready)) { meLoads++ }
         assertEquals(3, resyncs())
         assertEquals(3, meLoads)
+        job.cancel()
+    }
+
+    // Backlog: the resync was sent with tryEmit into the 64-slot buffer, so a slow
+    // collector with a full buffer lost it, and every screen stayed stale until the next resume.
+    @Test
+    fun `a resync is not dropped when a slow collector has filled the buffer`() = runTest(UnconfinedTestDispatcher()) {
+        val scope = SessionScope("tok-a", FakeApis().apis, overflow = backgroundScope)
+        val gate = CompletableDeferred<Unit>()
+        val seen = mutableListOf<ServerEvent>()
+        val job = launch {
+            scope.events.collect {
+                gate.await()
+                seen += it
+            }
+        }
+        val change = ServerEvent("entry-change", 7)
+        repeat(65) { scope.events.tryEmit(change) } // one held by the collector, 64 buffered
+        assertFalse("the buffer is full", scope.events.tryEmit(change))
+
+        scope.onForeground {}
+        scope.onForeground {}
+        gate.complete(Unit)
+
+        assertEquals(65, seen.count { it == change })
+        assertEquals(listOf(ServerEvent.Resync), seen.filter { it.isResync })
         job.cancel()
     }
 }

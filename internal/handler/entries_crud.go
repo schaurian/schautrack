@@ -105,6 +105,15 @@ func (h *EntriesHandler) CreateEntry(w http.ResponseWriter, r *http.Request) {
 	// body carries it): its amount is the stored value and is kept as given,
 	// not recomputed from the macros, so Undo cannot change the calories.
 	restore, _ := body["restore"].(bool)
+	// A restore without the amount to restore has nothing to keep: answering
+	// it would skip auto-calc and store 0 kcal next to the macros. Refused,
+	// as POST /api/v1/entries refuses it (422 there).
+	if restore {
+		if v, _ := optionalString(body, "amount"); v == nil || *v == "" {
+			ErrorJSON(w, http.StatusBadRequest, "A restore needs the calorie value to restore.")
+			return
+		}
+	}
 
 	// Auto-calc calories
 	if service.IsAutoCalcCalories(mu) && hasMacroEntry && !restore {
@@ -271,7 +280,7 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
-	hadEnergyMacros, err := lockEntryEnergyMacros(r.Context(), tx, entryID, user.ID)
+	energyBefore, err := lockEntryEnergyMacros(r.Context(), tx, entryID, user.ID)
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to update entry")
 		return
@@ -290,7 +299,7 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 	// kept when it has none, the same split CreateEntry makes.
 	if autoCalc {
 		_, amountSupplied := optionalString(body, "amount")
-		computed, write := autoCalcAmount(hadEnergyMacros, proteinG, carbsG, fatG)
+		computed, write := autoCalcAmount(energyBefore, proteinG, carbsG, fatG)
 		switch {
 		case amountSupplied && hasEnergyMacros(proteinG, carbsG, fatG):
 			// The deferred rollback discards every field this request set.

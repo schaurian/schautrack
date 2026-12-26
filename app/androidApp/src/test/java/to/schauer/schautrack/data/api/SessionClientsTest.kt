@@ -220,4 +220,40 @@ class SessionClientsTest {
         assertEquals("a@id.org", s.oidcAccounts.single().email)
         assertEquals(listOf("UTC", "Europe/Berlin"), s.timezones)
     }
+
+    // Server #900 gave service.OIDCAccount json tags; the app required "ID" and crashed
+    // opening Account for every account with an SSO link (seen on staging, 2026-12-25).
+    @Test
+    fun `settings reads OIDC accounts with the lower-case keys of newer servers`() = runTest {
+        server.enqueue(
+            json(
+                """{"user":{"id":7,"email":"ana@example.org"},"hasTempSecret":false,
+                "oidcAccounts":[{"id":4,"userId":7,"provider":"https://accounts.google.com","subject":"s","email":"b@id.org","createdAt":"y"}]}""",
+            ),
+        )
+        server.enqueue(json("""{"user":{"id":7,"email":"ana@example.org"},"isAdmin":false,"pendingLinkRequests":0}"""))
+        val a = AccountClient(http).settings().oidcAccounts.single()
+        assertEquals(4L, a.id)
+        assertEquals("https://accounts.google.com", a.provider)
+        assertEquals("b@id.org", a.email)
+    }
+
+    // The server sends both spellings at once (internal/service/oidc.go, oidcAccountWire)
+    // so installed apps that require "ID" keep working; @JsonNames must not trip over it.
+    @Test
+    fun `settings reads OIDC accounts sent with both key spellings at once`() = runTest {
+        server.enqueue(
+            json(
+                """{"user":{"id":7,"email":"ana@example.org"},"hasTempSecret":false,
+                "oidcAccounts":[{"id":5,"userId":7,"provider":"pocket-id","subject":"s","email":"c@id.org","createdAt":"z",
+                "ID":5,"UserID":7,"Provider":"pocket-id","Subject":"s","Email":"c@id.org","CreatedAt":"z"}]}""",
+            ),
+        )
+        server.enqueue(json("""{"user":{"id":7,"email":"ana@example.org"},"isAdmin":false,"pendingLinkRequests":0}"""))
+        val a = AccountClient(http).settings().oidcAccounts.single()
+        assertEquals(5L, a.id)
+        assertEquals("pocket-id", a.provider)
+        assertEquals("c@id.org", a.email)
+        assertEquals("z", a.createdAt)
+    }
 }

@@ -28,4 +28,5 @@
     <string name="reauth_other_account">Die inlog hoort bij een ander account. Log opnieuw in met het account dat hierboven staat.</string>
     <string name="signout_token_not_revoked">Afgemeld op dit apparaat. Het toegangstoken van de app kon niet op de server worden ingetrokken; je kunt het intrekken onder Account → API-tokens.</string>
     <string name="session_ended">Je sessie is beëindigd. Log opnieuw in.</string>
+    <string name="privacy_policy">Privacybeleid</string>
 </resources>

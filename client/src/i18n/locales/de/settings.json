@@ -195,7 +195,8 @@
       "todos": "Aufgaben",
       "notes": "Notizen",
       "updateFailed": "Freigabe konnte nicht aktualisiert werden",
-      "savedfoods": "Gespeicherte Lebensmittel"
+      "savedfoods": "Gespeicherte Lebensmittel",
+      "hint": "Jeder von euch wählt selbst, was er teilt. Der Tag der anderen Person erscheint auf deinem Dashboard, sobald sie etwas mit dir teilt."
     },
     "confirmRemove": {
       "title": "{{name}} entfernen?",

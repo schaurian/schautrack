@@ -48,8 +48,8 @@ async function sessionOwner(expected: number): Promise<'same' | 'changed' | 'sig
   let res: Response;
   try {
     res = await fetch('/api/me', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
-  } catch {
-    return 'unknown';
+  } catch (err) {
+    throw networkError(err);
   }
   if (res.status === 401) return 'signedOut';
   if (!res.ok) return 'unknown';
@@ -74,6 +74,17 @@ async function assertSessionIsOurs(expected: number): Promise<void> {
   throw new ApiError(503, i18n.t('errors.requestFailed', { ns: 'common' }), {});
 }
 
+/**
+ * fetch() rejects (a TypeError, "Failed to fetch" in Chrome) when the server
+ * cannot be reached at all: offline, DNS, a dropped connection. That raw text
+ * reached the user's toast. Say what it means instead. An abort is the caller's
+ * own doing and passes through untouched.
+ */
+function networkError(err: unknown): unknown {
+  if (err instanceof DOMException && err.name === 'AbortError') return err;
+  return new ApiError(0, i18n.t('queryError.offline', { ns: 'common' }), { network: true });
+}
+
 /** The browser's session now belongs to another account than this tab shows. */
 export function notifySessionChanged(): void {
   onSessionChangedCallback();
@@ -85,7 +96,12 @@ async function fetchCsrfToken(): Promise<string> {
   // would land in the other account, so check before taking one.
   const expected = sessionUserId();
   if (expected !== null) await assertSessionIsOurs(expected);
-  const res = await fetch('/api/csrf');
+  let res: Response;
+  try {
+    res = await fetch('/api/csrf');
+  } catch (err) {
+    throw networkError(err);
+  }
   if (!res.ok) throw new Error('Failed to fetch CSRF token');
   const data = await res.json() as { token: string };
   csrfToken = data.token;
@@ -126,7 +142,12 @@ async function request<T>(url: string, options: RequestInit, csrfRetried: boolea
     }
   }
 
-  const res = await fetch(url, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
+  } catch (err) {
+    throw networkError(err);
+  }
 
   // 403 means either CSRF failure, step-up required, or a plain
   // authorization failure. Inspect the body to decide. clone() so we can

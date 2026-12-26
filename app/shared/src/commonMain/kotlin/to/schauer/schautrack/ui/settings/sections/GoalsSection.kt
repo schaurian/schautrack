@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,11 +30,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -214,18 +210,18 @@ data class Rejection(val text: String, val reason: String)
 /**
  * Settings → Goals & tracking. Autosaves like the web (1 s after the last
  * edit), sending only the leaves that changed against the last `me` echo;
- * the echo is published on [echoes] for the shell's `me`.
+ * the echo goes straight to [onMeChanged] (the shell's `me`). Not through a flow the
+ * screen collects: leaving Settings flushes a pending save, and its echo then arrived
+ * with nobody collecting and was dropped, leaving the old goal on Today.
  */
 class GoalsViewModel(
     private val api: MeApi,
     initial: Me,
     private val saveDelayMs: Long = 1_000,
+    private val onMeChanged: (Me) -> Unit = {},
 ) : ViewModel() {
     private val _state = MutableStateFlow(GoalsState(GoalsForm.from(initial), GoalsForm.from(initial), initial.features.bodyFat))
     val state: StateFlow<GoalsState> = _state.asStateFlow()
-
-    private val _echoes = MutableSharedFlow<Me>(extraBufferCapacity = 8)
-    val echoes: SharedFlow<Me> = _echoes.asSharedFlow()
 
     private var pending: Job? = null
     private var inFlight = false
@@ -273,7 +269,7 @@ class GoalsViewModel(
                 val shown = if (s.form == sent) echoed.keepUnsent(sent, s.blocked) else s.form
                 s.copy(form = shown, base = echoed, saving = false, error = null, bodyFat = echo.features.bodyFat)
             }
-            _echoes.tryEmit(echo)
+            onMeChanged(echo)
         } catch (e: ApiException) {
             // A 422 names its fields: mark each on its own field and save the rest without them
             // (the server rejects the whole body, so the valid leaves beside them did not land).
@@ -297,7 +293,7 @@ class GoalsViewModel(
             try {
                 val echo = api.patch(MePatch(features = Optional.Value(FeaturesPatch(bodyFat = Optional.Value(on)))))
                 _state.update { it.copy(bodyFat = echo.features.bodyFat) }
-                _echoes.tryEmit(echo)
+                onMeChanged(echo)
             } catch (e: ApiException) {
                 _state.update { it.copy(bodyFat = before, error = e.message) }
             }
@@ -336,10 +332,8 @@ fun GoalsSection(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val vm: GoalsViewModel = viewModel(key = "settings-goals-${me.user.id}") { GoalsViewModel(apis.me, me) }
+    val vm: GoalsViewModel = viewModel(key = "settings-goals-${me.user.id}") { GoalsViewModel(apis.me, me, onMeChanged = onMeChanged) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val onMe by rememberUpdatedState(onMeChanged)
-    LaunchedEffect(vm) { vm.echoes.collect { onMe(it) } }
     LaunchedEffect(me) { vm.onExternalMe(me) }
     DisposableEffect(vm) { onDispose { vm.flush() } }
     val c = LocalStColors.current

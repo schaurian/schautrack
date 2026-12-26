@@ -271,3 +271,81 @@ func TestSessionTrackingAnEmptySavedFoodIsRefused(t *testing.T) {
 		t.Errorf("use_count = %d, want 0", n)
 	}
 }
+
+// --- Review v2.11.4 #2: an unrelated edit keeps restored calories ------------
+
+// Undo restores 500 kcal next to 10 g protein; renaming the entry afterwards
+// must not recompute them to 40. Only a change to protein, carbs or fat does.
+func TestV1PatchKeepsRestoredCaloriesUnlessEnergyMacrosChange(t *testing.T) {
+	e := newV1Env(t)
+	e.enableAutoCalc()
+	token := e.token(service.ScopeEntriesWrite)
+
+	created := e.createEntry(token, `{"restore":true,"name":"Old","calories":500,"protein_g":10,"date":"2026-12-01"}`)
+	path := fmt.Sprintf("/api/v1/entries/%d", created.ID)
+
+	for _, body := range []string{`{"name":"Renamed"}`, `{"fiber_g":3}`, `{"protein_g":10}`} {
+		if rec := e.patch(path, token, body); rec.Code != http.StatusOK {
+			t.Fatalf("PATCH %s: status %d (%s)", body, rec.Code, rec.Body.String())
+		}
+		if got := e.entryRow(created.ID).Amount; got != 500 {
+			t.Fatalf("after PATCH %s amount = %d, want the restored 500", body, got)
+		}
+	}
+	if rec := e.patch(path, token, `{"protein_g":20}`); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH protein: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	if got := e.entryRow(created.ID).Amount; got != 80 {
+		t.Fatalf("after changing protein amount = %d, want the recomputed 80", got)
+	}
+}
+
+func TestSessionUpdateKeepsRestoredCaloriesUnlessEnergyMacrosChange(t *testing.T) {
+	e := newV1Env(t)
+	e.enableAutoCalc()
+	rec := e.sessionEntries(http.MethodPost, "/entries",
+		`{"restore":true,"entry_name":"Old","amount":500,"protein_g":10,"entry_date":"2026-12-01"}`, 0)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	after := entriesOn(t, e, "2026-12-01")
+	if len(after) != 1 || after[0].Amount != 500 {
+		t.Fatalf("restored rows = %+v, want one with 500 kcal", after)
+	}
+	id := after[0].ID
+
+	for _, body := range []string{`{"name":"Renamed"}`, `{"fiber_g":"3"}`, `{"protein_g":"10"}`} {
+		if rec := e.sessionEntries(http.MethodPost, "/entries/{id}/update", body, id); rec.Code != http.StatusOK {
+			t.Fatalf("update %s: status %d (%s)", body, rec.Code, rec.Body.String())
+		}
+		if got := e.entryRow(id).Amount; got != 500 {
+			t.Fatalf("after update %s amount = %d, want the restored 500", body, got)
+		}
+	}
+	if rec := e.sessionEntries(http.MethodPost, "/entries/{id}/update", `{"protein_g":"20"}`, id); rec.Code != http.StatusOK {
+		t.Fatalf("update protein: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	if got := e.entryRow(id).Amount; got != 80 {
+		t.Fatalf("after changing protein amount = %d, want the recomputed 80", got)
+	}
+}
+
+// --- Review v2.11.4 #3: a session restore needs its amount -------------------
+
+func TestSessionRestoreWithoutAmountIsRefused(t *testing.T) {
+	e := newV1Env(t)
+	e.enableAutoCalc()
+	for _, body := range []string{`{"protein_g":"10","restore":true}`, `{"protein_g":"10","restore":true,"amount":""}`} {
+		rec := e.sessionEntries(http.MethodPost, "/entries", body, 0)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"ok":false`) {
+			t.Errorf("%s: status %d (%s), want 400 in the session error shape", body, rec.Code, rec.Body.String())
+		}
+	}
+	if n := e.entryCount(); n != 0 {
+		t.Errorf("%d entries were written despite the 400", n)
+	}
+	// A restore of a 0-kcal entry carries its 0 and is still accepted.
+	if rec := e.sessionEntries(http.MethodPost, "/entries", `{"protein_g":"10","restore":true,"amount":0}`, 0); rec.Code != http.StatusOK {
+		t.Errorf("restore with amount 0: status %d (%s), want 200", rec.Code, rec.Body.String())
+	}
+}

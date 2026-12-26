@@ -53,7 +53,10 @@ func seedMissedTodo(t *testing.T, e *v1Env, token string) int {
 
 func setTodoCreatedAt(t *testing.T, e *v1Env, id int, ts string) {
 	t.Helper()
-	if _, err := e.Pool.Exec(e.Ctx, `UPDATE todos SET created_at = $2::timestamptz WHERE id = $1`, id, ts); err != nil {
+	// created_on goes too: the stored creation day would otherwise win over
+	// the back-dated created_at (todoCreatedOn), as it does for a todo
+	// created before the column existed.
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE todos SET created_at = $2::timestamptz, created_on = NULL WHERE id = $1`, id, ts); err != nil {
 		t.Fatalf("back-dating todo: %v", err)
 	}
 }

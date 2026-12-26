@@ -28,4 +28,5 @@
     <string name="reauth_other_account">Cette connexion appartient à un autre compte. Reconnectez-vous avec le compte affiché ci-dessus.</string>
     <string name="signout_token_not_revoked">Déconnecté sur cet appareil. Le jeton d'accès de l'application n'a pas pu être révoqué sur le serveur ; vous pouvez le révoquer dans Compte → Jetons d'API.</string>
     <string name="session_ended">Votre session a pris fin. Veuillez vous reconnecter.</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
 </resources>

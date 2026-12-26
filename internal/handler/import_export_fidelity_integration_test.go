@@ -384,6 +384,36 @@ func TestImportNULByteDryRunMatchesRealRun(t *testing.T) {
 	}
 }
 
+// TestImportSavedFoodsDuplicateNameDryRunMatchesRealRun: saved_foods has a
+// unique index on (user_id, lower(name)). A file carrying the same name twice
+// in different case used to pass the dry run and then fail the real import
+// with a 500; the second occurrence is now skipped as duplicate_name, in both.
+func TestImportSavedFoodsDuplicateNameDryRunMatchesRealRun(t *testing.T) {
+	e := newV1Env(t)
+	f := `{"version":2,"saved_foods":[{"name":"Apple","amount":95},{"name":"apple","amount":80},{"name":" APPLE ","amount":70},{"name":"Pear","amount":60}]}`
+	for _, dryRun := range []bool{true, false} {
+		rec := ieImport(t, e, e.UserID, f, dryRun)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("dry_run=%v: status %d: %s", dryRun, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Skipped struct {
+				Total int
+				Rows  []skippedRow
+			} `json:"skipped"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.Skipped.Total != 2 || resp.Skipped.Rows[0].Reason != "duplicate_name" || resp.Skipped.Rows[1].Index != 2 {
+			t.Errorf("dry_run=%v: skipped %+v, want rows 1 and 2 as duplicate_name", dryRun, resp.Skipped)
+		}
+	}
+	if got := ieQueryString(t, e, `SELECT string_agg(name || '=' || amount, ',' ORDER BY name) FROM saved_foods WHERE user_id = $1`, e.UserID); got != "Apple=95,Pear=60" {
+		t.Errorf("saved foods after import = %s, want Apple=95,Pear=60", got)
+	}
+}
+
 // TestImportRefusedFileWritesNothing: a file over the row cap, or from a newer
 // format, is refused before the account's data is touched.
 func TestImportRefusedFileWritesNothing(t *testing.T) {

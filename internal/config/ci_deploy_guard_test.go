@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -108,6 +109,42 @@ func TestScriptsPointAtDocsThatExist(t *testing.T) {
 			if _, err := os.Stat(repoRootPath(p)); err != nil {
 				t.Errorf("scripts/%s points at %s, which does not exist", e.Name(), p)
 			}
+		}
+	}
+}
+
+// TestCodeQLMemoryIsCapped: without an explicit `ram`, CodeQL sizes its heap
+// from the host it sees. A self-hosted runner container whose cgroup has no
+// limit of its own (w0: memory.max=max, 32 GB host, 3.5 GB slice) then gets
+// the job killed mid-analysis, reported as a lost runner. Both CodeQL steps
+// must carry a `ram` that fits the smallest runner (ARC's 3 GiB pod).
+func TestCodeQLMemoryIsCapped(t *testing.T) {
+	b, err := os.ReadFile(repoRootPath(".github/workflows/codeql.yml"))
+	if err != nil {
+		t.Fatalf("read codeql.yml: %v", err)
+	}
+	ramLine := regexp.MustCompile(`^\s+ram:\s*(\d+)\s*$`)
+	for _, step := range []string{"github/codeql-action/init@", "github/codeql-action/analyze@"} {
+		lines := strings.Split(string(b), "\n")
+		found := false
+		for i, l := range lines {
+			if !strings.Contains(l, "uses: "+step) {
+				continue
+			}
+			for _, w := range lines[i+1:] {
+				if strings.Contains(w, "- name:") || strings.Contains(w, "uses:") {
+					break
+				}
+				if m := ramLine.FindStringSubmatch(w); m != nil {
+					found = true
+					if mb, _ := strconv.Atoi(m[1]); mb > 2560 {
+						t.Errorf("%s ram: %s MB, want at most 2560 (ARC pods have 3 GiB)", step, m[1])
+					}
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s has no ram input; CodeQL would size itself from the host", step)
 		}
 	}
 }

@@ -32,11 +32,19 @@ emit() {
   echo "  $OUT/$name-$width.{avif,webp,jpg} $(magick identify -format '%wx%h' "$OUT/$name-$width.jpg")"
 }
 
+# The small widths are the phone candidates in each srcset (index.html); a
+# width dropped here leaves a stale picture on the site. card-timeline has no
+# small one: its AVIF at 600 px came out larger than at 820.
+emit hero-desk-dark   "$WEB/dashboard-desktop.png" 640
 emit hero-desk-dark   "$WEB/dashboard-desktop.png" 1200
 emit hero-desk-dark   "$WEB/dashboard-desktop.png" 2000
+emit hero-phone-dark  "$WEB/dashboard-mobile.png"  320
 emit hero-phone-dark  "$WEB/dashboard-mobile.png"  480
+emit add-dark         "$WEB/add-sheet-mobile.png"  480
 emit add-dark         "$WEB/add-sheet-mobile.png"  640
+emit macros-dark      "$WEB/card-macros.png"       600
 emit macros-dark      "$WEB/card-macros.png"       1100
+emit trend-dark       "$WEB/card-trend.png"        600
 emit trend-dark       "$WEB/card-trend.png"        1100
 emit timeline-dark    "$WEB/card-timeline.png"     820
 
@@ -49,7 +57,9 @@ case $h in
   2340) app=1080x2170+0+110 ;;
   *) echo "unexpected capture height $h: add its crop to site-shots.sh" >&2; exit 1 ;;
 esac
+emit android-today-dark "$DROID/dark-store-today.png" 320 $app
 emit android-today-dark "$DROID/dark-store-today.png" 540 $app
+emit android-add-dark   "$DROID/dark-store-add.png"   320 $app
 emit android-add-dark   "$DROID/dark-store-add.png"   540 $app
 
 magick "$WEB/og.png" -alpha remove -alpha off "$SITE/og.png"

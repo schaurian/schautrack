@@ -1,14 +1,24 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/app/PageHeader';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
+import { lazyRoute } from '@/lib/lazyRoute';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { localDateStr, parseLocalDate } from '@/lib/date';
 import { formatDate, formatDay } from '@/lib/format';
 import { addDays } from './useDashboardParams';
+
+// react-day-picker and date-fns (~35 KB gzipped) are only needed once the
+// picker opens, so they stay out of the dashboard's initial JS. Hovering,
+// focusing or pressing the trigger starts the download, which is normally done
+// before the popover has finished opening.
+const loadCalendar = () => import('@/components/ui/calendar').then((m) => ({ default: m.Calendar }));
+const Calendar = lazyRoute(loadCalendar);
+const preloadCalendar = () => {
+  void loadCalendar().catch(() => {});
+};
 
 // The title is compact so it fits beside ‹ date › at 360px without an
 // ellipsis; the pill next to it carries the weekday.
@@ -77,6 +87,9 @@ export default function DayHeader({ date, todayStr, firstDay, setDate, onAddFood
                   className="px-2 tabular-nums"
                   aria-label={t('dayHeader.pickDate', { date: label })}
                   data-testid="day-picker-trigger"
+                  onPointerEnter={preloadCalendar}
+                  onPointerDown={preloadCalendar}
+                  onFocus={preloadCalendar}
                   data-date={date}
                 >
                   <CalendarDays className="text-muted-foreground" aria-hidden="true" />
@@ -84,6 +97,7 @@ export default function DayHeader({ date, todayStr, firstDay, setDate, onAddFood
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-auto p-0">
+                <Suspense fallback={<div className="size-72" aria-hidden="true" />}>
                 <Calendar
                   mode="single"
                   selected={selected}
@@ -99,6 +113,7 @@ export default function DayHeader({ date, todayStr, firstDay, setDate, onAddFood
                   }}
                   className="[--cell-size:--spacing(11)] lg:[--cell-size:--spacing(8)]"
                 />
+                </Suspense>
               </PopoverContent>
             </Popover>
             <Button

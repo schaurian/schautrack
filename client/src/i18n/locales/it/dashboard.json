@@ -55,6 +55,7 @@
     "customRangeTo": "a",
     "customRangeApply": "Applica",
     "rangeDays_one": "{{count}}g",
+    "rangeDays_many": "{{count}}g",
     "rangeDays_other": "{{count}}g",
     "editLabelAriaLabel": "Modifica etichetta per {{label}}",
     "clickToEditLabelTitle": "Clicca per modificare l'etichetta",
@@ -99,6 +100,7 @@
     "qtyLabel": "Qtà",
     "caloriesLabel": "Calorie",
     "qtyMacrosPreview_one": "{{count}}× macro",
+    "qtyMacrosPreview_many": "{{count}}× macro",
     "qtyMacrosPreview_other": "{{count}}× macro",
     "entryDateAriaLabel": "Data della voce",
     "estimateAiAriaLabel": "Stima le calorie con l'AI",
@@ -135,6 +137,7 @@
     "sectionTitle": "Note",
     "savingIndicator": "Salvataggio...",
     "charCount_one": "{{count}}/10000",
+    "charCount_many": "{{count}}/10000",
     "charCount_other": "{{count}}/10000",
     "placeholder": "Scrivi una nota per questo giorno...",
     "toastSaveFailed": "Salvataggio della nota non riuscito"
@@ -189,7 +192,7 @@
     },
     "progress": {
       "title": "Progresso",
-      "projectedLabel": "Con l’andamento attuale: {{date}}"
+      "projectedLabel": "Con l'andamento attuale: {{date}}"
     },
     "toastBudgetApplied": "Obiettivo calorico aggiornato",
     "toastBudgetApplyFailed": "Applicazione del budget non riuscita",
@@ -217,6 +220,7 @@
       "targetWeightLabel": "Peso obiettivo",
       "title": "Impostazione obiettivo",
       "weeksLabel_one": " settimana",
+      "weeksLabel_many": " settimane",
       "weeksLabel_other": " settimane"
     },
     "metricsForm": {
@@ -268,9 +272,9 @@
       "average": "Nella media",
       "obese": "Obeso"
     },
-    "disclaimer": "Questo piano è una stima basata su formule standard (Mifflin-St Jeor, oppure Katch-McArdle se è disponibile un valore di massa grassa) e su indicazioni generali sull’attività fisica. Non è un consiglio medico: consulta un professionista sanitario prima di iniziare qualsiasi programma per perdere o aumentare peso, soprattutto in presenza di patologie.",
+    "disclaimer": "Questo piano è una stima basata su formule standard (Mifflin-St Jeor, oppure Katch-McArdle se è disponibile un valore di massa grassa) e su indicazioni generali sull'attività fisica. Non è un consiglio medico: consulta un professionista sanitario prima di iniziare qualsiasi programma per perdere o aumentare peso, soprattutto in presenza di patologie.",
     "warnings": {
-      "aggressive_rate": "Il ritmo obiettivo supera l’1% del peso corporeo a settimana e potrebbe non essere sicuro o sostenibile.",
+      "aggressive_rate": "Il ritmo obiettivo supera l'1% del peso corporeo a settimana e potrebbe non essere sicuro o sostenibile.",
       "budget_clamped": "Il budget calorico consigliato è stato portato al minimo sicuro per il tuo profilo.",
       "target_obese": "Il peso obiettivo rientra nella fascia di obesità del BMI.",
       "target_underweight": "Il peso obiettivo rientra nella fascia di sottopeso del BMI."
@@ -300,6 +304,7 @@
     "chooseQuantityAriaLabel": "Scegli la quantità per {{name}}",
     "logQuantityButton": "Registra {{count}}×",
     "toastTracked_one": "Registrato {{name}}",
+    "toastTracked_many": "Registrato {{count}}× {{name}}",
     "toastTracked_other": "Registrato {{count}}× {{name}}",
     "toastTrackFailed": "Registrazione non riuscita",
     "toastUndoFailed": "Annullamento non riuscito",
@@ -310,6 +315,7 @@
     "toastRestoreFailed": "Ripristino non riuscito",
     "toastDeleteFailed": "Eliminazione non riuscita",
     "logQuantityButton_one": "Registra {{count}}×",
+    "logQuantityButton_many": "Registra {{count}}×",
     "logQuantityButton_other": "Registra {{count}}×",
     "addButton": "Aggiungi",
     "toastInvalidValue": "Inserisci un numero per ogni valore compilato.",
@@ -339,8 +345,10 @@
     "specificDaysOption": "Giorni specifici",
     "missedYesterday": "Ieri",
     "missedDaysAgo_one": "{{count}}g",
+    "missedDaysAgo_many": "{{count}}g",
     "missedDaysAgo_other": "{{count}}g",
     "streakDays_one": "Serie di {{count}} giorno",
+    "streakDays_many": "Serie di {{count}} giorni",
     "streakDays_other": "Serie di {{count}} giorni",
     "hourLabel": "Ora",
     "minuteLabel": "Minuto",
@@ -364,9 +372,11 @@
     "bodyFatHint": "Facoltativo, se la tua bilancia lo misura.",
     "bodyFatPlaceholder": "% grasso",
     "daysAgo_one": "1 giorno fa",
+    "daysAgo_many": "{{count}} giorni fa",
     "daysAgo_other": "{{count}} giorni fa",
     "deleteButton": "Elimina",
     "deleteEntryTitle": "Elimina voce di peso",
+    "invalidWeight": "Inserisci un peso maggiore di 0.",
     "sectionTitle": "Peso",
     "toastBodyFatCleared": "Grasso corporeo rimosso",
     "toastBodyFatInvalid": "Il grasso corporeo deve essere tra 0 e {{max}} %",
@@ -406,6 +416,7 @@
   "addFood": {
     "methods": "Modi per aggiungere",
     "photoEstimatesLeft_one": "Ancora {{count}} stima da foto oggi",
+    "photoEstimatesLeft_many": "Ancora {{count}} stime da foto oggi",
     "photoEstimatesLeft_other": "Ancora {{count}} stime da foto oggi",
     "scan": "Scansiona codice a barre",
     "photo": "Foto",
@@ -453,19 +464,21 @@
       "overLimit": "Oltre un limite",
       "overThreshold": "Molto oltre un limite",
       "pending": "Oggi, ancora aperto",
-      "under": "Nell’obiettivo",
+      "under": "Nell'obiettivo",
       "zero": "Niente registrato"
     },
     "macroOfGoal": "{{metric}} {{total}} su {{goal}} g",
     "nextWeek": "Settimana successiva",
     "openDay": "Apri giorno",
     "previousWeek": "Settimana precedente",
-    "summary": "media {{avg}} · {{onGoal}} su {{days}} nell’obiettivo",
-    "summaryGoals": "{{onGoal}} su {{days}} nell’obiettivo",
+    "summary": "media {{avg}} · {{onGoal}} su {{days}} nell'obiettivo",
+    "summaryGoals": "{{onGoal}} su {{days}} nell'obiettivo",
     "summaryNoGoal_one": "media {{avg}} · {{count}} giorno registrato",
+    "summaryNoGoal_many": "media {{avg}} · {{count}} giorni registrati",
     "summaryNoGoal_other": "media {{avg}} · {{count}} giorni registrati",
     "thisWeek": "Questa settimana",
     "weeksAgo_one": "{{count}} settimana fa",
+    "weeksAgo_many": "{{count}} settimane fa",
     "weeksAgo_other": "{{count}} settimane fa"
   }
 }

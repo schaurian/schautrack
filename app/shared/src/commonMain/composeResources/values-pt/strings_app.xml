@@ -28,4 +28,5 @@
     <string name="reauth_other_account">Esse início de sessão pertence a outra conta. Inicie sessão novamente com a conta indicada acima.</string>
     <string name="signout_token_not_revoked">Sessão terminada neste dispositivo. Não foi possível revogar o token de acesso da app no servidor; pode revogá-lo em Conta → Tokens de API.</string>
     <string name="session_ended">A sua sessão terminou. Inicie sessão novamente.</string>
+    <string name="privacy_policy">Política de privacidade</string>
 </resources>

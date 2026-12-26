@@ -59,9 +59,14 @@ export { bcryptHash };
  *  handed out. The server allows one step of skew, so the next step is used
  *  when the current one is spent (or about to end); only when that one is
  *  spent too does this wait for the clock. The last step is kept in a temp
- *  file per secret, so a retried test in a fresh worker does not reuse it. */
+ *  file per secret, so a retried test in a fresh worker does not reuse it.
+ *
+ *  That wait is real time with the worker blocked: a spec that needs more
+ *  codes than the clock hands out spends up to 31 s per extra code. A serial
+ *  spec that logs in with TOTP test after test calls resetTOTPReplayGuard
+ *  between tests instead of queueing on the clock. */
 export function generateTOTP(secret: string): string {
-  const stateFile = path.join(os.tmpdir(), `schautrack-e2e-totp-${crypto.createHash('sha256').update(secret).digest('hex').slice(0, 16)}`);
+  const stateFile = totpStateFile(secret);
   let last = -1;
   try { last = parseInt(fs.readFileSync(stateFile, 'utf8'), 10); } catch { /* first use */ }
   if (!Number.isFinite(last)) last = -1;
@@ -78,6 +83,33 @@ export function generateTOTP(secret: string): string {
   }
   fs.writeFileSync(stateFile, String(counter));
 
+  return totpForStep(secret, counter);
+}
+
+function totpStateFile(secret: string): string {
+  return path.join(os.tmpdir(), `schautrack-e2e-totp-${crypto.createHash('sha256').update(secret).digest('hex').slice(0, 16)}`);
+}
+
+/**
+ * Forget the TOTP step the server last accepted for this user, and the step
+ * generateTOTP last handed out for this secret, so the next code comes from
+ * the current 30-second step again.
+ *
+ * Each code is single-use (service.ConsumeTOTP), and the server takes only
+ * the current step and one either side. two-factor.spec.ts used seven codes
+ * in about a minute, so by its fifth test generateTOTP was steps ahead of the
+ * clock and slept twice, about 30 s each, inside that test's 60 s budget
+ * ("5. Disable 2FA": Test timeout of 60000ms exceeded). The refusal of a
+ * spent code is the server's to prove (handler/totp_replay_test.go); these
+ * specs test enabling, using and disabling 2FA, not the clock.
+ */
+export function resetTOTPReplayGuard(userId: string | number, secret: string): void {
+  psql(`UPDATE users SET totp_last_step = NULL WHERE id = :uid`, { uid: userId });
+  fs.rmSync(totpStateFile(secret), { force: true });
+}
+
+/** The TOTP code of one 30-second step; spends nothing. */
+export function totpForStep(secret: string, counter: number): string {
   // Decode base32 secret
   const base32chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';

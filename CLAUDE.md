@@ -25,6 +25,7 @@ This document contains important context and decisions for Claude Code when work
 - Timezone-aware entry timestamps
 - Real-time updates via Server-Sent Events (SSE)
 - Invite-only registration mode (configurable via env var or admin panel)
+- MCP endpoint for AI assistants at `/api/mcp` — a stateless adapter whose tools call `/api/v1` in-process with the caller's bearer token (`handler/mcp.go`, `docs/mcp.md`)
 
 ## Project Structure
 
@@ -226,9 +227,13 @@ host). Until the move it was `android/`, imported from the separate
 ### AI Providers
 - **Unified configuration:** Single `ai_key` and `ai_endpoint` fields work for all providers
 - **Supported providers:**
-  - **OpenAI:** GPT-4o-mini via `https://api.openai.com/v1` (default)
-  - **Claude:** Sonnet 4.5 via `https://api.anthropic.com/v1`
-  - **Ollama:** Local/self-hosted via `http://localhost:11434/v1` (API key optional)
+  - **OpenAI:** `https://api.openai.com/v1` (default endpoint)
+  - **Claude:** `https://api.anthropic.com/v1`
+  - **Gemini:** `https://generativelanguage.googleapis.com/v1beta`
+  - **Ollama:** Local/self-hosted via `http://localhost:11434/v1` (API key optional; any OpenAI-compatible server works)
+- **No default model in code:** `AI_MODEL` (or the admin panel's model, or the user's own) must name one for OpenAI, Claude and Gemini; `resolveAIConfig` passes it through unchanged.
+- **Requests** (`service.CallAIProvider`): a JSON-schema structured output and low reasoning effort where the model takes it (`output_config.effort` on Claude, `reasoning_effort` on OpenAI reasoning models, `thinkingLevel` on Gemini 3+), a 16k output ceiling because thinking tokens count against it, and OpenAI images at `detail: "high"`. A 400 is retried once without the schema and effort, so older models and proxies keep working. Only answer text is parsed (thinking blocks / thought parts skipped); a truncated or refused answer is an error. The calorie total is the model's own when it lies within ±20 % (±2 kcal per g fiber) of 4/4/9/7 (alcohol) of its macros, else the macro sum (`service.ReconcileCalories`).
+- **Barcode lookups** are cached in `off_products` (30 days, unknown codes 1 day, stale rows served while OpenFoodFacts fails) so an instance stays under OpenFoodFacts' shared 15 reads/minute. That table holds ODbL data: keep it separate from any other food data.
 - **Key precedence** (`resolveAIConfig` in `internal/handler/ai.go`) — the **global key takes precedence over the user's personal key**, not the other way around:
   1. **Global admin key** — used whenever it is set, and it also pins the endpoint and model to the global config. Source order: the `AI_KEY` environment variable overrides the admin-panel `ai_key` setting (`GetEffectiveSetting` in `internal/database/settings.go` treats env as the override and the DB setting as the fallback).
   2. **User personal API key** (encrypted in database) — only honored when **no global key** is configured; the personal key isn't even decrypted otherwise. In that case the global endpoint still applies and the model prefers the user's, falling back to the global one.
@@ -301,6 +306,8 @@ internal/openapi/           the OpenAPI 3.1 document, built as typed Go values; 
                             Markdown (docs/api-v1.md) and as the served GET /api/v1/docs
                             HTML page (zero-JS, CSP-clean)
 internal/handler/v1_*.go    the v1 handlers; v1_router.go holds the whole route table
+internal/handler/mcp.go     /api/mcp (MCP, go-sdk): every tool is an in-process v1 request with
+                            the caller's own Authorization header; no token tools
 internal/handler/api_tokens.go  session-authed token management
 internal/middleware/apiauth.go  RequireAPIToken + RequireScope
 internal/service/apitoken.go    scopes, minting, hashing, lookup
@@ -345,7 +352,7 @@ SEO:
 - `BASE_URL`: Base URL for SEO meta tags, the OIDC redirect fallback, and the `servers` entry of the served OpenAPI document (auto-detected from request if unset; the OpenAPI document falls back to the relative `/api/v1` instead, which clients resolve against this instance)
 
 Support:
-- `SUPPORT_EMAIL`: Contact address in the barcode lookup's User-Agent to OpenFoodFacts (`handler/barcode.go`); not shown to users
+- `SUPPORT_EMAIL`: Contact address in the barcode lookup's User-Agent to OpenFoodFacts (`handler/barcode.go`; falls back to `BASE_URL`, then the project page); not shown to users
 
 Update check / app links (details in README):
 - `UPDATE_CHECK_ENABLED`, `UPDATE_PROVIDER`, `UPDATE_REPO`, `UPDATE_BASE_URL`: the footer's newer-release check and the forge it asks
@@ -397,7 +404,7 @@ AI Configuration (Global Fallbacks):
 - `AI_KEY`: Global API key; when set it takes precedence over every user's personal key
 - `AI_KEY_ENCRYPTION_SECRET`: 64 hex characters (`openssl rand -hex 32`) that encrypt personal API keys. Without a valid one `POST /settings/ai` refuses a key (never stores plaintext) and `/api/settings` reports `aiKeyStorageAvailable: false`; plaintext keys from older versions are encrypted at startup once it is set (`service.EncryptPlaintextAIKeys`)
 - `AI_ENDPOINT`: Optional custom endpoint override (leave blank to use provider defaults)
-- `AI_MODEL`: Optional model override (e.g., `gpt-4o`, `claude-sonnet-4-5-20250929`, `gemma3:12b`)
+- `AI_MODEL`: Optional model override (e.g., `gpt-4o`, `claude-haiku-5-5`, `gemma3:12b`)
 - `AI_DAILY_LIMIT`: Daily AI request limit per user when using global key (default: unlimited; the Helm chart sets it to 10)
 
 ## Development Workflow

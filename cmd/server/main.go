@@ -446,7 +446,7 @@ func main() {
 	// and the dashboard use, so the admin panel's hot settings reach every
 	// surface without a restart; when off, the v1 routes answer 404
 	// feature-disabled.
-	barcodeLookup := handler.Barcode(cfg)
+	barcodeLookup := handler.Barcode(cfg, pool)
 	v1Handler := &handler.V1Handler{
 		Pool:           pool,
 		Broker:         sseBroker,
@@ -471,6 +471,14 @@ func main() {
 	}
 	apiV1IPLimiter := middleware.NewProblemRateLimiter(cfg.RateLimitAPI, time.Minute, cfg.TrustProxy)
 	r.With(apiV1IPLimiter.Middleware).Mount("/api/v1", v1Handler.MountAPIV1(pool))
+
+	// MCP (Model Context Protocol) for AI assistants: a thin adapter whose
+	// every tool call goes through the /api/v1 route table above with the
+	// caller's own bearer token, so it has v1's auth, scopes, per-token limit
+	// and idempotency by construction (handler.MCPHandler). Same per-IP
+	// limiter instance as /api/v1: one budget across both surfaces. No token
+	// management here either — tokens cannot mint tokens.
+	r.With(apiV1IPLimiter.Middleware).Handle("/api/mcp", v1Handler.MCPHandler(pool))
 
 	// Barcode. Always mounted: RequireBarcode reads ENABLE_BARCODE / the admin
 	// panel's enable_barcode per request (a hot setting), ahead of the limiter.

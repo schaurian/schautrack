@@ -22,7 +22,7 @@ func withChiURLParam(r *http.Request, key, value string) *http.Request {
 
 func TestBarcode_InvalidFormat(t *testing.T) {
 	cfg := &config.Config{BuildVersion: "test", SupportEmail: "test@test.com"}
-	h := Barcode(cfg)
+	h := Barcode(cfg, nil)
 
 	tests := []struct {
 		name string
@@ -146,7 +146,7 @@ func TestBarcodeUpstreamAnswers(t *testing.T) {
 		{"upstream overloaded", 503, ``, 502, false, 502, "upstream-unavailable"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			lookup := barcodeLookup(&config.Config{}, stubFoodDatabase(t, c.status, c.body))
+			lookup := barcodeLookup(&config.Config{}, stubFoodDatabase(t, c.status, c.body), nil)
 
 			rec := httptest.NewRecorder()
 			lookup(rec, withChiURLParam(httptest.NewRequest(http.MethodGet, "/api/barcode/"+code, nil), "code", code))
@@ -217,7 +217,7 @@ func TestHasValidCheckDigit(t *testing.T) {
 
 func TestBarcode_CheckDigitMismatch(t *testing.T) {
 	cfg := &config.Config{BuildVersion: "test", SupportEmail: "test@test.com"}
-	h := Barcode(cfg)
+	h := Barcode(cfg, nil)
 
 	r := httptest.NewRequest("GET", "/api/barcode/4311501062448", nil)
 	r = withChiURLParam(r, "code", "4311501062448") // last digit flipped

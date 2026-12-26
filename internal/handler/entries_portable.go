@@ -383,8 +383,17 @@ func parseImportNotes(d *importData, list []any) []importNote {
 	return out
 }
 
+// parseImportSavedFoods keeps the first saved food of each name, compared
+// case-insensitively. saved_foods has a unique index on (user_id, lower(name)),
+// and Import inserts with no ON CONFLICT, so a file carrying "Apple" and
+// "apple" (or two names equal once trimmed and cut to MaxSavedFoodName) passed
+// the dry run and then failed the real import with a 500 — found by
+// FuzzParseImportData. strings.ToLower folds at least as much as the
+// database's lower() does under the C and C.UTF-8 locales, so a name kept here
+// cannot collide there.
 func parseImportSavedFoods(d *importData, list []any) []importSavedFood {
 	var out []importSavedFood
+	seen := map[string]bool{}
 	for i, item := range list {
 		m, ok := item.(map[string]any)
 		if !ok {
@@ -397,6 +406,12 @@ func parseImportSavedFoods(d *importData, list []any) []importSavedFood {
 			d.skipOther("saved_food", i, "", "invalid_name")
 			continue
 		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			d.skipOther("saved_food", i, "", "duplicate_name")
+			continue
+		}
+		seen[key] = true
 		f := importSavedFood{name: name, macros: map[string]*int{},
 			lastUsedAt: jsonTime(m["last_used_at"]), createdAt: jsonTime(m["created_at"])}
 		if e, ok := m["emoji"].(string); ok {

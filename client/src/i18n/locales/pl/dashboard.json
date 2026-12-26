@@ -385,6 +385,7 @@
     "daysAgo_other": "{{count}} dnia temu",
     "deleteButton": "Usuń",
     "deleteEntryTitle": "Usuń wpis wagi",
+    "invalidWeight": "Wpisz wagę większą niż 0.",
     "sectionTitle": "Waga",
     "toastBodyFatCleared": "Tkanka tłuszczowa usunięta",
     "toastBodyFatInvalid": "Tkanka tłuszczowa musi wynosić od 0 do {{max}} %",

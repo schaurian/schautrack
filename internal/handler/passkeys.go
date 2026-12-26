@@ -123,28 +123,83 @@ func passkeysToCredentials(records []service.PasskeyRecord) []webauthn.Credentia
 }
 
 // ErrPasskeyCloneWarning is the answer to an assertion whose signature counter
-// did not advance.
+// went backwards on a passkey that lives on one device.
 const ErrPasskeyCloneWarning = "This passkey was refused because it may have been copied. Sign in another way and remove it in Settings."
 
-// refuseClonedPasskey answers 403 and audits when go-webauthn flagged the
-// assertion with CloneWarning, and reports whether it did.
+// counterVerdict is what an assertion's signature counter says about it.
+type counterVerdict int
+
+const (
+	counterOK        counterVerdict = iota // advanced, or 0 on both sides
+	counterAnomaly                         // did not advance; accepted and audited
+	counterRegressed                       // went backwards on a device-bound key; refused
+)
+
+// judgeSignCounter decides what to do with an assertion's signature counter.
 //
-// The library sets it when the authenticator's signature counter is not above
-// the stored one, unless both are 0. Most passkeys (synced ones) always report
-// 0 and never trip it; a hardware key that counts trips it only when a second
-// copy of its key has been used. WebAuthn leaves the reaction to the relying
-// party; a passkey skips the TOTP step here, so the assertion is refused and
-// the stored counter is left as it was.
+// WebAuthn (L3 §7.2 step 22) leaves the reaction to a counter that did not
+// advance to the relying party, and the counter is unreliable in practice:
+//   - 0 means "this authenticator has no counter". A credential that counted
+//     and later reports 0 (moved to a provider that does not count, or one that
+//     switched to the synced-passkey convention of always 0) is the same key,
+//     not a copy. It is accepted, and the stored counter is reset to 0.
+//   - A backup-eligible (synced) credential may keep one counter per device,
+//     so the device that is behind reports a lower value on every use. That is
+//     accepted and audited: refusing it would lock that device out for good,
+//     since a refusal never advances the stored counter.
+//   - The same non-zero value again is not "backwards". It is accepted and
+//     audited rather than refused, for the same reason.
+//
+// Only a non-zero counter that is strictly below the stored one on a
+// credential that is not backup-eligible (a hardware key, whose counter
+// lives in one secure element) is refused: that is the one case in which a
+// second copy of the key is the likely explanation. The large relying
+// parties treat the counter the same way: synced passkeys are not judged by
+// it, device-bound keys may be.
+func judgeSignCounter(stored, reported uint32, backupEligible bool) counterVerdict {
+	switch {
+	case reported > stored, reported == 0 && stored == 0:
+		return counterOK
+	case reported != 0 && reported < stored && !backupEligible:
+		return counterRegressed
+	default:
+		return counterAnomaly
+	}
+}
+
+// refuseClonedPasskey judges the assertion's signature counter (reported, as
+// the authenticator sent it) against the stored one. It audits an assertion
+// whose counter did not advance, answers 403 when judgeSignCounter refuses it,
+// and reports whether it did. A refusal leaves the stored counter as it was.
+//
+// The counter must come from the parsed assertion: when go-webauthn flags
+// CloneWarning it leaves credential.Authenticator.SignCount at the stored
+// value, so the credential alone cannot tell a reset to 0 from a regression.
 func refuseClonedPasskey(w http.ResponseWriter, r *http.Request, pool *pgxpool.Pool, trustProxy bool,
-	userID, passkeyID int, credential *webauthn.Credential) bool {
+	userID, passkeyID int, credential *webauthn.Credential, reported uint32) bool {
 	if !credential.Authenticator.CloneWarning {
 		return false
 	}
-	slog.Warn("passkey assertion refused: signature counter did not advance", "user_id", userID, "passkey_id", passkeyID)
-	service.WriteAudit(r.Context(), pool, trustProxy, &userID, service.AuditPasskeyCloneWarning, r,
-		map[string]any{"passkey_id": passkeyID, "stored_sign_count": credential.Authenticator.SignCount})
-	ErrorJSON(w, http.StatusForbidden, ErrPasskeyCloneWarning)
-	return true
+	stored := credential.Authenticator.SignCount
+	verdict := judgeSignCounter(stored, reported, credential.Flags.BackupEligible)
+	meta := map[string]any{"passkey_id": passkeyID, "stored_sign_count": stored,
+		"reported_sign_count": reported, "backup_eligible": credential.Flags.BackupEligible}
+	switch verdict {
+	case counterRegressed:
+		slog.Warn("passkey assertion refused: signature counter went backwards", "user_id", userID, "passkey_id", passkeyID)
+		service.WriteAudit(r.Context(), pool, trustProxy, &userID, service.AuditPasskeyCloneWarning, r, meta)
+		ErrorJSON(w, http.StatusForbidden, ErrPasskeyCloneWarning)
+		return true
+	case counterAnomaly:
+		slog.Info("passkey signature counter did not advance; accepted", "user_id", userID, "passkey_id", passkeyID)
+		service.WriteAudit(r.Context(), pool, trustProxy, &userID, service.AuditPasskeyCounterAnomaly, r, meta)
+	}
+	return false
+}
+
+// assertionCounter is the signature counter the authenticator reported.
+func assertionCounter(parsed *protocol.ParsedCredentialAssertionData) uint32 {
+	return parsed.Response.AuthenticatorData.Counter
 }
 
 // requireUserVerification makes the assertion check demand the UV flag,
@@ -348,7 +403,13 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		}, nil
 	}
 
-	credential, err := h.WebAuthn.FinishDiscoverableLogin(handler, sessionData, r)
+	// Parsed here rather than inside FinishDiscoverableLogin: the counter the
+	// authenticator reported is needed by refuseClonedPasskey.
+	parsed, err := protocol.ParseCredentialRequestResponse(r)
+	var credential *webauthn.Credential
+	if err == nil {
+		credential, err = h.WebAuthn.ValidateDiscoverableLogin(handler, sessionData, parsed)
+	}
 	if err != nil {
 		slog.Error("WebAuthn FinishDiscoverableLogin failed", "error", err)
 		ErrorJSON(w, http.StatusUnauthorized, "Passkey login failed.")
@@ -362,7 +423,7 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, record.UserID, record.ID, credential) {
+	if refuseClonedPasskey(w, r, h.Pool, h.TrustProxy, record.UserID, record.ID, credential, assertionCounter(parsed)) {
 		return
 	}
 
@@ -380,7 +441,7 @@ func (h *PasskeyHandler) LoginFinish(w http.ResponseWriter, r *http.Request) {
 	// credential's lifetime (e.g., when a user enables iCloud Keychain sync), so
 	// we refresh the stored value on every successful login.
 	_ = service.UpdatePasskeyUsage(r.Context(), h.Pool, credential.ID,
-		int(credential.Authenticator.SignCount), credential.Flags.BackupState)
+		int(assertionCounter(parsed)), credential.Flags.BackupState)
 
 	// Log in without the TOTP step: the assertion was user-verified (PIN or
 	// biometric on the authenticator, enforced by requireUserVerification),

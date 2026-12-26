@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { psql, generateTOTP, bcryptHash, expireStepUpGrace } from './fixtures/helpers';
+import { psql, generateTOTP, bcryptHash, expireStepUpGrace, resetTOTPReplayGuard, totpForStep } from './fixtures/helpers';
 import { completeStepUp } from './fixtures/stepup';
 
 test.describe.configure({ mode: 'serial' });
@@ -112,6 +112,15 @@ test.describe('Two-factor authentication', () => {
     }
   });
 
+  // Every code is single-use, and the server takes only the current 30 s step
+  // and one either side. Tests 2-5 log in with a code and 4-5 step up with
+  // another, so without this generateTOTP ran ahead of the clock and slept
+  // ~30 s per code: "5. Disable 2FA" took 60-70 s and timed out. Starting each
+  // test from a clean slate keeps every test to the two steps the clock has.
+  test.beforeEach(() => {
+    if (capturedSecret) resetTOTPReplayGuard(twoFaUserId, capturedSecret);
+  });
+
   test('1. Enable 2FA', async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
@@ -155,8 +164,11 @@ test.describe('Two-factor authentication', () => {
     // the app used to treat every 401 as a logout and jump to /login (WEB-8).
     // The dialog must stay open with the error, still signed in.
     const wrong = page.waitForResponse((r) => r.url().endsWith('/2fa/enable') && r.request().method() === 'POST');
-    const current = generateTOTP(capturedSecret);
-    await verificationInput.fill(current === '000000' ? '111111' : '000000');
+    // A code no step the server accepts would produce; generating one to
+    // compare against would spend a step for nothing.
+    const now = Math.floor(Date.now() / 30000);
+    const live = [now - 1, now, now + 1, now + 2].map((step) => totpForStep(capturedSecret, step));
+    await verificationInput.fill(['000000', '111111', '222222'].find((c) => !live.includes(c))!);
     await dialog.getByRole('button', { name: /activate/i }).click();
     expect((await wrong).status()).toBe(401);
     await expect(dialog.getByText('Invalid 2FA code.')).toBeVisible({ timeout: 5000 });

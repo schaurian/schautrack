@@ -57,8 +57,8 @@
     "description_other": "Eten dat je met één tik opnieuw toevoegt. {{count}} opgeslagen."
   },
   "ai": {
-    "consentGiven": "Eetfoto’s gaan naar {{provider}} als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.",
-    "consentWithdraw": "Toestemming voor foto’s intrekken",
+    "consentGiven": "Eetfoto's gaan naar {{provider}} als je op Schatten tikt. Je hebt hiermee ingestemd bij het eerste gebruik.",
+    "consentWithdraw": "Toestemming voor foto's intrekken",
     "consentWithdrawn": "Toestemming ingetrokken. Schautrack vraagt het opnieuw voor de volgende foto-schatting.",
     "heading": "AI-instellingen",
     "keySavedHint": "Je API-sleutel die eindigt op {{last4}} is opgeslagen.",
@@ -195,7 +195,8 @@
       "todos": "Taken",
       "notes": "Notities",
       "updateFailed": "Bijwerken van delen mislukt",
-      "savedfoods": "Opgeslagen voeding"
+      "savedfoods": "Opgeslagen voeding",
+      "hint": "Ieder kiest zelf wat hij deelt. Hun dag verschijnt op je dashboard zodra ze iets met je delen."
     },
     "confirmRemove": {
       "title": "{{name}} verwijderen?",

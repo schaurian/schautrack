@@ -28,4 +28,5 @@
     <string name="reauth_other_account">Diese Anmeldung gehört zu einem anderen Konto. Melde dich erneut mit dem oben angezeigten Konto an.</string>
     <string name="signout_token_not_revoked">Auf diesem Gerät abgemeldet. Das Zugriffstoken der App konnte auf dem Server nicht widerrufen werden; du kannst es unter Konto → API-Tokens widerrufen.</string>
     <string name="session_ended">Deine Sitzung wurde beendet. Bitte melde dich erneut an.</string>
+    <string name="privacy_policy">Datenschutzerklärung</string>
 </resources>

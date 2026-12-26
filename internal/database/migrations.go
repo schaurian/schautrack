@@ -1175,6 +1175,59 @@ func ensureTOTPLastStepSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureTodoCreatedOnSchema adds todos.created_on: the day a todo was created
+// on its owner's calendar, in the zone the owner was in at the time. The day
+// lists start a todo on that day; derived from created_at and the owner's
+// current zone instead, a move east pushed it a day later and the todo
+// vanished from the day it was created. Nullable and additive, so a rolling
+// deploy is safe: a row an old pod writes without it falls back to the
+// derived day (handler.todoCreatedOn).
+//
+// Existing rows are backfilled once, when the column is added, from
+// created_at on the owner's current calendar — the day they were already
+// shown from, now frozen against later moves. A zone Postgres does not know
+// reads as UTC, so one odd value cannot fail the migration.
+func ensureTodoCreatedOnSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		exists, err := columnExists(ctx, tx, "todos", "created_on")
+		if err != nil || exists {
+			return err
+		}
+		if err := addColumns(ctx, tx, "todos", "created_on DATE"); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE todos t
+			SET created_on = (t.created_at AT TIME ZONE COALESCE(
+				(SELECT z.name FROM pg_timezone_names z WHERE z.name = u.timezone LIMIT 1), 'UTC'))::date
+			FROM users u
+			WHERE u.id = t.user_id AND t.created_on IS NULL AND t.created_at IS NOT NULL`)
+		return err
+	})
+}
+
+// ensureOFFProductsSchema creates off_products: a cache of OpenFoodFacts
+// barcode lookups (handler/barcode.go). Every user of an instance shares one
+// OpenFoodFacts read budget (15 product reads per minute per IP), because the
+// lookup is proxied through the server; the cache keeps rescans and popular
+// products off it. product holds the product JSON as OpenFoodFacts sent it,
+// NULL for a code it does not know.
+//
+// Its own table on purpose: the rows are a derivative of an ODbL database, so
+// they must stay separable from anything under another licence. New table
+// only, so a rolling deploy is safe: old pods simply never touch it.
+func ensureOFFProductsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
+			CREATE TABLE IF NOT EXISTS off_products (
+				code TEXT PRIMARY KEY,
+				product JSONB,
+				fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+			)`)
+		return err
+	})
+}
+
 // migrationLockKey is the application-scoped pg_advisory_lock key that
 // serializes schema migrations across replicas. Multiple pods starting at
 // once (rolling deploy, scale-up) would otherwise race conflicting DDL:
@@ -1235,6 +1288,8 @@ func migrationSteps() []migrationStep {
 		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		{"email_proven", ensureEmailProvenSchema},
 		{"totp_last_step", ensureTOTPLastStepSchema},
+		{"todo_created_on", ensureTodoCreatedOnSchema},
+		{"off_products", ensureOFFProductsSchema},
 		// Data migrations (depend on columns created by "macros")
 		{"macro_settings_json_repair", repairMacroSettingsJSON},
 		{"calorie_goal_to_macro_goals", migrateCalorieGoalToMacroGoals},

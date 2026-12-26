@@ -26,8 +26,39 @@ export function noEvalGlobalProbe(): Plugin {
   };
 }
 
+/**
+ * The Latin cuts of Noto Sans that the first paint uses (body text 400,
+ * headings and buttons 600). Without a hint the browser discovers a font only
+ * after the CSS is parsed AND the JS has rendered text that uses it, i.e. after
+ * the whole entry chunk has run; the text then swaps from the fallback font
+ * late. Latin Extended and the other weights stay on demand.
+ */
+export const PRELOADED_FONTS = /^assets\/noto-sans-latin-(?:400|600)-normal-[\w-]+\.woff2$/;
+export function preloadCriticalFonts(): Plugin {
+  return {
+    name: 'preload-critical-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        if (!ctx.bundle) return;
+        return Object.keys(ctx.bundle)
+          .filter((f) => PRELOADED_FONTS.test(f))
+          .sort()
+          .map((f) => ({
+            tag: 'link',
+            // crossorigin is required: fonts are always fetched in CORS mode,
+            // and a preload without it is not reused by the @font-face load.
+            attrs: { rel: 'preload', href: `/${f}`, as: 'font', type: 'font/woff2', crossorigin: '' },
+            injectTo: 'head' as const,
+          }));
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), noEvalGlobalProbe()],
+  plugins: [react(), tailwindcss(), noEvalGlobalProbe(), preloadCriticalFonts()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

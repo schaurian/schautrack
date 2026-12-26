@@ -57,10 +57,13 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
-          java-version: '17'
+          # The JDK app-ci.yml and android-staging.yml build with, and the one the
+          # reproducibility check in app/docs/fdroid.md used: one JDK for every build
+          # that F-Droid's build of the same tag may be compared against.
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Gradle
@@ -70,20 +73,18 @@ jobs:
           # cache entry would otherwise end up inside the published APK.
           cache-disabled: true
 
-      - name: Compute version
+      - name: Read and check the committed version
         id: version
+        # The version is not computed here: it is committed in app/version.properties by a
+        # release PR (`python3 app/scripts/release_version.py bump`), so the android-v* tag
+        # below points at a commit that carries its own versionName/versionCode. F-Droid
+        # builds that tag from source and reads the file. A release never writes to main.
+        # This fails when the bump is not merged yet (the file still names the last
+        # release), when the tag exists, when the versionCode is not above the last
+        # release's, or when changelogs/<versionCode>.txt is missing or over 500 characters.
         run: |
-          VERSION=$(app/scripts/bump-version.sh)
-          {
-            echo "version=$VERSION"
-            echo "version_name=${VERSION#android-v}"
-            # versionCode: raw `date +%s` would cross Play's 2,100,000,000 hard
-            # cap in 2036 (schautrack-android#49). Rebased scheme: 1.8e9 base +
-            # 10-second ticks since 2025-07-01 UTC (epoch 1751328000). Still
-            # strictly monotonic, grows ~3.15M/year, reaches the cap around 2120.
-            echo "code=$(( 1800000000 + ( $(date +%s) - 1751328000 ) / 10 ))"
-          } >> "$GITHUB_OUTPUT"
-          app/scripts/generate-changelog.sh "$VERSION" > changelog.md
+          python3 app/scripts/release_version.py check --release --github-output "$GITHUB_OUTPUT"
+          app/scripts/generate-changelog.sh "android-v$(sed -n 's/^versionName=//p' app/version.properties)" > changelog.md
 
       - name: Decode keystore and service account
         env:
@@ -101,12 +102,18 @@ jobs:
           ANDROID_UPLOAD_KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASS }}
           PLAY_TRACK: alpha
           PLAY_RELEASE_STATUS: completed
-          VERSION_NAME: ${{ steps.version.outputs.version_name }}
-          VERSION_CODE: ${{ steps.version.outputs.code }}
+          APK_NAME: schautrack-${{ steps.version.outputs.version_name }}.apk
+        # No VERSION_NAME / VERSION_CODE: Gradle reads app/version.properties, the same
+        # file F-Droid builds from, so the Play upload and the tag cannot disagree.
         run: |
           export ANDROID_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload-keystore.jks"
           export PLAY_SERVICE_ACCOUNT_JSON="$RUNNER_TEMP/service-account.json"
-          ./gradlew --no-daemon :androidApp:publishProdReleaseBundle :androidApp:assembleProdRelease
+          ./gradlew --no-daemon :androidApp:bundleProdRelease :androidApp:assembleProdRelease
+          # Before anything is uploaded: no Dependency Info block in either artefact.
+          python3 scripts/check_dependency_info.py \
+            "androidApp/build/outputs/apk/prod/release/$APK_NAME" \
+            androidApp/build/outputs/bundle/prodRelease/*.aab
+          ./gradlew --no-daemon :androidApp:publishProdReleaseBundle
 
       - name: Create GitHub Release
         # Creates the android-v* tag at this commit as well. Tagging after the

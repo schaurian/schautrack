@@ -760,8 +760,14 @@ func schemas() map[string]*Schema {
 			AdditionalProperties: true,
 		},
 		"BarcodeProduct": {
-			Type:                 "object",
-			Description:          "The product as resolved from OpenFoodFacts, or a not-found result.",
+			Type: "object",
+			Description: "The product as resolved from OpenFoodFacts, or a not-found result. Energy is in kcal; " +
+				"a product labelled only in kJ is converted. The data is Open Food Facts' (ODbL): show " +
+				"`source` with a link to `sourceUrl` wherever you display it.",
+			Properties: map[string]*Schema{
+				"source":    str("Always `openfoodfacts`."),
+				"sourceUrl": str("The product's page on Open Food Facts."),
+			},
 			AdditionalProperties: true,
 		},
 
@@ -1120,8 +1126,10 @@ func paths() map[string]*PathItem {
 			},
 			Patch: &Operation{
 				OperationID: "updateEntry", Summary: "Change a calorie entry",
-				Description: "Only the fields present in the body are changed. Send `null` to clear the name or a macro.",
-				Tags:        []string{"Entries"}, Scope: service.ScopeEntriesWrite,
+				Description: "Only the fields present in the body are changed. Send `null` to clear the name or a macro. " +
+					"When the account computes calories from macros, they are recomputed only when the update changes " +
+					"protein, carbs or fat; any other change keeps the stored calories.",
+				Tags: []string{"Entries"}, Scope: service.ScopeEntriesWrite,
 				Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
 				Parameters:  []Parameter{idParam},
 				RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("EntryPatch"))},

@@ -4,6 +4,13 @@ import { openAddFood } from './fixtures/helpers';
 
 test.describe('Barcode Lookup', () => {
   test('manual barcode lookup populates entry form', async ({ page }) => {
+    // Answered here, not by OpenFoodFacts: the live lookup made this test fail
+    // whenever world.openfoodfacts.org was slow or down (main, 2026-12-21, both
+    // attempts). The server's side of the lookup, OpenFoodFacts' JSON included,
+    // is handler/barcode_test.go's; this test is about the form.
+    await page.route('**/api/barcode/4000417025005', (route) => route.fulfill({
+      json: { ok: true, name: 'Stub chocolate bar', caloriesPer100g: 566, macrosPer100g: { protein: 8.7, carbs: 53.5, fat: 35 }, servingSize: '21 g', servingQuantity: 21 },
+    }));
     await login(page);
     const dialog = await openAddFood(page);
 
@@ -19,8 +26,7 @@ test.describe('Barcode Lookup', () => {
     await modal.locator('input[inputmode="numeric"]').fill('4000417025005');
     await modal.getByRole('button', { name: 'Look up' }).click();
 
-    // Wait for result (external API call)
-    await expect(modal.getByTestId('barcode-kcal')).toBeVisible({ timeout: 15000 });
+    await expect(modal.getByTestId('barcode-kcal')).toBeVisible();
 
     // Add entry
     await modal.getByRole('button', { name: 'Add entry' }).click();
@@ -28,7 +34,7 @@ test.describe('Barcode Lookup', () => {
     // Back on the form, populated
     await expect(modal).not.toBeVisible();
     await expect(dialog).toBeVisible();
-    await expect(page.locator('input[placeholder="Breakfast, snack..."]')).not.toHaveValue('');
+    await expect(page.locator('input[placeholder="Breakfast, snack..."]')).toHaveValue('Stub chocolate bar');
   });
 
   // WEB-3: a 0 kcal product (Coca-Cola Zero) scanned after Nutella kept

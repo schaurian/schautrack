@@ -3,9 +3,14 @@ package to.schauer.schautrack.ui.shell
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -25,6 +30,8 @@ class SessionScope(
     val apis: Apis,
     val tokenRejected: MutableStateFlow<Boolean> = MutableStateFlow(false),
     private val clock: TimeSource = TimeSource.Monotonic,
+    /** Delivers a [ServerEvent.Resync] that did not fit the buffer; cancelled by [close]. */
+    private val overflow: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 
@@ -93,13 +100,21 @@ class SessionScope(
         }
     }
 
+    /**
+     * Refetches `me` and tells every screen to reload. The Resync must arrive: it stands for
+     * every event the closed stream missed, so a dropped one leaves screens stale until the
+     * next resume. When a slow collector has filled the buffer, it waits for room instead.
+     */
     private fun resync(refreshMe: () -> Unit) {
         lastResync = clock.markNow()
         refreshMe()
-        events.tryEmit(ServerEvent.Resync)
+        if (!events.tryEmit(ServerEvent.Resync)) overflow.launch { events.emit(ServerEvent.Resync) }
     }
 
-    fun close() = viewModelStore.clear()
+    fun close() {
+        overflow.cancel()
+        viewModelStore.clear()
+    }
 
     companion object {
         val RESYNC_COALESCE = 5.seconds

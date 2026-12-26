@@ -36,6 +36,13 @@ describe('LinkSettings', () => {
     vi.mocked(updateLinkLabel).mockClear();
   });
 
+  // Both sides start sharing nothing, so a fresh link showed nothing on either
+  // dashboard; the row now says how the friend's day appears.
+  it('explains that each side chooses what to share', () => {
+    renderLinks(link('Partner'));
+    expect(screen.getByText(/Their day appears on your dashboard once they share something with you/)).toBeInTheDocument();
+  });
+
   it('asks before removing a link (WEB-25)', async () => {
     const user = userEvent.setup();
     renderLinks(link('Partner'));

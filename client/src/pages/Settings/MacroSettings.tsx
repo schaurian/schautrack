@@ -44,6 +44,15 @@ function UnitInput({ unit, className, ...props }: React.ComponentProps<typeof In
   );
 }
 
+/**
+ * A goal of 0 means "no goal" everywhere (ring, week squares, the dashboard's
+ * goal prompt), and an empty field is saved as 0. Show it as the empty field it
+ * was, not as a "0 kcal" goal the user never set.
+ */
+function goalText(v: unknown): string {
+  return v == null || Number(v) === 0 ? '' : String(v);
+}
+
 /** The form's values as the server last reported them. */
 function formFromUser(user: User) {
   const macrosEnabled = user.macrosEnabled || {};
@@ -55,8 +64,8 @@ function formFromUser(user: User) {
       auto_calc_calories: macrosEnabled.auto_calc_calories === true,
     } as Record<string, boolean>,
     goals: {
-      calories: macroGoals.calories != null ? String(macroGoals.calories) : '',
-      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[k] != null ? String(macroGoals[k]) : ''])),
+      calories: goalText(macroGoals.calories),
+      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, goalText(macroGoals[k])])),
     } as Record<string, string>,
     modes: {
       calories: String(macroGoals.calories_mode || 'limit'),

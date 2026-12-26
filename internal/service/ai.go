@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -91,12 +92,59 @@ func DecryptApiKey(ciphertext, secretHex string) string {
 	return string(plaintext)
 }
 
+// AIResult is the model's estimate. Every number is a float: models answer
+// "12.5" for a macro as often as "12", and an int field made encoding/json
+// reject the whole answer over one decimal point.
 type AIResult struct {
-	Calories   int            `json:"calories"`
-	Food       string         `json:"food"`
-	Confidence string         `json:"confidence"`
-	Macros     map[string]int `json:"macros"`
+	Calories   float64            `json:"calories"`
+	Food       string             `json:"food"`
+	Confidence string             `json:"confidence"`
+	Macros     map[string]float64 `json:"macros"`
 }
+
+// AIEstimateMacros are the macros every estimate asks for, in the order the
+// schema lists them. All of them, whatever the user has enabled: strict
+// structured output requires every property to be required, so one fixed
+// schema is simpler than one per macro selection, and the handler drops the
+// ones the user does not track. Alcohol is never shown; it is asked for only so
+// ReconcileCalories can tell a beer's 7 kcal/g from a model that miscounted.
+var AIEstimateMacros = []string{"protein", "carbs", "fat", "fiber", "sugar", "alcohol"}
+
+// aiEstimateSchema is the JSON Schema each provider that supports structured
+// output is held to. It stays inside the subset all of them accept:
+// additionalProperties false on every object, every property required, no
+// numeric bounds.
+func aiEstimateSchema() map[string]any {
+	macroProps := map[string]any{}
+	for _, k := range AIEstimateMacros {
+		macroProps[k] = map[string]any{"type": "number"}
+	}
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []string{"calories", "food", "confidence", "macros"},
+		"properties": map[string]any{
+			"calories":   map[string]any{"type": "number"},
+			"food":       map[string]any{"type": "string"},
+			"confidence": map[string]any{"type": "string", "enum": []string{"high", "medium", "low"}},
+			"macros": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             AIEstimateMacros,
+				"properties":           macroProps,
+			},
+		},
+	}
+}
+
+// aiMaxOutputTokens is the output ceiling sent to every cloud provider. The
+// answer itself is ~100 tokens, but on current models the ceiling also covers
+// thinking / reasoning tokens (Claude 5.x thinks by default, OpenAI's reasoning
+// models count reasoning against max_completion_tokens, Gemini counts thoughts
+// against maxOutputTokens). At the old 1000 a model could spend the whole
+// budget thinking and return no answer at all. Low effort keeps actual use far
+// below this; it is a ceiling, not a target.
+const aiMaxOutputTokens = 16000
 
 // AIProviderError reports a non-2xx response from the upstream AI provider.
 // Error() includes the upstream status and body for server-side logging;
@@ -110,51 +158,128 @@ func (e *AIProviderError) Error() string {
 	return fmt.Sprintf("AI provider returned %d: %s", e.StatusCode, e.Body)
 }
 
-// CallAIProvider calls the configured AI provider with an image and prompt.
-// The request is bound to ctx so an aborted client request cancels the
-// upstream call instead of running out the full 30-60s provider timeout.
-func CallAIProvider(ctx context.Context, provider, apiKey, endpoint, base64Data, mediaType, prompt, model string) (*AIResult, error) {
-	timeout := 30 * time.Second
-	if provider == "ollama" {
-		timeout = 60 * time.Second
-	}
+// aiRequest is one provider call, ready to send.
+type aiRequest struct {
+	url     string
+	headers map[string]string
+	body    []byte
+}
 
-	var reqBody []byte
-	var url string
-	var headers map[string]string
+// claudeEffortUnsupported lists the Claude model prefixes that reject
+// output_config.effort (Anthropic's effort page lists the supported models;
+// Haiku 4.5 and Sonnet 4.5 and older are not on it). Anything else — every
+// current and future model — gets low effort.
+var claudeEffortUnsupported = []string{"claude-3", "claude-haiku-4-5", "claude-sonnet-4-5", "claude-sonnet-4-0", "claude-sonnet-4-2", "claude-opus-4-0", "claude-opus-4-1", "claude-opus-4-2"}
+
+func claudeSupportsEffort(model string) bool {
+	for _, p := range claudeEffortUnsupported {
+		if strings.HasPrefix(model, p) {
+			return false
+		}
+	}
+	return true
+}
+
+// openAIReasoningModel reports whether an OpenAI model id is a reasoning model,
+// which takes reasoning_effort. gpt-4o and friends reject the parameter, and
+// staging runs gpt-4o, so it must not be sent blindly. o-series and gpt-5 or
+// later are reasoning models, except the "-chat" variants.
+func openAIReasoningModel(model string) bool {
+	m := strings.ToLower(model)
+	if strings.Contains(m, "chat") {
+		return false
+	}
+	if len(m) >= 2 && m[0] == 'o' && m[1] >= '1' && m[1] <= '9' {
+		return true
+	}
+	if rest, ok := strings.CutPrefix(m, "gpt-"); ok && rest != "" && rest[0] >= '5' && rest[0] <= '9' {
+		return true
+	}
+	return false
+}
+
+// geminiThinkingLevelModel reports whether a Gemini model takes
+// thinkingConfig.thinkingLevel. Google documents it for Gemini 3 and later and
+// says it errors on earlier models, so gemini-1.x and gemini-2.x get no
+// thinking config.
+func geminiThinkingLevelModel(model string) bool {
+	m := strings.ToLower(model)
+	return !strings.HasPrefix(m, "gemini-1") && !strings.HasPrefix(m, "gemini-2")
+}
+
+// buildAIRequest assembles the provider call. tuned adds the optional knobs —
+// structured output and low reasoning effort — that a model or an
+// OpenAI-compatible proxy may not know; CallAIProvider retries once without
+// them when the provider answers 400.
+func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, model string, tuned bool) (*aiRequest, error) {
+	var body map[string]any
+	req := &aiRequest{}
 
 	switch provider {
-	case "openai":
-		if endpoint == "" {
+	case "openai", "ollama":
+		if endpoint == "" && provider == "openai" {
 			endpoint = "https://api.openai.com/v1"
 		}
-		url = strings.TrimRight(endpoint, "/") + "/chat/completions"
-		headers = map[string]string{"Authorization": "Bearer " + apiKey}
-		body := map[string]any{
+		req.url = strings.TrimRight(endpoint, "/") + "/chat/completions"
+		req.headers = map[string]string{}
+		if provider == "openai" {
+			req.headers["Authorization"] = "Bearer " + apiKey
+		} else if apiKey != "" && apiKey != "ollama" {
+			req.headers["Authorization"] = "Bearer " + apiKey
+		}
+		image := map[string]any{"url": "data:" + mediaType + ";base64," + base64Data}
+		if provider == "openai" {
+			// "high", not "low": low is 512x512 on current models and threw
+			// away half of the 1024 px image the client prepares. high keeps
+			// 1024x768 whole (768 patches, well inside its limit).
+			image["detail"] = "high"
+		}
+		body = map[string]any{
 			"model": model,
 			"messages": []map[string]any{{
 				"role": "user",
 				"content": []map[string]any{
 					{"type": "text", "text": prompt},
-					{"type": "image_url", "image_url": map[string]any{"url": "data:" + mediaType + ";base64," + base64Data, "detail": "low"}},
+					{"type": "image_url", "image_url": image},
 				},
 			}},
-			"max_completion_tokens": 1000,
 		}
-		reqBody, _ = json.Marshal(body)
+		if provider == "openai" {
+			// max_completion_tokens, not max_tokens: reasoning models reject
+			// the legacy name, and the limit includes reasoning tokens.
+			body["max_completion_tokens"] = aiMaxOutputTokens
+		}
+		if tuned {
+			body["response_format"] = map[string]any{
+				"type": "json_schema",
+				"json_schema": map[string]any{
+					"name":   "food_estimate",
+					"strict": true,
+					"schema": aiEstimateSchema(),
+				},
+			}
+			if provider == "openai" && openAIReasoningModel(model) {
+				// "low": the one value every current reasoning model accepts
+				// (several reject "none" and "minimal"). Reasoning effort buys
+				// no accuracy on photo calorie estimates.
+				body["reasoning_effort"] = "low"
+			}
+		}
 
 	case "claude":
 		if endpoint == "" {
 			endpoint = "https://api.anthropic.com/v1"
 		}
-		url = strings.TrimRight(endpoint, "/") + "/messages"
-		headers = map[string]string{
+		req.url = strings.TrimRight(endpoint, "/") + "/messages"
+		req.headers = map[string]string{
 			"x-api-key":         apiKey,
 			"anthropic-version": "2023-06-01",
 		}
-		body := map[string]any{
+		// No "thinking" field: current models think adaptively by default and
+		// reject {type: "disabled"} (Opus/Sonnet 5.5+). Effort is the control.
+		body = map[string]any{
 			"model":      model,
-			"max_tokens": 1000,
+			"max_tokens": aiMaxOutputTokens,
 			"messages": []map[string]any{{
 				"role": "user",
 				"content": []map[string]any{
@@ -163,15 +288,31 @@ func CallAIProvider(ctx context.Context, provider, apiKey, endpoint, base64Data,
 				},
 			}},
 		}
-		reqBody, _ = json.Marshal(body)
+		if tuned {
+			oc := map[string]any{"format": map[string]any{"type": "json_schema", "schema": aiEstimateSchema()}}
+			if claudeSupportsEffort(model) {
+				oc["effort"] = "low"
+			}
+			body["output_config"] = oc
+		}
 
 	case "gemini":
 		if endpoint == "" {
 			endpoint = "https://generativelanguage.googleapis.com/v1beta"
 		}
-		url = strings.TrimRight(endpoint, "/") + "/models/" + model + ":generateContent"
-		headers = map[string]string{"x-goog-api-key": apiKey}
-		body := map[string]any{
+		req.url = strings.TrimRight(endpoint, "/") + "/models/" + model + ":generateContent"
+		req.headers = map[string]string{"x-goog-api-key": apiKey}
+		gen := map[string]any{
+			"maxOutputTokens":  aiMaxOutputTokens,
+			"responseMimeType": "application/json",
+		}
+		if tuned {
+			gen["responseJsonSchema"] = aiEstimateSchema()
+			if geminiThinkingLevelModel(model) {
+				gen["thinkingConfig"] = map[string]any{"thinkingLevel": "LOW"}
+			}
+		}
+		body = map[string]any{
 			"contents": []map[string]any{{
 				"role": "user",
 				"parts": []map[string]any{
@@ -179,46 +320,72 @@ func CallAIProvider(ctx context.Context, provider, apiKey, endpoint, base64Data,
 					{"text": prompt},
 				},
 			}},
-			"generationConfig": map[string]any{
-				"maxOutputTokens":  1000,
-				"responseMimeType": "application/json",
-			},
+			"generationConfig": gen,
 		}
-		reqBody, _ = json.Marshal(body)
-
-	case "ollama":
-		url = strings.TrimRight(endpoint, "/") + "/chat/completions"
-		headers = map[string]string{}
-		if apiKey != "" && apiKey != "ollama" {
-			headers["Authorization"] = "Bearer " + apiKey
-		}
-		body := map[string]any{
-			"model": model,
-			"messages": []map[string]any{{
-				"role": "user",
-				"content": []map[string]any{
-					{"type": "text", "text": prompt},
-					{"type": "image_url", "image_url": map[string]any{"url": "data:" + mediaType + ";base64," + base64Data}},
-				},
-			}},
-		}
-		reqBody, _ = json.Marshal(body)
 
 	default:
 		return nil, fmt.Errorf("unknown provider: %s", provider)
 	}
 
-	client := &http.Client{Timeout: timeout}
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(reqBody))
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	req.body = raw
+	return req, nil
+}
+
+// aiCallTimeout bounds a whole estimate, a retry included. Thinking models
+// take longer than the old 30 s allowed; a local model longer still. Both sit
+// well inside the estimate route's write deadline (handler.UploadWriteTimeout).
+func aiCallTimeout(provider string) time.Duration {
+	if provider == "ollama" {
+		return 120 * time.Second
+	}
+	return 60 * time.Second
+}
+
+// CallAIProvider calls the configured AI provider with an image and prompt.
+// The request is bound to ctx so an aborted client request cancels the
+// upstream call instead of running out the full provider timeout.
+//
+// It first sends the tuned request (structured output, low reasoning effort).
+// A model, endpoint or proxy that does not know one of those knobs answers
+// 400; the call is then repeated once without them, inside the same deadline,
+// so an older model keeps working instead of failing every estimate.
+func CallAIProvider(ctx context.Context, provider, apiKey, endpoint, base64Data, mediaType, prompt, model string) (*AIResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, aiCallTimeout(provider))
+	defer cancel()
+
+	req, err := buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, model, true)
+	if err != nil {
+		return nil, err
+	}
+	respBody, err := sendAIRequest(ctx, req)
+	var provErr *AIProviderError
+	if errors.As(err, &provErr) && provErr.StatusCode == http.StatusBadRequest {
+		slog.Warn("AI provider rejected the tuned request; retrying without structured output and effort",
+			"provider", provider, "model", model, "error", err)
+		req, _ = buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, model, false)
+		respBody, err = sendAIRequest(ctx, req)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return parseAIResponse(provider, respBody)
+}
+
+func sendAIRequest(ctx context.Context, r *aiRequest) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", r.url, bytes.NewReader(r.body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	for k, v := range headers {
+	for k, v := range r.headers {
 		req.Header.Set(k, v)
 	}
 
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("AI request failed: %w", err)
 	}
@@ -231,64 +398,101 @@ func CallAIProvider(ctx context.Context, provider, apiKey, endpoint, base64Data,
 	if resp.StatusCode >= 400 {
 		return nil, &AIProviderError{StatusCode: resp.StatusCode, Body: string(respBody)}
 	}
-
-	return parseAIResponse(provider, respBody)
+	return respBody, nil
 }
 
+// parseAIResponse pulls the answer text out of a provider envelope and parses
+// the estimate from it. Only answer text counts: Claude's thinking blocks,
+// Gemini's thought parts and an OpenAI reasoning model's hidden reasoning are
+// skipped, and a response that stopped on its token limit or refused is an
+// error rather than a half-parsed estimate.
 func parseAIResponse(provider string, body []byte) (*AIResult, error) {
-	var content string
+	var content, stop string
 
 	switch provider {
 	case "claude":
 		var resp struct {
 			Content []struct {
+				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"content"`
+			StopReason string `json:"stop_reason"`
 		}
 		if err := json.Unmarshal(body, &resp); err != nil {
 			return nil, fmt.Errorf("failed to parse Claude response")
 		}
-		if len(resp.Content) > 0 {
-			content = resp.Content[0].Text
+		var parts []string
+		for _, block := range resp.Content {
+			// Untyped blocks are taken as text for proxies that drop "type".
+			if (block.Type == "text" || block.Type == "") && block.Text != "" {
+				parts = append(parts, block.Text)
+			}
+		}
+		content = strings.Join(parts, "")
+		switch resp.StopReason {
+		case "max_tokens", "refusal":
+			stop = resp.StopReason
 		}
 	case "gemini":
 		var resp struct {
 			Candidates []struct {
 				Content struct {
 					Parts []struct {
-						Text string `json:"text"`
+						Text    string `json:"text"`
+						Thought bool   `json:"thought"`
 					} `json:"parts"`
 				} `json:"content"`
+				FinishReason string `json:"finishReason"`
 			} `json:"candidates"`
 		}
 		if err := json.Unmarshal(body, &resp); err != nil {
 			return nil, fmt.Errorf("failed to parse Gemini response")
 		}
 		if len(resp.Candidates) > 0 {
+			c := resp.Candidates[0]
 			var parts []string
-			for _, part := range resp.Candidates[0].Content.Parts {
-				if part.Text != "" {
+			for _, part := range c.Content.Parts {
+				if part.Text != "" && !part.Thought {
 					parts = append(parts, part.Text)
 				}
 			}
 			content = strings.Join(parts, "")
+			switch c.FinishReason {
+			case "", "STOP":
+			default:
+				stop = c.FinishReason
+			}
 		}
 	default:
 		var resp struct {
 			Choices []struct {
 				Message struct {
 					Content string `json:"content"`
+					Refusal string `json:"refusal"`
 				} `json:"message"`
+				FinishReason string `json:"finish_reason"`
 			} `json:"choices"`
 		}
 		if err := json.Unmarshal(body, &resp); err != nil {
 			return nil, fmt.Errorf("failed to parse AI response")
 		}
 		if len(resp.Choices) > 0 {
-			content = resp.Choices[0].Message.Content
+			c := resp.Choices[0]
+			content = c.Message.Content
+			switch {
+			case c.Message.Refusal != "":
+				stop = "refusal"
+			case c.FinishReason == "length" || c.FinishReason == "content_filter":
+				stop = c.FinishReason
+			}
 		}
 	}
 
+	if stop != "" {
+		// A truncated or refused answer is not an estimate, even when it
+		// happens to contain something that looks like JSON.
+		return nil, fmt.Errorf("AI response incomplete (stopped: %s)", stop)
+	}
 	if content == "" {
 		return nil, fmt.Errorf("empty AI response")
 	}
@@ -311,6 +515,40 @@ func parseAIResponse(provider string, body []byte) (*AIResult, error) {
 	}
 
 	return &result, nil
+}
+
+// ReconcileCalories decides the estimate's calorie total from the model's own
+// figure and its macros.
+//
+// The rule: expected = 4·protein + 4·carbs + 9·fat + 7·alcohol (Atwater). The
+// model's total is kept when it lies within
+//
+//	[0.8·expected − 2·fiber, 1.2·expected + 2·fiber]
+//
+// and replaced by expected otherwise. The ±20 % band absorbs rounding and the
+// model's own small inconsistencies; the ±2·fiber widening absorbs the two
+// carbohydrate conventions (fiber inside carbs at 4 kcal/g, or outside them at
+// ~2 kcal/g). A total outside the band contradicts the model's own breakdown,
+// and then the breakdown — the part the user sees and can check — wins. With
+// no usable macros (expected ≤ 0) the model's total stands.
+//
+// Before this, the total was always 4/4/9 of integer macros, which dropped
+// alcohol (a beer came out at a third of its energy) and fiber, and compounded
+// the macro rounding into the total.
+func ReconcileCalories(r *AIResult) int {
+	m := r.Macros
+	expected := 4*m["protein"] + 4*m["carbs"] + 9*m["fat"] + 7*m["alcohol"]
+	fiber := m["fiber"]
+	model := r.Calories
+	if expected <= 0 {
+		return int(math.Round(math.Max(model, 0)))
+	}
+	lo := 0.8*expected - 2*fiber
+	hi := 1.2*expected + 2*fiber
+	if model >= lo && model <= hi && model > 0 {
+		return int(math.Round(model))
+	}
+	return int(math.Round(expected))
 }
 
 // GetAIUsageToday returns the user's AI request count for day, the user's

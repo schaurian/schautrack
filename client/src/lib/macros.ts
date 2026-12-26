@@ -6,19 +6,22 @@ export type MacroKey = (typeof MACRO_KEYS)[number];
 // `label` is a getter, not a value: this module is evaluated once at import,
 // before a lazily-loaded non-English catalog has arrived and long before a
 // language switch, so a value captured here stays English forever.
-const macroLabel = (short: string, key: string) => ({
-  short,
+// `short` is the chip letter ("P" / "KH" / "B"): a getter for the same reason.
+const macroLabel = (key: MacroKey) => ({
+  get short() {
+    return i18n.t(`macros.short.${key}`, { ns: 'common' });
+  },
   get label() {
-    return i18n.t(key, { ns: 'common' });
+    return i18n.t(`macros.${key}`, { ns: 'common' });
   },
 });
 
-export const MACRO_LABELS: Record<MacroKey, { short: string; readonly label: string }> = {
-  protein: macroLabel('P', 'macros.protein'),
-  carbs: macroLabel('C', 'macros.carbs'),
-  fat: macroLabel('F', 'macros.fat'),
-  fiber: macroLabel('Fi', 'macros.fiber'),
-  sugar: macroLabel('S', 'macros.sugar'),
+export const MACRO_LABELS: Record<MacroKey, { readonly short: string; readonly label: string }> = {
+  protein: macroLabel('protein'),
+  carbs: macroLabel('carbs'),
+  fat: macroLabel('fat'),
+  fiber: macroLabel('fiber'),
+  sugar: macroLabel('sugar'),
 };
 
 export function computeCaloriesFromMacros(protein: number, carbs: number, fat: number): number | null {

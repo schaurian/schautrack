@@ -84,6 +84,44 @@ class EventsClientTest {
         assertEquals(emptyList<Long>(), sleeps)
     }
 
+    // The server caps event streams per account (429 too-many-streams, Retry-After: 30):
+    // reconnecting after the 1 s backoff hammered the cap once a second.
+    @Test
+    fun `a 429 waits for its Retry-After before reconnecting`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "45").build())
+        server.enqueue(stream("event: todo-change\ndata: {\"sourceUserId\":7}\n\n"))
+        val got = withTimeout(5_000) { events.events().take(1).toList() }
+        assertEquals(listOf(ServerEvent("todo-change", 7)), got)
+        assertEquals(listOf(45_000L), sleeps)
+    }
+
+    @Test
+    fun `a 429 without Retry-After still waits the stream cap's 30 s`() = runBlocking {
+        server.enqueue(Fixtures.problem(429, "too-many-streams", "Too many streams", "Close another stream."))
+        server.enqueue(stream("event: todo-change\ndata: {\"sourceUserId\":7}\n\n"))
+        withTimeout(5_000) { events.events().take(1).toList() }
+        assertEquals(listOf(EventsClient.REFUSED_DEFAULT_MS), sleeps)
+    }
+
+    @Test
+    fun `a Retry-After shorter than the backoff does not shorten it`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "1").build())
+        server.enqueue(stream("event: todo-change\ndata: {\"sourceUserId\":7}\n\n"))
+        withTimeout(5_000) { events.events().take(1).toList() }
+        assertEquals(listOf(1_000L, 2_000L, 5_000L), sleeps)
+    }
+
+    @Test
+    fun `Retry-After parses delta-seconds and caps them`() {
+        assertEquals(30_000L, EventsClient.retryAfterMs(" 30 "))
+        assertEquals(EventsClient.RETRY_AFTER_MAX_MS, EventsClient.retryAfterMs("999999"))
+        assertNull(EventsClient.retryAfterMs("Wed, 21 Oct 2026 07:28:00 GMT"))
+        assertNull(EventsClient.retryAfterMs("-5"))
+        assertNull(EventsClient.retryAfterMs(null))
+    }
+
     @Test
     fun `parse tolerates a missing or odd payload`() {
         assertNull(EventsClient.parse("ping", "{}"))

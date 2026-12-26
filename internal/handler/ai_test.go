@@ -260,3 +260,51 @@ func TestEstimate_ContextCapCountsCharacters(t *testing.T) {
 		})
 	}
 }
+
+// TestEstimate_UsesTheModelsTotalAndRoundsGrams drives the handler against a
+// stub OpenAI-compatible provider. The model answers fractional grams and a
+// beer-like total that only adds up with alcohol at 7 kcal/g: the response
+// keeps the model's 215 kcal (it used to be replaced by 4/4/9 = 80) and rounds
+// the grams for the INTEGER entry columns.
+func TestEstimate_UsesTheModelsTotalAndRoundsGrams(t *testing.T) {
+	answer := `{"calories":215,"food":"beer","confidence":"high","macros":{"protein":2.4,"carbs":17.6,"fat":0,"fiber":0,"sugar":0.5,"alcohol":20}}`
+	b, _ := json.Marshal(answer)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"choices":[{"message":{"content":%s},"finish_reason":"stop"}]}`, b)
+	}))
+	defer srv.Close()
+	for k, v := range map[string]string{"AI_PROVIDER": "ollama", "AI_KEY": "", "AI_ENDPOINT": srv.URL, "AI_MODEL": "m", "AI_DAILY_LIMIT": ""} {
+		t.Setenv(k, v)
+	}
+	// The instance's key-less provider counts against the daily quota, which
+	// lives in the database.
+	e := newV1Env(t)
+	consent := "ollama"
+	user := &model.User{ID: e.UserID, AIPhotoConsent: &consent,
+		MacrosEnabled: json.RawMessage(`{"protein":true,"carbs":true,"sugar":true}`)}
+	h := &AIHandler{Pool: e.Pool, Settings: database.NewSettingsCache(nil), Cfg: &config.Config{}}
+	r := httptest.NewRequest("POST", "/api/ai/estimate", strings.NewReader(`{"image":"data:image/jpeg;base64,AAAA"}`))
+	r = r.WithContext(middleware.WithTestUser(r.Context(), user))
+	w := httptest.NewRecorder()
+
+	h.Estimate(w, r)
+
+	var resp struct {
+		OK       bool           `json:"ok"`
+		Calories float64        `json:"calories"`
+		Macros   map[string]any `json:"macros"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || w.Code != http.StatusOK || !resp.OK {
+		t.Fatalf("status %d, body %s", w.Code, w.Body.String())
+	}
+	if resp.Calories != 215 {
+		t.Errorf("calories = %v, want the model's 215", resp.Calories)
+	}
+	if resp.Macros["protein"] != float64(2) || resp.Macros["carbs"] != float64(18) || resp.Macros["sugar"] != float64(1) {
+		t.Errorf("macros = %v, want whole grams 2/18/1", resp.Macros)
+	}
+	if _, ok := resp.Macros["alcohol"]; ok {
+		t.Errorf("alcohol is internal and must not be returned")
+	}
+}

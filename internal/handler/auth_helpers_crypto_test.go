@@ -41,3 +41,14 @@ func TestBackupCodeLengthGuard(t *testing.T) {
 		t.Error("an over-long backup code was accepted")
 	}
 }
+
+// A mistyped TOTP code (six digits) and anything else that is not shaped like
+// a backup code is refused before the per-code argon2id loop: the nil pool
+// would panic if execution reached the query.
+func TestBackupCodeShapeGuard(t *testing.T) {
+	for _, code := range []string{"123456", " 123456\n", "123 456", "1234567", "123456789", "1234567a", "", "１２３４５６７８"} {
+		if verifyAndMarkBackupCode(nil, nil, 1, code) {
+			t.Errorf("%q was accepted", code)
+		}
+	}
+}

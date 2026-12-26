@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SavedFoodsModal from './SavedFoodsModal';
 
@@ -25,5 +25,21 @@ describe('SavedFoodsModal New button', () => {
     const icon = button.querySelector('svg');
     expect(icon).not.toBeNull();
     expect(icon!.getAttribute('class') ?? '').not.toMatch(/hidden/);
+  });
+});
+
+// "New" opens the draft straight into its name field; it used to be an empty
+// box with no hint of what to type.
+describe('SavedFoodsModal new food draft', () => {
+  it('gives the name field a placeholder', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SavedFoodsModal isOpen onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }));
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    expect(name).toHaveAttribute('placeholder', 'Name (e.g. porridge)');
   });
 });

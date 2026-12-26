@@ -276,3 +276,105 @@ func TestApplyBudgetAnnouncesASettingsChange(t *testing.T) {
 		}
 	}
 }
+
+// Review v2.11.4 #7: a todo stays on the day it was created on the owner's
+// calendar after the owner moves east, and a linked viewer in a zone behind
+// the owner's sees it on their own date of that moment.
+func TestDayTodosKeepTheCreationDayAcrossTimezones(t *testing.T) {
+	e := newV1Env(t)
+	if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET todos_enabled = true, timezone = 'America/Los_Angeles' WHERE id = $1`, e.UserID); err != nil {
+		t.Fatal(err)
+	}
+	marker := func(id int) string { return fmt.Sprintf(`"id":%d`, id) }
+
+	t.Run("the owner moves east", func(t *testing.T) {
+		// Created through the API while the owner is in Los Angeles, then
+		// pinned to 23:00 on the 4th there (06:00 UTC on the 5th): the stored
+		// creation day is the 4th.
+		token := e.token(service.ScopeTodosWrite)
+		rec := e.post("/api/v1/todos", token, `{"name":"Late in LA","schedule":{"type":"daily"}}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("POST /todos: %d %s", rec.Code, rec.Body.String())
+		}
+		var todo v1Todo
+		decodeJSON(t, rec, &todo)
+		var stored string
+		if err := e.Pool.QueryRow(e.Ctx, `SELECT created_on::text FROM todos WHERE id = $1`, todo.ID).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if want := service.FormatDateInTz(time.Now(), "America/Los_Angeles"); stored != want {
+			t.Fatalf("stored created_on = %s, want today in Los Angeles (%s)", stored, want)
+		}
+		if _, err := e.Pool.Exec(e.Ctx, `UPDATE todos SET created_at = '2026-08-05 06:00:00+00', created_on = '2026-08-04' WHERE id = $1`, todo.ID); err != nil {
+			t.Fatal(err)
+		}
+		// The owner moves to Tokyo, where that moment is the 5th.
+		if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET timezone = 'Asia/Tokyo' WHERE id = $1`, e.UserID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			e.Pool.Exec(e.Ctx, `UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = $1`, e.UserID)
+			e.Pool.Exec(e.Ctx, `DELETE FROM todos WHERE id = $1`, todo.ID)
+		})
+		tokyo := "Asia/Tokyo"
+		owner := &model.User{ID: e.UserID, Email: e.Email, Timezone: &tokyo}
+		readToken := e.token(service.ScopeTodosRead)
+		for date, want := range map[string]bool{"2026-08-03": false, "2026-08-04": true, "2026-08-05": true} {
+			rec := e.get("/api/v1/todos/day/"+date, readToken)
+			if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), marker(todo.ID)) != want {
+				t.Errorf("v1 %s: listed = %v, want %v (%d %s)", date, !want, want, rec.Code, rec.Body.String())
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/todos/day?date="+date, nil)
+			req = req.WithContext(middleware.WithTestUser(e.Ctx, owner))
+			srec := httptest.NewRecorder()
+			(&TodosHandler{Pool: e.Pool}).DayTodos(srec, req)
+			if srec.Code != http.StatusOK || strings.Contains(srec.Body.String(), marker(todo.ID)) != want {
+				t.Errorf("session %s: listed = %v, want %v (%d %s)", date, !want, want, srec.Code, srec.Body.String())
+			}
+		}
+	})
+
+	t.Run("a linked viewer behind the owner", func(t *testing.T) {
+		// The owner is in Berlin and creates a todo at 00:30 on the 5th
+		// there: 22:30 UTC on the 4th. A UTC viewer's date of that moment is
+		// the 4th; the owner's calendar alone would hide it there.
+		if _, err := e.Pool.Exec(e.Ctx, `UPDATE users SET timezone = 'Europe/Berlin' WHERE id = $1`, e.UserID); err != nil {
+			t.Fatal(err)
+		}
+		id := seedTodo(t, e, "Berlin past midnight", "2026-08-04 22:30:00+00")
+		if _, err := e.Pool.Exec(e.Ctx, `UPDATE todos SET created_on = '2026-08-05' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		berlin := "Europe/Berlin"
+		owner := &model.User{ID: e.UserID, Email: e.Email, Timezone: &berlin}
+		utc := "UTC"
+		viewer := &model.User{ID: e.UserID + 1_000_000, Email: "viewer@todo-tz.test", Timezone: &utc}
+
+		day := func(as *model.User, date string) bool {
+			t.Helper()
+			req := httptest.NewRequest(http.MethodGet, "/api/todos/day?date="+date, nil)
+			ctx := middleware.WithTestUser(e.Ctx, as)
+			if as != owner {
+				ctx = middleware.WithTestTargetUser(ctx, owner)
+			}
+			rec := httptest.NewRecorder()
+			(&TodosHandler{Pool: e.Pool}).DayTodos(rec, req.WithContext(ctx))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("day %s: %d %s", date, rec.Code, rec.Body.String())
+			}
+			return strings.Contains(rec.Body.String(), marker(id))
+		}
+		if !day(viewer, "2026-08-04") {
+			t.Error("the UTC viewer does not see the todo on their date of its creation (the 4th)")
+		}
+		if day(viewer, "2026-08-03") {
+			t.Error("the UTC viewer sees the todo on the 3rd, before it existed on any calendar")
+		}
+		if day(owner, "2026-08-04") {
+			t.Error("the Berlin owner sees the todo on the 4th, before its creation day on their calendar")
+		}
+		if !day(owner, "2026-08-05") {
+			t.Error("the Berlin owner does not see the todo on its creation day")
+		}
+	})
+}

@@ -942,7 +942,7 @@
       "patch": {
         "operationId": "updateEntry",
         "summary": "Change a calorie entry",
-        "description": "Only the fields present in the body are changed. Send `null` to clear the name or a macro.",
+        "description": "Only the fields present in the body are changed. Send `null` to clear the name or a macro. When the account computes calories from macros, they are recomputed only when the update changes protein, carbs or fat; any other change keeps the stored calories.",
         "tags": [
           "Entries"
         ],
@@ -5144,7 +5144,17 @@
       },
       "BarcodeProduct": {
         "type": "object",
-        "description": "The product as resolved from OpenFoodFacts, or a not-found result.",
+        "description": "The product as resolved from OpenFoodFacts, or a not-found result. Energy is in kcal; a product labelled only in kJ is converted. The data is Open Food Facts' (ODbL): show `source` with a link to `sourceUrl` wherever you display it.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Always `openfoodfacts`."
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "The product's page on Open Food Facts."
+          }
+        },
         "additionalProperties": true
       },
       "BodyComposition": {

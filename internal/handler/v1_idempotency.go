@@ -130,25 +130,8 @@ func (h *V1Handler) withIdempotencyLimit(limit int64, next http.HandlerFunc) htt
 			next(w, r)
 			return
 		}
-		if len(key) > maxIdempotencyKeyLen {
-			apierr.Write(w, r, apierr.BadRequest(
-				"The Idempotency-Key header is too long (maximum 255 characters)."))
-			return
-		}
-
-		// The same defect #378 fixed for JSON bodies, on the one input path
-		// that fix did not cover. The key goes straight into a TEXT column, and
-		// Postgres TEXT holds neither invalid UTF-8 nor a NUL — either one
-		// fails the INSERT with SQLSTATE 22021, which dbFail turns into a 500
-		// for a request that is entirely the caller's fault.
-		//
-		// Headers are raw bytes, so unlike a JSON body there is no decoder in
-		// front of this to reject the input first: Go hands over whatever
-		// arrived on the wire. Found by the contract fuzzer, which sends
-		// arbitrary bytes in every header the document declares.
-		if !utf8.ValidString(key) || strings.ContainsRune(key, 0) {
-			apierr.Write(w, r, apierr.BadRequest(
-				"The Idempotency-Key header must be valid UTF-8 and cannot contain NUL characters."))
+		if p := idempotencyKeyProblem(key); p != nil {
+			apierr.Write(w, r, p)
 			return
 		}
 
@@ -213,6 +196,32 @@ func (h *V1Handler) withIdempotencyLimit(limit int64, next http.HandlerFunc) htt
 		settled = true
 		h.storeIdempotentResponse(r.Context(), user.ID, key, claimID, rec.status, rec.body.Bytes(), w.Header().Get("Location"))
 	}
+}
+
+// idempotencyKeyProblem validates a non-empty Idempotency-Key header before it
+// goes anywhere near the database, and returns the 400 to answer with, or nil.
+// It is its own function so FuzzIdempotencyKey can drive it without a pool.
+func idempotencyKeyProblem(key string) *apierr.Problem {
+	if len(key) > maxIdempotencyKeyLen {
+		return apierr.BadRequest(
+			"The Idempotency-Key header is too long (maximum 255 bytes).")
+	}
+
+	// The same defect #378 fixed for JSON bodies, on the one input path
+	// that fix did not cover. The key goes straight into a TEXT column, and
+	// Postgres TEXT holds neither invalid UTF-8 nor a NUL — either one
+	// fails the INSERT with SQLSTATE 22021, which dbFail turns into a 500
+	// for a request that is entirely the caller's fault.
+	//
+	// Headers are raw bytes, so unlike a JSON body there is no decoder in
+	// front of this to reject the input first: Go hands over whatever
+	// arrived on the wire. Found by the contract fuzzer, which sends
+	// arbitrary bytes in every header the document declares.
+	if !utf8.ValidString(key) || strings.ContainsRune(key, 0) {
+		return apierr.BadRequest(
+			"The Idempotency-Key header must be valid UTF-8 and cannot contain NUL characters.")
+	}
+	return nil
 }
 
 // claimIdempotencyKey takes the key for this request. It reports the claim's

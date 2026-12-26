@@ -495,7 +495,7 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
-	hadEnergyMacros, err := lockEntryEnergyMacros(r.Context(), tx, id, user.ID)
+	energyBefore, err := lockEntryEnergyMacros(r.Context(), tx, id, user.ID)
 	if err != nil {
 		apierr.Write(w, r, dbFail("lock entry", err))
 		return
@@ -517,7 +517,7 @@ func (h *V1Handler) UpdateEntryV1(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if autoCalc {
-		computed, write := autoCalcAmount(hadEnergyMacros, e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG)
+		computed, write := autoCalcAmount(energyBefore, e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG)
 		switch {
 		case in.Calories != nil && hasEnergyMacros(e.Macros.ProteinG, e.Macros.CarbsG, e.Macros.FatG):
 			// The deferred rollback discards every field this request set.

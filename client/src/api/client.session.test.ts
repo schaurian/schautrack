@@ -296,3 +296,22 @@ describe('writes are bound to the account the tab shows', () => {
     expect(onSessionChanged).not.toHaveBeenCalled();
   });
 });
+
+// The first write after a reload checks /api/me before taking a CSRF token.
+// Offline, that check failed and the user saw "Request failed".
+describe('the session check when the server cannot be reached', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSessionGuard({ currentUserId: () => null });
+  });
+
+  it('says the user appears to be offline', async () => {
+    await i18nReady;
+    setSessionGuard({ currentUserId: () => 7, onSessionChanged: () => {} });
+    clearCsrfToken();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    const err = await api('/entries', { method: 'POST', body: '{}' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toBe('You appear to be offline. Check your connection and try again.');
+  });
+});

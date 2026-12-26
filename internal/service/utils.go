@@ -2,6 +2,7 @@ package service
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -57,7 +58,7 @@ func ParseWeight(input string) ParseWeightResult {
 		return ParseWeightResult{Ok: false}
 	}
 	normalized := strings.Replace(input, ",", ".", 1)
-	if len(normalized) > 12 {
+	if len(normalized) > 12 || !plainDecimalRe.MatchString(normalized) {
 		return ParseWeightResult{Ok: false}
 	}
 	val, err := strconv.ParseFloat(normalized, 64)
@@ -76,6 +77,16 @@ func ParseWeight(input string) ParseWeightResult {
 	}
 	return ParseWeightResult{Ok: true, Value: rounded}
 }
+
+// plainDecimalRe is the number a person types into a weight or body-fat box:
+// digits with at most one decimal point (a comma has already become one), an
+// optional sign, and the exponent TestParseAmountVsParseWeightSyntaxDivergence
+// keeps on purpose. strconv.ParseFloat accepts more than that — hex floats
+// ("0x1p3" is 8) and digit-separating underscores ("1_0" is 10) — and both used
+// to be stored as the number they denote in Go syntax rather than refused, the
+// same class of defect ParseAmount's hex check closed for calories. Found by
+// FuzzParseWeight.
+var plainDecimalRe = regexp.MustCompile(`^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$`)
 
 // MaxWeight bounds an accepted weight, in whichever display unit the user has
 // selected (kg or lb). It is deliberately loose — far above any plausible human
@@ -102,7 +113,11 @@ func ParseBodyFat(input string) (float64, bool) {
 	if input == "" || len(input) > 12 {
 		return 0, false
 	}
-	val, err := strconv.ParseFloat(strings.Replace(input, ",", ".", 1), 64)
+	normalized := strings.Replace(input, ",", ".", 1)
+	if !plainDecimalRe.MatchString(normalized) {
+		return 0, false
+	}
+	val, err := strconv.ParseFloat(normalized, 64)
 	if err != nil || val <= 0 || val > MaxBodyFatPct || math.IsInf(val, 0) || math.IsNaN(val) {
 		return 0, false
 	}

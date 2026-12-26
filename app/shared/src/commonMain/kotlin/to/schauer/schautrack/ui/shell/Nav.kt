@@ -13,6 +13,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.Serializable
 import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.http.StepUpMethod
 import to.schauer.schautrack.data.http.StepUpRequired
 
 /** The four bottom tabs, in the web's order (redesign Decided question 10). Admin is a row in Account. */
@@ -45,6 +46,13 @@ data class AddFoodOverlay(val date: String) : Overlay
 /**
  * The step-up sheet (L7) for a call that threw [required]; [onDone] runs with
  * true after a successful confirmation (retry the call once) or false on cancel.
+ *
+ * It survives the activity or the process being killed while SSO runs in the
+ * Custom Tab (Android's low-memory kill, "Don't keep activities"): [NavState]
+ * saves [required], and the handoff's verifier sits in [NavState.STEP_UP_SSO_KEY].
+ * A restored sheet has no [onDone] to call (it pointed into the dead
+ * composition), so it confirms and closes; the user repeats the action, which
+ * the fresh step-up now lets through.
  */
 class StepUpOverlay(val required: StepUpRequired, val onDone: (Boolean) -> Unit) : Overlay
 
@@ -58,9 +66,9 @@ class StepUpOverlay(val required: StepUpRequired, val onDone: (Boolean) -> Unit)
  *
  * Every change is handed to [onSave] as [encode]d text, and [restore] rebuilds the
  * state from it, so the tab, the pushed routes, an open Add food sheet (with its
- * date) and what screens [keep] (the viewed day, the Add food draft) survive the
- * process being killed in the background. A step-up sheet does not: it holds a
- * callback into a ViewModel that died with the process.
+ * date), an open step-up sheet (without its retry, see [StepUpOverlay]) and what
+ * screens [keep] (the viewed day, the Add food draft, a step-up's SSO handoff)
+ * survive the process being killed in the background.
  */
 class NavState(initial: Tab = Tab.Today, private val onSave: (String) -> Unit = {}) {
     var tab by mutableStateOf(initial)
@@ -82,7 +90,12 @@ class NavState(initial: Tab = Tab.Today, private val onSave: (String) -> Unit = 
         save()
     }
 
-    private fun save() = onSave(encode())
+    private fun save() {
+        // The SSO handoff belongs to the open step-up sheet: closing it (Back, cancel, done,
+        // a tab switch, sign-out) forgets the verifier with it.
+        if (overlays.none { it is StepUpOverlay }) kept.remove(STEP_UP_SSO_KEY)
+        onSave(encode())
+    }
 
     /** The state as text, for a saved-state Bundle (strings only, so every platform can hold it). */
     fun encode(): String = ApiJson.encodeToString(
@@ -91,6 +104,9 @@ class NavState(initial: Tab = Tab.Today, private val onSave: (String) -> Unit = 
             tab = tab.name,
             routes = stacks.filterValues { it.isNotEmpty() }.map { (t, s) -> t.name to s.mapNotNull(::encodeRoute) }.toMap(),
             addFood = overlays.filterIsInstance<AddFoodOverlay>().map { it.date },
+            stepUp = overlays.filterIsInstance<StepUpOverlay>().lastOrNull()?.required?.let { r ->
+                SavedStepUp(r.methods.map { it.wire }, r.totpRequired)
+            },
             kept = kept.toMap(),
         ),
     )
@@ -173,6 +189,9 @@ class NavState(initial: Tab = Tab.Today, private val onSave: (String) -> Unit = 
     }
 
     companion object {
+        /** The open step-up sheet's SSO handoff (PKCE verifier and state); see [StepUpOverlay]. */
+        const val STEP_UP_SSO_KEY = "stepup.sso"
+
         /** A [NavState] from [encoded] (see [encode]); a fresh one when it is null or unreadable. */
         fun restore(encoded: String?, onSave: (String) -> Unit = {}): NavState {
             val saved = encoded?.let { runCatching { ApiJson.decodeFromString(SavedNav.serializer(), it) }.getOrNull() }
@@ -183,6 +202,10 @@ class NavState(initial: Tab = Tab.Today, private val onSave: (String) -> Unit = 
                 nav.stacks.getValue(tab).addAll(routes.mapNotNull(::decodeRoute))
             }
             saved.addFood.forEach { nav.overlays.add(AddFoodOverlay(it)) }
+            saved.stepUp?.let { s ->
+                val required = StepUpRequired(s.methods.mapNotNull(StepUpMethod::of).toSet(), s.totpRequired)
+                nav.overlays.add(StepUpOverlay(required) {})
+            }
             nav.kept.putAll(saved.kept)
             return nav
         }
@@ -210,8 +233,13 @@ private data class SavedNav(
     val tab: String,
     val routes: Map<String, List<String>> = emptyMap(),
     val addFood: List<String> = emptyList(),
+    val stepUp: SavedStepUp? = null,
     val kept: Map<String, String> = emptyMap(),
 )
+
+/** An open step-up sheet as saved: the server's method names and whether TOTP rides along. */
+@Serializable
+private data class SavedStepUp(val methods: List<String>, val totpRequired: Boolean)
 
 /**
  * Keeps the [NavState] across activity recreation: a language change, a
