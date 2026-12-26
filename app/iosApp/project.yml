@@ -25,6 +25,11 @@ targets:
         excludes:
           - "Info.plist"
           - "schautrack.entitlements"
+          - "PrivacyInfo.xcprivacy"
+      # The privacy manifest must land in the app bundle; named explicitly so it is a resource
+      # whatever file types this XcodeGen version knows. CI checks the built app has it.
+      - path: schautrack/PrivacyInfo.xcprivacy
+        buildPhase: resources
     # Compose resources are not in the framework: Res.* reads them from
     # <App>.app/compose-resources at runtime, and only this Gradle task copies them there.
     preBuildScripts:

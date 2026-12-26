@@ -69,6 +69,7 @@ Besides the generic types each status carries (`validation-failed`,
 | `self-link` | 422 | An account cannot link to itself. |
 | `feature-disabled` | 404 | The operator turned this optional feature off (barcode lookup, AI estimates, events); see `server.features` on `GET /me`. |
 | `ai-daily-limit` | 429 | The account has used today's AI-estimate allowance on the server's key. |
+| `ai-photo-consent-required` | 403 | The account has not agreed to send food photos and descriptions to the AI provider configured now. Record it with `PATCH /me` `ai_photo_consent: true` after asking the user. |
 | `upstream-unavailable` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
 | `body-too-large` | 413 | The request body exceeds the size limit. |
 | `method-not-allowed` | 405 | The path exists but not for this method. The `Allow` header lists the methods it takes. |
@@ -1298,7 +1299,7 @@ POST /api/v1/ai/estimate
 
 **Scope:** `ai:estimate`
 
-Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed. Without `image`, `context` is the meal described in words and the answer adds `items`, the foods with their grams, for the user to correct before logging; it is one estimate against the same allowance and limits as a photo.
+Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Returns 403 `ai-photo-consent-required` until the account has agreed to send food photos and descriptions to the provider configured now (`user.ai.photo_consent` on `GET /me`; record it with `PATCH /me` `ai_photo_consent: true` after asking the user). Consent given for one provider does not cover another, so an operator's provider switch asks again. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed. Without `image`, `context` is the meal described in words and the answer adds `items`, the foods with their grams, for the user to correct before logging; it is one estimate against the same allowance and limits as a photo.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |
@@ -1311,7 +1312,7 @@ Requires the `ai:estimate` scope, which no other scope implies — every call sp
 | `200` | [`Estimate`](#estimate) — The estimate. |
 | `400` | [`Problem`](#problem) — The request is malformed — unparseable JSON, an unknown field, or a bad query parameter. |
 | `401` | [`Problem`](#problem) — No token, or the token is unknown, revoked, or expired. |
-| `403` | [`Problem`](#problem) — The token is valid but lacks the scope this endpoint requires. The `required_scope` field names it. |
+| `403` | [`Problem`](#problem) — The token lacks a required scope (type `.../problems/insufficient-scope`), or the account has not agreed to send food photos and descriptions to the configured AI provider (type `.../problems/ai-photo-consent-required`). |
 | `404` | [`Problem`](#problem) — No such resource, or it belongs to another account. |
 | `408` | [`Problem`](#problem) — The image did not finish uploading within the route's upload window (several minutes): the connection is too slow (type `.../problems/request-timeout`). |
 | `409` | [`Problem`](#problem) — The `Idempotency-Key` was used for a different request (`idempotency-key-reused`), or the original request is still running (`idempotency-in-flight`, with `Retry-After`). |
@@ -2114,7 +2115,7 @@ Account settings to change. Omit a field to leave it alone.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ai_photo_consent` | `boolean` |  | `true` records consent to send food photos to the AI provider configured now (`422` when there is none); `false` withdraws it. |
+| `ai_photo_consent` | `boolean` |  | `true` records consent to send food photos to the AI provider configured now (`422` when there is none); `false` withdraws it. `POST /ai/estimate` refuses photos and descriptions without it. |
 | `auto_calc_calories` | `boolean` |  | Compute calories from protein, carbs and fat. `true` needs all three enabled after this patch, else `422` `auto-calc-requires-macros`. |
 | `daily_goal` | `integer` or `null` |  | Daily calorie goal, the same one the web app edits. `null` clears it. |
 | `enabled` | [`MacroTogglesPatch`](#macrotogglespatch) |  | Metrics to switch on or off; merged into the stored ones. |

@@ -182,6 +182,19 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	provider := setup.Provider
+	// Consent is per provider and recorded before the first photo or
+	// description (POST /api/ai/consent, PATCH /api/v1/me ai_photo_consent).
+	// Every client asks for it; this makes it hold for any caller, for a
+	// description as much as a photo, and for a provider switched since the
+	// consent, which voids it.
+	if !aiPhotoConsented(user, provider) {
+		JSON(w, http.StatusForbidden, map[string]any{
+			"ok":              false,
+			"error":           fmt.Sprintf("Agree to send food photos and descriptions to %s before the first estimate.", *aiProviderDisplayName(provider)),
+			"consentRequired": true,
+		})
+		return
+	}
 	apiKey, endpoint, customModel, usingGlobalKey := setup.APIKey, setup.Endpoint, setup.Model, setup.UsingGlobalKey
 
 	// Extract base64 data and media type (both empty for a description).
