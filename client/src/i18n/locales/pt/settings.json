@@ -54,14 +54,15 @@
     "description": "Alimentos que adiciona novamente com um toque. {{count}} guardado(s).",
     "manage": "Gerir alimentos guardados",
     "description_one": "Alimentos que adiciona novamente com um toque. {{count}} guardado.",
+    "description_many": "Alimentos que adiciona novamente com um toque. {{count}} guardados.",
     "description_other": "Alimentos que adiciona novamente com um toque. {{count}} guardados."
   },
   "ai": {
-    "consentGiven": "As fotos de comida vão para {{provider}} quando você toca em Estimar. Você concordou no primeiro uso.",
+    "consentGiven": "As fotos de refeições são enviadas para {{provider}} quando toca em Estimar. Aceitou isto na primeira utilização.",
     "consentWithdraw": "Retirar consentimento de fotos",
     "consentWithdrawn": "Consentimento retirado. O Schautrack perguntará de novo antes da próxima estimativa por foto.",
     "heading": "Definições de IA",
-    "keySavedHint": "Sua chave de API terminada em {{last4}} está salva.",
+    "keySavedHint": "A sua chave de API terminada em {{last4}} está guardada.",
     "keyStorageUnavailable": "Este servidor não pode guardar chaves da API pessoais: o administrador não definiu AI_KEY_ENCRYPTION_SECRET.",
     "provider": "Fornecedor",
     "providerDefault": "Predefinido",
@@ -74,7 +75,7 @@
     "keySaved": "Chave da API guardada",
     "keySaveFailed": "Falha ao guardar a chave da API",
     "removeKey": "Remover minha chave de API",
-    "removeKeyHint": "Remove sua chave e redefine o provedor e o modelo para o padrão.",
+    "removeKeyHint": "Remove a sua chave e repõe o fornecedor e o modelo predefinidos.",
     "resetDefaults": "Redefinir para o padrão",
     "settingsCleared": "Definições de IA limpas",
     "clearFailed": "Falha ao limpar as definições de IA"
@@ -151,6 +152,7 @@
     "removeFailed": "Falha ao remover chave de acesso",
     "renameFailed": "Falha ao renomear",
     "countUsed_one": "{{count}} de 10 chaves de acesso usadas.",
+    "countUsed_many": "{{count}} de 10 chaves de acesso usadas.",
     "countUsed_other": "{{count}} de 10 chaves de acesso usadas."
   },
   "oidc": {
@@ -271,7 +273,7 @@
     "descriptionPrefix": "A importação de",
     "descriptionSuffix": "irá substituir permanentemente os seus dados existentes pelo conteúdo deste ficheiro. Esta ação não pode ser desfeita.",
     "includeSettings": "Substituir também as minhas definições",
-    "includeSettingsHint": "Metas de calorias e macros, macros ativados, unidade de peso, fuso horário, idioma, início da semana, funcionalidades e dados corporais. Sem marcar, as suas definições atuais mantêm-se.",
+    "includeSettingsHint": "Objetivos de calorias e macros, macros ativados, unidade de peso, fuso horário, idioma, início da semana, funcionalidades e dados corporais. Sem marcar, as suas definições atuais mantêm-se.",
     "replaceAll": "Substituir todos os registos",
     "cancel": "Cancelar"
   },
@@ -377,6 +379,7 @@
     "usedBy": "Usado por {{email}}",
     "usersHeading": "Utilizadores ({{count}})",
     "usersHeading_one": "Utilizadores ({{count}})",
+    "usersHeading_many": "Utilizadores ({{count}})",
     "usersHeading_other": "Utilizadores ({{count}})",
     "verified": "Verificado"
   },
@@ -411,6 +414,7 @@
     "description": "Início de sessão, segurança e os seus dados",
     "notLinked": "Não associado",
     "passkeyCount_one": "{{count}} chave de acesso",
+    "passkeyCount_many": "{{count}} chaves de acesso",
     "passkeyCount_other": "{{count}} chaves de acesso",
     "passkeyNone": "Nenhuma"
   },

@@ -455,7 +455,7 @@
       "overThreshold": "Ruim boven een limiet",
       "pending": "Vandaag, nog open",
       "under": "Op doel",
-      "zero": "Niets gelogd"
+      "zero": "Niets bijgehouden"
     },
     "macroOfGoal": "{{metric}} {{total}} van {{goal}} g",
     "nextWeek": "Volgende week",
@@ -463,8 +463,8 @@
     "previousWeek": "Vorige week",
     "summary": "gem. {{avg}} · {{onGoal}} van {{days}} binnen doel",
     "summaryGoals": "{{onGoal}} van {{days}} binnen doel",
-    "summaryNoGoal_one": "gem. {{avg}} · {{count}} dag gelogd",
-    "summaryNoGoal_other": "gem. {{avg}} · {{count}} dagen gelogd",
+    "summaryNoGoal_one": "gem. {{avg}} · {{count}} dag bijgehouden",
+    "summaryNoGoal_other": "gem. {{avg}} · {{count}} dagen bijgehouden",
     "thisWeek": "Deze week",
     "weeksAgo_one": "{{count}} week geleden",
     "weeksAgo_other": "{{count}} weken geleden"

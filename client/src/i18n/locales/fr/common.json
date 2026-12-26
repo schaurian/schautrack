@@ -82,7 +82,14 @@
     "goalMet": "Objectif atteint",
     "overTarget": "{{amount}} au-dessus de l'objectif",
     "remaining": "{{amount}} restant",
-    "over": "{{amount}} en trop"
+    "over": "{{amount}} en trop",
+    "short": {
+      "protein": "P",
+      "carbs": "G",
+      "fat": "L",
+      "fiber": "Fi",
+      "sugar": "S"
+    }
   },
   "onboarding": {
     "back": "Retour",
@@ -133,7 +140,7 @@
     "close": "Fermer",
     "back": "Retour",
     "edit": "Modifier",
-    "moreActions": "Plus d’actions",
+    "moreActions": "Plus d'actions",
     "loading": "Chargement…",
     "notShared": "Non partagé",
     "errorState": {
@@ -154,9 +161,9 @@
   },
   "notFound": {
     "title": "Page introuvable",
-    "body": "Cette page n’existe pas ou a été déplacée.",
-    "toToday": "Aller à Aujourd’hui",
-    "toHome": "Aller à la page d’accueil"
+    "body": "Cette page n'existe pas ou a été déplacée.",
+    "toToday": "Aller à Aujourd'hui",
+    "toHome": "Aller à la page d'accueil"
   },
   "about": {
     "privacy": "Politique de confidentialité",
@@ -205,10 +212,10 @@
     "savedFoodEmpty": "Une entrée a besoin d'au moins une valeur de calories ou un macronutriment. Cet aliment enregistré n'a ni l'un ni l'autre."
   },
   "passkeyErrors": {
-    "alreadyRegistered": "Cet appareil possède déjà une clé d’accès pour votre compte.",
-    "cancelled": "La demande de clé d’accès a été annulée ou a expiré. Réessayez.",
-    "constraint": "Votre clé de sécurité ou votre appareil ne peut pas créer ce type de clé d’accès. Essayez un autre appareil.",
-    "notSupported": "Ce navigateur ou cet appareil ne prend pas en charge les clés d’accès.",
-    "security": "Les clés d’accès ne peuvent pas être utilisées à cette adresse. Ouvrez l’app à son adresse habituelle et réessayez."
+    "alreadyRegistered": "Cet appareil possède déjà une clé d'accès pour votre compte.",
+    "cancelled": "La demande de clé d'accès a été annulée ou a expiré. Réessayez.",
+    "constraint": "Votre clé de sécurité ou votre appareil ne peut pas créer ce type de clé d'accès. Essayez un autre appareil.",
+    "notSupported": "Ce navigateur ou cet appareil ne prend pas en charge les clés d'accès.",
+    "security": "Les clés d'accès ne peuvent pas être utilisées à cette adresse. Ouvrez l'app à son adresse habituelle et réessayez."
   }
 }

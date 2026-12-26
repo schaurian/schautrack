@@ -82,7 +82,14 @@
     "goalMet": "Objetivo atingido",
     "overTarget": "{{amount}} acima do objetivo",
     "remaining": "{{amount}} restante",
-    "over": "{{amount}} acima"
+    "over": "{{amount}} acima",
+    "short": {
+      "protein": "P",
+      "carbs": "HC",
+      "fat": "G",
+      "fiber": "Fi",
+      "sugar": "A"
+    }
   },
   "onboarding": {
     "back": "Voltar",
@@ -125,7 +132,7 @@
         "title": "Um dia de cada vez"
       }
     },
-    "setGoal": "Defina sua meta"
+    "setGoal": "Defina o seu objetivo"
   },
   "ui": {
     "cancel": "Cancelar",
@@ -167,7 +174,7 @@
   "serverErrors": {
     "linkSelf": "Não pode ligar-se à sua própria conta.",
     "linkAlreadyLinked": "Já está ligado a esta conta.",
-    "linkNoAccount": "Nenhuma conta encontrada para esse e-mail.",
+    "linkNoAccount": "Nenhuma conta encontrada para esse email.",
     "linkAlreadyRequested": "Pedido já enviado e a aguardar aprovação.",
     "linkIncomingExists": "Essa pessoa já lhe enviou um pedido. Veja os pedidos recebidos abaixo.",
     "linkOtherAtLimit": "A outra conta já atingiu o limite de ligações.",
@@ -184,13 +191,13 @@
     "inviteInvalid": "Código de convite inválido.",
     "inviteExpired": "Este código de convite expirou.",
     "inviteUsed": "Este código de convite já foi usado.",
-    "inviteOtherEmail": "Este código de convite é para outro endereço de e-mail.",
+    "inviteOtherEmail": "Este código de convite é para outro endereço de email.",
     "passwordsDoNotMatch": "As palavras-passe não coincidem.",
-    "emailInUse": "Este endereço de e-mail já está a ser usado.",
-    "emailUnchanged": "O novo e-mail é igual ao atual.",
+    "emailInUse": "Este endereço de email já está a ser usado.",
+    "emailUnchanged": "O novo email é igual ao atual.",
     "lastLoginMethod": "Precisa de pelo menos um método de início de sessão.",
     "importInvalidJson": "Ficheiro JSON inválido.",
-    "importNoEntries": "Nenhuma entrada válida no ficheiro de importação.",
+    "importNoEntries": "Nenhum registo válido no ficheiro de importação.",
     "importInvalidTimezone": "Fuso horário inválido no ficheiro de importação.",
     "importFailed": "A importação falhou — o ficheiro pode conter dados inválidos.",
     "savedFoodExists": "Já existe um alimento guardado com esse nome.",
