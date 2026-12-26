@@ -124,6 +124,21 @@ expect_line "plus in password stays %2B" \
 # --- INFRA-20: no duplicate keys in values.yaml ---------------------------
 # A repeated mapping key silently replaces the earlier one. Checks every
 # mapping level by tracking the key path per indentation depth.
+# --- Whole numbers from a values file must not render as 1e+06 -------------
+# A YAML number is a float64 in the template, and `quote` printed 1000000 as
+# "1e+06": the app used to fall back to the default on it and now refuses to
+# start. Values files (not --set) are the path that produces floats.
+big="$(render configmap.yaml "${PW[@]}" -f <(printf '%s\n' 'smtp:' '  port: 1000000' 'ai:' '  dailyLimit: 1000000' \
+  'config:' '  rateLimit:' '    auth: 1000000' '    strict: 1000000' '    api: 1000000' '    apiToken: 1000000' \
+  '    barcode: 1000000' '    linkRequest: 1000000'))"
+n_big="$(grep -cE '^  (SMTP_PORT|AI_DAILY_LIMIT|RATE_LIMIT_[A-Z_]+): "1000000"$' <<<"$big")"
+if [[ "$n_big" == 8 ]] && ! grep -q 'e+' <<<"$big"; then
+  pass "large whole numbers render as digits, not 1e+06"
+else
+  fail "large whole numbers: $n_big of 8 rendered as digits: $(grep -E 'e\+' <<<"$big" | tr -d ' ')"
+fi
+expect_line "string rate limit passes through" '  RATE_LIMIT_AUTH: "25"' configmap.yaml "${PW[@]}" --set-string config.rateLimit.auth=25
+
 dups="$(awk '
   /^[[:space:]]*#/ || /^[[:space:]]*$/ || /^[[:space:]]*-/ { next }
   match($0, /^ *[A-Za-z0-9_.-]+:/) {

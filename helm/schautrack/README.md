@@ -79,6 +79,19 @@ helm install schautrack oci://ghcr.io/schaurian/charts/schautrack --version <rel
 
 > **Tip:** For production, use [sealed-secrets](https://github.com/bitnami-labs/sealed-secrets) or [external-secrets](https://external-secrets.io/) to manage sensitive values. See [Using an existing secret](#using-an-existing-secret) below.
 
+### Reaching the app
+
+Without an ingress, the Service listens on port 3000:
+
+```bash
+kubectl port-forward svc/schautrack 8080:3000
+```
+
+and the app is on http://localhost:8080. For the first admin account,
+reverse-proxy notes (`config.trustProxy`, server-sent events) and
+troubleshooting, see [docs/self-hosting.md](../../docs/self-hosting.md); the
+app behaves the same under Kubernetes.
+
 ## Uninstalling
 
 ```bash
@@ -581,6 +594,28 @@ possibly mid-rollout.
 The chart is versioned with the application. `helm upgrade` in place is safe
 unless a section below says otherwise.
 
+Pass your values file again, or use `--reset-then-reuse-values` (Helm 3.14+).
+**Do not use `--reuse-values`:** it also reuses the previous chart's
+*defaults*, so new defaults never arrive. Upgrading 2.11.4 to the current chart
+with `--reuse-values` left out the new `startupProbe` and kept the readiness
+probe's old 1 s timeout; `--reset-then-reuse-values` applied both.
+
+```bash
+helm upgrade schautrack oci://ghcr.io/schaurian/charts/schautrack \
+  --version <new release> -f values.yaml
+```
+
+The app migrates its schema on startup, and there is no downgrade. Take a
+database backup first: a dump for `mode: bundled`, as in
+[the Compose backup section](../../docs/self-hosting.md#backups) with
+`kubectl exec` in place of `docker compose exec`, or a CloudNativePG backup for
+`mode: cnpg`:
+
+```bash
+kubectl exec deploy/schautrack-postgresql -- \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > schautrack.dump
+```
+
 ### Next release
 
 - **New `startupProbe`** on the app container (`/api/livez`, 10 s period,
@@ -588,6 +623,14 @@ unless a section below says otherwise.
   migrations are still retrying against a database that is not up yet.
   Adding it changes the pod template, so the upgrade rolls the pods once.
   Set `startupProbe: null` to keep the old behaviour.
+- **Invalid values stop the app at startup** instead of falling back
+  silently: a whole-number setting that is not one (`ai.dailyLimit`,
+  `smtp.port`, `config.rateLimit.*`), an `smtp.from` with a display name, or a
+  `passkeys.rpId` with a scheme, port or path. The pod crash-loops and its log
+  names the value.
+- **Numbers of 1000000 or more from a values file** now render as digits.
+  They rendered as `1e+06`, which the app ignored (it used the default) and
+  would now refuse.
 
 ### First release after 2.11.1
 

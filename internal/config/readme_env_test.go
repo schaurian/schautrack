@@ -33,8 +33,10 @@ func TestReadmeDocumentsEveryEnvVar(t *testing.T) {
 		t.Fatalf("reading README.md: %v", err)
 	}
 
-	// Both spellings config.go uses to read the environment.
-	re := regexp.MustCompile(`(?:os\.Getenv|envOr|envInt|envBool)\("([A-Z][A-Z0-9_]*)"`)
+	// Every spelling config.go uses to read the environment. intSetting is the
+	// closure Load uses for whole-number settings; leaving it out would drop
+	// every RATE_LIMIT_* variable from this check without a sound.
+	re := regexp.MustCompile(`(?:os\.Getenv|envOr|envInt|envBool|intSetting)\("([A-Z][A-Z0-9_]*)"`)
 	seen := map[string]bool{}
 	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
 		seen[m[1]] = true
@@ -42,13 +44,26 @@ func TestReadmeDocumentsEveryEnvVar(t *testing.T) {
 	if len(seen) == 0 {
 		t.Fatal("no environment variables found in config.go — this test is not reading real code")
 	}
+	// Sentinel for the intSetting spelling: without it in the regex, every
+	// whole-number setting silently drops out of this check.
+	if !seen["RATE_LIMIT_AUTH"] {
+		t.Fatal("RATE_LIMIT_AUTH not found in config.go — the regex misses the spelling Load uses for it")
+	}
+
+	// A row in the env tables, not any backticked mention: RATE_LIMIT_BARCODE
+	// is named in the RATE_LIMIT_API_TOKEN row's prose, so deleting its own row
+	// went unnoticed while the check was a plain substring search.
+	tableRows := map[string]bool{}
+	for _, name := range readmeEnvTableVars(t, string(readme)) {
+		tableRows[name] = true
+	}
 
 	var missing []string
 	for name := range seen {
 		if _, ok := buildTimeOnly[name]; ok {
 			continue
 		}
-		if !strings.Contains(string(readme), "`"+name+"`") {
+		if !tableRows[name] {
 			missing = append(missing, name)
 		}
 	}
@@ -96,36 +111,7 @@ func TestReadmeEnvTableHasNoPhantomVars(t *testing.T) {
 		t.Fatalf("reading README.md: %v", err)
 	}
 
-	// Restrict to the "## Environment Variables" section; the rest of the
-	// README has tables (the API reference) whose first column is not an env var.
-	lines := strings.Split(string(readme), "\n")
-	start := -1
-	for i, l := range lines {
-		if strings.TrimSpace(l) == "## Environment Variables" {
-			start = i
-			break
-		}
-	}
-	if start == -1 {
-		t.Fatal(`README.md has no "## Environment Variables" heading — this test is not reading the real table`)
-	}
-	end := len(lines)
-	for i := start + 1; i < len(lines); i++ {
-		if strings.HasPrefix(lines[i], "## ") {
-			end = i
-			break
-		}
-	}
-
-	var documented []string
-	for _, l := range lines[start:end] {
-		if m := envTableRow.FindStringSubmatch(l); m != nil {
-			documented = append(documented, m[1])
-		}
-	}
-	if len(documented) == 0 {
-		t.Fatal("no environment variables found in the README tables — this test is not reading real docs")
-	}
+	documented := readmeEnvTableVars(t, string(readme))
 
 	// Collect every quoted string literal under internal/ and cmd/.
 	literals := map[string]bool{}
@@ -168,4 +154,39 @@ func TestReadmeEnvTableHasNoPhantomVars(t *testing.T) {
 			"too, or the name is misspelled — an operator following this table would be setting "+
 			"something the binary never reads.", name)
 	}
+}
+
+// readmeEnvTableVars returns the first-column variable of every table row in
+// the README's "## Environment Variables" section. The rest of the README has
+// tables (the API reference) whose first column is not an env var.
+func readmeEnvTableVars(t *testing.T, readme string) []string {
+	t.Helper()
+	lines := strings.Split(readme, "\n")
+	start := -1
+	for i, l := range lines {
+		if strings.TrimSpace(l) == "## Environment Variables" {
+			start = i
+			break
+		}
+	}
+	if start == -1 {
+		t.Fatal(`README.md has no "## Environment Variables" heading — this test is not reading the real table`)
+	}
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "## ") {
+			end = i
+			break
+		}
+	}
+	var documented []string
+	for _, l := range lines[start:end] {
+		if m := envTableRow.FindStringSubmatch(l); m != nil {
+			documented = append(documented, m[1])
+		}
+	}
+	if len(documented) == 0 {
+		t.Fatal("no environment variables found in the README tables — this test is not reading real docs")
+	}
+	return documented
 }
