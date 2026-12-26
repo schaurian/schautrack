@@ -1,4 +1,4 @@
-FROM node:24-alpine AS client
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS client
 
 WORKDIR /app/client
 
@@ -14,7 +14,7 @@ RUN npm run build
 # Pinned to the exact patch `go.mod` requires. With a floating `1.27-alpine`
 # tag, an image lagging that patch makes `go build` download a second toolchain
 # mid-build; a pinned tag keeps the builder hermetic. Renovate bumps this.
-FROM golang:1.27.5-alpine AS server
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ COPY internal/ internal/
 ARG BUILD_VERSION=dev
 RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${BUILD_VERSION}" -o /server ./cmd/server
 
-FROM alpine:3.25
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # `apk upgrade` runs first because the alpine:3.25 tag is rebuilt on Alpine's
 # schedule, not on the security advisories' — it lagged the openssl 3.5.8-r0
@@ -38,8 +38,9 @@ FROM alpine:3.25
 # DL3018 (pin apk package versions) is ignored deliberately: Alpine keeps only
 # the newest version of each package per branch, so `ca-certificates=X.Y-r0`
 # breaks the build the moment Alpine ships a patch — a pin that makes builds
-# fail unpredictably rather than reproducibly. The base image tag above is
-# pinned and Renovate-bumped, which is where reproducibility actually lives.
+# fail unpredictably rather than reproducibly. The base image above is pinned
+# by tag AND digest and Renovate-bumped, which is where reproducibility
+# actually lives: a re-pushed tag cannot change what this builds on.
 # hadolint ignore=DL3018
 RUN apk upgrade --no-cache && \
     apk add --no-cache ca-certificates tzdata && \

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"time"
 
+	"schautrack/internal/middleware"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
 )
@@ -171,6 +172,9 @@ func (h *OIDCHandler) AppConfirmPage(w http.ResponseWriter, r *http.Request) {
 		renderOIDCAppConfirm(w, http.StatusBadRequest, oidcAppConfirmView{Expired: true})
 		return
 	}
+	// Continue and Cancel are both answered with a redirect to the app's own
+	// scheme, and browsers hold that redirect to this page's form-action.
+	w.Header().Set("Content-Security-Policy", middleware.ContentSecurityPolicy(p.App.Package))
 	renderOIDCAppConfirm(w, http.StatusOK, oidcAppConfirmView{
 		Link: p.App.Purpose == service.OIDCAppPurposeLink, Email: p.Email, Token: p.Token,
 	})
