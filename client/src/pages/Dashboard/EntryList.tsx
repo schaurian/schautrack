@@ -9,7 +9,7 @@ import { MACRO_LABELS, computeCaloriesFromMacros } from '@/lib/macros';
 import { entryFieldErrorText, parseInlineEdit, type FieldError } from '@/lib/entryValidation';
 import { MACRO_TEXT } from '@/lib/status';
 import { cn } from '@/lib/utils';
-import { nextToastSeq, useToastStore } from '@/stores/toastStore';
+import { nextToastSeq, toastAccount, useToastStore } from '@/stores/toastStore';
 import { Check, MoreHorizontal, Bookmark, Trash2 } from 'lucide-react';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { Button } from '@/components/ui/button';
@@ -301,6 +301,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
     // Taken at click time: the toast follows the delete clicked last, not the
     // one whose response happened to arrive last.
     const seq = nextToastSeq();
+    const account = toastAccount();
     // Snapshot the entry so an accidental delete can be undone. The recreated
     // entry gets a new id (the server has no soft-delete) — an acceptable
     // trade-off, matching the saved-foods Undo pattern. The delete response's
@@ -333,7 +334,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             addToast('error', err instanceof Error ? err.message : t('entries.toastRestoreFailed'));
           }
         },
-      }, { replaceKey: 'entry-delete', seq });
+      }, { replaceKey: 'entry-delete', seq, account });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // Already gone (deleted from another device, or an earlier request of

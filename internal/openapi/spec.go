@@ -1120,8 +1120,10 @@ func paths() map[string]*PathItem {
 			},
 			Patch: &Operation{
 				OperationID: "updateEntry", Summary: "Change a calorie entry",
-				Description: "Only the fields present in the body are changed. Send `null` to clear the name or a macro.",
-				Tags:        []string{"Entries"}, Scope: service.ScopeEntriesWrite,
+				Description: "Only the fields present in the body are changed. Send `null` to clear the name or a macro. " +
+					"When the account computes calories from macros, they are recomputed only when the update changes " +
+					"protein, carbs or fat; any other change keeps the stored calories.",
+				Tags: []string{"Entries"}, Scope: service.ScopeEntriesWrite,
 				Security:    []SecurityRequirement{{"bearerAuth": {service.ScopeEntriesWrite}}},
 				Parameters:  []Parameter{idParam},
 				RequestBody: &RequestBody{Required: true, Content: jsonBody(ref("EntryPatch"))},

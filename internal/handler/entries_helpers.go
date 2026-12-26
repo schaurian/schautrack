@@ -579,35 +579,55 @@ func intAbs(x int) int {
 	return int(math.Abs(float64(x)))
 }
 
+// energyMacros are an entry's protein, carbs and fat in grams (NULL as 0):
+// the macros auto-calc derives calories from.
+type energyMacros struct{ protein, carbs, fat int }
+
+func energyMacrosOf(protein, carbs, fat *int) energyMacros {
+	return energyMacros{intOrZero(protein), intOrZero(carbs), intOrZero(fat)}
+}
+
+func (m energyMacros) any() bool { return m.protein+m.carbs+m.fat > 0 }
+
 // lockEntryEnergyMacros locks the caller's entry row for the rest of tx and
-// reports whether it currently carries protein, carbs or fat — the macros
-// auto-calc derives calories from. A missing row reads as false; the UPDATE
-// that follows answers the 404.
-func lockEntryEnergyMacros(ctx context.Context, tx pgx.Tx, id, userID int) (bool, error) {
-	var has bool
+// returns its protein, carbs and fat as they are before the edit. A missing
+// row reads as none; the UPDATE that follows answers the 404.
+func lockEntryEnergyMacros(ctx context.Context, tx pgx.Tx, id, userID int) (energyMacros, error) {
+	var m energyMacros
 	err := tx.QueryRow(ctx, `
-		SELECT COALESCE(protein_g, 0) + COALESCE(carbs_g, 0) + COALESCE(fat_g, 0) > 0
-		FROM calorie_entries WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&has)
+		SELECT COALESCE(protein_g, 0), COALESCE(carbs_g, 0), COALESCE(fat_g, 0)
+		FROM calorie_entries WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&m.protein, &m.carbs, &m.fat)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return energyMacros{}, nil
 	}
-	return has, err
+	return m, err
 }
 
 // autoCalcAmount is the calorie value an auto-calc account's entry must hold
-// after an edit, and whether it must be written. Calories follow protein,
-// carbs and fat while any of them is set. When an edit clears the last of
-// them the derived calories go with them (0): keeping the old value would
-// leave a number nothing on the entry explains. The entry then has no
-// protein, carbs or fat, so its calories can be set by hand again — in that
-// same edit or a later one; the caller skips this write when the edit
-// supplied calories. An entry that never had them (logged as calories only)
-// keeps its calories.
-func autoCalcAmount(hadEnergyMacros bool, protein, carbs, fat *int) (int, bool) {
+// after an edit, and whether it must be written. before is the entry's
+// protein, carbs and fat before the edit; protein, carbs and fat are after.
+//
+// Only an edit that changes protein, carbs or fat recomputes. A rename, a
+// note, a fiber or sugar change leaves the stored calories alone: they may
+// differ from 4/4/9 on purpose (Undo restores the calories a deleted entry
+// had, an entry may predate auto-calc or come from a barcode), and an edit
+// that did not touch what they are derived from has no grounds to replace
+// them.
+//
+// When an edit changes them, calories follow protein, carbs and fat while any
+// of them is set. When it clears the last of them the derived calories go
+// with them (0): keeping the old value would leave a number nothing on the
+// entry explains. The entry then has no protein, carbs or fat, so its
+// calories can be set by hand again — in that same edit or a later one; the
+// caller skips this write when the edit supplied calories.
+func autoCalcAmount(before energyMacros, protein, carbs, fat *int) (int, bool) {
+	if energyMacrosOf(protein, carbs, fat) == before {
+		return 0, false
+	}
 	if computed := service.ComputeCaloriesFromMacros(intOrZero(protein), intOrZero(carbs), intOrZero(fat)); computed != nil {
 		return *computed, true
 	}
-	if hadEnergyMacros {
+	if before.any() {
 		return 0, true
 	}
 	return 0, false

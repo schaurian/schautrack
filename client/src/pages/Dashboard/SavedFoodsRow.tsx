@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listSavedFoodsWithShared, trackSavedFood } from '@/api/savedFoods';
 import { deleteEntry } from '@/api/entries';
-import { nextToastSeq, useToastStore } from '@/stores/toastStore';
+import { nextToastSeq, toastAccount, useToastStore } from '@/stores/toastStore';
 import { Button } from '@/components/ui/button';
 import { LoadingButton } from '@/components/app/LoadingButton';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
@@ -64,6 +64,7 @@ export default function SavedFoodsRow({ selectedDate, onTracked, onManage }: Pro
   const handleTrack = async (food: SavedFood, quantity: number) => {
     if (tracking) return;
     const seq = nextToastSeq();
+    const account = toastAccount();
     setTracking(food.id);
     try {
       const res = await trackSavedFood(food.id, selectedDate, quantity);
@@ -86,7 +87,7 @@ export default function SavedFoodsRow({ selectedDate, onTracked, onManage }: Pro
         },
         // Tracking several quick-adds in a row shows only the latest and its
         // Undo; the earlier ones are already logged.
-      }, { replaceKey: 'saved-food-track', seq });
+      }, { replaceKey: 'saved-food-track', seq, account });
       onTracked?.();
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : t('savedFoods.toastTrackFailed'));

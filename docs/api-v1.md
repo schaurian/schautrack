@@ -398,7 +398,7 @@ PATCH /api/v1/entries/{id}
 
 **Scope:** `entries:write`
 
-Only the fields present in the body are changed. Send `null` to clear the name or a macro.
+Only the fields present in the body are changed. Send `null` to clear the name or a macro. When the account computes calories from macros, they are recomputed only when the update changes protein, carbs or fat; any other change keeps the stored calories.
 
 | Parameter | In | Required | Description |
 | --- | --- | --- | --- |

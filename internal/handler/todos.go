@@ -131,8 +131,8 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 			// A new todo goes last: one past the highest sort_order, not the
 			// count, which after a delete collided mid-list (nextTodoSortOrder).
 			return tx.QueryRow(r.Context(),
-				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+") RETURNING id, schedule, time_of_day, sort_order, created_at",
-				user.ID, name, result.Schedule, timeOfDay,
+				"INSERT INTO todos (user_id, name, schedule, time_of_day, sort_order, created_on) VALUES ($1, $2, $3, $4, "+nextTodoSortOrder+", $5::date) RETURNING id, schedule, time_of_day, sort_order, created_at",
+				user.ID, name, result.Schedule, timeOfDay, service.FormatDateInTz(time.Now(), getUserTimezone(r, user)),
 			).Scan(&id, &scheduleOut, &timeOfDayOut, &sortOrderOut, &createdAtOut)
 		})
 	if errors.Is(err, errAtCap) {
@@ -275,7 +275,7 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.Pool.Query(r.Context(),
-		"SELECT id, name, schedule, time_of_day, sort_order, created_at FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
+		"SELECT id, name, schedule, time_of_day, sort_order, created_at, created_on::text FROM todos WHERE user_id = $1 AND archived = FALSE ORDER BY sort_order, id",
 		targetUserID)
 	if err != nil {
 		ErrorJSON(w, http.StatusInternalServerError, "Failed to load todos")
@@ -290,11 +290,12 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 		TimeOfDay *string
 		SortOrder int
 		CreatedAt *time.Time
+		CreatedOn *string
 	}
 	var scheduled []todoItem
 	for rows.Next() {
 		var t todoItem
-		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.SortOrder, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Schedule, &t.TimeOfDay, &t.SortOrder, &t.CreatedAt, &t.CreatedOn); err != nil {
 			slog.Error("scanning a scheduled todo row", "error", err)
 			ErrorJSON(w, http.StatusInternalServerError, "Could not load todos")
 			return
@@ -341,12 +342,14 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Drop the todos that did not exist yet on this day, on the owner's
-	// calendar (the same rule as GET /api/v1/todos/day/{date}).
+	// Drop the todos that did not exist yet on this day (the same rule as
+	// GET /api/v1/todos/day/{date}, see todoVisibleFrom).
 	ownerTz := todoOwnerTz(r, user, targetUser)
+	viewerTz := getUserTimezone(r, user)
 	shown := scheduled[:0]
 	for _, t := range scheduled {
-		if service.TodoShownOn(todoCreatedOn(t.CreatedAt, ownerTz), dateStr, completions[t.ID]) {
+		createdOn := todoCreatedOn(t.CreatedOn, t.CreatedAt, ownerTz)
+		if service.TodoShownOn(todoVisibleFrom(createdOn, t.CreatedAt, viewerTz), dateStr, completions[t.ID]) {
 			shown = append(shown, t)
 		}
 	}
@@ -378,7 +381,7 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 			// Days before a todo existed are never "missed"; its creation
 			// day is read on the owner's calendar, like the dates themselves.
 			for _, t := range scheduled {
-				streak, ms := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], dateStr, todoCreatedOn(t.CreatedAt, ownerTz))
+				streak, ms := service.ComputeStreak(t.Schedule, datesByTodo[t.ID], dateStr, todoCreatedOn(t.CreatedOn, t.CreatedAt, ownerTz))
 				streaks[t.ID] = streak
 				if ms != "" {
 					missedSince[t.ID] = ms
@@ -499,12 +502,35 @@ func todoOwnerTz(r *http.Request, viewer, owner *model.User) string {
 	return "UTC"
 }
 
-// todoCreatedOn is a todo's creation date on its owner's calendar, or "" when
-// the row has no created_at (the column is nullable), which leaves the
-// missed-day walk unbounded.
-func todoCreatedOn(createdAt *time.Time, tz string) string {
+// todoCreatedOn is a todo's creation date on its owner's calendar: the
+// created_on stored at creation, in the zone the owner was in then, so a
+// later move to another zone cannot shift it. A row without one (written
+// before the column, or by an import or an older pod mid-deploy) falls back
+// to created_at on the owner's current calendar. "" when both are missing
+// (created_at is nullable), which leaves the missed-day walk unbounded.
+func todoCreatedOn(createdOn *string, createdAt *time.Time, ownerTz string) string {
+	if createdOn != nil && *createdOn != "" {
+		return *createdOn
+	}
 	if createdAt == nil {
 		return ""
 	}
-	return service.FormatDateInTz(*createdAt, tz)
+	return service.FormatDateInTz(*createdAt, ownerTz)
+}
+
+// todoVisibleFrom is the first day a todo is listed for a viewer: its
+// creation day on the owner's calendar, or the day it was created on the
+// viewer's own calendar when that is earlier. A linked viewer in a zone behind
+// the owner's sees the owner's evening todo on their own date of that moment
+// (the owner's tomorrow), where the owner's calendar alone would hide it.
+// It only decides visibility: the missed-day walk keeps the owner's creation
+// day, so a linked reader sees the same missed_since as the owner.
+func todoVisibleFrom(ownerCreatedOn string, createdAt *time.Time, viewerTz string) string {
+	if createdAt == nil || ownerCreatedOn == "" {
+		return ownerCreatedOn
+	}
+	if v := service.FormatDateInTz(*createdAt, viewerTz); v < ownerCreatedOn {
+		return v
+	}
+	return ownerCreatedOn
 }

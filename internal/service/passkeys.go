@@ -81,9 +81,18 @@ func RenamePasskey(ctx context.Context, pool *pgxpool.Pool, id, userID int, name
 	return err
 }
 
+// UpdatePasskeyUsage records an accepted assertion. signCount is the counter
+// the authenticator reported. A non-zero counter only ever raises the stored
+// one (GREATEST): two concurrent logins cannot leave the lower value behind,
+// and a lagging device of a synced key cannot pull it down. 0 is the
+// authenticator saying it has no counter, so it resets the stored value to 0
+// rather than leaving a number that every later 0 would trip over.
 func UpdatePasskeyUsage(ctx context.Context, pool *pgxpool.Pool, credID []byte, signCount int, backupState bool) error {
 	_, err := pool.Exec(ctx,
-		"UPDATE user_passkeys SET sign_count = $1, backup_state = $2, last_used_at = NOW() WHERE credential_id = $3",
+		`UPDATE user_passkeys
+		 SET sign_count = CASE WHEN $1::integer = 0 THEN 0 ELSE GREATEST(sign_count, $1::integer) END,
+		     backup_state = $2, last_used_at = NOW()
+		 WHERE credential_id = $3`,
 		signCount, backupState, credID)
 	return err
 }

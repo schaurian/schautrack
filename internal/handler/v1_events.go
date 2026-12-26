@@ -63,7 +63,9 @@ func (h *V1Handler) EventsV1(w http.ResponseWriter, r *http.Request) {
 // (not per token: tokens are free to mint), per instance. Each stream holds a
 // connection and a goroutine for hours. Ten leaves room for a phone, a tablet
 // and some scripts, and for connections a mobile network dropped without the
-// server noticing yet: those free their slot on the next keepalive write.
+// server noticing yet. A client that stops reading frees its slot once a write
+// times out (sse.streamWriteTimeout); one that vanished without closing frees
+// it only when TCP, or the reverse proxy in front, gives up on the connection.
 const MaxV1EventStreams = 10
 
 // defaultEventsRecheck bounds how long a stream outlives its token's

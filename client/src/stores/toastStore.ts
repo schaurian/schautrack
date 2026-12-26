@@ -31,6 +31,14 @@ export interface ToastOptions {
    * earlier click cannot take the slot from a later click's toast.
    */
   seq?: number;
+  /**
+   * The account this toast's action acts in, taken at click time with
+   * toastAccount() (beside nextToastSeq(), before the request is awaited).
+   * A toast whose request answered after the account changed is not shown,
+   * and its action does nothing if it is somehow clicked in another account:
+   * an Undo would otherwise write into whichever account signed in meanwhile.
+   */
+  account?: number | null;
 }
 
 interface ToastState {
@@ -58,6 +66,18 @@ let seqCounter = 0;
 /** Take a sequence number at click time; pass it as ToastOptions.seq. */
 export const nextToastSeq = () => ++seqCounter;
 
+// The signed-in account, pushed by authStore: importing authStore here would
+// be an import cycle (it already imports this store).
+let currentAccount: number | null = null;
+
+/** authStore calls this whenever the signed-in account changes. */
+export const setToastAccount = (id: number | null) => {
+  currentAccount = id;
+};
+
+/** The signed-in account now; take it at click time, pass it as ToastOptions.account. */
+export const toastAccount = () => currentAccount;
+
 export const useToastStore = create<ToastState>((set) => {
   const forget = (id: string | number) =>
     set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
@@ -65,6 +85,9 @@ export const useToastStore = create<ToastState>((set) => {
   return {
     toasts: [],
     addToast: (type, message, action, options) => {
+      const account = options?.account;
+      // Raised for an account that is no longer the signed-in one.
+      if (account !== undefined && account !== currentAccount) return;
       const replaceKey = options?.replaceKey;
       if (replaceKey !== undefined && options?.seq !== undefined) {
         const shown = shownSeq.get(replaceKey);
@@ -81,7 +104,13 @@ export const useToastStore = create<ToastState>((set) => {
       const id = show(message, {
         id: fixedId,
         duration,
-        action: action && { label: action.label, onClick: action.onClick },
+        action: action && {
+          label: action.label,
+          onClick: () => {
+            if (account !== undefined && account !== currentAccount) return;
+            action.onClick();
+          },
+        },
         onDismiss: (t) => forget(t.id),
         onAutoClose: (t) => forget(t.id),
       });

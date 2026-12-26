@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -90,9 +91,22 @@ const (
 const MaxWebStreamsPerAccount = 20
 
 // StreamRetryAfter is what a refused stream is told to wait. A slot frees
-// when any of the account's streams disconnects, which the server notices at
-// the latest on the next 25 s keepalive write.
+// when any of the account's streams disconnects. A client that stops reading
+// is noticed once a write cannot complete within streamWriteTimeout; a peer
+// that vanished without closing (a phone dropping off the network) is noticed
+// only when TCP gives up on it, or, behind a reverse proxy, when the proxy
+// closes the upstream connection.
 const StreamRetryAfter = 30 * time.Second
+
+// streamKeepalive is how often an idle stream sends a ping. It keeps proxy
+// idle timeouts from closing a quiet stream.
+var streamKeepalive = 25 * time.Second
+
+// streamWriteTimeout bounds each write to a stream (an event or a ping). The
+// deadline is set afresh before every write, so a stream can stay open for
+// hours, but one whose client stopped reading ends, and frees its cap slot,
+// once its buffers are full and a write has waited this long.
+var streamWriteTimeout = 30 * time.Second
 
 // linkStamp is the cache version a lookup started from. storeLinks only keeps
 // the result if neither the user's generation nor the epoch moved meanwhile.
@@ -548,25 +562,31 @@ func (b *Broker) Stream(w http.ResponseWriter, r *http.Request, userID int, ch c
 	w.Header().Set("Connection", "keep-alive")
 	flusher.Flush()
 
-	// Clear the write deadline for this long-lived stream. The server sets a
-	// 60s WriteTimeout to blunt slow clients on ordinary responses, but that is
-	// a single absolute deadline for the whole response — net/http never
-	// refreshes it per write. Left in place it would force-close every SSE
-	// stream after ~60s, causing needless reconnect churn (each reconnect costs
-	// a session load + full user SELECT) and dropping any events broadcast
-	// during the reconnect gap. NewResponseController reaches the underlying
-	// net/http conn through the session middleware's deferredSaveWriter.Unwrap().
+	// The server's 60 s WriteTimeout is a single absolute deadline for the
+	// whole response — net/http never refreshes it per write — so left in
+	// place it would force-close every stream after a minute. Instead each
+	// write gets its own deadline (send): a long stream stays open, and a
+	// write that cannot complete because the client stopped reading ends the
+	// stream instead of blocking it, and its cap slot, indefinitely.
+	// NewResponseController reaches the underlying net/http conn through the
+	// session middleware's deferredSaveWriter.Unwrap().
 	rc := http.NewResponseController(w)
-	if err := rc.SetWriteDeadline(time.Time{}); err != nil {
-		slog.Warn("failed to clear SSE write deadline", "error", err)
+	send := func(p []byte) bool {
+		if err := rc.SetWriteDeadline(time.Now().Add(streamWriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			return false
+		}
+		if _, err := w.Write(p); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
 	}
 
-	// Send ready event
-	fmt.Fprint(w, "event: ready\ndata: {}\n\n")
-	flusher.Flush()
+	if !send([]byte("event: ready\ndata: {}\n\n")) {
+		return
+	}
 
 	// Keepalive ticker
-	ticker := time.NewTicker(25 * time.Second)
+	ticker := time.NewTicker(streamKeepalive)
 	defer ticker.Stop()
 
 	for {
@@ -583,11 +603,13 @@ func (b *Broker) Stream(w http.ResponseWriter, r *http.Request, userID int, ch c
 					continue
 				}
 			}
-			w.Write(msg)
-			flusher.Flush()
+			if !send(msg) {
+				return
+			}
 		case <-ticker.C:
-			fmt.Fprint(w, "event: ping\ndata: {}\n\n")
-			flusher.Flush()
+			if !send([]byte("event: ping\ndata: {}\n\n")) {
+				return
+			}
 		}
 	}
 }
