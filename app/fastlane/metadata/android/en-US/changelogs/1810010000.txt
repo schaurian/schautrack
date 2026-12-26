@@ -1,0 +1,7 @@
+- New: describe a meal in your own words and let AI estimate its calories and macros
+- The whole app is translated, including macro letters
+- Privacy policy link on the login screen and in Help & about
+- Live updates recover better after a lost connection
+- Single sign-on fixes: linking accounts, re-confirming your identity, the Account screen
+- Calorie edits on entries with macros now stick, and Undo keeps the original calories
+- The goal date picker no longer crashes after the date passed
