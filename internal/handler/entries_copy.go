@@ -203,7 +203,7 @@ type v1RecentFood struct {
 // anyone picks from a list.
 //
 // It reads one account's rows for a 30-day range, which the
-// calorie_entries_user_date_idx (user_id, entry_date) index answers directly;
+// calorie_entries_user_date_totals_idx (user_id, entry_date) index answers directly;
 // the grouping is over at most a few hundred rows.
 func recentFoods(ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
