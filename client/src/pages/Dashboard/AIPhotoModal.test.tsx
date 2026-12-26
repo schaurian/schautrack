@@ -31,7 +31,7 @@ describe('AI photo disclosure and consent', () => {
     render(panel({ consented: false, onConsent }));
 
     expect(screen.getByTestId('ai-photo-consent')).toBeInTheDocument();
-    expect(screen.getByText('Your photo will be sent to Google Gemini for analysis')).toBeInTheDocument();
+    expect(screen.getByText('Your food photos and descriptions will be sent to Google Gemini for analysis')).toBeInTheDocument();
     expect(screen.queryByText(/OpenAI/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Estimate' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Capture photo' })).toBeNull();

@@ -100,6 +100,19 @@ type AIResult struct {
 	Food       string             `json:"food"`
 	Confidence string             `json:"confidence"`
 	Macros     map[string]float64 `json:"macros"`
+	// Items is the per-food breakdown, asked for only on a description
+	// without a photo (see aiEstimateSchema): there the user corrects each
+	// food's grams before tracking. Empty when the model gave none.
+	Items []AIItem `json:"items"`
+}
+
+// AIItem is one food of a described meal: the model's grams for it, and its
+// calories and macros at those grams.
+type AIItem struct {
+	Name     string             `json:"name"`
+	Grams    float64            `json:"grams"`
+	Calories float64            `json:"calories"`
+	Macros   map[string]float64 `json:"macros"`
 }
 
 // AIEstimateMacros are the macros every estimate asks for, in the order the
@@ -113,27 +126,50 @@ var AIEstimateMacros = []string{"protein", "carbs", "fat", "fiber", "sugar", "al
 // aiEstimateSchema is the JSON Schema each provider that supports structured
 // output is held to. It stays inside the subset all of them accept:
 // additionalProperties false on every object, every property required, no
-// numeric bounds.
-func aiEstimateSchema() map[string]any {
-	macroProps := map[string]any{}
-	for _, k := range AIEstimateMacros {
-		macroProps[k] = map[string]any{"type": "number"}
+// numeric bounds. withItems adds the per-food breakdown a described meal is
+// reviewed by; a photo estimate keeps the schema without it.
+func aiEstimateSchema(withItems bool) map[string]any {
+	macros := func() map[string]any {
+		props := map[string]any{}
+		for _, k := range AIEstimateMacros {
+			props[k] = map[string]any{"type": "number"}
+		}
+		return map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             AIEstimateMacros,
+			"properties":           props,
+		}
+	}
+	required := []string{"calories", "food", "confidence", "macros"}
+	props := map[string]any{
+		"calories":   map[string]any{"type": "number"},
+		"food":       map[string]any{"type": "string"},
+		"confidence": map[string]any{"type": "string", "enum": []string{"high", "medium", "low"}},
+		"macros":     macros(),
+	}
+	if withItems {
+		required = append(required, "items")
+		props["items"] = map[string]any{
+			"type": "array",
+			"items": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             []string{"name", "grams", "calories", "macros"},
+				"properties": map[string]any{
+					"name":     map[string]any{"type": "string"},
+					"grams":    map[string]any{"type": "number"},
+					"calories": map[string]any{"type": "number"},
+					"macros":   macros(),
+				},
+			},
+		}
 	}
 	return map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
-		"required":             []string{"calories", "food", "confidence", "macros"},
-		"properties": map[string]any{
-			"calories":   map[string]any{"type": "number"},
-			"food":       map[string]any{"type": "string"},
-			"confidence": map[string]any{"type": "string", "enum": []string{"high", "medium", "low"}},
-			"macros": map[string]any{
-				"type":                 "object",
-				"additionalProperties": false,
-				"required":             AIEstimateMacros,
-				"properties":           macroProps,
-			},
-		},
+		"required":             required,
+		"properties":           props,
 	}
 }
 
@@ -211,9 +247,15 @@ func geminiThinkingLevelModel(model string) bool {
 // structured output and low reasoning effort — that a model or an
 // OpenAI-compatible proxy may not know; CallAIProvider retries once without
 // them when the provider answers 400.
+//
+// An empty base64Data is a description without a photo: the request then
+// carries the prompt alone, since every provider rejects an empty image part,
+// and its schema asks for the per-food items.
 func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, model string, tuned bool) (*aiRequest, error) {
 	var body map[string]any
 	req := &aiRequest{}
+	hasImage := base64Data != ""
+	schema := aiEstimateSchema(!hasImage)
 
 	switch provider {
 	case "openai", "ollama":
@@ -234,15 +276,13 @@ func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, m
 			// 1024x768 whole (768 patches, well inside its limit).
 			image["detail"] = "high"
 		}
+		content := []map[string]any{{"type": "text", "text": prompt}}
+		if hasImage {
+			content = append(content, map[string]any{"type": "image_url", "image_url": image})
+		}
 		body = map[string]any{
-			"model": model,
-			"messages": []map[string]any{{
-				"role": "user",
-				"content": []map[string]any{
-					{"type": "text", "text": prompt},
-					{"type": "image_url", "image_url": image},
-				},
-			}},
+			"model":    model,
+			"messages": []map[string]any{{"role": "user", "content": content}},
 		}
 		if provider == "openai" {
 			// max_completion_tokens, not max_tokens: reasoning models reject
@@ -255,7 +295,7 @@ func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, m
 				"json_schema": map[string]any{
 					"name":   "food_estimate",
 					"strict": true,
-					"schema": aiEstimateSchema(),
+					"schema": schema,
 				},
 			}
 			if provider == "openai" && openAIReasoningModel(model) {
@@ -277,19 +317,18 @@ func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, m
 		}
 		// No "thinking" field: current models think adaptively by default and
 		// reject {type: "disabled"} (Opus/Sonnet 5.5+). Effort is the control.
+		var content []map[string]any
+		if hasImage {
+			content = append(content, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": mediaType, "data": base64Data}})
+		}
+		content = append(content, map[string]any{"type": "text", "text": prompt})
 		body = map[string]any{
 			"model":      model,
 			"max_tokens": aiMaxOutputTokens,
-			"messages": []map[string]any{{
-				"role": "user",
-				"content": []map[string]any{
-					{"type": "image", "source": map[string]any{"type": "base64", "media_type": mediaType, "data": base64Data}},
-					{"type": "text", "text": prompt},
-				},
-			}},
+			"messages":   []map[string]any{{"role": "user", "content": content}},
 		}
 		if tuned {
-			oc := map[string]any{"format": map[string]any{"type": "json_schema", "schema": aiEstimateSchema()}}
+			oc := map[string]any{"format": map[string]any{"type": "json_schema", "schema": schema}}
 			if claudeSupportsEffort(model) {
 				oc["effort"] = "low"
 			}
@@ -307,19 +346,18 @@ func buildAIRequest(provider, apiKey, endpoint, base64Data, mediaType, prompt, m
 			"responseMimeType": "application/json",
 		}
 		if tuned {
-			gen["responseJsonSchema"] = aiEstimateSchema()
+			gen["responseJsonSchema"] = schema
 			if geminiThinkingLevelModel(model) {
 				gen["thinkingConfig"] = map[string]any{"thinkingLevel": "LOW"}
 			}
 		}
+		var parts []map[string]any
+		if hasImage {
+			parts = append(parts, map[string]any{"inlineData": map[string]any{"mimeType": mediaType, "data": base64Data}})
+		}
+		parts = append(parts, map[string]any{"text": prompt})
 		body = map[string]any{
-			"contents": []map[string]any{{
-				"role": "user",
-				"parts": []map[string]any{
-					{"inlineData": map[string]any{"mimeType": mediaType, "data": base64Data}},
-					{"text": prompt},
-				},
-			}},
+			"contents":         []map[string]any{{"role": "user", "parts": parts}},
 			"generationConfig": gen,
 		}
 
@@ -515,6 +553,23 @@ func parseAIResponse(provider string, body []byte) (*AIResult, error) {
 	}
 
 	return &result, nil
+}
+
+// SumAIItems adds a described meal's items into the estimate's totals:
+// calories are the sum of each item's reconciled, whole-kcal total (the
+// figure the item is shown with), macros the plain sums. The model's own
+// top-level figures are then not used, so the totals are exactly what the
+// items the user reviews add up to.
+func SumAIItems(items []AIItem) (int, map[string]float64) {
+	calories := 0
+	macros := map[string]float64{}
+	for _, it := range items {
+		calories += ReconcileCalories(&AIResult{Calories: it.Calories, Macros: it.Macros})
+		for k, v := range it.Macros {
+			macros[k] += v
+		}
+	}
+	return calories, macros
 }
 
 // ReconcileCalories decides the estimate's calorie total from the model's own

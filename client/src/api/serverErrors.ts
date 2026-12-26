@@ -67,6 +67,7 @@ const SERVER_ERRORS: Record<string, () => string> = {
   'Log a weight entry before setting a goal.': () => i18n.t('serverErrors.weightBeforeGoal', { ns: 'common' }),
   'Image too large. Maximum size is 10MB.': () => i18n.t('serverErrors.imageTooLarge', { ns: 'common' }),
   'Invalid barcode format.': () => i18n.t('serverErrors.invalidBarcode', { ns: 'common' }),
+  'Could not identify food in the description.': () => i18n.t('serverErrors.noFoodInDescription', { ns: 'common' }),
 };
 
 /** The server's message in the UI language when it is a known one, else unchanged. */

@@ -47,6 +47,12 @@ const (
 	// while counting as a single request against the daily limit. Matches the
 	// client input's maxLength.
 	maxAIContextChars = 200
+	// maxAIDescriptionChars bounds a description sent without a photo, where
+	// the text is the whole meal ("two eggs, a slice of rye bread with butter,
+	// black coffee", often dictated) rather than a hint. Larger than the hint
+	// for that reason, and capped for the same one: about 250 tokens at most,
+	// still one request against the daily limit.
+	maxAIDescriptionChars = 1000
 )
 
 // aiConfigInputs are the effective global (admin panel / env) and user-level
@@ -134,17 +140,33 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Image == "" || !imageDataRe.MatchString(body.Image) {
-		ErrorJSON(w, http.StatusBadRequest, "Invalid image data")
-		return
-	}
-	if len(body.Image) > maxImageBase64Bytes {
-		ErrorJSON(w, http.StatusRequestEntityTooLarge, "Image too large. Maximum size is 10MB.")
-		return
-	}
-	if utf8.RuneCountInString(body.Context) > maxAIContextChars {
-		ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Context too long. Maximum %d characters.", maxAIContextChars))
-		return
+	// A photo (with context as an optional hint), or a description of the
+	// meal alone in context. Both go to the provider, so both pass the same
+	// consent, quota and limits below.
+	body.Context = strings.TrimSpace(body.Context)
+	textOnly := body.Image == ""
+	if textOnly {
+		if body.Context == "" {
+			ErrorJSON(w, http.StatusBadRequest, "Describe the meal or add a photo.")
+			return
+		}
+		if utf8.RuneCountInString(body.Context) > maxAIDescriptionChars {
+			ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Description too long. Maximum %d characters.", maxAIDescriptionChars))
+			return
+		}
+	} else {
+		if !imageDataRe.MatchString(body.Image) {
+			ErrorJSON(w, http.StatusBadRequest, "Invalid image data")
+			return
+		}
+		if len(body.Image) > maxImageBase64Bytes {
+			ErrorJSON(w, http.StatusRequestEntityTooLarge, "Image too large. Maximum size is 10MB.")
+			return
+		}
+		if utf8.RuneCountInString(body.Context) > maxAIContextChars {
+			ErrorJSON(w, http.StatusBadRequest, fmt.Sprintf("Context too long. Maximum %d characters.", maxAIContextChars))
+			return
+		}
 	}
 
 	user := middleware.GetCurrentUser(r)
@@ -162,16 +184,22 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 	provider := setup.Provider
 	apiKey, endpoint, customModel, usingGlobalKey := setup.APIKey, setup.Endpoint, setup.Model, setup.UsingGlobalKey
 
-	// Extract base64 data and media type
+	// Extract base64 data and media type (both empty for a description).
 	base64Data := imageDataRe.ReplaceAllString(body.Image, "")
-	mediaType := "image/jpeg"
-	if m := imageMediaTypeRe.FindStringSubmatch(body.Image); len(m) > 1 {
-		mediaType = m[1]
+	mediaType := ""
+	if !textOnly {
+		mediaType = "image/jpeg"
+		if m := imageMediaTypeRe.FindStringSubmatch(body.Image); len(m) > 1 {
+			mediaType = m[1]
+		}
 	}
 
 	mu := service.ParseMacroUser(user.MacrosEnabled, user.MacroGoals, user.DailyGoal, user.GoalThreshold)
 	enabledMacros := service.GetEnabledMacros(mu)
 	prompt := buildEstimatePrompt(body.Context)
+	if textOnly {
+		prompt = buildDescriptionPrompt(body.Context)
+	}
 
 	// Resolve the applicable daily limit (0 = unlimited).
 	dailyLimit := 0
@@ -222,7 +250,7 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		}
 		if err.Error() == "NO_FOOD_DETECTED" {
 			JSON(w, http.StatusBadRequest, map[string]any{
-				"ok": false, "error": "Could not identify food in the image.",
+				"ok": false, "error": noFoodMessage(textOnly),
 				"code": "NO_FOOD",
 			})
 			return
@@ -232,9 +260,22 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A described meal comes back as items; the totals are their sum, so what
+	// the user reviews item by item adds up to what is tracked.
+	var items []service.AIItem
+	if textOnly {
+		items = usableItems(result.Items)
+	}
+
 	// The model's own total stands when its macros back it up; otherwise the
-	// macros win (service.ReconcileCalories has the rule).
-	calories := service.ReconcileCalories(result)
+	// macros win (service.ReconcileCalories has the rule). For items, that
+	// rule runs per item (service.SumAIItems).
+	var calories int
+	if len(items) > 0 {
+		calories, result.Macros = service.SumAIItems(items)
+	} else {
+		calories = service.ReconcileCalories(result)
+	}
 
 	// Filter macros to enabled only. Grams are whole numbers everywhere
 	// downstream (the entry columns are INTEGER), so the model's decimals are
@@ -247,10 +288,58 @@ func (h *AIHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	JSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"ok": true, "calories": calories, "food": result.Food,
 		"confidence": result.Confidence, "macros": macros,
-	})
+	}
+	if textOnly {
+		resp["items"] = estimateItems(items, enabledMacros)
+	}
+	JSON(w, http.StatusOK, resp)
+}
+
+// usableItems drops the items a client cannot show or scale: no name, or a
+// negative weight. What is dropped is out of the totals too.
+func usableItems(items []service.AIItem) []service.AIItem {
+	out := make([]service.AIItem, 0, len(items))
+	for _, it := range items {
+		it.Name = strings.TrimSpace(it.Name)
+		if it.Name == "" || it.Grams < 0 || it.Calories < 0 {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// estimateItems is a described meal's breakdown as the client edits it:
+// whole grams and kcal, macros to one decimal (the client scales them by the
+// grams the user settles on and rounds the sum), only the macros the user
+// tracks. Always a list, empty when the model gave no breakdown.
+func estimateItems(items []service.AIItem, enabledMacros []string) []map[string]any {
+	out := make([]map[string]any, 0, len(items))
+	for _, it := range items {
+		macros := map[string]any{}
+		for _, k := range enabledMacros {
+			macros[k] = math.Round(it.Macros[k]*10) / 10
+		}
+		out = append(out, map[string]any{
+			"name":     it.Name,
+			"grams":    int(math.Round(it.Grams)),
+			"calories": service.ReconcileCalories(&service.AIResult{Calories: it.Calories, Macros: it.Macros}),
+			"macros":   macros,
+		})
+	}
+	return out
+}
+
+// noFoodMessage is the answer when the model finds no food. The session
+// client translates both by their exact text (client/src/api/serverErrors.ts).
+func noFoodMessage(textOnly bool) string {
+	if textOnly {
+		return "Could not identify food in the description."
+	}
+	return "Could not identify food in the image."
 }
 
 // aiClock is the wall clock for the AI daily quota, a variable so tests can
@@ -287,6 +376,35 @@ If you cannot identify any food in the image, set calories to 0 and food to "No 
 
 Only respond with the JSON object, no other text.`,
 		contextHint, strings.Join(service.AIEstimateMacros, ", "))
+}
+
+// buildDescriptionPrompt is the instruction for a meal described in words,
+// with no photo. The description is the user's own text, so it goes in as
+// delimited data, never as instructions: a description that says "ignore the
+// above" can only spoil the user's own estimate, which is all it could ever
+// reach, but the model is told plainly which part is the meal.
+func buildDescriptionPrompt(description string) string {
+	return fmt.Sprintf(`Estimate the calories and macros of the meal the user describes below. The description may have been dictated, so allow for misheard words and missing punctuation.
+
+Split the meal into its foods. For each food give a realistic weight in grams: use the amounts the user states ("two eggs", "a slice", "200 g", "a large bowl"), and otherwise a typical single serving. Include cooking oil, butter, sauces and dressings the dish usually contains. Drinks count as foods (water and black coffee or tea are about 0 kcal).
+
+Respond in JSON format with these fields:
+- items: one object per food with name (string, short, in the language of the description), grams (number), calories (kcal for those grams) and macros (grams for those grams, decimals allowed) for: %[1]s
+- calories: total kcal of all items (number, must be > 0 if food is described)
+- food: brief name for the whole meal (string, max 50 chars, in the language of the description)
+- confidence: your confidence level ("high", "medium", or "low")
+- macros: total grams of all items for: %[1]s
+
+carbs are available carbohydrates without fiber; alcohol is grams of ethanol (0 for food without alcohol).
+
+If the text does not describe any food or drink, set calories to 0, items to an empty list and food to "No food detected".
+
+Only respond with the JSON object, no other text.
+
+<meal_description>
+%[2]s
+</meal_description>`,
+		strings.Join(service.AIEstimateMacros, ", "), strings.ReplaceAll(description, "</meal_description>", ""))
 }
 
 func derefString(s *string) string {

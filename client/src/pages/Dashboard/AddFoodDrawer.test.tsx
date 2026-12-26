@@ -38,6 +38,15 @@ vi.mock('./AIPhotoModal', () => ({
   ),
 }));
 
+vi.mock('./AIDescribePanel', () => ({
+  AIDescribePanel: ({ onResult, onEstimated }: { onResult: (r: unknown) => void; onEstimated: () => void }) => (
+    <div>
+      <button type="button" onClick={() => onEstimated()}>Fake answer</button>
+      <button type="button" onClick={() => onResult({ calories: 330, name: 'Eggs on rye', macros: { protein: 19 } })}>Fake describe</button>
+    </div>
+  ),
+}));
+
 import { listSavedFoods, listSavedFoodsWithShared, trackSavedFood } from '@/api/savedFoods';
 
 const oats: SavedFood = {
@@ -170,6 +179,7 @@ describe.each([
     const methods = screen.getByRole('group', { name: 'Ways to add' });
     expect(screen.queryByRole('button', { name: 'Scan barcode' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Describe' })).toBeNull();
     expect(methods).toContainElement(screen.getByRole('button', { name: 'Saved foods' }));
   });
 
@@ -197,11 +207,35 @@ describe.each([
   it('counts an AI estimate against the daily limit on the Photo button', async () => {
     const user = userEvent.setup();
     render(<Harness />);
-    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^4 photo estimates left today$/);
+    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^4 AI estimates left today$/);
     await user.click(screen.getByRole('button', { name: 'Photo' }));
     await user.click(await screen.findByRole('button', { name: 'Fake estimate' }));
-    await waitFor(() => expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 photo estimates left today$/));
+    await waitFor(() => expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 AI estimates left today$/));
     expect(nameField().value).toBe('Apple');
+  });
+
+  it('a description estimate fills the form, returns to it, and counts against the same daily limit', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const describe = screen.getByRole('button', { name: 'Describe' });
+    expect(screen.getByRole('group', { name: 'Ways to add' })).toContainElement(describe);
+    await user.click(describe);
+    // The server answered: one slot is spent, before anything fills the form.
+    await user.click(await screen.findByRole('button', { name: 'Fake answer' }));
+    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 AI estimates left today$/);
+    await user.click(screen.getByRole('button', { name: 'Fake describe' }));
+    await waitFor(() => expect(screen.getByTestId('entry-calories')).toHaveValue('330'));
+    expect(nameField().value).toBe('Eggs on rye');
+    expect(screen.getByTestId('entry-macro-protein')).toHaveValue('19');
+    // Using the answer does not count it a second time.
+    expect(screen.getByTestId('ai-usage-remaining')).toHaveTextContent(/^3 AI estimates left today$/);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Describe' })).toHaveFocus());
+  });
+
+  it('Describe is disabled with Photo once the daily AI allowance is spent', () => {
+    render(<Harness config={{ ...CONFIG, aiUsage: { used: 5, limit: 5, remaining: 0 } as AddFoodDrawerProps['config']['aiUsage'] }} />);
+    expect(screen.getByRole('button', { name: 'Photo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Describe' })).toBeDisabled();
   });
 
   it('Escape while editing a saved food in place cancels the edit, not the view', async () => {

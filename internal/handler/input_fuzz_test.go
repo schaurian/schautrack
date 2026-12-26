@@ -150,7 +150,7 @@ func FuzzBarcodeLookup(f *testing.F) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	f.Cleanup(upstream.Close)
-	h := barcodeLookup(&config.Config{BuildVersion: "fuzz"}, upstream.URL)
+	h := barcodeLookup(&config.Config{BuildVersion: "fuzz"}, upstream.URL, nil)
 
 	f.Fuzz(func(t *testing.T, code string) {
 		format := len(code) >= 8 && len(code) <= 13 && strings.Trim(code, "0123456789") == ""

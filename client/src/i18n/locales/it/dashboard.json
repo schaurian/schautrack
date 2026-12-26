@@ -15,11 +15,31 @@
     "errorProcessImage": "Elaborazione dell'immagine non riuscita.",
     "errorEstimationFailed": "Stima non riuscita.",
     "errorEstimationFailedRetry": "Stima non riuscita. Riprova.",
-    "consentTitle": "Prima della tua prima stima da foto",
-    "consentBody": "Schautrack invia la foto e la descrizione facoltativa solo quando tocchi Stima.",
+    "consentTitle": "Prima della tua prima stima con l'IA",
+    "consentBody": "Schautrack invia una foto o una descrizione solo quando tocchi Stima.",
     "consentAccept": "Accetta e continua",
     "consentDecline": "Non ora",
-    "consentFailed": "Impossibile salvare la scelta. Riprova."
+    "consentFailed": "Impossibile salvare la scelta. Riprova.",
+    "consentNotice": "Le foto e le descrizioni dei tuoi pasti verranno inviate a {{provider}} per l'analisi"
+  },
+  "aiDescribe": {
+    "title": "Descrivi il tuo pasto",
+    "label": "Cosa hai mangiato?",
+    "placeholder": "es. due uova, una fetta di pane di segale con burro, caffè nero",
+    "dictationHint": "Suggerimento: tocca il microfono della tastiera per parlare invece di scrivere.",
+    "charCount": "{{used}} di {{max}} caratteri",
+    "tooLong": "Accorcia la descrizione a {{max}} caratteri.",
+    "reviewHint": "Controlla le quantità. Calorie e macro seguono i grammi.",
+    "itemsLabel": "Alimenti stimati",
+    "gramsOf": "Grammi di {{name}}",
+    "removeItem": "Rimuovi {{name}}",
+    "total": "Totale: {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Inserisci i grammi come numero.",
+    "noItems": "Non è rimasto nulla. Modifica la descrizione per riprovare.",
+    "useButton": "Usa questi valori",
+    "editButton": "Modifica descrizione",
+    "sentToProviderNotice": "La tua descrizione verrà inviata a {{provider}} per l'analisi"
   },
   "barcodeScan": {
     "modalTitle": "Scansiona codice a barre",
@@ -415,15 +435,17 @@
   },
   "addFood": {
     "methods": "Modi per aggiungere",
-    "photoEstimatesLeft_one": "Ancora {{count}} stima da foto oggi",
-    "photoEstimatesLeft_many": "Ancora {{count}} stime da foto oggi",
-    "photoEstimatesLeft_other": "Ancora {{count}} stime da foto oggi",
+    "aiEstimatesLeft_one": "Ancora {{count}} stima IA oggi",
+    "aiEstimatesLeft_other": "Ancora {{count}} stime IA oggi",
+    "aiEstimatesLeft_many": "Ancora {{count}} stime IA oggi",
     "scan": "Scansiona codice a barre",
     "photo": "Foto",
     "saved": "Alimenti salvati",
     "backToForm": "Torna al modulo",
     "trackHint": "Inserisci le calorie o i macro per registrare.",
-    "date": "Data"
+    "date": "Data",
+    "describe": "Descrivi",
+    "describeTitle": "Descrivi cosa hai mangiato e lascia che l'IA lo stimi"
   },
   "emptyDay": {
     "title": "Ancora nessuna registrazione",

@@ -33,7 +33,7 @@ test.describe('AI Photo Modal', () => {
     // First use: the configured provider (compose.test.yml: openai) is named and
     // nothing is captured before the user agrees; the answer is stored.
     await expect(modal.getByTestId('ai-photo-consent')).toBeVisible();
-    await expect(modal.getByText('Your photo will be sent to OpenAI for analysis')).toBeVisible();
+    await expect(modal.getByText('Your food photos and descriptions will be sent to OpenAI for analysis')).toBeVisible();
     await expect(modal.getByRole('radio', { name: 'Camera' })).toHaveCount(0);
     await modal.getByRole('button', { name: 'Agree and continue' }).click();
     await expect(modal.getByTestId('ai-photo-consent')).toHaveCount(0);

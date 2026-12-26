@@ -70,8 +70,8 @@
     "/ai/estimate": {
       "post": {
         "operationId": "estimateFromPhoto",
-        "summary": "Estimate nutrition from a food photo",
-        "description": "Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed.",
+        "summary": "Estimate nutrition from a food photo or a description",
+        "description": "Requires the `ai:estimate` scope, which no other scope implies — every call spends the operator's AI budget, so it must be granted deliberately. The account's daily AI limit applies here exactly as it does in the app, as does a per-account rate limit matching the app's own estimate endpoint — this is not a cheaper path to the provider. Returns 404 `feature-disabled` when no AI provider is usable for the account, before the body is read; `GET /me` reports whether one is, under `server.features.ai_estimate`. Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried estimate would spend the AI budget twice and burn a second slot in the account's daily cap, for a photo already analysed. Without `image`, `context` is the meal described in words and the answer adds `items`, the foods with their grams, for the user to correct before logging; it is one estimate against the same allowance and limits as a photo.",
         "tags": [
           "AI"
         ],
@@ -5700,25 +5700,68 @@
       "Estimate": {
         "type": "object",
         "description": "The model's nutrition estimate. Shape follows the app's AI response.",
+        "properties": {
+          "calories": {
+            "type": "integer",
+            "description": "Total kcal. For a description, the sum of `items[].calories`."
+          },
+          "confidence": {
+            "type": "string",
+            "description": "`high`, `medium` or `low`."
+          },
+          "food": {
+            "type": "string",
+            "description": "A short name for the food or meal."
+          },
+          "items": {
+            "type": "array",
+            "description": "Present only on an estimate from a description (no `image`): the meal split into foods, which the totals add up to. Empty when the model gave no breakdown.",
+            "items": {
+              "type": "object",
+              "description": "One food of a described meal.",
+              "properties": {
+                "calories": {
+                  "type": "integer",
+                  "description": "kcal for those grams."
+                },
+                "grams": {
+                  "type": "integer",
+                  "description": "The model's weight for it, in grams."
+                },
+                "macros": {
+                  "type": "object",
+                  "description": "Grams of each tracked macro for those grams, to one decimal. Scale by grams to rescale the item.",
+                  "additionalProperties": true
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The food, in the description's language."
+                }
+              }
+            }
+          },
+          "macros": {
+            "type": "object",
+            "description": "Total grams of each macro the account tracks (whole numbers); `null` when it tracks none.",
+            "additionalProperties": true
+          }
+        },
         "additionalProperties": true
       },
       "EstimateInput": {
         "type": "object",
-        "description": "A food photo to estimate.",
+        "description": "A food photo, or a description of the meal in words, to estimate. Send `image` (with `context` as an optional hint), or `context` alone. A request with neither is a 400.",
         "properties": {
           "context": {
             "type": "string",
-            "description": "Optional hint, e.g. \"a large bowl\". Up to 200 characters.",
-            "maxLength": 200
+            "description": "With `image`: an optional hint, e.g. \"a large bowl\", up to 200 characters. Without `image`: the meal itself, e.g. \"two eggs, a slice of rye bread with butter, black coffee\", 1 to 1000 characters after trimming. Either way the text is sent to the AI provider.",
+            "maxLength": 1000
           },
           "image": {
             "type": "string",
-            "description": "The photo as a `data:image/...;base64,...` URI. Maximum 10 MB."
+            "description": "The photo as a `data:image/...;base64,...` URI. Maximum 10 MB. Omit it to estimate from `context` alone."
           }
-        },
-        "required": [
-          "image"
-        ]
+        }
       },
       "FeaturesPatch": {
         "type": "object",

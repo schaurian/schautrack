@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bookmark, Camera, ChevronLeft, ScanBarcode } from 'lucide-react';
+import { Bookmark, Camera, ChevronLeft, MessageSquareText, ScanBarcode } from 'lucide-react';
 import { ResponsiveDialog } from '@/components/app/ResponsiveDialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,6 +17,7 @@ import { SavedFoodsManager, isLocalEscape } from './SavedFoodsModal';
 // are only fetched when a user first opens that view, not on every page load.
 const BarcodePanel = lazyRoute(() => import('./BarcodeScanModal').then((m) => ({ default: m.BarcodePanel })));
 const AIPhotoPanel = lazyRoute(() => import('./AIPhotoModal').then((m) => ({ default: m.AIPhotoPanel })));
+const AIDescribePanel = lazyRoute(() => import('./AIDescribePanel').then((m) => ({ default: m.AIDescribePanel })));
 
 export interface AddFoodDrawerProps {
   open: boolean;
@@ -32,18 +33,19 @@ export interface AddFoodDrawerProps {
   onTracked: () => void;
 }
 
-export type AddFoodView = 'log' | 'scan' | 'photo' | 'manage';
+export type AddFoodView = 'log' | 'scan' | 'photo' | 'describe' | 'manage';
 
 const LAYER: Record<Exclude<AddFoodView, 'log'>, string> = {
   scan: 'scanner',
   photo: 'scanner',
+  describe: 'scanner',
   manage: 'saved-foods',
 };
 
 /**
  * Add food: one dialog. The form view ("log") has the ways to add, the
- * quick-add chips, the form and a sticky Track row. Scan, Photo and Saved
- * foods replace that body (the form stays mounted, hidden, so typed values
+ * quick-add chips, the form and a sticky Track row. Scan, Photo, Describe and
+ * Saved foods replace that body (the form stays mounted, hidden, so typed values
  * survive) and come back to it with the header's Back, Escape or phone Back.
  */
 export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDate, config, onTracked }: AddFoodDrawerProps) {
@@ -61,8 +63,10 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
   // chunk loads once and its own !isOpen clean-up runs); hidden, its camera is off.
   const scanMounted = useRef(false);
   const photoMounted = useRef(false);
+  const describeMounted = useRef(false);
   if (view === 'scan') scanMounted.current = true;
   if (view === 'photo') photoMounted.current = true;
+  if (view === 'describe') describeMounted.current = true;
 
   useEffect(() => setAiUsage(config.aiUsage), [config.aiUsage]);
   const [aiConsent, setAiConsent] = useState(config.aiPhotoConsent);
@@ -74,6 +78,7 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
     lastMethodRef.current = null;
     scanMounted.current = false;
     photoMounted.current = false;
+    describeMounted.current = false;
   }, [open]);
 
   // Phone Back in a sub-view returns to the form: the view is an overlay of
@@ -123,6 +128,20 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
     setView('log');
   };
 
+  // A photo and a description draw on the same daily allowance. A photo's
+  // answer always fills the form; a description's is counted when it arrives,
+  // since it may be re-estimated or left without filling anything.
+  const countEstimate = () =>
+    setAiUsage((u) => (u && u.limit > 0 ? { ...u, used: u.used + 1, remaining: Math.max(0, u.remaining - 1) } : u));
+  const applyEstimate = (result: ScanResult) => {
+    applyResult(result);
+    countEstimate();
+  };
+  const recordConsent = async () => {
+    await setAIPhotoConsent(true);
+    setAiConsent(true);
+  };
+
   const aiLimited = !!aiUsage && aiUsage.limit > 0;
   const aiDisabled = aiLimited && aiUsage.remaining === 0;
 
@@ -164,12 +183,21 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
               title={aiDisabled ? t('entries.aiLimitReachedTitle') : t('entries.estimateAiTitle')}
             />
           )}
+          {config.hasAiEnabled && (
+            <MethodButton
+              icon={MessageSquareText}
+              label={t('addFood.describe')}
+              onClick={() => go('describe')}
+              disabled={aiDisabled}
+              title={aiDisabled ? t('entries.aiLimitReachedTitle') : t('addFood.describeTitle')}
+            />
+          )}
           <MethodButton icon={Bookmark} label={t('addFood.saved')} onClick={() => go('manage')} />
         </div>
         {config.hasAiEnabled && aiLimited && (
           // Says what the number is (review r1 #22): a bare "10" on the Photo tile read as a notification count.
           <p data-testid="ai-usage-remaining" className="-mt-3 text-xs text-muted-foreground tabular-nums">
-            {t('addFood.photoEstimatesLeft', { count: aiUsage.remaining })}
+            {t('addFood.aiEstimatesLeft', { count: aiUsage.remaining })}
           </p>
         )}
 
@@ -205,18 +233,29 @@ export default function AddFoodDrawer({ open, onOpenChange, selectedDate, maxDat
           <Suspense fallback={<PanelSkeleton />}>
             <AIPhotoPanel
               isOpen={view === 'photo'}
-              onResult={(result) => {
-                applyResult(result);
-                setAiUsage((u) => (u && u.limit > 0 ? { ...u, used: u.used + 1, remaining: Math.max(0, u.remaining - 1) } : u));
-              }}
+              onResult={applyEstimate}
               onBack={back}
               enabledMacros={config.enabledMacros}
               providerName={config.aiProviderName}
               consented={aiConsent}
-              onConsent={async () => {
-                await setAIPhotoConsent(true);
-                setAiConsent(true);
-              }}
+              onConsent={recordConsent}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      {describeMounted.current && (
+        <div hidden={view !== 'describe'} className={cn('pt-1', view !== 'describe' && 'hidden')}>
+          <Suspense fallback={<PanelSkeleton />}>
+            <AIDescribePanel
+              isOpen={view === 'describe'}
+              onResult={applyResult}
+              onEstimated={countEstimate}
+              onBack={back}
+              enabledMacros={config.enabledMacros}
+              providerName={config.aiProviderName}
+              consented={aiConsent}
+              onConsent={recordConsent}
             />
           </Suspense>
         </div>
@@ -248,7 +287,9 @@ function MethodButton({ icon: Icon, label, onClick, disabled, title }: {
       title={title}
     >
       <Icon className="size-5" aria-hidden />
-      <span className="leading-tight">{label}</span>
+      {/* hyphens-auto: four methods share a 320 px row, and "Beschreiben" or
+          "Lebensmittel" must break inside the word rather than overflow. */}
+      <span className="leading-tight hyphens-auto">{label}</span>
     </Button>
   );
 }

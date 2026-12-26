@@ -209,7 +209,8 @@
     "linkedAccountNotFound": "Cuenta vinculada no encontrada.",
     "passkeyMayBeCopied": "Se ha rechazado esta clave de acceso porque puede que se haya copiado. Inicia sesión de otra forma y quítala en Ajustes.",
     "caloriesComputed": "Las calorías de esta entrada se calculan a partir de proteína, carbohidratos y grasa.",
-    "savedFoodEmpty": "Una entrada necesita al menos un valor de calorías o un macro. Este alimento guardado no tiene ninguno de los dos."
+    "savedFoodEmpty": "Una entrada necesita al menos un valor de calorías o un macro. Este alimento guardado no tiene ninguno de los dos.",
+    "noFoodInDescription": "No se pudo identificar comida en la descripción."
   },
   "passkeyErrors": {
     "alreadyRegistered": "Este dispositivo ya tiene una cave de acceso para tu cuenta.",

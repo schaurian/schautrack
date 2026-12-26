@@ -161,6 +161,7 @@
     "linkOtherAtLimit": "The other account already reached the linking limit.",
     "linkRequesterAtLimit": "The requester is already at the link limit.",
     "linkSelf": "You cannot link to your own account.",
+    "noFoodInDescription": "Could not identify food in the description.",
     "passkeyMayBeCopied": "This passkey was refused because it may have been copied. Sign in another way and remove it in Settings.",
     "passkeyNotFound": "Passkey not found.",
     "passwordsDoNotMatch": "Passwords do not match.",
