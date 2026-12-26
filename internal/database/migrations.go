@@ -1269,6 +1269,57 @@ func ensureHotPathIndexes(ctx context.Context, pool *pgxpool.Pool) error {
 // eight bytes) in ASCII.
 const migrationLockKey int64 = 0x7363686175747261
 
+// migrationLockPollMin and migrationLockPollMax bound the backoff between
+// attempts to take the migration lock while another replica holds it.
+const (
+	migrationLockPollMin = 50 * time.Millisecond
+	migrationLockPollMax = time.Second
+)
+
+// onMigrationLockBusy is a test seam: called once, when the first attempt to
+// take the migration lock finds it held by someone else.
+var onMigrationLockBusy = func() {}
+
+// acquireMigrationLock takes the session-level migration advisory lock on
+// conn, polling pg_try_advisory_lock with backoff while another session holds
+// it.
+//
+// It must NOT block in pg_advisory_lock. A waiter blocked in that call sits
+// inside a running statement, which holds a snapshot for as long as it waits.
+// The holder's ensureHotPathIndexes runs CREATE INDEX CONCURRENTLY, and CIC
+// waits for every transaction in the database whose snapshot predates its
+// own — including that waiter, which in turn waits for the holder to finish
+// migrating and unlock. Postgres sees no cycle (the holder's lock session is
+// idle, the CIC runs on another connection), so both sides sit there until
+// their contexts expire: "migration hot_path_indexes: timeout" on one side,
+// "acquire migration advisory lock: timeout" on the other. Two replicas
+// booting together hit exactly that. A try-lock returns at once, and between
+// attempts the session holds no snapshot, so a CIC never waits on a waiter
+// for longer than one try.
+func acquireMigrationLock(ctx context.Context, conn *pgx.Conn) error {
+	delay := migrationLockPollMin
+	for first := true; ; first = false {
+		var got bool
+		if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, migrationLockKey).Scan(&got); err != nil {
+			return err
+		}
+		if got {
+			return nil
+		}
+		if first {
+			onMigrationLockBusy()
+		}
+		t := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return ctx.Err()
+		case <-t.C:
+		}
+		delay = min(2*delay, migrationLockPollMax)
+	}
+}
+
 type migrationStep struct {
 	name string
 	fn   func(context.Context, *pgxpool.Pool) error
@@ -1337,10 +1388,9 @@ func runAllMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("acquire connection for migration lock: %w", err)
 	}
 
-	// pg_advisory_lock blocks until the lock is free, so a replica that loses
-	// the race simply waits here while the winner migrates, then re-runs the
-	// (idempotent) migrations itself against the finished schema.
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrationLockKey); err != nil {
+	// A replica that loses the race waits here while the winner migrates, then
+	// re-runs the (idempotent) migrations itself against the finished schema.
+	if err := acquireMigrationLock(ctx, conn.Conn()); err != nil {
 		conn.Release()
 		return fmt.Errorf("acquire migration advisory lock: %w", err)
 	}
