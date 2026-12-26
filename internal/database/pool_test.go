@@ -27,7 +27,7 @@ import (
 // pool.Ping() hits this on startup, NewPool returns an error, and the whole
 // app crashloops. The fix is to never set MaxConnLifetime to 0.
 func TestBuildPoolConfigMaxConnLifetimeNonZero(t *testing.T) {
-	cfg, err := buildPoolConfig("postgres://user:pass@localhost:5432/db")
+	cfg, err := buildPoolConfig("postgres://user:pass@localhost:5432/db", 0)
 	if err != nil {
 		t.Fatalf("buildPoolConfig returned error: %v", err)
 	}
@@ -75,5 +75,23 @@ func TestNewPoolPingsRealDatabase(t *testing.T) {
 	}
 	if one != 1 {
 		t.Fatalf("expected 1, got %d", one)
+	}
+}
+
+// DB_POOL_MAX_CONNS sizes the pool, so an operator running more replicas can
+// keep replicas x (maxConns + 1) under the server's max_connections. Unset
+// keeps the old 20.
+func TestBuildPoolConfigMaxConns(t *testing.T) {
+	for _, tc := range []struct{ in, want int32 }{{0, 20}, {-3, 20}, {8, 8}, {1, 1}} {
+		cfg, err := buildPoolConfig("postgres://user:pass@localhost:5432/db", int(tc.in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MaxConns != tc.want {
+			t.Errorf("maxConns %d: pool MaxConns = %d, want %d", tc.in, cfg.MaxConns, tc.want)
+		}
+		if cfg.MinConns > cfg.MaxConns {
+			t.Errorf("maxConns %d: MinConns %d above MaxConns %d", tc.in, cfg.MinConns, cfg.MaxConns)
+		}
 	}
 }

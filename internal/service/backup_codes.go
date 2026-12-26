@@ -81,7 +81,7 @@ var backupCodeParams = &argon2id.Params{
 // HashBackupCode returns the stored form of a backup code: "v2:" followed by
 // an argon2id PHC string with its own random salt.
 func HashBackupCode(code string) (string, error) {
-	h, err := argon2id.CreateHash(code, backupCodeParams)
+	h, err := WithPasswordHashSlot(func() (string, error) { return argon2id.CreateHash(code, backupCodeParams) })
 	if err != nil {
 		return "", err
 	}
@@ -98,7 +98,7 @@ func legacyBackupCodeHash(code string) string {
 // VerifyBackupCode reports whether code matches a stored hash of either form.
 func VerifyBackupCode(code, stored string) bool {
 	if phc, ok := strings.CutPrefix(stored, backupCodeV2Prefix); ok {
-		match, err := argon2id.ComparePasswordAndHash(code, phc)
+		match, err := WithPasswordHashSlot(func() (bool, error) { return argon2id.ComparePasswordAndHash(code, phc) })
 		return err == nil && match
 	}
 	return subtle.ConstantTimeCompare([]byte(legacyBackupCodeHash(code)), []byte(stored)) == 1

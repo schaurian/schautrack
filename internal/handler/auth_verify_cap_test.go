@@ -313,13 +313,15 @@ func TestVerifyPathsGoThroughTheCap(t *testing.T) {
 		"burnPasswordVerifyCost": "pays the cost with a bounded stand-in",
 		"hashPassword":           "write path, gated by validatePassword",
 		"dummyPasswordHash":      "precomputes a constant, no client input",
+		"compareArgon2":          "argon2Compare behind the password-hash slot; reached only from the two above",
 	}
 	var offenders []string
 	for name, fn := range funcs {
 		if _, ok := allowed[name]; ok {
 			continue
 		}
-		if funcCallsIdent(fn, "argon2Compare") || funcCallsPackage(fn, "argon2id") || funcCallsPackage(fn, "bcrypt") {
+		if funcCallsIdent(fn, "argon2Compare") || funcCallsIdent(fn, "compareArgon2") ||
+			funcCallsPackage(fn, "argon2id") || funcCallsPackage(fn, "bcrypt") {
 			offenders = append(offenders, name)
 		}
 	}

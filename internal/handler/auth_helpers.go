@@ -63,11 +63,24 @@ func verifyPassword(hash, password string) (bool, error) {
 		return err == nil, nil
 	}
 	// Argon2 format: $argon2id$...
-	return argon2Compare(password, hash)
+	return compareArgon2(password, hash)
 }
 
+// compareArgon2 is argon2Compare behind the password-hash slot, so no more
+// argon2id runs (64 MiB each) execute at once than the server has slots for.
+// Every argon2id verification goes through here, including the timing burns.
+func compareArgon2(password, hash string) (bool, error) {
+	return service.WithPasswordHashSlot(func() (bool, error) { return argon2Compare(password, hash) })
+}
+
+// argon2Create is argon2id.CreateHash, a variable for the same reason as
+// argon2Compare.
+var argon2Create = argon2id.CreateHash
+
 func hashPassword(password string) (string, error) {
-	return argon2id.CreateHash(password, argon2id.DefaultParams)
+	return service.WithPasswordHashSlot(func() (string, error) {
+		return argon2Create(password, argon2id.DefaultParams)
+	})
 }
 
 // maxBackupCodeBytes bounds the backup code a client may submit. A generated
@@ -148,7 +161,7 @@ func recordLogin2FAFailure(sess *session.Session) bool {
 // while known emails pay a slow argon2id verify — a measurable
 // user-enumeration timing oracle.
 var dummyPasswordHash = sync.OnceValue(func() string {
-	hash, err := argon2id.CreateHash("schautrack-timing-equalization-dummy", argon2id.DefaultParams)
+	hash, err := hashPassword("schautrack-timing-equalization-dummy")
 	if err != nil {
 		// CreateHash only fails if crypto/rand fails; skip equalization
 		// rather than crashing logins.
@@ -170,7 +183,7 @@ const oversizedPasswordStandIn = "schautrack-oversized-password-stand-in"
 // check they are not actually performing.
 func burnPasswordVerifyCost(password string) {
 	if hash := dummyPasswordHash(); hash != "" {
-		_, _ = argon2Compare(password, hash)
+		_, _ = compareArgon2(password, hash)
 	}
 }
 

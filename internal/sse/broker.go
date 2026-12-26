@@ -246,6 +246,11 @@ type envelope struct {
 	// settings cache. Instances that predate the field decode it as an event
 	// for user 0, which nobody subscribes to, so a mixed rollout is harmless.
 	Settings bool `json:"s,omitempty"`
+	// Users addresses one event to several users at once: an activity
+	// broadcast to the source and its linked friends is one NOTIFY instead of
+	// one per recipient. UserID still carries Users[0] (the source), so an
+	// instance predating the field delivers it to the source at least.
+	Users []int `json:"us,omitempty"`
 }
 
 // SendEvent delivers an event to every connection of one user — including the
@@ -396,6 +401,12 @@ func (b *Broker) handleNotification(payload string) {
 		b.invalidateLocal(env.Invalidate...)
 		return
 	}
+	if len(env.Users) > 0 {
+		for _, id := range env.Users {
+			b.deliverLocal(id, env.Event, env.Data)
+		}
+		return
+	}
 	b.deliverLocal(env.UserID, env.Event, env.Data)
 }
 
@@ -427,8 +438,43 @@ func (b *Broker) BroadcastNoteChange(sourceUserID int) {
 
 func (b *Broker) broadcastActivity(sourceUserID int, event, category string) {
 	payload := map[string]any{"sourceUserId": sourceUserID, "at": time.Now().UnixMilli()}
-	for _, id := range b.getTargets(sourceUserID, category) {
-		b.SendEvent(id, event, payload)
+	b.sendEventToUsers(b.getTargets(sourceUserID, category), event, payload)
+}
+
+// sendEventToUsers is SendEvent for several recipients of the same event, in
+// ONE notification. Every NOTIFY is its own transaction, and Postgres
+// serialises NOTIFY commits on a single lock, so publishing per recipient made
+// each write in a linked group pay that many round trips and lock waits in
+// the request path; the load test showed them queued on Lock:object.
+func (b *Broker) sendEventToUsers(userIDs []int, eventName string, payload any) {
+	if len(userIDs) == 0 {
+		return
+	}
+	if len(userIDs) == 1 || b.pool == nil {
+		for _, id := range userIDs {
+			b.SendEvent(id, eventName, payload)
+		}
+		return
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	msg, err := json.Marshal(envelope{UserID: userIDs[0], Event: eventName, Data: data, Users: userIDs})
+	if err != nil || len(msg) > pgNotifyMaxPayload {
+		// Too many recipients for one payload: one notification each, as before.
+		for _, id := range userIDs {
+			b.SendEvent(id, eventName, payload)
+		}
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, err := b.pool.Exec(ctx, "SELECT pg_notify($1, $2)", notifyChannel, string(msg)); err != nil {
+		slog.Error("sse: pg_notify failed, delivering locally only", "event", eventName, "error", err)
+		for _, id := range userIDs {
+			b.deliverLocal(id, eventName, data)
+		}
 	}
 }
 

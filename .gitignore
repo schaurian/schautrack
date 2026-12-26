@@ -46,3 +46,4 @@ dotfiles/
 
 # Python bytecode (app/scripts)
 __pycache__/
+scripts/loadtest/results/

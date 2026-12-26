@@ -76,6 +76,18 @@ type Config struct {
 	PasskeysRPID      string
 	PasskeysRPName    string
 	PasskeysRPOrigins []string
+
+	// PprofAddr, when set, serves net/http/pprof on its own listener at this
+	// loopback address (PPROF_ADDR, e.g. 127.0.0.1:6060). Empty = off.
+	PprofAddr string
+
+	// DBPoolMaxConns sizes the pgxpool per replica (DB_POOL_MAX_CONNS);
+	// 0 means database.DefaultMaxConns.
+	DBPoolMaxConns int
+
+	// PasswordHashConcurrency caps concurrent argon2id runs
+	// (PASSWORD_HASH_CONCURRENCY); 0 means GOMAXPROCS.
+	PasswordHashConcurrency int
 }
 
 type OIDCConfig struct {
@@ -99,6 +111,10 @@ func Load() (*Config, error) {
 	}
 
 	aiDailyLimit, _ := strconv.Atoi(os.Getenv("AI_DAILY_LIMIT"))
+	passwordHashConcurrency, _ := strconv.Atoi(os.Getenv("PASSWORD_HASH_CONCURRENCY"))
+	// Parsed as 32-bit: pgxpool stores MaxConns as int32.
+	dbPoolMaxConns64, _ := strconv.ParseInt(os.Getenv("DB_POOL_MAX_CONNS"), 10, 32)
+	dbPoolMaxConns := int(dbPoolMaxConns64)
 
 	rateLimitAuth, _ := strconv.Atoi(os.Getenv("RATE_LIMIT_AUTH"))
 	if rateLimitAuth == 0 {
@@ -159,6 +175,10 @@ func Load() (*Config, error) {
 		Port:         port,
 		AdminEmail:   os.Getenv("ADMIN_EMAIL"),
 		BuildVersion: envOr("BUILD_VERSION", "dev"),
+
+		PprofAddr:               strings.TrimSpace(os.Getenv("PPROF_ADDR")),
+		PasswordHashConcurrency: max(passwordHashConcurrency, 0),
+		DBPoolMaxConns:          max(dbPoolMaxConns, 0),
 
 		RobotsIndex: os.Getenv("ROBOTS_INDEX") == "true",
 		BaseURL:     os.Getenv("BASE_URL"),

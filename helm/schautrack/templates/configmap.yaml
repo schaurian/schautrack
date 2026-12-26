@@ -12,6 +12,12 @@ data:
   {{- if .Values.config.supportEmail }}
   SUPPORT_EMAIL: {{ .Values.config.supportEmail | quote }}
   {{- end }}
+  {{- if .Values.config.dbPoolMaxConns }}
+  DB_POOL_MAX_CONNS: {{ .Values.config.dbPoolMaxConns | quote }}
+  {{- end }}
+  {{- if .Values.config.passwordHashConcurrency }}
+  PASSWORD_HASH_CONCURRENCY: {{ .Values.config.passwordHashConcurrency | quote }}
+  {{- end }}
   {{- if .Values.smtp.host }}
   SMTP_HOST: {{ .Values.smtp.host | quote }}
   {{- end }}

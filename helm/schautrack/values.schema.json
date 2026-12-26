@@ -227,6 +227,18 @@
             "null"
           ]
         },
+        "dbPoolMaxConns": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "passwordHashConcurrency": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
         "supportEmail": {
           "type": [
             "string",

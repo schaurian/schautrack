@@ -137,5 +137,13 @@ dups="$(awk '
   }' "$CHART/values.yaml")"
 [[ -z "$dups" ]] && pass "values.yaml has no duplicate keys" || fail "duplicate keys in values.yaml: $dups"
 
+# --- Load test: pool size and argon2id concurrency reach the app ---------
+expect_line "config.dbPoolMaxConns reaches DB_POOL_MAX_CONNS" '  DB_POOL_MAX_CONNS: "8"' \
+  configmap.yaml "${PW[@]}" --set config.dbPoolMaxConns=8
+expect_line "config.passwordHashConcurrency reaches PASSWORD_HASH_CONCURRENCY" '  PASSWORD_HASH_CONCURRENCY: "2"' \
+  configmap.yaml "${PW[@]}" --set config.passwordHashConcurrency=2
+expect_no "unset pool size leaves the app default" 'DB_POOL_MAX_CONNS|PASSWORD_HASH_CONCURRENCY' \
+  configmap.yaml "${PW[@]}"
+
 if (( fails )); then echo "$fails check(s) failed"; exit 1; fi
 echo "all chart render checks passed"
