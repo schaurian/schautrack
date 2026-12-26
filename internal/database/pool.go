@@ -53,7 +53,10 @@ func buildPoolConfig(databaseURL string, maxConns int) (*pgxpool.Config, error) 
 	if maxConns <= 0 {
 		maxConns = DefaultMaxConns
 	}
-	cfg.MaxConns = int32(min(maxConns, 1000))
+	if maxConns > 1000 {
+		maxConns = 1000
+	}
+	cfg.MaxConns = int32(maxConns) // bounded to 1..1000 above
 	cfg.MinConns = min(2, cfg.MaxConns)
 	cfg.MaxConnIdleTime = 30 * time.Second
 	// Must be > 0. As of pgx v5.10.0, pgxpool enforces MaxConnLifetime at
