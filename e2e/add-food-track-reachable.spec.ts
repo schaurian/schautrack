@@ -45,12 +45,14 @@ test.describe('Add food Track button on a phone', () => {
     // Nothing scrolled: the sheet as it opens.
     const track = sheet.getByRole('button', { name: 'Track', exact: true });
     await expect(track).toBeInViewport({ ratio: 1 });
-    // And the button is what a tap there hits, not a chip drawn over it.
+    // And its row is on top there, not a chip drawn over it. (The row, not the
+    // button: a disabled Button has pointer-events: none, so elementFromPoint
+    // skips it and lands on the row behind.)
     const box = (await track.boundingBox())!;
-    const hit = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim(),
+    const onTop = await track.evaluate(
+      (el, [x, y]) => !!el.parentElement?.contains(document.elementFromPoint(x, y)),
       [box.x + box.width / 2, box.y + box.height / 2],
     );
-    expect(hit).toBe('Track');
+    expect(onTop).toBe(true);
   });
 });
