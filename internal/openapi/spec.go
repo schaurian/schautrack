@@ -110,6 +110,7 @@ Besides the generic types each status carries (` + "`validation-failed`" + `,
 | ` + "`self-link`" + ` | 422 | An account cannot link to itself. |
 | ` + "`feature-disabled`" + ` | 404 | The operator turned this optional feature off (barcode lookup, AI estimates, events); see ` + "`server.features`" + ` on ` + "`GET /me`" + `. |
 | ` + "`ai-daily-limit`" + ` | 429 | The account has used today's AI-estimate allowance on the server's key. |
+| ` + "`ai-photo-consent-required`" + ` | 403 | The account has not agreed to send food photos and descriptions to the AI provider configured now. Record it with ` + "`PATCH /me`" + ` ` + "`ai_photo_consent: true`" + ` after asking the user. |
 | ` + "`upstream-unavailable`" + ` | 502, 504 | A service this one depends on (the food database, the AI provider) failed or timed out. Retry later. |
 | ` + "`body-too-large`" + ` | 413 | The request body exceeds the size limit. |
 | ` + "`method-not-allowed`" + ` | 405 | The path exists but not for this method. The ` + "`Allow`" + ` header lists the methods it takes. |
@@ -771,7 +772,7 @@ func schemas() map[string]*Schema {
 			"features":             describedRef("FeaturesPatch", "Opt-ins to switch."),
 			"onboarding_completed": boolean("Mark the welcome tour done. Only `true` is accepted."),
 			"ai_photo_consent": boolean("`true` records consent to send food photos to the AI provider configured now " +
-				"(`422` when there is none); `false` withdraws it."),
+				"(`422` when there is none); `false` withdraws it. `POST /ai/estimate` refuses photos and descriptions without it."),
 		}),
 
 		"EstimateInput": object("A food photo, or a description of the meal in words, to estimate. "+
@@ -1497,6 +1498,10 @@ func paths() map[string]*PathItem {
 				"to the provider. Returns 404 `feature-disabled` when no AI provider is usable for " +
 				"the account, before the body is read; `GET /me` reports whether one is, under " +
 				"`server.features.ai_estimate`. " +
+				"Returns 403 `ai-photo-consent-required` until the account has agreed to send food " +
+				"photos and descriptions to the provider configured now (`user.ai.photo_consent` on `GET /me`; record it " +
+				"with `PATCH /me` `ai_photo_consent: true` after asking the user). Consent given for one " +
+				"provider does not cover another, so an operator's provider switch asks again. " +
 				"Honours `Idempotency-Key`, and this is the endpoint it matters most on: a retried " +
 				"estimate would spend the AI budget twice and burn a second slot in the account's " +
 				"daily cap, for a photo already analysed. " +
@@ -1510,6 +1515,10 @@ func paths() map[string]*PathItem {
 			Responses: merge(map[string]*Response{
 				"200": ok200("The estimate.", ref("Estimate")),
 				"400": respRef("BadRequest"), "404": respRef("NotFound"),
+				"403": {Description: "The token lacks a required scope (type `.../problems/insufficient-scope`), " +
+					"or the account has not agreed to send food photos and descriptions to the configured AI provider " +
+					"(type `.../problems/ai-photo-consent-required`).",
+					Content: problemBody()},
 				"408": {Description: "The image did not finish uploading within the route's upload window " +
 					"(several minutes): the connection is too slow (type `.../problems/request-timeout`).",
 					Content: problemBody()},

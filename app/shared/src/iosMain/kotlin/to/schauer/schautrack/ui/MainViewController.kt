@@ -30,7 +30,7 @@ import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.theme.isDark
 
 /** Reads the build's settings from Info.plist (the xcconfig sets them per configuration). */
-private fun configure() {
+internal fun configure() {
     val info = NSBundle.mainBundle
     (info.objectForInfoDictionaryKey("SchautrackServer") as? String)?.takeIf { it.isNotBlank() }?.let { AppConfig.defaultServer = it }
     (info.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String)?.let { AppConfig.versionName = it }

@@ -476,6 +476,12 @@ func (h *V1Handler) EstimateV1(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if required, _ := body["consentRequired"].(bool); required {
+		apierr.Write(w, r, apierr.New(http.StatusForbidden, "ai-photo-consent-required",
+			"AI photo consent required", detail))
+		return
+	}
+
 	switch {
 	case cap.status == http.StatusRequestEntityTooLarge:
 		apierr.Write(w, r, apierr.New(cap.status, "body-too-large",
