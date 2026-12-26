@@ -38,3 +38,28 @@ test('a slow day switch leaves the old day visible but not actionable', async ({
   expect(psql(`SELECT count(*) FROM calorie_entries WHERE user_id = ${u.id} AND entry_name = 'Stale m5'`)).toBe('1');
   await context.close();
 });
+
+// Walkthrough follow-up: offline, the day query pauses and keepPreviousData
+// kept today's rows and ring total under the previous day's header for good.
+test('an offline day switch shows an error, not the previous day', async ({ browser }) => {
+  const u = createIsolatedUser('day-switch-stale');
+  psql(`UPDATE users SET onboarding_completed_at = NOW() WHERE id = ${u.id}`);
+  psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name) VALUES (${u.id}, CURRENT_DATE, 300, 'Stale m5')`);
+
+  const { context, page } = await loginUser(browser, u.email, u.password);
+  await page.goto('/dashboard');
+  const row = page.getByRole('button', { name: 'Stale m5' });
+  await expect(row).toBeVisible({ timeout: 15000 });
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(page.getByTestId('day-unavailable').getByRole('alert')).toBeVisible();
+  await expect(page.getByTestId('day-unavailable')).toContainText(/offline/i);
+  await expect(row).toHaveCount(0);
+
+  // Back online, the day loads by itself.
+  await context.setOffline(false);
+  await expect(page.getByTestId('day-unavailable')).toHaveCount(0, { timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Entries/ })).toBeVisible();
+  await context.close();
+});

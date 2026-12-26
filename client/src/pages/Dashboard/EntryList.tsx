@@ -13,6 +13,7 @@ import { nextToastSeq, toastAccount, useToastStore } from '@/stores/toastStore';
 import { Check, MoreHorizontal, Bookmark, Trash2 } from 'lucide-react';
 import { InlineEditInput } from '@/components/ui/InlineEditInput';
 import { Button } from '@/components/ui/button';
+import { ABOVE_TOASTS } from '@/lib/toaster';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -454,7 +455,10 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
               data-testid="entry-kcal"
               data-kcal=""
               data-edit-field="amount"
-              aria-label={`${caloriesLabel} ${entry.amount || '–'} kcal`}
+              // A saved entry always counts what it holds: a macros-only entry
+              // (auto-calc off) adds 0 kcal to the ring, so it says 0 here too,
+              // not a "–" that reads as unsaved or still loading.
+              aria-label={`${caloriesLabel} ${entry.amount ?? 0} kcal`}
               disabled={!kcalEditable}
               onClick={() => kcalEditable && handleEdit('amount', entry.amount)}
               onKeyDown={blockRepeat}
@@ -463,7 +467,7 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
                 kcalEditable ? 'cursor-pointer hover:bg-accent' : 'cursor-default',
               )}
             >
-              <span data-value="">{entry.amount || '–'}</span>{' '}
+              <span data-value="">{entry.amount ?? 0}</span>{' '}
               <span className="ml-1 text-xs font-normal text-muted-foreground">kcal</span>
             </button>
           )
@@ -484,6 +488,11 @@ function EntryRow({ entry, canEdit, enabledMacros, caloriesEnabled, autoCalcCalo
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
+              // Above the toaster: an "Entry tracked" or Undo toast sits low on
+              // a phone, right where this menu's Delete lands. The open menu is
+              // what the user is acting on, so it covers the toast until it
+              // closes; the toast (and its Undo) is still there afterwards.
+              className={ABOVE_TOASTS}
               onCloseAutoFocus={(e) => {
                 if (pendingDeleteFocus.current) {
                   pendingDeleteFocus.current = false;
