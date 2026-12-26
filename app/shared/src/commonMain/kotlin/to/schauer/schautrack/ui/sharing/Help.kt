@@ -7,6 +7,13 @@ import to.schauer.schautrack.data.model.Me
 /** The project's repository: the web's AboutLinks fallback, and where Report issue files. */
 const val REPO_URL = "https://github.com/schaurian/schautrack"
 
+/**
+ * The project's privacy policy (schautrack.com, served from gh-pages): the apps'
+ * policy that Google Play and the App Store require inside the app. It covers the
+ * apps on any server; a server's own data is its operator's (said on that page).
+ */
+const val PRIVACY_POLICY_URL = "https://schautrack.com/privacy"
+
 /** GitHub's new-issue form, as the server's release provider builds it (`{title}`, `{body}` substituted). */
 const val NEW_ISSUE_TEMPLATE = "$REPO_URL/issues/new?title={title}&body={body}"
 

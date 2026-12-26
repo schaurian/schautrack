@@ -1,5 +1,6 @@
 {
   "about": {
+    "privacy": "Privacy policy",
     "source": "Source code",
     "title": "About",
     "version": "Version {{version}}"

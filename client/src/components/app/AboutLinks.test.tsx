@@ -33,4 +33,11 @@ describe('AboutLinks', () => {
     render(<AboutLinks variant="footer" />);
     expect(screen.getByText('Version v2.9.1')).toBeInTheDocument();
   });
+
+  it.each(['footer', 'settings'] as const)('links the project privacy policy in the %s', (variant) => {
+    render(<AboutLinks variant={variant} />);
+    const link = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(link).toHaveAttribute('href', 'https://schautrack.com/privacy');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
 });

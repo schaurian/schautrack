@@ -159,6 +159,7 @@
     "toHome": "Vai alla pagina iniziale"
   },
   "about": {
+    "privacy": "Informativa sulla privacy",
     "title": "Informazioni",
     "version": "Versione {{version}}",
     "source": "Codice sorgente"

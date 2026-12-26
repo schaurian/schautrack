@@ -5,4 +5,5 @@
 <resources>
     <string name="signout_token_not_revoked">Wylogowano na tym urządzeniu. Nie udało się unieważnić tokena dostępu aplikacji na serwerze; możesz go unieważnić w Konto → Tokeny API.</string>
     <string name="session_ended">Twoja sesja została zakończona. Zaloguj się ponownie.</string>
+    <string name="privacy_policy">Polityka prywatności</string>
 </resources>

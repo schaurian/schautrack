@@ -33,6 +33,7 @@ import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.Tab
 import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.sharing.DeviceInfo
+import to.schauer.schautrack.ui.sharing.PRIVACY_POLICY_URL
 import to.schauer.schautrack.ui.sharing.REPO_URL
 import to.schauer.schautrack.ui.sharing.displayVersion
 import to.schauer.schautrack.ui.sharing.reportIssueUrl
@@ -42,9 +43,9 @@ import to.schauer.schautrack.platform.LocalPlatform
 
 /**
  * Settings → Help & about (L5): the welcome tour (replay through [tour], then
- * Today), About (the app's version, source code and the API reference; the
- * web dropped its imprint, privacy and terms pages, owner decision in
- * 83ea37d3, so the app has no legal links either), and Report an Issue with
+ * Today), About (the app's version, source code, the API reference and the
+ * project's privacy policy, which the stores require inside the app; the web
+ * dropped its per-server imprint, privacy and terms pages in 83ea37d3), and Report an Issue with
  * the server version. Every link opens with [openInBrowser] (a Custom Tab).
  */
 @Composable
@@ -76,6 +77,7 @@ fun HelpSection(
             Column {
                 AboutLink(stringResource(Res.string.common__about_source), "about-source") { openInBrowser(REPO_URL) }
                 AboutLink(stringResource(Res.string.settings__apitokens_speclink), "about-api-docs") { openInBrowser("$base/api/v1/docs") }
+                AboutLink(stringResource(Res.string.privacy_policy), "about-privacy") { openInBrowser(PRIVACY_POLICY_URL) }
                 Text(
                     stringResource(Res.string.common__about_version, aboutVersion(me.server.version, AppConfig.versionName, AppConfig.platformName)),
                     Modifier.padding(top = 4.dp).testTag("about-version"),

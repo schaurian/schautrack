@@ -5,4 +5,5 @@
 <resources>
     <string name="signout_token_not_revoked">Disconnesso su questo dispositivo. Non è stato possibile revocare il token di accesso dell'app sul server; puoi revocarlo in Account → Token API.</string>
     <string name="session_ended">La tua sessione è terminata. Accedi di nuovo.</string>
+    <string name="privacy_policy">Informativa sulla privacy</string>
 </resources>
