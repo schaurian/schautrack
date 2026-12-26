@@ -363,129 +363,138 @@ export default function EntryForm({ selectedDate, caloriesEnabled, autoCalcCalor
   const macroCols = enabledMacros.length <= 1 ? 'grid-cols-1' : enabledMacros.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-      {/* Name + quantity */}
-      <div className="flex items-end gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Label htmlFor="entry-name">{t('entries.nameFieldLabel')}</Label>
-          <Input
-            id="entry-name"
-            type="text"
-            aria-label={t('entries.foodNameAriaLabel')}
-            data-autofocus
-            autoComplete="off"
-            placeholder={t('entries.foodNamePlaceholder')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => setName((n) => n.trim())}
-            maxLength={120}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium" aria-hidden="true">{t('entries.qtyLabel')}</span>
-          <QuantityStepper value={quantity} onChange={handleQuantityChange} className="h-11 lg:h-9" />
-        </div>
-      </div>
-
-      {/* Calories */}
-      {caloriesEnabled && (() => {
-        const f = fieldProps('calories', 'entry-calories', autoCalcCalories ? undefined : amount, 'kcal');
-        return (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="entry-calories">{t('entries.caloriesLabel')}</Label>
-            <div className="relative">
-              <Input
-                {...f.inputProps}
-                className={cn('tabular-nums', autoCalcCalories && 'cursor-not-allowed bg-muted text-muted-foreground')}
-                type="text"
-                inputMode="tel"
-                value={autoCalcCalories ? (computedCalories ?? '') : amount}
-                onChange={(e) => { setAmount(e.target.value); clearError('calories'); }}
-                readOnly={autoCalcCalories}
-              />
-              {f.preview}
-            </div>
-            {f.error}
+    // display: contents, so the form draws no box of its own: the sticky Track
+    // row's containing block is then Add food's whole form view, not the form.
+    // A sticky box cannot leave its containing block, so with the form as that
+    // block the Saved and Recent rows above it pushed Track below the fold.
+    <form onSubmit={handleSubmit} className="contents" noValidate>
+      <div className="flex flex-col gap-4">
+        {/* Name + quantity */}
+        <div className="flex items-end gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Label htmlFor="entry-name">{t('entries.nameFieldLabel')}</Label>
+            <Input
+              id="entry-name"
+              type="text"
+              aria-label={t('entries.foodNameAriaLabel')}
+              data-autofocus
+              autoComplete="off"
+              placeholder={t('entries.foodNamePlaceholder')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => setName((n) => n.trim())}
+              maxLength={120}
+            />
           </div>
-        );
-      })()}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium" aria-hidden="true">{t('entries.qtyLabel')}</span>
+            <QuantityStepper value={quantity} onChange={handleQuantityChange} className="h-11 lg:h-9" />
+          </div>
+        </div>
 
-      {/* Macros */}
-      {enabledMacros.length > 0 && (
-        <div className={cn('grid gap-3', macroCols)}>
-          {enabledMacros.map((key) => {
-            const f = fieldProps(key, `entry-macro-${key}`, macros[key], 'g');
-            return (
-              <div key={key} className="flex min-w-0 flex-col gap-1.5">
-                <Label htmlFor={`entry-macro-${key}`}>
-                  {MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key}
-                </Label>
-                <div className="relative">
-                  <Input
-                    {...f.inputProps}
-                    className="tabular-nums"
-                    type="text"
-                    // "tel", like calories: the "numeric" keypad has no
-                    // * + . or , so neither an expression nor a decimal
-                    // could be typed on a phone.
-                    inputMode="tel"
-                    value={macros[key] || ''}
-                    onChange={(e) => handleMacroChange(key, e.target.value)}
-                  />
-                  {f.preview}
-                </div>
-                {f.error}
+        {/* Calories */}
+        {caloriesEnabled && (() => {
+          const f = fieldProps('calories', 'entry-calories', autoCalcCalories ? undefined : amount, 'kcal');
+          return (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="entry-calories">{t('entries.caloriesLabel')}</Label>
+              <div className="relative">
+                <Input
+                  {...f.inputProps}
+                  className={cn('tabular-nums', autoCalcCalories && 'cursor-not-allowed bg-muted text-muted-foreground')}
+                  type="text"
+                  inputMode="tel"
+                  value={autoCalcCalories ? (computedCalories ?? '') : amount}
+                  onChange={(e) => { setAmount(e.target.value); clearError('calories'); }}
+                  readOnly={autoCalcCalories}
+                />
+                {f.preview}
               </div>
-            );
-          })}
-        </div>
-      )}
+              {f.error}
+            </div>
+          );
+        })()}
 
-      {showQtyPreview && (
-        <p className="-mt-2 text-xs tabular-nums text-muted-foreground">
-          {t('entries.qtyMacrosPreview', { count: quantity })}
-        </p>
-      )}
+        {/* Macros */}
+        {enabledMacros.length > 0 && (
+          <div className={cn('grid gap-3', macroCols)}>
+            {enabledMacros.map((key) => {
+              const f = fieldProps(key, `entry-macro-${key}`, macros[key], 'g');
+              return (
+                <div key={key} className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={`entry-macro-${key}`}>
+                    {MACRO_LABELS[key as keyof typeof MACRO_LABELS]?.label || key}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      {...f.inputProps}
+                      className="tabular-nums"
+                      type="text"
+                      // "tel", like calories: the "numeric" keypad has no
+                      // * + . or , so neither an expression nor a decimal
+                      // could be typed on a phone.
+                      inputMode="tel"
+                      value={macros[key] || ''}
+                      onChange={(e) => handleMacroChange(key, e.target.value)}
+                    />
+                    {f.preview}
+                  </div>
+                  {f.error}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-      {/* Date + save as quick-add. The date stays a native input, always
-          shown: typed dates are filled directly (entries, entry-form specs). */}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="entry-date">{t('addFood.date')}</Label>
-          <DateInput
-            id="entry-date"
-            aria-label={t('entries.entryDateAriaLabel')}
-            className="w-auto"
-            value={date}
-            max={maxDate}
-            onChange={(e) => {
-              dateTouched.current = true;
-              setDate(e.target.value);
-            }}
-            // `max` limits the picker; a typed day past it is pulled back here.
-            onBlur={() => setDate(entryDate)}
-          />
+        {showQtyPreview && (
+          <p className="-mt-2 text-xs tabular-nums text-muted-foreground">
+            {t('entries.qtyMacrosPreview', { count: quantity })}
+          </p>
+        )}
+
+        {/* Date + save as quick-add. The date stays a native input, always
+            shown: typed dates are filled directly (entries, entry-form specs). */}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="entry-date">{t('addFood.date')}</Label>
+            <DateInput
+              id="entry-date"
+              aria-label={t('entries.entryDateAriaLabel')}
+              className="w-auto"
+              value={date}
+              max={maxDate}
+              onChange={(e) => {
+                dateTouched.current = true;
+                setDate(e.target.value);
+              }}
+              // `max` limits the picker; a typed day past it is pulled back here.
+              onBlur={() => setDate(entryDate)}
+            />
+          </div>
+          <LoadingButton
+            type="button"
+            variant="outline"
+            className="ml-auto"
+            onClick={handleSaveAsFood}
+            loading={savingFood}
+            disabled={!canSaveAsFood}
+            title={canSaveAsFood ? t('entries.saveAsTemplateTitle') : t('entries.addNameAndValuesFirstTitle')}
+          >
+            {!savingFood && <Bookmark aria-hidden="true" />}
+            {t('entries.saveAsQuickAddLabel')}
+          </LoadingButton>
         </div>
-        <LoadingButton
-          type="button"
-          variant="outline"
-          className="ml-auto"
-          onClick={handleSaveAsFood}
-          loading={savingFood}
-          disabled={!canSaveAsFood}
-          title={canSaveAsFood ? t('entries.saveAsTemplateTitle') : t('entries.addNameAndValuesFirstTitle')}
-        >
-          {!savingFood && <Bookmark aria-hidden="true" />}
-          {t('entries.saveAsQuickAddLabel')}
-        </LoadingButton>
       </div>
 
       {/* Sticky Track row. Inside the form (not the dialog's footer slot) so
           it stays the form's own submit button and hides with the form when
-          another view of Add food is showing. Sticks at -1rem: a sticky box
+          another view of Add food is showing. It sticks within the parent's
+          flex column (see the form's display: contents above), so it stays on
+          screen however tall the chip rows grow. Sticks at -1rem: a sticky box
           stops at the scroll container's padding, and the dialog body's 1rem
-          bottom padding would otherwise let fields show through below it. */}
-      <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-2 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6 md:pb-4">
+          bottom padding would otherwise let fields show through below it.
+          mt-1 + the parent's gap-5 keep the old 1.5rem above it. */}
+      <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-1 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6 md:pb-4">
         <LoadingButton
           type="submit"
           size="lg"

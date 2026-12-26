@@ -39,7 +39,12 @@ with_lock() {          # with_lock <timeout-s> cmd...
   local t=$1; shift
   exec 9>"$LOCK"
   flock -w "$t" 9 || { echo "schautrack-emu: lock busy (another agent?)" >&2; exit 75; }
-  "$@"
+  # fd 9 closed for everything the command starts: the lock lives on as long as
+  # this shell holds it (bash keeps a close-on-exec copy while the function
+  # runs), but a child that outlives us must not. The first adb call starts
+  # the adb server daemon, which used to inherit fd 9 and keep the lock held
+  # until it exited, so every later up/down/status said "lock busy".
+  "$@" 9>&-
 }
 
 # Anchored to the binary (launcher or qemu), so an ssh/bash command line that
@@ -53,8 +58,8 @@ do_up() {
   if [ -z "$(emu_pid)" ]; then
     "$ADB" start-server >/dev/null 2>&1 || true
     echo "=== $(date -Is) up" >>"$LOG"
-    # Detached, stdio off the ssh session, lock fd 9 closed in the child.
-    setsid nohup "$EMU" "${EMU_FLAGS[@]}" </dev/null >>"$LOG" 2>&1 9>&- &
+    # Detached, stdio off the ssh session (fd 9 is closed by with_lock).
+    setsid nohup "$EMU" "${EMU_FLAGS[@]}" </dev/null >>"$LOG" 2>&1 &
   fi
   local gone=0
   while :; do
