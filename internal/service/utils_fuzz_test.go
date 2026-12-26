@@ -3,8 +3,19 @@ package service
 import (
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 )
+
+// typedAsDecimal reports whether s, once trimmed, is made only of the
+// characters of a decimal number: digits, separators, signs and the exponent
+// the weight parsers keep on purpose (TestParseAmountVsParseWeightSyntaxDivergence).
+// It is deliberately not the parser's own grammar: it is the oracle the parsers
+// are checked against, so a hex float ("0x1p3") or a digit separator ("1_0")
+// that strconv.ParseFloat would read is caught here.
+func typedAsDecimal(s string) bool {
+	return strings.Trim(strings.TrimSpace(s), "0123456789.,+-eE") == ""
+}
 
 // FuzzParseWeight drives the weight parser with arbitrary strings.
 //
@@ -19,7 +30,10 @@ import (
 //   - Ok implies Value <= MaxWeight;
 //   - Ok implies Value is neither NaN nor ±Inf;
 //   - Ok implies the accepted value re-parses to itself, so what is stored can
-//     be read back and re-submitted unchanged.
+//     be read back and re-submitted unchanged;
+//   - Ok implies the input was typed as a decimal: digits, a decimal
+//     separator, a sign, an exponent. Hex floats and underscores used to be
+//     accepted as whatever Go syntax made of them ("0x1p3" stored 8 kg).
 func FuzzParseWeight(f *testing.F) {
 	seeds := []string{
 		// Accepted rows from TestParseWeight / TestParseWeightValid.
@@ -48,6 +62,10 @@ func FuzzParseWeight(f *testing.F) {
 		}
 		if math.IsNaN(got.Value) || math.IsInf(got.Value, 0) {
 			t.Fatalf("ParseWeight(%q) = Ok with non-finite Value %v", input, got.Value)
+		}
+		if !typedAsDecimal(input) {
+			t.Fatalf("ParseWeight(%q) = Ok with Value %v, but the input is not a plain decimal",
+				input, got.Value)
 		}
 		if got.Value <= 0 {
 			t.Fatalf("ParseWeight(%q) = Ok with Value %v; Ok must imply Value > 0 "+
@@ -78,7 +96,8 @@ func FuzzParseWeight(f *testing.F) {
 //   - !ok implies the returned percentage is 0;
 //   - ok implies pct > 0 (weight_entries_body_fat_range CHECK);
 //   - ok implies pct <= MaxBodyFatPct;
-//   - ok implies pct is finite and re-parses to itself.
+//   - ok implies pct is finite and re-parses to itself;
+//   - ok implies the input was typed as a plain decimal (as FuzzParseWeight).
 func FuzzParseBodyFat(f *testing.F) {
 	seeds := []string{
 		// Accepted rows from TestParseBodyFat.
@@ -89,7 +108,7 @@ func FuzzParseBodyFat(f *testing.F) {
 		// Sub-rounding positives — the issue #302 class for one decimal.
 		"0.04", "0.049", "0,04", "0.01",
 		// Shapes strconv.ParseFloat quietly accepts.
-		"1e1", "0x1p-2", "+5", ".5", "5.",
+		"1e1", "0x1p-2", "0x1p3", "1_0", "+5", ".5", "5.",
 	}
 	for _, s := range seeds {
 		f.Add(s)
@@ -106,6 +125,9 @@ func FuzzParseBodyFat(f *testing.F) {
 		}
 		if math.IsNaN(pct) || math.IsInf(pct, 0) {
 			t.Fatalf("ParseBodyFat(%q) = ok with non-finite value %v", input, pct)
+		}
+		if !typedAsDecimal(input) {
+			t.Fatalf("ParseBodyFat(%q) = ok with %v, but the input is not a plain decimal", input, pct)
 		}
 		if pct <= 0 {
 			t.Fatalf("ParseBodyFat(%q) = ok with value %v; ok must imply pct > 0 "+

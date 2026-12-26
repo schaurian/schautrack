@@ -3,25 +3,31 @@ package middleware
 import (
 	"net/http"
 	"net/url"
-	"time"
+
+	"schautrack/internal/service"
 )
 
-// normalizeTimezone decodes a possibly URL-encoded IANA zone and returns it
-// only if it parses as a real location. Covers legacy cookies from the old
-// Node.js backend that stored values like "Europe%2FBerlin" via Express's
-// default cookie encoding.
+// normalizeTimezone returns raw when it names a zone a user can hold, else the
+// URL-decoded raw when that does, else "". The decoding covers legacy cookies
+// from the old Node.js backend that stored values like "Europe%2FBerlin" via
+// Express's default cookie encoding (encodeURIComponent).
+//
+// Two defects found by FuzzNormalizeTimezone:
+//   - the value was decoded with url.QueryUnescape, which turns "+" into a
+//     space, so a real zone such as "Etc/GMT+5" became "Etc/GMT 5" and was
+//     dropped. The raw value is now tried first, and the fallback decodes with
+//     url.PathUnescape, which leaves "+" alone;
+//   - it accepted anything time.LoadLocation loads, which includes "Local"
+//     (the server's own zone). registrationTimezone then stored "Local" as the
+//     new account's zone. service.ValidTimezone refuses it, as it refuses "".
 func normalizeTimezone(raw string) string {
-	if raw == "" {
-		return ""
+	if service.ValidTimezone(raw) {
+		return raw
 	}
-	candidate := raw
-	if decoded, err := url.QueryUnescape(raw); err == nil {
-		candidate = decoded
+	if decoded, err := url.PathUnescape(raw); err == nil && decoded != raw && service.ValidTimezone(decoded) {
+		return decoded
 	}
-	if _, err := time.LoadLocation(candidate); err != nil {
-		return ""
-	}
-	return candidate
+	return ""
 }
 
 // RememberClientTimezone stores the client's timezone from the X-Timezone header

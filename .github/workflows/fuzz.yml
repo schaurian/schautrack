@@ -17,15 +17,21 @@ name: Nightly Fuzz
 # into `internal/<pkg>/testdata/fuzz/<Target>/` in a PR to make it a permanent
 # regression seed.
 
+# Schedule and manual dispatch only — never push or pull_request. A run that
+# appears queued right after a main push (2026-12-23 11:01Z, six minutes after
+# a merge) is still this cron: GitHub fires scheduled workflows late under
+# load, hours late on the top of the hour, and the history shows 04:00 runs
+# starting anywhere from 09:43 to 23:55 UTC. The odd minute below is GitHub's
+# own advice for fewer dropped and delayed schedules.
 on:
   schedule:
-    - cron: '0 4 * * *' # 04:00 UTC daily
+    - cron: '17 3 * * *' # 03:17 UTC daily
   workflow_dispatch:
     inputs:
       fuzztime:
-        description: 'Per-target fuzz duration (any Go duration, e.g. 5m)'
+        description: 'Per-target fuzz duration (any Go duration, e.g. 3m)'
         required: false
-        default: '5m'
+        default: '3m'
 
 permissions:
   contents: read
@@ -50,6 +56,11 @@ jobs:
       # Every target runs even when one of them finds something — a crasher in
       # one parser says nothing about the others.
       fail-fast: false
+      # main-ha-schautrack is also where main pushes build and deploy to
+      # staging, and a late cron can land in the working day. Two fuzz jobs at
+      # a time leave the rest of the pool to them. 19 targets x (3 min fuzz +
+      # ~1.5 min setup) / 2 is about 45 minutes of wall time for the night.
+      max-parallel: 2
       matrix:
         include:
           - { package: ./internal/service/, target: FuzzParseAmount }
@@ -60,6 +71,17 @@ jobs:
           - { package: ./internal/handler/, target: FuzzTruncateUTF8 }
           - { package: ./internal/handler/, target: FuzzDecodeCursor }
           - { package: ./internal/handler/, target: FuzzDecodeV1 }
+          - { package: ./internal/handler/, target: FuzzParseImportData }
+          - { package: ./internal/handler/, target: FuzzImportExportRoundTrip }
+          - { package: ./internal/handler/, target: FuzzOptional }
+          - { package: ./internal/handler/, target: FuzzBarcodeLookup }
+          - { package: ./internal/handler/, target: FuzzBuildEntryUpdates }
+          - { package: ./internal/handler/, target: FuzzIdempotencyKey }
+          - { package: ./internal/handler/, target: FuzzSanitizeDateRange }
+          - { package: ./internal/service/, target: FuzzVerifyCaptcha }
+          - { package: ./internal/service/, target: FuzzValidateTimeOfDay }
+          - { package: ./internal/service/, target: FuzzTimezoneHelpers }
+          - { package: ./internal/middleware/, target: FuzzNormalizeTimezone }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,7 +122,7 @@ jobs:
           # passed as data rather than spliced into the script text (zizmor:
           # template-injection). matrix.package / matrix.target stay inline:
           # they can only ever be the literal values in the include list above.
-          FUZZTIME: ${{ inputs.fuzztime || '5m' }}
+          FUZZTIME: ${{ inputs.fuzztime || '3m' }}
 
       # A failing target writes its reproducer to
       # internal/<pkg>/testdata/fuzz/<Target>/<hash>.
