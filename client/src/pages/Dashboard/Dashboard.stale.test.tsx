@@ -15,8 +15,9 @@ vi.mock('@/api/plan', () => ({ getPlan: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/notes', () => ({ getNote: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/settings', () => ({ getSettings: vi.fn() }));
 vi.mock('@/api/savedFoods', () => ({ listSavedFoods: vi.fn(() => new Promise(() => {})), listSavedFoodsWithShared: vi.fn(() => new Promise(() => {})) }));
-// The todo list itself is tested on its own; here only the zone it is given matters.
-vi.mock('./TodoList', () => ({ default: (p: { timezone: string }) => <div data-testid="todo-list" data-tz={p.timezone} /> }));
+// The todo list is tested on its own (TodoList.test.tsx, and the zone it gets
+// in Dashboard.todoZone.test.tsx).
+vi.mock('./TodoList', () => ({ default: () => null }));
 
 import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
@@ -81,25 +82,5 @@ describe('Dashboard day switch on a slow network', () => {
     expect(stale).toHaveAttribute('aria-busy', 'true');
     const weight = screen.getByText(/82[.,]5/).closest('[data-stale]');
     expect(weight).toHaveAttribute('inert');
-  });
-});
-
-// WEB-13: a friend's todos are judged overdue by THEIR clock, not the viewer's.
-describe('Dashboard todo timezone', () => {
-  beforeEach(() => {
-    vi.mocked(getDashboard).mockResolvedValue(DASHBOARD);
-    vi.mocked(getDayEntries).mockReset().mockResolvedValue({ entries: [] } as never);
-    vi.mocked(getWeightDay).mockReset().mockResolvedValue({ entry: null } as never);
-    vi.mocked(getSettings).mockResolvedValue({ acceptedLinks: [{ userId: 2, timezone: 'America/New_York', macros_enabled: {} }] } as never);
-  });
-
-  it('uses your zone on your own day', async () => {
-    renderAt('/dashboard');
-    expect(await screen.findByTestId('todo-list')).toHaveAttribute('data-tz', 'Europe/Berlin');
-  });
-
-  it("uses the friend's zone on their day", async () => {
-    renderAt('/dashboard?user=2');
-    expect(await screen.findByTestId('todo-list')).toHaveAttribute('data-tz', 'America/New_York');
   });
 });
