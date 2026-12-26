@@ -1,8 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
-     the rest of the app-only wording stays English. Keep the keys in step with
-     the other languages (AppStringsLocalesTest). -->
+<!-- Translations of every app-only string (values/strings_app.xml). Keep the
+     keys in step with the English file (AppStringsLocalesTest). -->
 <resources>
+    <string name="theme_base_black">Zwart</string>
+    <string name="theme_base_dark_grey">Donkergrijs</string>
+    <string name="theme_base_graphite">Grafiet</string>
+    <string name="theme_dark_background">Donkere achtergrond</string>
+    <string name="rescope_title">Log opnieuw in om nieuwe functies te gebruiken</string>
+    <string name="rescope_body">Deze versie van de app kan meer. Log nog één keer in zodat hij de server om toegang kan vragen.</string>
+    <string name="open_in_browser">Opent in je browser</string>
+    <string name="rescope_later">Niet nu</string>
+    <string name="server_too_old_title">Deze server is te oud voor de app</string>
+    <string name="server_too_old_body">De server draait versie %1$s; deze app heeft %2$s of nieuwer nodig. Vraag de beheerder om hem bij te werken, of gebruik intussen de webversie.</string>
+    <string name="server_too_old_open">Webversie openen</string>
+    <string name="login_server_label">Serveradres</string>
+    <string name="login_server_placeholder">https://jouw-server.example</string>
+    <string name="login_server_help">Het adres van de Schautrack-server die je gebruikt. Vraag het aan de beheerder als je het niet zeker weet. De app onthoudt het.</string>
+    <string name="passkey_needs_android14">Passkeys hebben Android 14 of nieuwer nodig op dit apparaat.</string>
+    <string name="app_language_automatic">Automatisch (taal van het apparaat)</string>
+    <string name="plan_edit_goal">Doel bewerken</string>
+    <string name="plan_set_goal">Stel een doel in</string>
+    <string name="weight_history_title">Gewichtsgeschiedenis</string>
+    <string name="weight_history_empty">Nog geen gewicht bijgehouden.</string>
+    <string name="timezone_use_device">Tijdzone van het apparaat gebruiken (%1$s)</string>
+    <string name="tokens_this_device">Dit apparaat</string>
+    <string name="export_saved">Export opgeslagen.</string>
+    <string name="reauth_other_account">Die inlog hoort bij een ander account. Log opnieuw in met het account dat hierboven staat.</string>
     <string name="signout_token_not_revoked">Afgemeld op dit apparaat. Het toegangstoken van de app kon niet op de server worden ingetrokken; je kunt het intrekken onder Account → API-tokens.</string>
     <string name="session_ended">Je sessie is beëindigd. Log opnieuw in.</string>
     <string name="privacy_policy">Privacybeleid</string>

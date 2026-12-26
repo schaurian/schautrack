@@ -18,7 +18,7 @@
     "autoCalculate": "Calculer automatiquement les calories",
     "autoCalcFormula": "P×4 + G×4 + L×9",
     "threshold": "Seuil",
-    "thresholdHelp": "Marge tolérée avant qu’un objectif passe du jaune au rouge : à 10 %, une limite de 2000 kcal devient rouge au-delà de 2200 kcal.",
+    "thresholdHelp": "Marge tolérée avant qu'un objectif passe du jaune au rouge : à 10 %, une limite de 2000 kcal devient rouge au-delà de 2200 kcal.",
     "unitKcal": "kcal",
     "unitGram": "g"
   },
@@ -52,14 +52,15 @@
     "description": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré(s).",
     "manage": "Gérer les aliments enregistrés",
     "description_one": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistré.",
+    "description_many": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistrés.",
     "description_other": "Les aliments que vous ajoutez à nouveau d'un geste. {{count}} enregistrés."
   },
   "ai": {
-    "consentGiven": "Les photos de repas sont envoyées à {{provider}} quand tu appuies sur Estimer. Tu l’as accepté à la première utilisation.",
+    "consentGiven": "Les photos de repas sont envoyées à {{provider}} lorsque vous appuyez sur Estimer. Vous l'avez accepté lors de la première utilisation.",
     "consentWithdraw": "Retirer le consentement pour les photos",
     "consentWithdrawn": "Consentement retiré. Schautrack redemandera avant la prochaine estimation photo.",
     "heading": "Paramètres IA",
-    "keySavedHint": "Ta clé API se terminant par {{last4}} est enregistrée.",
+    "keySavedHint": "Votre clé API se terminant par {{last4}} est enregistrée.",
     "provider": "Fournisseur",
     "providerDefault": "Par défaut",
     "modelLabel": "Modèle (facultatif)",
@@ -71,7 +72,7 @@
     "keySaved": "Clé API enregistrée",
     "keySaveFailed": "Échec de l'enregistrement de la clé API",
     "removeKey": "Supprimer ma clé API",
-    "removeKeyHint": "Supprime ta clé et rétablit le fournisseur et le modèle par défaut.",
+    "removeKeyHint": "Supprime votre clé et rétablit le fournisseur et le modèle par défaut.",
     "resetDefaults": "Rétablir les valeurs par défaut",
     "settingsCleared": "Paramètres IA effacés",
     "clearFailed": "Échec de l'effacement des paramètres IA"
@@ -144,6 +145,7 @@
     "removeFailed": "Échec du retrait de la clé d'accès",
     "renameFailed": "Échec du renommage",
     "countUsed_one": "{{count}} clé(s) d'accès sur 10 utilisées.",
+    "countUsed_many": "{{count}} clé(s) d'accès sur 10 utilisées.",
     "countUsed_other": "{{count}} clé(s) d'accès sur 10 utilisées."
   },
   "oidc": {
@@ -364,6 +366,7 @@
     "usedBy": "Utilisé par {{email}}",
     "usersHeading": "Utilisateurs ({{count}})",
     "usersHeading_one": "Utilisateurs ({{count}})",
+    "usersHeading_many": "Utilisateurs ({{count}})",
     "usersHeading_other": "Utilisateurs ({{count}})",
     "verified": "Vérifié"
   },
@@ -393,17 +396,18 @@
     "data": "Vos données",
     "support": "Assistance",
     "admin": "Administration",
-    "adminLink": "Ouvrir le panneau d’administration",
+    "adminLink": "Ouvrir le panneau d'administration",
     "danger": "Zone de danger",
     "description": "Connexion, sécurité et vos données",
     "notLinked": "Non lié",
-    "passkeyCount_one": "{{count}} clé d’accès",
-    "passkeyCount_other": "{{count}} clés d’accès",
+    "passkeyCount_one": "{{count}} clé d'accès",
+    "passkeyCount_many": "{{count}} clés d'accès",
+    "passkeyCount_other": "{{count}} clés d'accès",
     "passkeyNone": "Aucune"
   },
   "confirmUnlink": {
     "title": "Dissocier {{provider}} ?",
-    "body": "Vous pourrez le lier à nouveau plus tard. Assurez-vous d’avoir encore un autre moyen de vous connecter.",
+    "body": "Vous pourrez le lier à nouveau plus tard. Assurez-vous d'avoir encore un autre moyen de vous connecter.",
     "confirm": "Dissocier"
   },
   "adminTabs": {
@@ -414,7 +418,7 @@
   "confirmDeleteUser": {
     "title": "Supprimer {{email}} ?",
     "body": "Cela supprime le compte et toutes ses données. Action irréversible.",
-    "confirm": "Supprimer l’utilisateur"
+    "confirm": "Supprimer l'utilisateur"
   },
   "twofaSteps": {
     "scan": "Scannez le code QR",

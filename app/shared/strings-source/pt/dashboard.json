@@ -55,6 +55,7 @@
     "customRangeTo": "a",
     "customRangeApply": "Aplicar",
     "rangeDays_one": "{{count}}d",
+    "rangeDays_many": "{{count}}d",
     "rangeDays_other": "{{count}}d",
     "editLabelAriaLabel": "Editar etiqueta de {{label}}",
     "clickToEditLabelTitle": "Clique para editar etiqueta",
@@ -97,6 +98,7 @@
     "qtyLabel": "Qtd",
     "caloriesLabel": "Calorias",
     "qtyMacrosPreview_one": "{{count}}× macros",
+    "qtyMacrosPreview_many": "{{count}}× macros",
     "qtyMacrosPreview_other": "{{count}}× macros",
     "entryDateAriaLabel": "Data do registo",
     "estimateAiAriaLabel": "Estimar calorias com IA",
@@ -114,7 +116,7 @@
     "unnamedEntryFallback": "registo",
     "toastInvalidCalorieAmount": "Quantidade de calorias inválida",
     "toastTracked": "Registo adicionado",
-    "toastTrackFailed": "Falha ao registar entrada",
+    "toastTrackFailed": "Falha ao adicionar o registo",
     "toastSavedFood": "\"{{name}}\" guardado",
     "toastSaveFoodFailed": "Falha ao guardar comida",
     "toastSavedAsQuickAdd": "\"{{name}}\" adicionado aos alimentos guardados",
@@ -132,6 +134,7 @@
     "sectionTitle": "Notas",
     "savingIndicator": "A guardar...",
     "charCount_one": "{{count}}/10000",
+    "charCount_many": "{{count}}/10000",
     "charCount_other": "{{count}}/10000",
     "placeholder": "Escreva uma nota para este dia...",
     "toastSaveFailed": "Falha ao guardar nota"
@@ -212,6 +215,7 @@
       "targetWeightLabel": "Peso-Alvo",
       "title": "Configuração do objetivo",
       "weeksLabel_one": " semana",
+      "weeksLabel_many": " semanas",
       "weeksLabel_other": " semanas"
     },
     "metricsForm": {
@@ -297,6 +301,7 @@
     "chooseQuantityAriaLabel": "Escolher quantidade para {{name}}",
     "logQuantityButton": "Registar {{count}}×",
     "toastTracked_one": "Registado {{name}}",
+    "toastTracked_many": "Registado {{count}}× {{name}}",
     "toastTracked_other": "Registado {{count}}× {{name}}",
     "toastTrackFailed": "Falha ao registar",
     "toastUndoFailed": "Falha ao desfazer",
@@ -307,6 +312,7 @@
     "toastRestoreFailed": "Falha ao restaurar",
     "toastDeleteFailed": "Falha ao eliminar",
     "logQuantityButton_one": "Registar {{count}}×",
+    "logQuantityButton_many": "Registar {{count}}×",
     "logQuantityButton_other": "Registar {{count}}×",
     "addButton": "Adicionar",
     "toastInvalidValue": "Introduz um número em cada valor que preencheres.",
@@ -336,8 +342,10 @@
     "specificDaysOption": "Dias específicos",
     "missedYesterday": "Ontem",
     "missedDaysAgo_one": "{{count}}d",
+    "missedDaysAgo_many": "{{count}}d",
     "missedDaysAgo_other": "{{count}}d",
     "streakDays_one": "Sequência de {{count}} dia",
+    "streakDays_many": "Sequência de {{count}} dias",
     "streakDays_other": "Sequência de {{count}} dias",
     "hourLabel": "Hora",
     "minuteLabel": "Minuto",
@@ -361,6 +369,7 @@
     "bodyFatHint": "Opcional, se a sua balança a medir.",
     "bodyFatPlaceholder": "% gordura",
     "daysAgo_one": "há 1 dia",
+    "daysAgo_many": "há {{count}} dias",
     "daysAgo_other": "há {{count}} dias",
     "deleteButton": "Eliminar",
     "deleteEntryTitle": "Eliminar registo de peso",
@@ -381,10 +390,10 @@
     "toGo": "faltam {{amount}}"
   },
   "goalPrompt": {
-    "body": "O anel e os quadrados dos dias se preenchem em relação à sua meta. Sem ela, não há nada para medir.",
-    "cta": "Definir meta",
+    "body": "O anel e os quadrados dos dias preenchem-se em relação ao seu objetivo. Sem ele, não há nada para medir.",
+    "cta": "Definir objetivo",
     "dismiss": "Agora não",
-    "title": "Defina uma meta de calorias"
+    "title": "Defina um objetivo de calorias"
   },
   "dayHeader": {
     "previousDay": "Dia anterior",
@@ -402,6 +411,7 @@
   "addFood": {
     "methods": "Formas de adicionar",
     "photoEstimatesLeft_one": "Resta {{count}} estimativa por foto hoje",
+    "photoEstimatesLeft_many": "Restam {{count}} estimativas por foto hoje",
     "photoEstimatesLeft_other": "Restam {{count}} estimativas por foto hoje",
     "scan": "Ler código de barras",
     "photo": "Foto",
@@ -448,19 +458,21 @@
       "overLimit": "Acima de um limite",
       "overThreshold": "Bem acima de um limite",
       "pending": "Hoje, ainda aberto",
-      "under": "Dentro da meta",
+      "under": "Dentro do objetivo",
       "zero": "Nada registado"
     },
     "macroOfGoal": "{{metric}} {{total}} de {{goal}} g",
     "nextWeek": "Semana seguinte",
     "openDay": "Abrir dia",
     "previousWeek": "Semana anterior",
-    "summary": "média {{avg}} · {{onGoal}} de {{days}} na meta",
-    "summaryGoals": "{{onGoal}} de {{days}} na meta",
+    "summary": "média {{avg}} · {{onGoal}} de {{days}} no objetivo",
+    "summaryGoals": "{{onGoal}} de {{days}} no objetivo",
     "summaryNoGoal_one": "média {{avg}} · {{count}} dia registado",
+    "summaryNoGoal_many": "média {{avg}} · {{count}} dias registados",
     "summaryNoGoal_other": "média {{avg}} · {{count}} dias registados",
     "thisWeek": "Esta semana",
     "weeksAgo_one": "Há {{count}} semana",
+    "weeksAgo_many": "Há {{count}} semanas",
     "weeksAgo_other": "Há {{count}} semanas"
   }
 }

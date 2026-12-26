@@ -135,6 +135,11 @@
     <string name="common__macros_overtarget">%1$s por encima del objetivo</string>
     <string name="common__macros_protein">Proteína</string>
     <string name="common__macros_remaining">%1$s restante</string>
+    <string name="common__macros_short_carbs">C</string>
+    <string name="common__macros_short_fat">G</string>
+    <string name="common__macros_short_fiber">Fi</string>
+    <string name="common__macros_short_protein">P</string>
+    <string name="common__macros_short_sugar">A</string>
     <string name="common__macros_sugar">Azúcar</string>
     <string name="common__nav_account">Cuenta</string>
     <string name="common__nav_admin">Admin</string>
@@ -662,9 +667,9 @@
     <string name="settings__accountsections_developer">Desarrolladores</string>
     <string name="settings__accountsections_notlinked">No vinculado</string>
     <plurals name="settings__accountsections_passkeycount">
-        <item quantity="one">%1$s llave de acceso</item>
-        <item quantity="many">%1$s llaves de acceso</item>
-        <item quantity="other">%1$s llaves de acceso</item>
+        <item quantity="one">%1$s cave de acceso</item>
+        <item quantity="many">%1$s caves de acceso</item>
+        <item quantity="other">%1$s caves de acceso</item>
     </plurals>
     <string name="settings__accountsections_passkeynone">Ninguna</string>
     <string name="settings__accountsections_profile">Perfil</string>

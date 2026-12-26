@@ -135,6 +135,11 @@
     <string name="common__macros_overtarget">%1$s oltre l'obiettivo</string>
     <string name="common__macros_protein">Proteine</string>
     <string name="common__macros_remaining">%1$s rimanenti</string>
+    <string name="common__macros_short_carbs">C</string>
+    <string name="common__macros_short_fat">G</string>
+    <string name="common__macros_short_fiber">Fi</string>
+    <string name="common__macros_short_protein">P</string>
+    <string name="common__macros_short_sugar">Z</string>
     <string name="common__macros_sugar">Zuccheri</string>
     <string name="common__nav_account">Account</string>
     <string name="common__nav_admin">Amministrazione</string>
@@ -417,7 +422,7 @@
     <string name="dashboard__plan_chart_sparktitle">Grafico sparkline dell'andamento del peso</string>
     <string name="dashboard__plan_chart_sparktitletarget">, obiettivo %1$s %2$s</string>
     <string name="dashboard__plan_chart_title">Andamento del peso</string>
-    <string name="dashboard__plan_disclaimer">Questo piano è una stima basata su formule standard (Mifflin-St Jeor, oppure Katch-McArdle se è disponibile un valore di massa grassa) e su indicazioni generali sull’attività fisica. Non è un consiglio medico: consulta un professionista sanitario prima di iniziare qualsiasi programma per perdere o aumentare peso, soprattutto in presenza di patologie.</string>
+    <string name="dashboard__plan_disclaimer">Questo piano è una stima basata su formule standard (Mifflin-St Jeor, oppure Katch-McArdle se è disponibile un valore di massa grassa) e su indicazioni generali sull'attività fisica. Non è un consiglio medico: consulta un professionista sanitario prima di iniziare qualsiasi programma per perdere o aumentare peso, soprattutto in presenza di patologie.</string>
     <string name="dashboard__plan_goalform_abandonbody">La cronologia del peso resta. Il piano smette di seguire i progressi finché non imposti un nuovo obiettivo.</string>
     <string name="dashboard__plan_goalform_abandongoal">Rimuovi obiettivo</string>
     <string name="dashboard__plan_goalform_abandontitle">Rimuovere questo obiettivo?</string>
@@ -464,7 +469,7 @@
     <string name="dashboard__plan_metricsform_toastcleared">Dati cancellati</string>
     <string name="dashboard__plan_metricsform_toastclearfailed">Cancellazione dei dati non riuscita</string>
     <string name="dashboard__plan_percenttogoal">%1$s% dell'obiettivo</string>
-    <string name="dashboard__plan_progress_projectedlabel">Con l’andamento attuale: %1$s</string>
+    <string name="dashboard__plan_progress_projectedlabel">Con l'andamento attuale: %1$s</string>
     <string name="dashboard__plan_progress_title">Progresso</string>
     <string name="dashboard__plan_recommendedbudget_applybutton">Applica come mio obiettivo calorico</string>
     <string name="dashboard__plan_recommendedbudget_clampednotice">Limitato a un minimo sicuro</string>
@@ -490,7 +495,7 @@
     <string name="dashboard__plan_trend_ontrack">In linea</string>
     <string name="dashboard__plan_trend_stalled">Fermo</string>
     <string name="dashboard__plan_trend_wrongdirection">Direzione sbagliata</string>
-    <string name="dashboard__plan_warnings_aggressive_rate">Il ritmo obiettivo supera l’1% del peso corporeo a settimana e potrebbe non essere sicuro o sostenibile.</string>
+    <string name="dashboard__plan_warnings_aggressive_rate">Il ritmo obiettivo supera l'1% del peso corporeo a settimana e potrebbe non essere sicuro o sostenibile.</string>
     <string name="dashboard__plan_warnings_budget_clamped">Il budget calorico consigliato è stato portato al minimo sicuro per il tuo profilo.</string>
     <string name="dashboard__plan_warnings_target_obese">Il peso obiettivo rientra nella fascia di obesità del BMI.</string>
     <string name="dashboard__plan_warnings_target_underweight">Il peso obiettivo rientra nella fascia di sottopeso del BMI.</string>
@@ -552,14 +557,14 @@
     <string name="dashboard__timeline_legend_overlimit">Oltre un limite</string>
     <string name="dashboard__timeline_legend_overthreshold">Molto oltre un limite</string>
     <string name="dashboard__timeline_legend_pending">Oggi, ancora aperto</string>
-    <string name="dashboard__timeline_legend_under">Nell’obiettivo</string>
+    <string name="dashboard__timeline_legend_under">Nell'obiettivo</string>
     <string name="dashboard__timeline_legend_zero">Niente registrato</string>
     <string name="dashboard__timeline_macroofgoal">%1$s %2$s su %3$s g</string>
     <string name="dashboard__timeline_nextweek">Settimana successiva</string>
     <string name="dashboard__timeline_openday">Apri giorno</string>
     <string name="dashboard__timeline_previousweek">Settimana precedente</string>
-    <string name="dashboard__timeline_summary">media %1$s · %2$s su %3$s nell’obiettivo</string>
-    <string name="dashboard__timeline_summarygoals">%1$s su %2$s nell’obiettivo</string>
+    <string name="dashboard__timeline_summary">media %1$s · %2$s su %3$s nell'obiettivo</string>
+    <string name="dashboard__timeline_summarygoals">%1$s su %2$s nell'obiettivo</string>
     <plurals name="dashboard__timeline_summarynogoal">
         <item quantity="one">media %1$s · %2$s giorno registrato</item>
         <item quantity="many">media %1$s · %2$s giorni registrati</item>
@@ -811,8 +816,8 @@
     <string name="settings__apitokens_usedon">Usato l'ultima volta il %1$s</string>
     <string name="settings__bodyfat_description">Registra una percentuale di grasso corporeo a ogni pesata. Fornisce massa magra/grassa e un budget calorico più preciso.</string>
     <string name="settings__bodyfat_heading">Monitora il grasso corporeo</string>
-    <string name="settings__bodyfat_togglefailed">Aggiornamento dell’impostazione non riuscito</string>
-    <string name="settings__confirmdeleteuser_body">Elimina l’account e tutti i suoi dati. Non si può annullare.</string>
+    <string name="settings__bodyfat_togglefailed">Aggiornamento dell'impostazione non riuscito</string>
+    <string name="settings__confirmdeleteuser_body">Elimina l'account e tutti i suoi dati. Non si può annullare.</string>
     <string name="settings__confirmdeleteuser_confirm">Elimina utente</string>
     <string name="settings__confirmdeleteuser_title">Eliminare %1$s?</string>
     <string name="settings__confirmimport_cancel">Annulla</string>
@@ -987,6 +992,6 @@
     <string name="settings__twofa_verificationcodelabel">Codice di verifica</string>
     <string name="settings__twofa_verificationcodeplaceholder">Inserisci il codice a 6 cifre</string>
     <string name="settings__twofasteps_backup">Salva i codici di backup</string>
-    <string name="settings__twofasteps_confirm">Inserisci il codice dell’app</string>
+    <string name="settings__twofasteps_confirm">Inserisci il codice dell'app</string>
     <string name="settings__twofasteps_scan">Scansiona il codice QR</string>
 </resources>

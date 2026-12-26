@@ -1,8 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
-     the rest of the app-only wording stays English. Keep the keys in step with
-     the other languages (AppStringsLocalesTest). -->
+<!-- Translations of every app-only string (values/strings_app.xml). Keep the
+     keys in step with the English file (AppStringsLocalesTest). -->
 <resources>
+    <string name="theme_base_black">Noir</string>
+    <string name="theme_base_dark_grey">Gris foncé</string>
+    <string name="theme_base_graphite">Graphite</string>
+    <string name="theme_dark_background">Arrière-plan sombre</string>
+    <string name="rescope_title">Reconnectez-vous pour activer les nouvelles fonctionnalités</string>
+    <string name="rescope_body">Cette version de l'app en fait plus. Connectez-vous une fois de plus pour qu'elle puisse demander l'accès au serveur.</string>
+    <string name="open_in_browser">S'ouvre dans votre navigateur</string>
+    <string name="rescope_later">Pas maintenant</string>
+    <string name="server_too_old_title">Ce serveur est trop ancien pour l'app</string>
+    <string name="server_too_old_body">Le serveur utilise la version %1$s ; cette app nécessite la %2$s ou une version ultérieure. Demandez à son administrateur de le mettre à jour, ou utilisez la version web en attendant.</string>
+    <string name="server_too_old_open">Ouvrir la version web</string>
+    <string name="login_server_label">Adresse du serveur</string>
+    <string name="login_server_placeholder">https://votre-serveur.example</string>
+    <string name="login_server_help">L'adresse du serveur Schautrack que vous utilisez. En cas de doute, demandez à la personne qui le gère. L'app la mémorise.</string>
+    <string name="passkey_needs_android14">Les clés d'accès nécessitent Android 14 ou une version ultérieure sur cet appareil.</string>
+    <string name="app_language_automatic">Automatique (langue de l'appareil)</string>
+    <string name="plan_edit_goal">Modifier l'objectif</string>
+    <string name="plan_set_goal">Définir un objectif</string>
+    <string name="weight_history_title">Historique du poids</string>
+    <string name="weight_history_empty">Aucun poids enregistré pour le moment.</string>
+    <string name="timezone_use_device">Utiliser le fuseau horaire de l'appareil (%1$s)</string>
+    <string name="tokens_this_device">Cet appareil</string>
+    <string name="export_saved">Export enregistré.</string>
+    <string name="reauth_other_account">Cette connexion appartient à un autre compte. Reconnectez-vous avec le compte affiché ci-dessus.</string>
     <string name="signout_token_not_revoked">Déconnecté sur cet appareil. Le jeton d'accès de l'application n'a pas pu être révoqué sur le serveur ; vous pouvez le révoquer dans Compte → Jetons d'API.</string>
     <string name="session_ended">Votre session a pris fin. Veuillez vous reconnecter.</string>
     <string name="privacy_policy">Politique de confidentialité</string>

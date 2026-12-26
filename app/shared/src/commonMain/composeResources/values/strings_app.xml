@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App-only strings: wording the web does not have. English only; every other
-     string comes from strings_web.xml (generated). A lane needing a new one asks
-     the coordinator (docs/plans/schautrack-app-parity.md, "Wording").
-     A string that must not stay English (a notice every user sees) also goes in
-     values-<lang>/strings_app.xml for all eight languages; AppStringsLocalesTest
-     holds that set to the same keys. -->
+<!-- App-only strings: wording the web does not have; every other string comes
+     from strings_web.xml (generated). A lane needing a new one asks the
+     coordinator (docs/plans/schautrack-app-parity.md, "Wording"). Every string
+     here is translated in values-<lang>/strings_app.xml for all eight languages,
+     using the web catalogue's terms; AppStringsLocalesTest holds them to the same
+     keys and placeholders. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="theme_base_black">Black</string>
     <string name="theme_base_dark_grey">Dark grey</string>

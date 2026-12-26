@@ -1,8 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Translations of the app-only notices every user sees (values/strings_app.xml);
-     the rest of the app-only wording stays English. Keep the keys in step with
-     the other languages (AppStringsLocalesTest). -->
+<!-- Translations of every app-only string (values/strings_app.xml). Keep the
+     keys in step with the English file (AppStringsLocalesTest). -->
 <resources>
+    <string name="theme_base_black">Nero</string>
+    <string name="theme_base_dark_grey">Grigio scuro</string>
+    <string name="theme_base_graphite">Grafite</string>
+    <string name="theme_dark_background">Sfondo scuro</string>
+    <string name="rescope_title">Accedi di nuovo per attivare le nuove funzioni</string>
+    <string name="rescope_body">Questa versione dell'app può fare di più. Accedi ancora una volta così potrà chiedere l'accesso al server.</string>
+    <string name="open_in_browser">Si apre nel tuo browser</string>
+    <string name="rescope_later">Non ora</string>
+    <string name="server_too_old_title">Questo server è troppo vecchio per l'app</string>
+    <string name="server_too_old_body">Il server usa la versione %1$s; questa app richiede la %2$s o successiva. Chiedi al suo amministratore di aggiornarlo, oppure usa nel frattempo la versione web.</string>
+    <string name="server_too_old_open">Apri la versione web</string>
+    <string name="login_server_label">Indirizzo del server</string>
+    <string name="login_server_placeholder">https://il-tuo-server.example</string>
+    <string name="login_server_help">L'indirizzo del server Schautrack che usi. Se non sei sicuro, chiedi a chi lo gestisce. L'app lo ricorda.</string>
+    <string name="passkey_needs_android14">Le passkey richiedono Android 14 o successivo su questo dispositivo.</string>
+    <string name="app_language_automatic">Automatica (lingua del dispositivo)</string>
+    <string name="plan_edit_goal">Modifica obiettivo</string>
+    <string name="plan_set_goal">Imposta un obiettivo</string>
+    <string name="weight_history_title">Storico del peso</string>
+    <string name="weight_history_empty">Nessun peso registrato finora.</string>
+    <string name="timezone_use_device">Usa il fuso orario del dispositivo (%1$s)</string>
+    <string name="tokens_this_device">Questo dispositivo</string>
+    <string name="export_saved">Esportazione salvata.</string>
+    <string name="reauth_other_account">Questo accesso appartiene a un altro account. Accedi di nuovo con l'account mostrato sopra.</string>
     <string name="signout_token_not_revoked">Disconnesso su questo dispositivo. Non è stato possibile revocare il token di accesso dell'app sul server; puoi revocarlo in Account → Token API.</string>
     <string name="session_ended">La tua sessione è terminata. Accedi di nuovo.</string>
     <string name="privacy_policy">Informativa sulla privacy</string>
