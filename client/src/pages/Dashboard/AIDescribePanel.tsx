@@ -173,7 +173,7 @@ export function AIDescribePanel({ onResult, onEstimated, onBack, enabledMacros, 
               <span>{t('aiDescribe.dictationHint')}</span>
             </p>
             <p id={countId} className={tooLong ? 'shrink-0 font-medium text-destructive tabular-nums' : 'shrink-0 tabular-nums'}>
-              <span aria-hidden="true">{length}/{MAX_DESCRIPTION_CHARS}</span>
+              <span aria-hidden="true">{`${length}/${MAX_DESCRIPTION_CHARS}`}</span>
               <span className="sr-only">{t('aiDescribe.charCount', { used: length, max: MAX_DESCRIPTION_CHARS })}</span>
             </p>
           </div>
