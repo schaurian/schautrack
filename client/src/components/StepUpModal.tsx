@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { startAuthentication } from '@simplewebauthn/browser';
 import { passkeyErrorMessage } from '@/lib/passkeyErrors';
 import { useStepUpStore } from '@/stores/stepUpStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -77,6 +76,7 @@ export default function StepUpModal() {
     try {
       const opts = await stepUpPasskeyBegin();
       // SimpleWebAuthn types this strictly; the runtime payload is fine.
+      const { startAuthentication } = await import('@simplewebauthn/browser');
       const credential = await startAuthentication({ optionsJSON: opts as never });
       await stepUpPasskeyFinish(credential as unknown as Record<string, unknown>);
       await pending.retry();
