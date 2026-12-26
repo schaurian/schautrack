@@ -17,26 +17,30 @@ import (
 // diff in a security test that a reviewer has to approve on purpose, instead of
 // a one-word edit in a middleware nobody reads.
 const wantCSP = "default-src 'self'; " +
+	"script-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
+	"style-src-attr 'none'; " +
 	"font-src 'self'; " +
 	"img-src 'self' data: blob:; " +
-	"script-src 'self'; " +
-	"frame-ancestors 'self'; " +
-	"base-uri 'self'; " +
-	"object-src 'none'"
+	"frame-src 'none'; " +
+	"frame-ancestors 'none'; " +
+	"base-uri 'none'; " +
+	"object-src 'none'; " +
+	"form-action 'self'"
 
 // wantSecurityHeaders is the full header set, name → exact value.
 var wantSecurityHeaders = map[string]string{
 	"Content-Security-Policy":           wantCSP,
+	"Permissions-Policy":                "accelerometer=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()",
 	"Cross-Origin-Opener-Policy":        "same-origin",
 	"Cross-Origin-Resource-Policy":      "same-origin",
 	"Origin-Agent-Cluster":              "?1",
 	"Referrer-Policy":                   "no-referrer",
-	"Strict-Transport-Security":         "max-age=15552000; includeSubDomains",
+	"Strict-Transport-Security":         "max-age=31536000; includeSubDomains",
 	"X-Content-Type-Options":            "nosniff",
 	"X-DNS-Prefetch-Control":            "off",
 	"X-Download-Options":                "noopen",
-	"X-Frame-Options":                   "SAMEORIGIN",
+	"X-Frame-Options":                   "DENY",
 	"X-Permitted-Cross-Domain-Policies": "none",
 	"X-XSS-Protection":                  "0",
 }
@@ -105,8 +109,9 @@ func TestSecurityHeadersScriptSrcHasNoUnsafeDirectives(t *testing.T) {
 		}
 	}
 
-	// 'unsafe-inline' is legitimate for styles (Svelte emits inline style
-	// attributes) and nowhere else. 'unsafe-eval' is legitimate nowhere.
+	// 'unsafe-inline' is legitimate for <style> elements (style-src; see
+	// cspBase) and nowhere else — style-src-attr takes it back for
+	// attributes. 'unsafe-eval' is legitimate nowhere.
 	for name, sources := range dirs {
 		for _, src := range sources {
 			if src == "'unsafe-eval'" {
@@ -140,21 +145,76 @@ func TestSecurityHeadersTable(t *testing.T) {
 	}
 }
 
-// TestSecurityHeadersHSTSIsAtLeastSixMonths guards the one header whose value
+// TestSecurityHeadersHSTSIsAtLeastOneYear guards the one header whose value
 // is a number that means something: browsers only accept a site into the HSTS
 // preload list at max-age >= 31536000, and anything under a few months makes
 // the header close to decorative.
-func TestSecurityHeadersHSTSIsAtLeastSixMonths(t *testing.T) {
+func TestSecurityHeadersHSTSIsAtLeastOneYear(t *testing.T) {
 	rec := serveThrough(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}),
 		httptest.NewRequest(http.MethodGet, "/", nil))
 
 	hsts := rec.Header().Get("Strict-Transport-Security")
-	if !strings.HasPrefix(hsts, "max-age=15552000") {
-		t.Errorf("Strict-Transport-Security = %q; the max-age was changed from 15552000 (180 days). "+
+	if !strings.HasPrefix(hsts, "max-age=31536000") {
+		t.Errorf("Strict-Transport-Security = %q; the max-age was changed from 31536000 (one year). "+
 			"Lowering it shortens the window in which a browser refuses plaintext.", hsts)
 	}
 	if !strings.Contains(hsts, "includeSubDomains") {
 		t.Errorf("Strict-Transport-Security = %q, want includeSubDomains", hsts)
+	}
+}
+
+// TestSecurityHeadersStyleAttributesAreBlocked pins the half of the style
+// policy that is easy to lose: style-src must keep 'unsafe-inline' for the
+// <style> elements the UI libraries insert, and style-src-attr must stay
+// 'none' so that allowance does not extend to injected style="..." markup.
+func TestSecurityHeadersStyleAttributesAreBlocked(t *testing.T) {
+	dirs := cspDirectives(ContentSecurityPolicy())
+	if got := strings.Join(dirs["style-src-attr"], " "); got != "'none'" {
+		t.Errorf("style-src-attr = %q, want 'none'; without it, style-src's 'unsafe-inline' "+
+			"also allows inline style attributes", got)
+	}
+	for _, d := range []string{"frame-ancestors", "base-uri", "object-src", "frame-src"} {
+		if got := strings.Join(dirs[d], " "); got != "'none'" {
+			t.Errorf("%s = %q, want 'none'", d, got)
+		}
+	}
+	if got := strings.Join(dirs["form-action"], " "); got != "'self'" {
+		t.Errorf("form-action = %q, want 'self'", got)
+	}
+}
+
+// TestContentSecurityPolicyFormActionSchemes covers the one parameter the
+// policy takes. Only the SSO app-confirm page passes a scheme (its Android
+// app's package), and whatever is passed lands inside a response header, so
+// anything that is not a plain URI scheme must be dropped, never spliced in.
+func TestContentSecurityPolicyFormActionSchemes(t *testing.T) {
+	cases := []struct {
+		name    string
+		schemes []string
+		want    string
+	}{
+		{"none", nil, "'self'"},
+		{"android package", []string{"to.schauer.schautrack"}, "'self' to.schauer.schautrack:"},
+		{"two packages", []string{"a.b", "c-d+e"}, "'self' a.b: c-d+e:"},
+		{"directive injection", []string{"x; script-src *"}, "'self'"},
+		{"space", []string{"a b"}, "'self'"},
+		{"wildcard", []string{"*"}, "'self'"},
+		{"empty", []string{""}, "'self'"},
+		{"leading digit", []string{"1abc"}, "'self'"},
+		{"underscore", []string{"com.foo_bar"}, "'self'"},
+		{"already has colon", []string{"https:"}, "'self'"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := ContentSecurityPolicy(tc.schemes...)
+			dirs := cspDirectives(policy)
+			if got := strings.Join(dirs["form-action"], " "); got != tc.want {
+				t.Errorf("form-action = %q, want %q", got, tc.want)
+			}
+			if len(dirs) != len(cspDirectives(wantCSP)) || !strings.HasPrefix(policy, strings.TrimSuffix(wantCSP, "form-action 'self'")) {
+				t.Errorf("schemes %q changed more than form-action: %s", tc.schemes, policy)
+			}
+		})
 	}
 }
 
