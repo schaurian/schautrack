@@ -185,6 +185,7 @@ fun AddFoodSheet(
         AddFoodView.Manual -> stringResource(Res.string.dashboard__entries_addfood)
         AddFoodView.Scan -> stringResource(Res.string.dashboard__addfood_scan)
         AddFoodView.Photo -> stringResource(Res.string.dashboard__addfood_photo)
+        AddFoodView.Describe -> stringResource(Res.string.dashboard__aidescribe_title)
         AddFoodView.Saved -> stringResource(Res.string.dashboard__addfood_saved)
         AddFoodView.Manage -> stringResource(Res.string.dashboard__savedfoods_modaltitle)
     }
@@ -201,6 +202,7 @@ fun AddFoodSheet(
             AddFoodView.Manual -> ManualView(vm, s)
             AddFoodView.Scan -> ScanView(vm, s)
             AddFoodView.Photo -> PhotoView(vm, s)
+            AddFoodView.Describe -> DescribeView(vm, s)
             AddFoodView.Saved -> SavedView(vm, s)
             AddFoodView.Manage -> SavedFoodsManager(apis, me, onSessionExpired, key = "saved-foods-add-food")
         }
@@ -390,20 +392,26 @@ private fun MethodsRow(vm: AddFoodViewModel, s: AddFoodState) {
                 enabled = !s.aiBlocked,
             ) { vm.show(AddFoodView.Photo) }
         }
+        if (vm.describeAvailable) {
+            MethodTile(
+                stringResource(Res.string.dashboard__addfood_describe), LucideIcons.MessageSquareText, "add-food-describe",
+                enabled = !s.aiBlocked,
+            ) { vm.show(AddFoodView.Describe) }
+        }
         MethodTile(stringResource(Res.string.dashboard__addfood_saved), LucideIcons.Bookmark, "add-food-saved") { vm.show(AddFoodView.Saved) }
     }
     if (vm.aiAvailable) PhotoEstimatesLeft(s.ai, Modifier.testTag("ai-usage-remaining"))
 }
 
 /**
- * "10 photo estimates left today" while a daily limit applies (review r1 #22): the bare
+ * "10 AI estimates left today" (photos and descriptions share the allowance) while a daily limit applies (review r1 #22): the bare
  * "10" pill on the Photo tile and the "0 / 10" line read as a count of something unnamed.
  */
 @Composable
 fun PhotoEstimatesLeft(ai: to.schauer.schautrack.data.model.AiUsage, modifier: Modifier = Modifier) {
     val left = photoBadgeCount(ai) ?: return
     Text(
-        pluralStringResource(Res.plurals.dashboard__addfood_photoestimatesleft, left, left),
+        pluralStringResource(Res.plurals.dashboard__addfood_aiestimatesleft, left, left),
         modifier, style = MaterialTheme.typography.bodySmall, color = LocalStColors.current.mutedFg,
     )
 }
@@ -543,7 +551,7 @@ private fun ColumnScope.PhotoView(vm: AddFoodViewModel, s: AddFoodState) {
     val take = rememberPhotoCapture(onResult = { data -> if (data != null) vm.setPhoto(data) }, onError = { cameraError = true })
 
     if (s.photoConsentNeeded) {
-        PhotoConsent(vm, s)
+        AiConsent(vm, s, "ai-photo-consent")
         return
     }
     // A limit of 0 means this account has no key to estimate with, which the alert below says.
@@ -606,16 +614,20 @@ private fun ProviderNotice(provider: String) {
     )
 }
 
-/** First use: agree to send photos to the configured provider before anything is picked or sent. */
+/**
+ * First use: agree to send food photos and descriptions to the configured provider
+ * before anything is picked, typed or sent. One server flag covers both, so Photo and
+ * Describe share this step (the web's AIConsentStep); [tag] tells them apart in tests.
+ */
 @Composable
-private fun ColumnScope.PhotoConsent(vm: AddFoodViewModel, s: AddFoodState) {
+internal fun ColumnScope.AiConsent(vm: AddFoodViewModel, s: AddFoodState, tag: String) {
     Text(
         stringResource(Res.string.dashboard__aiphoto_consenttitle),
         style = MaterialTheme.typography.titleSmall, color = LocalStColors.current.cardFg,
     )
     StAlert(
-        stringResource(Res.string.dashboard__aiphoto_senttoprovidernotice, s.ai.provider.orEmpty()),
-        Modifier.testTag("ai-photo-consent"),
+        stringResource(Res.string.dashboard__aiphoto_consentnotice, s.ai.provider.orEmpty()),
+        Modifier.testTag(tag),
         description = stringResource(Res.string.dashboard__aiphoto_consentbody),
         icon = LucideIcons.Lock,
     )
@@ -624,11 +636,11 @@ private fun ColumnScope.PhotoConsent(vm: AddFoodViewModel, s: AddFoodState) {
     }
     StButton(
         stringResource(Res.string.dashboard__aiphoto_consentaccept), vm::consentToPhotos,
-        Modifier.fillMaxWidth().testTag("ai-photo-consent-accept"), loading = s.consenting,
+        Modifier.fillMaxWidth().testTag("$tag-accept"), loading = s.consenting,
     )
     StButton(
         stringResource(Res.string.dashboard__aiphoto_consentdecline), { vm.back() },
-        Modifier.fillMaxWidth().testTag("ai-photo-consent-decline"), variant = StButtonVariant.Outline,
+        Modifier.fillMaxWidth().testTag("$tag-decline"), variant = StButtonVariant.Outline,
     )
 }
 

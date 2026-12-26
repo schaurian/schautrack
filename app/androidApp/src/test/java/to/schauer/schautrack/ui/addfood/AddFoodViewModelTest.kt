@@ -10,6 +10,9 @@ import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.model.AiUsage
 import to.schauer.schautrack.data.model.BarcodeFood
 import to.schauer.schautrack.data.model.EntryCreate
+import to.schauer.schautrack.data.model.Estimate
+import to.schauer.schautrack.data.model.EstimateItem
+import to.schauer.schautrack.data.model.MacroSet
 import to.schauer.schautrack.data.model.Link
 import to.schauer.schautrack.data.model.Links
 import to.schauer.schautrack.data.model.Macros
@@ -39,11 +42,12 @@ class AddFoodViewModelTest {
         ai: AiUsage = AiUsage(usedToday = 3, dailyLimit = 10, remaining = 7),
         scopes: List<String> = listOf("entries:write", "foods:write", "ai:estimate"),
         barcode: Boolean = true,
+        version: String = "2.12.0",
     ): Me = fakeMe().let {
         it.copy(
             user = it.user.copy(ai = ai),
             token = it.token.copy(scopes = scopes),
-            server = it.server.copy(features = it.server.features.copy(aiEstimate = true, barcode = barcode)),
+            server = it.server.copy(version = version, features = it.server.features.copy(aiEstimate = true, barcode = barcode)),
             features = it.features.copy(autoCalcCalories = autoCalc),
         )
     }
@@ -427,5 +431,178 @@ class AddFoodViewModelTest {
         assertTrue(vm.back())
         assertEquals(AddFoodView.Manual, vm.state.value.view)
         assertFalse(vm.back())
+    }
+
+    // ---- describe ----
+
+    private val unlimited = AiUsage(usedToday = 0, dailyLimit = null, remaining = null)
+
+    /** Protein and fat tracked besides calories, as the review sums them. */
+    private fun describeMe(ai: AiUsage = unlimited, version: String = "2.12.0"): Me = me(ai = ai, version = version).let {
+        it.copy(user = it.user.copy(enabled = MacroSet(calories = true, protein = true, carbs = false, fat = true, fiber = false, sugar = false)))
+    }
+
+    private val eggs = EstimateItem("Eggs", 100.0, 155.0, mapOf(Metric.Protein to 13.0, Metric.Fat to 11.0))
+    private val toast = EstimateItem("Rye toast", 40.0, 100.0, mapOf(Metric.Protein to 3.4, Metric.Fat to 1.2))
+
+    @Test
+    fun `a description is sent alone, reviewed by grams, and its totals fill the form`() {
+        val f = FakeApis()
+        f.foods.describeResult = Estimate("Eggs on toast", 255, "medium", emptyMap(), listOf(eggs, toast))
+        f.me.me = describeMe(unlimited.copy(usedToday = 1))
+        val vm = vm(f, describeMe())
+        assertTrue(vm.describeAvailable)
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("  two eggs, a slice of rye toast  ")
+        vm.describe()
+        val call = f.foods.calls("describe").single()
+        assertEquals("two eggs, a slice of rye toast", call.args[0])
+        assertTrue(f.foods.calls("estimate").isEmpty())
+        // The answer was billed: the count is re-read at once, not when it is used.
+        assertEquals(1, vm.state.value.ai.usedToday)
+        val review = vm.state.value.describe as DescribePhase.Review
+        assertEquals(listOf("100", "40"), review.rows.map { it.text })
+
+        vm.setItemGrams(0, "150") // 1.5 × eggs
+        val r = vm.state.value.describe as DescribePhase.Review
+        assertEquals(ItemTotals(333, mapOf(Metric.Protein to 23, Metric.Fat to 18)), vm.describeTotals(r))
+
+        vm.useDescribed()
+        val s = vm.state.value
+        assertEquals(AddFoodView.Manual, s.view)
+        assertEquals("Eggs on toast", s.form.name)
+        assertEquals("333", s.form.calories)
+        assertEquals("23", s.form.macros[Metric.Protein])
+        assertEquals("18", s.form.macros[Metric.Fat])
+        assertEquals(DescribePhase.Input, s.describe)
+    }
+
+    @Test
+    fun `a removed item names the entry after what is left, and an empty grams field blocks Use`() {
+        val f = FakeApis()
+        f.foods.describeResult = Estimate("Eggs on toast", 255, "medium", emptyMap(), listOf(eggs, toast))
+        val vm = vm(f, describeMe())
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("eggs and toast")
+        vm.describe()
+        vm.setItemGrams(1, "")
+        vm.useDescribed()
+        assertEquals(AddFoodView.Describe, vm.state.value.view)
+        vm.setItemGrams(1, "80,5")
+        vm.removeItem(0)
+        vm.useDescribed()
+        assertEquals("Rye toast", vm.state.value.form.name)
+        assertEquals("201", vm.state.value.form.calories) // 100 kcal / 40 g × 80.5 g
+    }
+
+    @Test
+    fun `an answer without items goes straight to the form`() {
+        val f = FakeApis()
+        f.foods.describeResult = Estimate("Soup", 320, "high", mapOf(Metric.Protein to 12))
+        val vm = vm(f, describeMe())
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("a bowl of soup")
+        vm.describe()
+        assertEquals(AddFoodView.Manual, vm.state.value.view)
+        assertEquals("320", vm.state.value.form.calories)
+        assertEquals("12", vm.state.value.form.macros[Metric.Protein])
+    }
+
+    // Privacy: a description goes to the same provider as a photo, behind the same consent.
+    @Test
+    fun `no description is sent before consent`() {
+        val f = FakeApis()
+        val asked = unlimited.copy(provider = "OpenAI", photoConsent = false)
+        f.me.patchResult = describeMe(asked.copy(photoConsent = true))
+        val vm = vm(f, describeMe(asked))
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("two eggs")
+        vm.describe()
+        assertTrue(f.foods.calls("describe").isEmpty())
+        vm.consentToPhotos()
+        vm.describe()
+        assertEquals(1, f.foods.calls("describe").size)
+    }
+
+    // Money: a spent allowance sends nothing.
+    @Test
+    fun `no description is sent when the daily allowance is spent`() {
+        val f = FakeApis()
+        val vm = vm(f, describeMe(AiUsage(usedToday = 10, dailyLimit = 10, remaining = 0)))
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("two eggs")
+        vm.describe()
+        assertTrue(f.foods.calls("describe").isEmpty())
+    }
+
+    @Test
+    fun `an empty or over-long description is not sent`() {
+        val f = FakeApis()
+        val vm = vm(f, describeMe())
+        vm.setDescribeText("   ")
+        vm.describe()
+        vm.setDescribeText("a".repeat(1001))
+        vm.describe()
+        assertTrue(f.foods.calls("describe").isEmpty())
+        vm.setDescribeText("a".repeat(1000))
+        vm.describe()
+        assertEquals(1, f.foods.calls("describe").size)
+    }
+
+    @Test
+    fun `a retry of the same text reuses its key, a changed text gets a new one`() {
+        val f = FakeApis()
+        val vm = vm(f, describeMe())
+        f.foods.failNext(ApiException(503, null, "AI provider unavailable"))
+        vm.setDescribeText("two eggs")
+        vm.describe()
+        assertEquals(DescribePhase.Failed(DescribeError.Generic), vm.state.value.describe)
+        vm.describe()
+        vm.setDescribeText("three eggs")
+        vm.describe()
+        val k = f.foods.calls("describe").map { it.args[1] }
+        assertEquals(k[0], k[1])
+        assertNotEquals(k[1], k[2])
+    }
+
+    @Test
+    fun `errors get their own wording`() {
+        assertEquals(DescribeError.Limit, AddFoodViewModel.describeError(ApiException(429, "https://schautrack.com/problems/ai-daily-limit", "Daily limit reached (10 requests).")))
+        assertEquals(DescribeError.Generic, AddFoodViewModel.describeError(ApiException(429, null, "Too many requests.")))
+        assertEquals(DescribeError.ServerTooOld, AddFoodViewModel.describeError(ApiException(400, null, "Invalid image data")))
+        assertEquals(DescribeError.NoFood, AddFoodViewModel.describeError(ApiException(400, null, "Could not identify food in the description.")))
+        assertEquals(DescribeError.Generic, AddFoodViewModel.describeError(RuntimeException("boom")))
+    }
+
+    @Test
+    fun `an answer that lands after Back is dropped`() = runTest(UnconfinedTestDispatcher()) {
+        val f = FakeApis()
+        f.foods.describeResult = Estimate("Eggs on toast", 255, "medium", emptyMap(), listOf(eggs, toast))
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.foods.describeGate = gate
+        val vm = vm(f, describeMe())
+        vm.show(AddFoodView.Describe)
+        vm.setDescribeText("eggs")
+        vm.describe()
+        assertEquals(DescribePhase.Loading, vm.state.value.describe)
+        assertTrue(vm.back())
+        gate.complete(Unit)
+        assertEquals(AddFoodView.Manual, vm.state.value.view)
+        assertEquals(DescribePhase.Input, vm.state.value.describe)
+        vm.show(AddFoodView.Describe)
+        assertEquals(DescribePhase.Input, vm.state.value.describe)
+    }
+
+    @Test
+    fun `Describe shows from the release that takes a description, and on builds without a version`() {
+        val f = FakeApis()
+        assertFalse(vm(f, describeMe(version = "2.11.4")).describeAvailable)
+        assertFalse(vm(f, describeMe(version = "v2.11.9")).describeAvailable)
+        assertTrue(vm(f, describeMe(version = "2.12.0")).describeAvailable)
+        assertTrue(vm(f, describeMe(version = "v3.0.0")).describeAvailable)
+        assertTrue(vm(f, describeMe(version = "sha-3feec482")).describeAvailable)
+        assertTrue(vm(f, describeMe(version = "dev")).describeAvailable)
+        // Photo's own gates apply too: no scope, no Describe.
+        assertFalse(vm(f, me(scopes = listOf("entries:write"))).describeAvailable)
     }
 }

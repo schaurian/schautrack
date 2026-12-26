@@ -377,12 +377,29 @@ data class BarcodeFood(
     val note: String?,
 )
 
-/** An AI nutrition estimate. Free-form in the spec, so every field is optional. */
+/**
+ * An AI nutrition estimate. Free-form in the spec, so every field is optional.
+ * [items] come only with an estimate from a description (no photo): the meal
+ * split into foods, which the totals add up to; empty without a breakdown.
+ */
 data class Estimate(
     val food: String?,
     val calories: Int?,
     val confidence: String?,
     val macros: Map<Metric, Int>,
+    val items: List<EstimateItem> = emptyList(),
+)
+
+/**
+ * One food of a described meal: the model's [grams] and the [calories] and
+ * [macros] (grams, to one decimal) for that weight. Kept unrounded so the
+ * review step rounds once, on the sums.
+ */
+data class EstimateItem(
+    val name: String,
+    val grams: Double,
+    val calories: Double,
+    val macros: Map<Metric, Double>,
 )
 
 // ---- todos ----

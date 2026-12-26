@@ -22,6 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.ApiJson
+import to.schauer.schautrack.data.DESCRIBE_SERVER_VERSION
+import to.schauer.schautrack.ui.shell.VersionCheck
+import to.schauer.schautrack.ui.shell.checkServerVersion
 import to.schauer.schautrack.data.api.Apis
 import to.schauer.schautrack.data.model.AiUsage
 import to.schauer.schautrack.data.model.MePatch
@@ -39,7 +42,7 @@ import kotlin.math.roundToInt
 
 /** The sheet's bodies; one shows at a time and Back returns to [Manual]. */
 /** [Manage] is the saved-foods manager, reached from Saved (the web's Manage; review r1 #12). */
-enum class AddFoodView { Manual, Scan, Photo, Saved, Manage }
+enum class AddFoodView { Manual, Scan, Photo, Describe, Saved, Manage }
 
 /** The web's QuantityStepper range (1–99), for the form's Qty and a chip's quantity. */
 const val MAX_QUANTITY = 99
@@ -81,6 +84,27 @@ sealed interface BarcodePhase {
 
 enum class PhotoError { Process, Estimation }
 
+/** Why a description estimate failed, each with its own wording. */
+enum class DescribeError {
+    /** Anything else: "Estimation failed. Please try again." */
+    Generic,
+    /** The model found no food in the text (the server's 400 "Could not identify food in the description."). */
+    NoFood,
+    /** Today's AI allowance ran out meanwhile (429 `ai-daily-limit`). */
+    Limit,
+    /** A server before [to.schauer.schautrack.data.DESCRIBE_SERVER_VERSION] that still wants a photo. */
+    ServerTooOld,
+}
+
+/** The Describe view's step (the web's AIDescribePanel phases). */
+sealed interface DescribePhase {
+    data object Input : DescribePhase
+    data object Loading : DescribePhase
+    /** The answer's items to review; [itemCount] is how many the AI gave, [food] its name for the meal. */
+    data class Review(val food: String?, val rows: List<ReviewRow>, val itemCount: Int) : DescribePhase
+    data class Failed(val error: DescribeError) : DescribePhase
+}
+
 data class AddFoodState(
     val view: AddFoodView = AddFoodView.Manual,
     val form: ManualForm = ManualForm(),
@@ -98,6 +122,9 @@ data class AddFoodState(
     val consenting: Boolean = false,
     val consentFailed: Boolean = false,
     val confidence: String? = null,
+    /** The meal as typed or dictated in Describe; kept across Edit description. */
+    val describeText: String = "",
+    val describe: DescribePhase = DescribePhase.Input,
     val barcode: BarcodePhase = BarcodePhase.Idle,
     val manualCode: String = "",
     val savedLoading: Boolean = false,
@@ -189,6 +216,13 @@ class AddFoodViewModel(
     val aiAvailable: Boolean get() = account.server.features.aiEstimate && AI_SCOPE in account.token.scopes && account.user.ai.dailyLimit != 0
     val barcodeAvailable: Boolean get() = account.server.features.barcode
 
+    /**
+     * Describe shows where Photo does, on a server that takes a description:
+     * there is no feature flag for it, so the version decides (an older server
+     * would 400 every request with "Invalid image data").
+     */
+    val describeAvailable: Boolean get() = aiAvailable && describeSupported(account.server.version)
+
     private val _state = MutableStateFlow(AddFoodState(ai = initialMe.user.ai))
     val state: StateFlow<AddFoodState> = _state.asStateFlow()
 
@@ -210,6 +244,15 @@ class AddFoodViewModel(
     /** One key per photo: a retried estimate must not spend the AI allowance twice. */
     private var estimateKey = newKey()
 
+    /**
+     * One key per description: a retry of the same text reuses it (one charge);
+     * a changed text gets a new one, since the server would replay the old answer.
+     */
+    private var describeKey = newKey()
+
+    /** Bumped when Describe is left, so an answer that lands after Back is dropped. */
+    private var describeSession = 0
+
     val debouncer = BarcodeDebouncer()
 
     private var opened = false
@@ -229,13 +272,14 @@ class AddFoodViewModel(
             return
         }
         opening++
+        describeSession++
         // A date picked without typing anything is no draft (draft() keeps nothing): back to the viewed day.
         if (_state.value.form == ManualForm()) _date.value = viewedDate
         debouncer.reset()
         _state.update {
             it.copy(
                 view = AddFoodView.Manual, barcode = BarcodePhase.Idle, manualCode = "", photo = null, photoError = null,
-                quantityFor = null, search = "", tracking = null,
+                quantityFor = null, search = "", tracking = null, describeText = "", describe = DescribePhase.Input,
             )
         }
         loadSaved()
@@ -259,6 +303,7 @@ class AddFoodViewModel(
             loadSaved()
             return true
         }
+        if (_state.value.view == AddFoodView.Describe) leaveDescribe()
         _state.update { it.copy(view = AddFoodView.Manual) }
         return true
     }
@@ -492,6 +537,99 @@ class AddFoodViewModel(
         }
     }
 
+    // ---- describe ----
+
+    fun setDescribeText(text: String) {
+        if (text != _state.value.describeText) describeKey = newKey()
+        _state.update { it.copy(describeText = text) }
+    }
+
+    /** The text is sendable: something besides spaces, and within the server's cap. */
+    fun canDescribe(s: AddFoodState = _state.value): Boolean {
+        val t = s.describeText.trim()
+        return t.isNotEmpty() && descriptionLength(t) <= MAX_DESCRIPTION_CHARS
+    }
+
+    /**
+     * Sends the description for an estimate with items. Refused, as a photo is,
+     * without the feature, the scope and a supporting server, before consent, and
+     * when today's allowance is spent: every call costs the operator money.
+     */
+    fun describe() {
+        val s = _state.value
+        if (!describeAvailable || s.aiBlocked || s.photoConsentNeeded || s.describe == DescribePhase.Loading || !canDescribe(s)) return
+        val session = describeSession
+        _state.update { it.copy(describe = DescribePhase.Loading) }
+        viewModelScope.launch {
+            val next: DescribePhase = try {
+                val est = apis.foods.describe(s.describeText.trim(), describeKey)
+                describeKey = newKey()
+                if (est.calories == null) {
+                    DescribePhase.Failed(DescribeError.Generic)
+                } else if (est.items.isEmpty()) {
+                    // No breakdown (an older model or proxy): the totals go straight to the form.
+                    if (session == describeSession) fillForm(est.food, est.calories, est.macros.mapValues { it.value }, est.confidence)
+                    null
+                } else {
+                    DescribePhase.Review(est.food, est.items.mapIndexed { i, item -> ReviewRow(i, item, AddFoodViewModel.formatGrams(item.grams)) }, est.items.size)
+                }
+            } catch (e: Exception) {
+                if (e is ApiException && e.isUnauthorized) send(AddFoodMessage.SessionExpired)
+                DescribePhase.Failed(describeError(e))
+            } ?: DescribePhase.Input
+            // Every answer was billed, so the count is re-read even when it is dropped.
+            refreshUsage()
+            if (session == describeSession) _state.update { it.copy(describe = next) }
+        }
+    }
+
+    fun setItemGrams(key: Int, text: String) = _state.update { s ->
+        val r = s.describe as? DescribePhase.Review ?: return@update s
+        s.copy(describe = r.copy(rows = r.rows.map { if (it.key == key) it.copy(text = text.take(12)) else it }))
+    }
+
+    fun removeItem(key: Int) = _state.update { s ->
+        val r = s.describe as? DescribePhase.Review ?: return@update s
+        s.copy(describe = r.copy(rows = r.rows.filter { it.key != key }))
+    }
+
+    /** The reviewed rows' totals over the macros this account tracks. */
+    fun describeTotals(r: DescribePhase.Review): ItemTotals = sumItems(r.rows, enabledMacros)
+
+    /**
+     * "Use these values": the totals fill the form, where the entry is reviewed
+     * and tracked as after a photo. The AI's own name fits only while every item
+     * is kept; once one is removed the remaining names say what is left.
+     */
+    fun useDescribed() {
+        val r = _state.value.describe as? DescribePhase.Review ?: return
+        if (r.rows.isEmpty() || r.rows.any { it.invalid }) return
+        val t = describeTotals(r)
+        val name = if (r.rows.size == r.itemCount && !r.food.isNullOrBlank()) r.food else r.rows.joinToString(", ") { it.item.name }
+        fillForm(name.take(120), t.calories, t.macros, null)
+    }
+
+    /** "Edit description": back to the text, as typed. */
+    fun editDescription() = _state.update { it.copy(describe = DescribePhase.Input) }
+
+    private fun fillForm(name: String?, calories: Int, macros: Map<Metric, Int>, confidence: String?) {
+        _state.update { st ->
+            val m = st.form.macros.toMutableMap()
+            for (metric in enabledMacros) macros[metric]?.let { m[metric] = it.toString() }
+            st.copy(
+                view = AddFoodView.Manual, describe = DescribePhase.Input, describeText = "", confidence = confidence,
+                form = st.form.copy(name = name ?: st.form.name, calories = calories.toString(), macros = m),
+                errors = emptyMap(),
+            )
+        }
+    }
+
+    /** Leaving Describe drops a pending answer and starts over next time (the web's isOpen reset). */
+    private fun leaveDescribe() {
+        describeSession++
+        _state.update { it.copy(describe = DescribePhase.Input) }
+    }
+
     // ---- barcode ----
 
     /** A code read from a camera frame; the debouncer passes the first stable one. */
@@ -659,6 +797,26 @@ class AddFoodViewModel(
 
     companion object {
         const val AI_SCOPE = "ai:estimate"
+
+        /** What a v2.11.4 server answers a request without `image`. */
+        const val OLD_SERVER_NO_IMAGE = "Invalid image data"
+
+        /** The server's no-food answer for a description (`noFoodMessage(true)`). */
+        const val NO_FOOD_IN_DESCRIPTION = "Could not identify food in the description."
+
+        fun describeError(e: Exception): DescribeError {
+            val api = e as? ApiException ?: return DescribeError.Generic
+            return when {
+                api.status == 429 && api.problem == "ai-daily-limit" -> DescribeError.Limit
+                api.status == 400 && api.message == OLD_SERVER_NO_IMAGE -> DescribeError.ServerTooOld
+                api.message == NO_FOOD_IN_DESCRIPTION -> DescribeError.NoFood
+                else -> DescribeError.Generic
+            }
+        }
+
+        /** The server takes a description: at least [DESCRIBE_SERVER_VERSION], or a version that does not parse. */
+        fun describeSupported(version: String): Boolean =
+            checkServerVersion(version, DESCRIBE_SERVER_VERSION, log = {}) == VersionCheck.Ok
 
         /** The error key for "calories from macros exceed the maximum" under auto-calc. */
         const val COMPUTED = "computed"

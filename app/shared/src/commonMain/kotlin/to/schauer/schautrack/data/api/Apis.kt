@@ -94,6 +94,12 @@ interface FoodsApi {
     suspend fun track(id: Long, date: LocalDate, idempotencyKey: String, quantity: Int = 1): Entry
     suspend fun barcode(code: String): BarcodeFood
     suspend fun estimate(imageDataUri: String, context: String?, idempotencyKey: String): Estimate
+
+    /**
+     * An estimate from a meal described in words ([description], 1–1000 characters
+     * after trimming): the same endpoint without an `image`, answered with items.
+     */
+    suspend fun describe(description: String, idempotencyKey: String): Estimate
 }
 
 interface TodosApi {

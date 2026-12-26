@@ -166,5 +166,8 @@
     "title": "Über",
     "version": "Version {{version}}",
     "source": "Quellcode"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "In der Beschreibung wurde kein Essen erkannt."
   }
 }

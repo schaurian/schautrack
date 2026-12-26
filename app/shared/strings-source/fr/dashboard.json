@@ -15,11 +15,31 @@
     "errorProcessImage": "Échec du traitement de l'image.",
     "errorEstimationFailed": "Échec de l'estimation.",
     "errorEstimationFailedRetry": "Échec de l'estimation. Veuillez réessayer.",
-    "consentTitle": "Avant votre première estimation par photo",
-    "consentBody": "Schautrack envoie la photo et votre description facultative uniquement lorsque vous touchez Estimer.",
+    "consentTitle": "Avant votre première estimation par IA",
+    "consentBody": "Schautrack envoie une photo ou une description uniquement lorsque vous touchez Estimer.",
     "consentAccept": "Accepter et continuer",
     "consentDecline": "Pas maintenant",
-    "consentFailed": "Impossible d'enregistrer votre choix. Veuillez réessayer."
+    "consentFailed": "Impossible d'enregistrer votre choix. Veuillez réessayer.",
+    "consentNotice": "Vos photos et descriptions de repas seront envoyées à {{provider}} pour analyse"
+  },
+  "aiDescribe": {
+    "title": "Décrivez votre repas",
+    "label": "Qu'avez-vous mangé ?",
+    "placeholder": "p. ex. deux œufs, une tranche de pain de seigle beurrée, un café noir",
+    "dictationHint": "Astuce : touchez le micro de votre clavier pour parler au lieu de taper.",
+    "charCount": "{{used}} sur {{max}} caractères",
+    "tooLong": "Raccourcissez la description à {{max}} caractères.",
+    "reviewHint": "Vérifiez les quantités. Les calories et les macros suivent les grammes.",
+    "itemsLabel": "Aliments estimés",
+    "gramsOf": "Grammes de {{name}}",
+    "removeItem": "Retirer {{name}}",
+    "total": "Total : {{value}} kcal",
+    "macroGrams": "{{macro}} {{value}} g",
+    "invalidGrams": "Saisissez les grammes sous forme de nombre.",
+    "noItems": "Il ne reste rien. Modifiez la description pour réessayer.",
+    "useButton": "Utiliser ces valeurs",
+    "editButton": "Modifier la description",
+    "sentToProviderNotice": "Votre description sera envoyée à {{provider}} pour analyse"
   },
   "barcodeScan": {
     "modalTitle": "Scanner un code-barres",
@@ -410,15 +430,17 @@
   },
   "addFood": {
     "methods": "Façons d'ajouter",
-    "photoEstimatesLeft_one": "Encore {{count}} estimation photo aujourd'hui",
-    "photoEstimatesLeft_many": "Encore {{count}} estimations photo aujourd'hui",
-    "photoEstimatesLeft_other": "Encore {{count}} estimations photo aujourd'hui",
+    "aiEstimatesLeft_one": "Encore {{count}} estimation IA aujourd'hui",
+    "aiEstimatesLeft_other": "Encore {{count}} estimations IA aujourd'hui",
+    "aiEstimatesLeft_many": "Encore {{count}} estimations IA aujourd'hui",
     "scan": "Scanner un code-barres",
     "photo": "Photo",
     "saved": "Aliments enregistrés",
     "backToForm": "Retour au formulaire",
     "trackHint": "Saisissez des calories ou des macros pour enregistrer.",
-    "date": "Date"
+    "date": "Date",
+    "describe": "Décrire",
+    "describeTitle": "Décrivez ce que vous avez mangé et laissez l'IA l'estimer"
   },
   "emptyDay": {
     "title": "Rien d'enregistré pour l'instant",

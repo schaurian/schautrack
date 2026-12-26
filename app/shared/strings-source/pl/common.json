@@ -166,5 +166,8 @@
     "title": "O aplikacji",
     "version": "Wersja {{version}}",
     "source": "Kod źródłowy"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Nie rozpoznano jedzenia w opisie."
   }
 }

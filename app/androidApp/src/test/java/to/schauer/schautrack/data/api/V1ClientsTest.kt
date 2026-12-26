@@ -226,6 +226,28 @@ class V1ClientsTest {
         assertEquals("""{"image":"data:image/jpeg;base64,AA==","context":"bowl"}""", est.text())
     }
 
+    // A description goes without any image part: an `image` key would make the server read the text as a photo hint.
+    @Test
+    fun `a description is sent as context alone and its items are read unrounded`() = runTest {
+        server.enqueue(
+            json(
+                """{"food":"Eggs on toast","calories":255,"confidence":"medium","macros":{"protein":16,"fat":12},
+                "items":[{"name":"Eggs","grams":100,"calories":155,"macros":{"protein":13,"fat":11}},
+                {"name":"","grams":5,"calories":900,"macros":{}},
+                {"name":"Rye toast","grams":40,"calories":100,"macros":{"protein":3.4,"fat":1.2}}]}""",
+            ),
+        )
+        val e = FoodsClient(http).describe("  two eggs, rye toast \n", "key-desc")
+        val req = server.takeRequest()
+        assertEquals("/api/v1/ai/estimate", req.url.encodedPath)
+        assertEquals("key-desc", req.headers["Idempotency-Key"])
+        assertEquals("""{"context":"two eggs, rye toast"}""", req.text())
+        assertEquals(listOf("Eggs", "Rye toast"), e.items.map { it.name })
+        assertEquals(40.0, e.items[1].grams, 0.0)
+        assertEquals(mapOf(Metric.Protein to 3.4, Metric.Fat to 1.2), e.items[1].macros)
+        assertEquals(255, e.calories)
+    }
+
     // service.ValidateSchedule accepts `daily` and `weekdays` (ISO 1..7) only.
     @Test
     fun `todo schedules are sent as the server's validator reads them`() = runTest {

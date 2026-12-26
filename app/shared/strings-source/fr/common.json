@@ -166,5 +166,8 @@
     "title": "À propos",
     "version": "Version {{version}}",
     "source": "Code source"
+  },
+  "serverErrors": {
+    "noFoodInDescription": "Aucun aliment n'a été reconnu dans la description."
   }
 }

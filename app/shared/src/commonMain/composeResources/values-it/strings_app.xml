@@ -29,4 +29,5 @@
     <string name="signout_token_not_revoked">Disconnesso su questo dispositivo. Non è stato possibile revocare il token di accesso dell'app sul server; puoi revocarlo in Account → Token API.</string>
     <string name="session_ended">La tua sessione è terminata. Accedi di nuovo.</string>
     <string name="privacy_policy">Informativa sulla privacy</string>
+    <string name="ai_describe_server_too_old">Questo server non può ancora stimare un pasto descritto. Chiedi al suo amministratore di aggiornarlo, oppure usa una foto.</string>
 </resources>
