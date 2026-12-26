@@ -367,6 +367,7 @@
     "daysAgo_other": "há {{count}} dias",
     "deleteButton": "Eliminar",
     "deleteEntryTitle": "Eliminar registo de peso",
+    "invalidWeight": "Introduza um peso superior a 0.",
     "sectionTitle": "Peso",
     "toastBodyFatCleared": "Gordura corporal removida",
     "toastBodyFatInvalid": "A gordura corporal deve estar entre 0 e {{max}} %",

@@ -367,6 +367,7 @@
     "daysAgo_other": "{{count}} giorni fa",
     "deleteButton": "Elimina",
     "deleteEntryTitle": "Elimina voce di peso",
+    "invalidWeight": "Inserisci un peso maggiore di 0.",
     "sectionTitle": "Peso",
     "toastBodyFatCleared": "Grasso corporeo rimosso",
     "toastBodyFatInvalid": "Il grasso corporeo deve essere tra 0 e {{max}} %",

@@ -113,6 +113,23 @@ describe('WeightRow dialog', () => {
     expect(screen.getByText('Optional, if your scale measures it.')).toBeInTheDocument();
   });
 
+  // Save went grey on "-5" with nothing saying why.
+  it('explains an unsavable weight next to the field', async () => {
+    const user = userEvent.setup();
+    renderOwn();
+    await user.click(screen.getByRole('button', { name: 'Add weight' }));
+    const input = screen.getByLabelText('Weight in kg');
+    expect(screen.queryByText('Enter a weight above 0.')).not.toBeInTheDocument();
+    await user.type(input, '-5');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Enter a weight above 0.');
+    await user.clear(input);
+    await user.type(input, '72.4');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText('Enter a weight above 0.')).not.toBeInTheDocument();
+  });
+
   it('saves nothing on Cancel', async () => {
     const user = userEvent.setup();
     renderOwn();

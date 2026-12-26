@@ -99,7 +99,7 @@ export default function Login() {
         setLoading(false);
         return;
       }
-      if (result.requireVerification) { navigate('/verify-email'); return; }
+      if (result.requireVerification) { navigate('/verify-email', { state: { email } }); return; }
       if (result.ok) { await fetchUser(); navigate('/dashboard'); }
     } catch (err) {
       if (err instanceof ApiError) {

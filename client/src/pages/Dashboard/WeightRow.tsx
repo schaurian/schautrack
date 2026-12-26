@@ -131,6 +131,9 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
   // "80,5" is 80.5 (parseFloat stopped at the comma and saved 80).
   const weightNum = parseDecimalInput(weight);
   const weightValid = weightNum !== null && weightNum > 0;
+  // Save goes grey on a typed value it cannot save ("-5", "abc"); say why next
+  // to the field instead of leaving a dead button.
+  const weightInvalid = weight.trim() !== '' && !weightValid;
   // A body-fat reading belongs to a weight: nothing to attach it to until the
   // day has one, stored or typed.
   const bodyFatUsable = !!weightEntry || weightValid;
@@ -239,7 +242,12 @@ function WeightDialog({ open, onOpenChange, weightEntry, lastWeightEntry, weight
             value={weight}
             onChange={(e) => setWeight(e.target.value)}
             placeholder={lastWeightEntry ? String(lastWeightEntry.weight) : '0.0'}
+            aria-invalid={weightInvalid || undefined}
+            aria-describedby={weightInvalid ? 'weight-input-error' : undefined}
           />
+          {weightInvalid && (
+            <p id="weight-input-error" className="text-sm text-destructive">{t('weight.invalidWeight')}</p>
+          )}
         </div>
         {bodyFatEnabled && (
           <div className="flex flex-col gap-2">

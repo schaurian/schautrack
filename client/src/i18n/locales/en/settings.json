@@ -264,6 +264,7 @@
     "respondFailed": "Failed to respond to link",
     "sendRequest": "Send request",
     "share": {
+      "hint": "Each of you chooses what to share. Their day appears on your dashboard once they share something with you.",
       "notes": "Notes",
       "nutrition": "Nutrition",
       "readOnlyNote": "You share with them (read-only):",

@@ -107,3 +107,19 @@ describe('MacroSettings follows server changes', () => {
     expect(vi.mocked(saveMacros).mock.calls.length).toBe(n);
   });
 });
+
+// Saving with an empty goal stores 0, and 0 means "no goal" everywhere else.
+// The form used to read that back as a "0 kcal" limit the user never set.
+describe('MacroSettings goals of 0', () => {
+  it('shows a goal of 0 as an empty field, not as 0', () => {
+    const zero = {
+      macrosEnabled: { calories: true, protein: true },
+      macroGoals: { calories: 0, protein: 0, carbs: 0 },
+      goalThreshold: 10,
+    } as unknown as User;
+    render(<MacroSettings user={zero} onSave={() => {}} />);
+    expect(screen.getByRole('spinbutton', { name: /Calories/ })).toHaveValue(null);
+    expect(screen.getByRole('spinbutton', { name: /Protein/ })).toHaveValue(null);
+    expect(screen.getByRole('spinbutton', { name: /Carbs/ })).toHaveValue(null);
+  });
+});

@@ -199,7 +199,8 @@
       "todos": "Zadania",
       "notes": "Notatki",
       "updateFailed": "Nie udało się zaktualizować udostępniania",
-      "savedfoods": "Zapisane produkty"
+      "savedfoods": "Zapisane produkty",
+      "hint": "Każde z was wybiera, co udostępnia. Dzień tej osoby pojawi się na Twoim pulpicie, gdy tylko coś Ci udostępni."
     },
     "confirmRemove": {
       "title": "Usunąć {{name}}?",

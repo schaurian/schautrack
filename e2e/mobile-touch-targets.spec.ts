@@ -296,3 +296,24 @@ test.describe('Mobile overflow and small targets at 390px', () => {
     await context.close();
   });
 });
+
+// The toast's Undo is the only way back from a delete; sonner draws its action
+// 24px tall, under the 44px minimum on a phone.
+test.describe('Undo toast at 390px', () => {
+  test('the Undo action after deleting an entry is a 44px target', async ({ browser }) => {
+    const u = createIsolatedUser('touch-undo');
+    psql(`UPDATE users SET onboarding_completed_at = NOW() WHERE id = ${u.id}`);
+    psql(`INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name) VALUES (${u.id}, CURRENT_DATE, 250, 'Toast test')`);
+    const { context, page } = await loginUser(browser, u.email, u.password);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/dashboard');
+    await page.locator('[data-entry-actions]').first().click();
+    await page.getByRole('menuitem', { name: /delete/i }).click();
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    await expect(undo).toBeVisible();
+    const b = await box(undo);
+    expect(b.height).toBeGreaterThanOrEqual(MIN_TARGET);
+    expect(b.width).toBeGreaterThanOrEqual(MIN_TARGET);
+    await context.close();
+  });
+});

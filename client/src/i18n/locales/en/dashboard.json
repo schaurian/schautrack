@@ -458,6 +458,7 @@
     "daysAgo_other": "{{count}} days ago",
     "deleteButton": "Delete",
     "deleteEntryTitle": "Delete weight entry",
+    "invalidWeight": "Enter a weight above 0.",
     "sectionTitle": "Weight",
     "toastBodyFatCleared": "Body fat removed",
     "toastBodyFatInvalid": "Body fat must be between 0 and {{max}}%",

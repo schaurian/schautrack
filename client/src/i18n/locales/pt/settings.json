@@ -195,7 +195,8 @@
       "todos": "Tarefas",
       "notes": "Notas",
       "updateFailed": "Falha ao atualizar a partilha",
-      "savedfoods": "Alimentos guardados"
+      "savedfoods": "Alimentos guardados",
+      "hint": "Cada um escolhe o que partilha. O dia da outra pessoa aparece no seu painel assim que ela partilhar algo consigo."
     },
     "confirmRemove": {
       "title": "Remover {{name}}?",
