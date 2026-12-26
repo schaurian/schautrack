@@ -30,7 +30,7 @@ const README_SHOTS = 'app/assets';
 /** Order is the listing order: the first two or three are what most people see. */
 const FRAMES: Array<{ shot: string; title: string; sub: string }> = [
   { shot: 'store-today', title: 'Your whole day at a glance', sub: 'Calories and five macros, each with its own goal' },
-  { shot: 'store-add', title: 'Log food in seconds', sub: 'Saved foods, a barcode scan or a photo estimate' },
+  { shot: 'store-add', title: 'Log food in seconds', sub: 'Saved foods, a barcode, a photo or a description' },
   { shot: 'store-week', title: 'Keep each other on track', sub: 'Your week and a friend\'s, one ring per day' },
   { shot: 'store-plan-chart', title: 'Plan your weight', sub: 'A daily budget, a target date and your trend' },
   { shot: 'store-todos', title: 'Build daily habits', sub: 'Recurring todos with streaks, and a note per day' },
