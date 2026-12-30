@@ -207,6 +207,7 @@ func TestMeMatchesSchema(t *testing.T) {
 	me.User.Enabled = v1MacroSet[bool]{Calories: true, Protein: true}
 	me.User.GoalThreshold = 10
 	me.User.AI = v1AIUsage{UsedToday: 2, DailyLimit: ptr(10), Remaining: ptr(8)}
+	me.User.TodaySections = service.NormalizeTodaySections([]byte(`[{"id":"timeline","visible":false}]`), false, true)
 	checkSchema(t, "Me", me)
 
 	// A never-expiring token on an account with no goal or language set, and

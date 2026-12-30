@@ -344,6 +344,7 @@ func main() {
 	settingsHandler := &handler.SettingsHandler{Pool: pool, Broker: sseBroker, AIKeyEncryptSecret: cfg.AIKeyEncryptSecret, TrustProxy: cfg.TrustProxy}
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/preferences", settingsHandler.Preferences)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/macros", settingsHandler.Macros)
+	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/today-sections", settingsHandler.TodaySections)
 	r.With(middleware.RequireLogin, session.CsrfProtection).Post("/settings/ai", settingsHandler.AISettings)
 	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, stepUp, session.CsrfProtection).Post("/settings/password", settingsHandler.Password)
 	r.With(middleware.RequireLogin, middleware.RequireLocalAuth, session.CsrfProtection).Post("/2fa/setup", settingsHandler.TwoFactorSetup)

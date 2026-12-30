@@ -442,5 +442,25 @@
     "env": "ENV",
     "restart": "Redémarrage requis",
     "dangerous": "Dangereux"
+  },
+  "todaySections": {
+    "alwaysShown": "Toujours affichée : c'est là que vous saisissez vos repas.",
+    "description": "Choisissez les sections affichées par Aujourd'hui et leur ordre.",
+    "heading": "Page Aujourd'hui",
+    "moveDown": "Descendre {{name}}",
+    "moveUp": "Monter {{name}}",
+    "moved": "{{name}} est maintenant en position {{position}} sur {{total}}.",
+    "names": {
+      "entries": "Entrées",
+      "notes": "Note du jour",
+      "nutrition": "Résumé nutritionnel",
+      "timeline": "Chronologie",
+      "todos": "Tâches",
+      "weight": "Poids et objectif"
+    },
+    "reset": "Rétablir par défaut",
+    "resetDone": "Page Aujourd'hui remise dans l'ordre par défaut.",
+    "saveFailed": "Impossible d'enregistrer la page Aujourd'hui.",
+    "show": "Afficher {{name}}"
   }
 }

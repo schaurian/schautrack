@@ -76,6 +76,7 @@ type importSettings struct {
 	timezoneManual *bool
 	language       importOpt[string]
 	weekStart      importOpt[string]
+	todaySections  importOpt[[]byte] // the stored users.today_sections; nil = the default order
 	todosEnabled   *bool
 	notesEnabled   *bool
 	bodyFatEnabled *bool
@@ -88,7 +89,7 @@ type importSettings struct {
 func (s importSettings) any() bool {
 	return s.macrosEnabled != nil || s.macroGoals != nil || s.calorieGoal != nil ||
 		s.goalThreshold != nil || s.weightUnit != "" || s.timezone != "" ||
-		s.timezoneManual != nil || s.language.set || s.weekStart.set ||
+		s.timezoneManual != nil || s.language.set || s.weekStart.set || s.todaySections.set ||
 		s.todosEnabled != nil || s.notesEnabled != nil || s.bodyFatEnabled != nil ||
 		s.heightCm.set || s.birthYear.set || s.sex.set || s.activityLevel.set
 }
@@ -201,6 +202,9 @@ func parseImportSettings(userObj map[string]any, goalCandidate *float64) importS
 		} else if str, ok := raw.(string); ok && weekStarts[str] {
 			s.weekStart = optSet(&str)
 		}
+	}
+	if raw, present := userObj["today_sections"]; present {
+		s.todaySections = importTodaySections(raw)
 	}
 	s.todosEnabled, _ = jsonBool(userObj["todos_enabled"])
 	s.notesEnabled, _ = jsonBool(userObj["notes_enabled"])
@@ -533,4 +537,27 @@ func importFormatVersion(parsed map[string]any) (int, string) {
 		return 0, "This file was exported by a newer version of Schautrack and cannot be imported here."
 	}
 	return n, ""
+}
+
+// importTodaySections reads an export's user.today_sections. null restores the
+// default order; a valid list keeps its order and the visibility of the
+// sections it owns (todos and notes come from todos_enabled / notes_enabled);
+// anything else leaves the setting alone, as for the other optional settings.
+func importTodaySections(raw any) importOpt[[]byte] {
+	if raw == nil {
+		return optSet[[]byte](nil)
+	}
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return importOpt[[]byte]{}
+	}
+	var list []service.TodaySection
+	if json.Unmarshal(b, &list) != nil || service.ValidateTodaySections(list) != nil {
+		return importOpt[[]byte]{}
+	}
+	stored, err := service.StoredTodaySections(list)
+	if err != nil {
+		return importOpt[[]byte]{}
+	}
+	return optSet(&stored)
 }

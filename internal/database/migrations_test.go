@@ -362,3 +362,33 @@ func TestIndexName(t *testing.T) {
 		}
 	}
 }
+
+// users.today_sections is a nullable JSONB column (NULL = the default order),
+// and running the migrations again leaves it so.
+func TestTodaySectionsColumn(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := NewPool(ctx, url)
+	if err != nil {
+		t.Fatalf("NewPool failed: %v", err)
+	}
+	defer pool.Close()
+	for i := 0; i < 2; i++ {
+		if err := runAllMigrations(ctx, pool); err != nil {
+			t.Fatalf("runAllMigrations (run %d) failed: %v", i+1, err)
+		}
+	}
+	var dataType, nullable string
+	if err := pool.QueryRow(ctx, `
+		SELECT data_type, is_nullable FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'today_sections'`).Scan(&dataType, &nullable); err != nil {
+		t.Fatalf("users.today_sections missing: %v", err)
+	}
+	if dataType != "jsonb" || nullable != "YES" {
+		t.Errorf("users.today_sections is %s nullable=%s, want jsonb nullable=YES", dataType, nullable)
+	}
+}

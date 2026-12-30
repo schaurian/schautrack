@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -47,6 +48,9 @@ type v1SettingsPatch struct {
 	// AIPhotoConsent true records consent to send food photos to the provider
 	// configured NOW (422 when there is none); false withdraws it.
 	AIPhotoConsent *bool `json:"ai_photo_consent" v1:"nonnull"`
+	// TodaySections is the Today page's order and visibility; null restores
+	// the default. Elements are decoded by parseV1TodaySections, strictly.
+	TodaySections Optional[[]json.RawMessage] `json:"today_sections"`
 }
 
 // storedGoalsObject is users.macro_goals as a JSON object: SQL NULL and any
@@ -193,6 +197,40 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 			set("body_fat_enabled", *f.BodyFat)
 		}
 	}
+	todaySectionsTouched := false
+	if in.TodaySections.Set {
+		list, prob := parseV1TodaySections(in.TodaySections.Value)
+		if prob != nil {
+			apierr.Write(w, r, prob)
+			return
+		}
+		cols, vals, err := todaySectionsSets(list, in.TodaySections.Value == nil)
+		if err != nil {
+			apierr.Write(w, r, dbFail("encode today_sections", err))
+			return
+		}
+		for i, col := range cols {
+			// todos and notes in the list ARE features.todos / features.notes:
+			// one body naming a switch twice must say the same thing both
+			// times, and then it is written once.
+			var other *bool
+			if f := in.Features; f != nil && col == "todos_enabled" {
+				other = f.Todos
+			} else if f != nil && col == "notes_enabled" {
+				other = f.Notes
+			}
+			if other != nil {
+				if *other != vals[i].(bool) {
+					apierr.Write(w, r, apierr.Unprocessable("today_sections and features disagree.",
+						apierr.InvalidParam{Name: "today_sections", Reason: "the visibility of todos and notes is features.todos and features.notes; send one or make them agree"}))
+					return
+				}
+				continue
+			}
+			set(col, vals[i])
+		}
+		todaySectionsTouched = true
+	}
 	if in.OnboardingCompleted != nil {
 		// What POST /api/onboarding/complete writes: the FIRST completion is
 		// kept, so replaying the tour does not move the date.
@@ -296,7 +334,54 @@ func (h *V1Handler) UpdateMeV1(w http.ResponseWriter, r *http.Request) {
 		apierr.Write(w, r, dbFail("build me", err))
 		return
 	}
+	if todaySectionsTouched && h.Broker != nil {
+		// Another open tab or device re-renders Today (the web refetches on
+		// settings-change, the app reloads /me).
+		h.Broker.BroadcastSettingsChange(user.ID, map[string]any{"todaySections": me.User.TodaySections})
+	}
 	writeV1(w, http.StatusOK, me)
+}
+
+// parseV1TodaySections decodes PATCH /me today_sections strictly: each element
+// an object with exactly a string `id` and a boolean `visible`, then the
+// service's rules (known ids, no repeats, at most six, entries visible). nil
+// (an explicit null) is the reset and passes. Every fault is a 422 naming the
+// element, before anything is written.
+func parseV1TodaySections(raw *[]json.RawMessage) ([]service.TodaySection, *apierr.Problem) {
+	if raw == nil {
+		return nil, nil
+	}
+	bad := func(name, reason string) *apierr.Problem {
+		return apierr.Unprocessable("The Today sections are not valid.", apierr.InvalidParam{Name: name, Reason: reason})
+	}
+	if len(*raw) > service.MaxTodaySections {
+		return nil, bad("today_sections", fmt.Sprintf("at most %d sections", service.MaxTodaySections))
+	}
+	list := make([]service.TodaySection, 0, len(*raw))
+	for i, el := range *raw {
+		name := fmt.Sprintf("today_sections[%d]", i)
+		var row struct {
+			ID      *string `json:"id"`
+			Visible *bool   `json:"visible"`
+		}
+		dec := json.NewDecoder(bytes.NewReader(el))
+		dec.DisallowUnknownFields()
+		if t := bytes.TrimSpace(el); len(t) == 0 || t[0] != '{' || dec.Decode(&row) != nil {
+			return nil, bad(name, "must be an object with a string id and a boolean visible")
+		}
+		if row.ID == nil || row.Visible == nil {
+			return nil, bad(name, "id and visible are both required")
+		}
+		list = append(list, service.TodaySection{ID: *row.ID, Visible: *row.Visible})
+	}
+	if err := service.ValidateTodaySections(list); err != nil {
+		var se *service.TodaySectionError
+		if errors.As(err, &se) && se.Index >= 0 {
+			return nil, bad(fmt.Sprintf("today_sections[%d]", se.Index), se.Reason)
+		}
+		return nil, bad("today_sections", err.Error())
+	}
+	return list, nil
 }
 
 // languageList renders the supported set for an error message. Derived from
@@ -544,6 +629,8 @@ func (h *V1Handler) buildMe(r *http.Request, user *model.User) (v1Me, error) {
 		Barcode:    h.barcodeOn(r.Context()),
 		AIEstimate: h.aiEstimateOn(r, user),
 	}
+
+	out.User.TodaySections = todaySectionsOf(user)
 
 	out.Features = v1Features{
 		BodyFat:          user.BodyFatEnabled,

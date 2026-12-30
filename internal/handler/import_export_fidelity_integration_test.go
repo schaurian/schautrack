@@ -123,7 +123,8 @@ func ieSeedWholeAccount(t *testing.T, e *v1Env, id int) {
 		daily_goal = NULL, goal_threshold = 15, weight_unit = 'lb', timezone = 'Europe/Berlin',
 		timezone_manual = FALSE, language = 'de', week_start = 'sunday', todos_enabled = TRUE,
 		notes_enabled = TRUE, body_fat_enabled = TRUE, height_cm = 181.5, birth_year = 1990,
-		sex = 'male', activity_level = 'moderate'
+		sex = 'male', activity_level = 'moderate',
+		today_sections = '[{"id":"timeline","visible":false},{"id":"entries","visible":true},{"id":"todos"}]'
 		WHERE id = $1`, id)
 	ieExec(t, e, `INSERT INTO calorie_entries (user_id, entry_date, amount, entry_name, created_at, protein_g, carbs_g, fat_g, fiber_g, sugar_g) VALUES
 		($1, '2026-08-04', 650, 'Lunch', '2026-08-04T11:00:00.5+00', 40, 70, 20, 8, 5),
@@ -207,7 +208,7 @@ func TestExportImportRoundTripsWholeAccount(t *testing.T) {
 			t.Errorf("first todo exports %d completions, want 2", len(c))
 		}
 	}
-	for _, key := range []string{"goal_threshold", "timezone_manual", "language", "week_start", "todos_enabled",
+	for _, key := range []string{"goal_threshold", "timezone_manual", "language", "week_start", "today_sections", "todos_enabled",
 		"notes_enabled", "body_fat_enabled", "height_cm", "birth_year", "sex", "activity_level"} {
 		if u, _ := a["user"].(map[string]any); u == nil || u[key] == nil {
 			t.Errorf("source export has no user.%s", key)

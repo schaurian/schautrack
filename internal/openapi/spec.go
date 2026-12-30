@@ -666,8 +666,11 @@ func schemas() map[string]*Schema {
 					"its status turns `over_threshold`."), 0, 99),
 				"onboarding_completed": boolean("The welcome tour has been completed or skipped."),
 				"ai":                   describedRef("AIUsage", "Today's AI-estimate allowance."),
+				"today_sections": array(ref("TodaySection"), "The Today page's sections in the account's order, "+
+					"every known section exactly once. A section the account never placed (one added later) "+
+					"appears where the default order puts it, visible. Default order: "+todaySectionList+"."),
 			}, "id", "email", "timezone", "weight_unit", "daily_goal", "language", "week_start",
-				"goals", "goal_modes", "enabled", "goal_threshold", "onboarding_completed", "ai"),
+				"goals", "goal_modes", "enabled", "goal_threshold", "onboarding_completed", "ai", "today_sections"),
 			"token": object("The token that authenticated this request.", map[string]*Schema{
 				"id":         integer("Token identifier."),
 				"name":       str("The label given when it was created."),
@@ -715,6 +718,11 @@ func schemas() map[string]*Schema {
 						"on an entry that has protein, carbs or fat after the update."),
 				}, "body_fat", "todos", "notes", "macros", "auto_calc_calories"),
 		}, "user", "token", "server", "features"),
+
+		"TodaySection": object("One section of the Today page.", map[string]*Schema{
+			"id":      enumStr("The section.", service.DefaultTodaySections...),
+			"visible": boolean("Whether Today shows it. Always `true` for `entries`."),
+		}, "id", "visible"),
 
 		"Link": object("A linked account, from your point of view.", map[string]*Schema{
 			"user_id": integer("Pass this as the `user` query parameter on a read endpoint."),
@@ -773,6 +781,14 @@ func schemas() map[string]*Schema {
 			"onboarding_completed": boolean("Mark the welcome tour done. Only `true` is accepted."),
 			"ai_photo_consent": boolean("`true` records consent to send food photos to the AI provider configured now " +
 				"(`422` when there is none); `false` withdraws it. `POST /ai/estimate` refuses photos and descriptions without it."),
+			"today_sections": {
+				Type: []string{"array", "null"}, Items: ref("TodaySection"), MaxItems: intp(len(service.DefaultTodaySections)),
+				Description: "The Today page's order and visibility. Each section at most once; a section left out " +
+					"keeps its default place. `entries` cannot be hidden (`422`). The `visible` of `todos` and " +
+					"`notes` IS `features.todos` / `features.notes`: it is written there, and a body that sets both " +
+					"must agree (`422`). `null` restores the default order and shows every section except todos and " +
+					"notes, whose switches it leaves alone.",
+			},
 		}),
 
 		"EstimateInput": object("A food photo, or a description of the meal in words, to estimate. "+
@@ -1909,3 +1925,6 @@ func parityPaths() map[string]*PathItem {
 		}},
 	}
 }
+
+// todaySectionList is the default Today order, for the descriptions.
+var todaySectionList = "`" + strings.Join(service.DefaultTodaySections, "`, `") + "`"

@@ -442,5 +442,25 @@
     "env": "ENV",
     "restart": "Riavvio necessario",
     "dangerous": "Pericoloso"
+  },
+  "todaySections": {
+    "alwaysShown": "Sempre visibile: è qui che registri i pasti.",
+    "description": "Scegli quali sezioni mostra Oggi e in quale ordine.",
+    "heading": "Pagina Oggi",
+    "moveDown": "Sposta giù {{name}}",
+    "moveUp": "Sposta su {{name}}",
+    "moved": "{{name}} ora è in posizione {{position}} di {{total}}.",
+    "names": {
+      "entries": "Voci",
+      "notes": "Nota del giorno",
+      "nutrition": "Riepilogo nutrizionale",
+      "timeline": "Cronologia",
+      "todos": "Cose da fare",
+      "weight": "Peso e obiettivo"
+    },
+    "reset": "Ripristina predefinito",
+    "resetDone": "Pagina Oggi riportata all'ordine predefinito.",
+    "saveFailed": "Impossibile salvare la pagina Oggi.",
+    "show": "Mostra {{name}}"
   }
 }

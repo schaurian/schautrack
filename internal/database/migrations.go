@@ -1124,6 +1124,17 @@ func ensureWeekStartSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// ensureTodaySectionsSchema adds users.today_sections: the Today page's
+// sections in the order the person picked, with a visible flag each, as a JSON
+// array (service.NormalizeTodaySections reads it). NULL is the default order,
+// so existing accounts need no backfill. Nullable and additive, so a rolling
+// deploy is safe: an old pod never reads it.
+func ensureTodaySectionsSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	return withTransaction(ctx, pool, func(tx pgx.Tx) error {
+		return addColumns(ctx, tx, "users", "today_sections JSONB")
+	})
+}
+
 // ensureAuthCodeAttemptsSchema creates auth_code_attempts: the per-account,
 // per-purpose counter of wrong one-time-code guesses (email verification,
 // email change, password and 2FA reset, login 2FA). It lives in the database,
@@ -1366,6 +1377,7 @@ func migrationSteps() []migrationStep {
 		{"reset_token_purpose", ensureResetTokenPurposeSchema},
 		{"ai_photo_consent", ensureAIPhotoConsentSchema},
 		{"week_start", ensureWeekStartSchema},
+		{"today_sections", ensureTodaySectionsSchema},
 		{"auth_code_attempts", ensureAuthCodeAttemptsSchema},
 		{"email_proven", ensureEmailProvenSchema},
 		{"totp_last_step", ensureTOTPLastStepSchema},

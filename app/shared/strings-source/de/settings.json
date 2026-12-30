@@ -425,5 +425,25 @@
     "env": "ENV",
     "restart": "Neustart erforderlich",
     "dangerous": "Gefährlich"
+  },
+  "todaySections": {
+    "alwaysShown": "Immer sichtbar: Hier trägst du Essen ein.",
+    "description": "Wähle, welche Bereiche „Heute“ zeigt und in welcher Reihenfolge.",
+    "heading": "Heute-Seite",
+    "moveDown": "{{name}} nach unten",
+    "moveUp": "{{name}} nach oben",
+    "moved": "{{name}} ist jetzt an Position {{position}} von {{total}}.",
+    "names": {
+      "entries": "Einträge",
+      "notes": "Tagesnotiz",
+      "nutrition": "Nährwertübersicht",
+      "timeline": "Verlauf",
+      "todos": "Aufgaben",
+      "weight": "Gewicht und Ziel"
+    },
+    "reset": "Standard wiederherstellen",
+    "resetDone": "Heute-Seite auf die Standardreihenfolge zurückgesetzt.",
+    "saveFailed": "Die Heute-Seite konnte nicht gespeichert werden.",
+    "show": "{{name}} anzeigen"
   }
 }

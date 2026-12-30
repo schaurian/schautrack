@@ -104,6 +104,12 @@ data class MeUser(
     @SerialName("goal_threshold") val goalThreshold: Int = 0,
     @SerialName("onboarding_completed") val onboardingCompleted: Boolean = true,
     val ai: AiUsage = AiUsage(),
+    /**
+     * The Today page's sections in the account's order, each once; todos/notes visibility is
+     * `features.todos`/`features.notes`. Null from a server older than the setting: Today then
+     * uses DEFAULT_TODAY_SECTIONS and Settings hides the Today page card (the PATCH would be refused).
+     */
+    @SerialName("today_sections") val todaySections: List<TodaySectionSetting>? = null,
 ) {
     companion object {
         /** service.MacroGoalModes: protein and fiber are targets, the rest limits. */
@@ -143,6 +149,13 @@ data class MeFeatures(
     val todos: Boolean = false,
 )
 
+/** One row of `user.today_sections`. [id] stays a string: a section a newer server adds is dropped, not a decode error. */
+@Serializable
+data class TodaySectionSetting(
+    val id: String,
+    val visible: Boolean,
+)
+
 @Serializable
 data class FeaturesPatch(
     val todos: Optional<Boolean> = Optional.Absent,
@@ -169,6 +182,8 @@ data class MePatch(
     val language: Optional<String> = Optional.Absent,
     /** "monday" | "sunday" | "saturday"; null restores automatic. */
     @SerialName("week_start") val weekStart: Optional<String> = Optional.Absent,
+    /** The Today page's order and visibility; null restores the default order (todos/notes switches untouched). */
+    @SerialName("today_sections") val todaySections: Optional<List<TodaySectionSetting>> = Optional.Absent,
 ) {
     /** Convenience: `MePatch(goals = MacroPatch(...))` reads better through these. */
     constructor(goals: MacroPatch<Int>) : this(goals = Optional.Value(goals))

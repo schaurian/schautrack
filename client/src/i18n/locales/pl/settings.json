@@ -446,5 +446,25 @@
     "env": "ENV",
     "restart": "Wymagany restart",
     "dangerous": "Niebezpieczne"
+  },
+  "todaySections": {
+    "alwaysShown": "Zawsze widoczne: tutaj zapisujesz posiłki.",
+    "description": "Wybierz, które sekcje pokazuje Dzisiaj i w jakiej kolejności.",
+    "heading": "Strona Dzisiaj",
+    "moveDown": "Przenieś w dół: {{name}}",
+    "moveUp": "Przenieś w górę: {{name}}",
+    "moved": "{{name}}: pozycja {{position}} z {{total}}.",
+    "names": {
+      "entries": "Wpisy",
+      "notes": "Notatka dnia",
+      "nutrition": "Podsumowanie wartości odżywczych",
+      "timeline": "Oś czasu",
+      "todos": "Zadania",
+      "weight": "Waga i cel"
+    },
+    "reset": "Przywróć domyślne",
+    "resetDone": "Przywrócono domyślną kolejność strony Dzisiaj.",
+    "saveFailed": "Nie udało się zapisać strony Dzisiaj.",
+    "show": "Pokaż: {{name}}"
   }
 }

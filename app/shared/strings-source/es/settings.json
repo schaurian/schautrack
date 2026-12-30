@@ -429,5 +429,25 @@
     "env": "ENV",
     "restart": "Requiere reinicio",
     "dangerous": "Peligroso"
+  },
+  "todaySections": {
+    "alwaysShown": "Siempre visible: aquí registras la comida.",
+    "description": "Elige qué secciones muestra Hoy y en qué orden.",
+    "heading": "Página Hoy",
+    "moveDown": "Bajar {{name}}",
+    "moveUp": "Subir {{name}}",
+    "moved": "{{name}} pasa a la posición {{position}} de {{total}}.",
+    "names": {
+      "entries": "Entradas",
+      "notes": "Nota del día",
+      "nutrition": "Resumen nutricional",
+      "timeline": "Cronología",
+      "todos": "Tareas",
+      "weight": "Peso y objetivo"
+    },
+    "reset": "Restablecer",
+    "resetDone": "Página Hoy restablecida al orden predeterminado.",
+    "saveFailed": "No se pudo guardar la página Hoy.",
+    "show": "Mostrar {{name}}"
   }
 }
