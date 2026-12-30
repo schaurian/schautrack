@@ -4,8 +4,17 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.platform.ComposeView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.After
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.ViewRootForTest
@@ -53,11 +62,32 @@ class TodayScreenLayoutTest {
 
     private fun me(): Me = fakeMe().let { it.copy(user = it.user.copy(onboardingCompleted = true)) }
 
-    private fun settle() {
-        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
+    /*
+     * The composition runs on a Recomposer of this test's own, driven by [clock] on
+     * Dispatchers.Main. A ComposeView's default one is bound to a per-thread dispatcher
+     * created on the first Robolectric test of the JVM; once another class has composed
+     * (ThemeControllerTest does), its frames never come, so effects never start and the
+     * weight goal's own fetch (PlanCard's LaunchedEffect) never ran in the full suite.
+     */
+    private val clock = BroadcastFrameClock()
+    private val scope = CoroutineScope(Dispatchers.Main + clock + Job())
+    private val recomposer = Recomposer(scope.coroutineContext).also { r -> scope.launch { r.runRecomposeAndApplyChanges() } }
+
+    @After
+    fun tearDown() {
+        recomposer.cancel()
+        scope.cancel()
     }
 
-    /** Composes TodayScreen with fakes and returns the bounds of every tagged node (first one per tag). */
+    private fun settle() {
+        repeat(20) {
+            Snapshot.sendApplyNotifications()
+            clock.sendFrame(System.nanoTime())
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        }
+    }
+
+    /** Composes TodayScreen with fakes and returns the bounds of every tagged node (first one per tag), in tree order. */
     private fun bounds(entries: Int, viewFriend: Boolean = false): Map<String, Rect> {
         val fake = FakeApis()
         val me = me()
@@ -79,7 +109,9 @@ class TodayScreenLayoutTest {
             vm.selectUser(friend)
             settle()
         }
-        activity.setContent {
+        val view = ComposeView(activity).apply { setParentCompositionContext(recomposer) }
+        activity.setContentView(view)
+        view.setContent {
             SchautrackTheme {
                 CompositionLocalProvider(LocalStToastState provides StToastState()) {
                     TodayScreen(
@@ -92,6 +124,13 @@ class TodayScreenLayoutTest {
         settle()
         val root = findRoot(activity.window.decorView) ?: error("no compose root")
         fun collect(): Map<String, Rect> {
+            // Lay out what arrived since the last pass (the test's own Recomposer composes it;
+            // nothing else asks the view for a layout).
+            root.view.requestLayout()
+            activity.window.decorView.let { d ->
+                d.measure(View.MeasureSpec.makeMeasureSpec(d.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(d.height, View.MeasureSpec.EXACTLY))
+                d.layout(d.left, d.top, d.right, d.bottom)
+            }
             val out = mutableMapOf<String, Rect>()
             fun walk(n: SemanticsNode) {
                 // Unclipped: boundsInRoot clips to the viewport, and most cards are below the fold.
@@ -109,7 +148,8 @@ class TodayScreenLayoutTest {
             settle()
             out = collect()
         }
-        if (viewFriend) { settle(); out = collect() }
+        settle()
+        out = collect()
         lastPlanCalls = fake.plan.calls("plan").size
         return out
     }
@@ -125,12 +165,11 @@ class TodayScreenLayoutTest {
         val b = bounds(entries = 0)
         val order = listOf("today-summary", "entries-card", "todos-card", "weight-card", "plan-card", "note-card", "timeline")
         for (tag in order) assertTrue("$tag is on screen (plan fetched $lastPlanCalls x): ${b.keys}", tag in b)
-        val tops = order.map { b.getValue(it).top }
-        assertEquals("top to bottom in this order: ${order.zip(tops)}", tops.sorted(), tops)
-        // Nothing between the weight card and the goal: no other section starts in the gap.
-        val gap = b.getValue("weight-card").bottom..b.getValue("plan-card").top
-        val between = order.filter { it != "weight-card" && it != "plan-card" && b.getValue(it).top in gap }
-        assertTrue("sections between weight and its goal: $between", between.isEmpty())
+        // In composition order (the tree walk is depth first, so cards come in the order the
+        // scroll column holds them): exactly this sequence, so nothing sits between the weight
+        // card and its goal. Positions are not used here: a card that arrives after the first
+        // layout (the goal, by its own fetch) is composed before Robolectric lays it out.
+        assertEquals(order, b.keys.filter { it in order })
     }
 
     @Test
