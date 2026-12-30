@@ -191,6 +191,8 @@ func TestV1CopyEntriesValidation(t *testing.T) {
 		"neither":      {`{}`, "entry_ids"},
 		"both":         {fmt.Sprintf(`{"entry_ids":[%d],"source_date":%q}`, id, utcDay(-1)), "entry_ids"},
 		"bad id":       {`{"entry_ids":[0]}`, "entry_ids"},
+		// Above int4: a 422, not the 500 the driver's encoding error used to be.
+		"id above int4": {fmt.Sprintf(`{"entry_ids":[%d,2147483648]}`, id), "entry_ids"},
 		"bad source":   {`{"source_date":"2026-02-30"}`, "source_date"},
 		"bad target":   {fmt.Sprintf(`{"entry_ids":[%d],"date":"yesterday"}`, id), "date"},
 		"too many ids": {`{"entry_ids":[` + manyIDs(101) + `]}`, "entry_ids"},
@@ -317,6 +319,10 @@ func TestSessionCopyEntriesAndRecentFoods(t *testing.T) {
 	rec = serve(http.MethodPost, "/entries/copy", fmt.Sprintf(`{"entry_ids":[%d]}`, foreign))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("copying another account's entry: status %d, want 404", rec.Code)
+	}
+	rec = serve(http.MethodPost, "/entries/copy", `{"entry_ids":[2147483648]}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("copying an id above int4: status %d, want 400", rec.Code)
 	}
 	rec = serve(http.MethodPost, "/entries/copy", `{"source_date":"2020-01-01"}`)
 	if rec.Code != http.StatusBadRequest {
