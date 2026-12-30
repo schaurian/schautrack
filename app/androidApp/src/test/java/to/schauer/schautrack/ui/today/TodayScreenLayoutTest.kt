@@ -90,15 +90,27 @@ class TodayScreenLayoutTest {
             }
         }
         settle()
-        lastPlanCalls = fake.plan.calls("plan").size
         val root = findRoot(activity.window.decorView) ?: error("no compose root")
-        val out = mutableMapOf<String, Rect>()
-        fun walk(n: SemanticsNode) {
-            // Unclipped: boundsInRoot clips to the viewport, and most cards are below the fold.
-            n.config.getOrNull(SemanticsProperties.TestTag)?.let { if (it !in out) out[it] = Rect(n.positionInRoot, n.size.toSize()) }
-            n.children.forEach(::walk)
+        fun collect(): Map<String, Rect> {
+            val out = mutableMapOf<String, Rect>()
+            fun walk(n: SemanticsNode) {
+                // Unclipped: boundsInRoot clips to the viewport, and most cards are below the fold.
+                n.config.getOrNull(SemanticsProperties.TestTag)?.let { if (it !in out) out[it] = Rect(n.positionInRoot, n.size.toSize()) }
+                n.children.forEach(::walk)
+            }
+            walk(root.semanticsOwner.unmergedRootSemanticsNode)
+            return out
         }
-        walk(root.semanticsOwner.unmergedRootSemanticsNode)
+        // The weight goal arrives by its own fetch (PlanCard's LaunchedEffect), after the
+        // day: on your own day wait for it, so a slow runner does not read the page early.
+        var out = collect()
+        repeat(10) {
+            if (viewFriend || "plan-card" in out) return@repeat
+            settle()
+            out = collect()
+        }
+        if (viewFriend) { settle(); out = collect() }
+        lastPlanCalls = fake.plan.calls("plan").size
         return out
     }
 
