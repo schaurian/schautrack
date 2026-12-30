@@ -53,7 +53,6 @@ import to.schauer.schautrack.ui.addfood.AmountExpression
 import to.schauer.schautrack.ui.addfood.FieldCheck
 import to.schauer.schautrack.ui.addfood.amountPreview
 import to.schauer.schautrack.ui.addfood.checkText
-import to.schauer.schautrack.ui.design.EmptyState
 import to.schauer.schautrack.ui.design.LucideIcons
 import to.schauer.schautrack.ui.design.StButton
 import to.schauer.schautrack.ui.design.StButtonVariant
@@ -61,25 +60,15 @@ import to.schauer.schautrack.ui.design.StCard
 import to.schauer.schautrack.ui.design.StIconButton
 import to.schauer.schautrack.ui.design.StSheet
 import to.schauer.schautrack.ui.design.StTextField
-import to.schauer.schautrack.ui.design.icon
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.theme.StRadius
 import to.schauer.schautrack.ui.theme.StSize
 
-/** Lucide `utensils-crossed` (ISC), the web's empty-day icon. */
-private val UtensilsCrossed: ImageVector by lazy {
-    icon(
-        "utensils-crossed",
-        "m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8",
-        "M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7",
-        "m2.1 21.8 6.4-6.3",
-        "m19 5-7 7",
-    )
-}
-
 /**
  * The Entries card: "Entries n" with "date — whose", then one row per entry
- * (name, time, kcal, actions menu) with a line of every shown macro, or the empty state.
+ * (name, time, kcal, actions menu) with a line of every shown macro, or the empty state:
+ * one muted line with an inline Add action (web Dashboard `entries-empty`), never a
+ * hero block taller than a card with one entry.
  * Write controls exist only on your own day.
  */
 @Composable
@@ -108,17 +97,25 @@ fun EntriesCard(
         }
         if (s.entriesLoaded && s.entries.isEmpty()) {
             if (s.canEdit) {
-                EmptyState(
-                    UtensilsCrossed, stringResource(Res.string.dashboard__emptyday_title),
-                    body = stringResource(Res.string.dashboard__emptyday_body),
-                    action = { StButton(stringResource(Res.string.dashboard__emptyday_action), onAdd, icon = LucideIcons.Plus, modifier = Modifier.testTag("empty-add")) },
-                )
+                Row(
+                    Modifier.fillMaxWidth().testTag("entries-empty"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.dashboard__emptyday_title), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
+                    )
+                    StButton(
+                        stringResource(Res.string.dashboard__emptyday_action), onAdd,
+                        variant = StButtonVariant.Outline, icon = LucideIcons.Plus, modifier = Modifier.testTag("empty-add"),
+                    )
+                }
             } else {
                 Text(
                     stringResource(Res.string.dashboard__emptyday_friend, viewName),
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("empty-friend"),
+                    Modifier.fillMaxWidth().testTag("empty-friend"),
                     style = MaterialTheme.typography.bodyMedium, color = c.mutedFg,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         } else {

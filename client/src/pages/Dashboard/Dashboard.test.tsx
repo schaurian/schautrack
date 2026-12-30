@@ -28,6 +28,8 @@ vi.mock('@/api/weight', () => ({
   toggleBodyFatEnabled: vi.fn(),
 }));
 vi.mock('@/api/plan', () => ({ getPlan: vi.fn(() => new Promise(() => {})) }));
+// The weight goal's spark (recharts) is not under test here.
+vi.mock('../Plan/PlanChart', () => ({ default: () => null }));
 vi.mock('@/api/todos', () => ({ getTodosDay: vi.fn(() => new Promise(() => {})), getTodos: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/notes', () => ({ getNote: vi.fn(() => new Promise(() => {})) }));
 vi.mock('@/api/settings', () => ({ getSettings: vi.fn(() => new Promise(() => {})) }));
@@ -39,6 +41,7 @@ vi.mock('@/api/savedFoods', () => ({
 import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
 import { getSettings } from '@/api/settings';
+import { getPlan } from '@/api/plan';
 
 // The entries header names the viewed user. For the self view that name has
 // to come from the catalog at render time, so switching language afterwards
@@ -186,6 +189,22 @@ describe('Dashboard URL state and view switcher', () => {
     expect(screen.queryByLabelText('Calories: 0 / 2000 kcal')).toBeNull();
   });
 
+  // A friend who set calories as a target: 1200 of 1800 on a finished day is a
+  // missed target (amber), not "on goal" as a hard-coded 'limit' judged it.
+  it("judges a linked user's calories in their own goal mode", async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({
+      entries: [{ id: 1, date: '2026-11-01', time: '12:00', amount: 1200, name: 'Pasta', macros: null }],
+    } as never);
+    const friendTarget = {
+      ...anna,
+      dailyGoal: 1800,
+      dailyStats: [{ date: '2026-11-01', total: 1200, status: 'under', overThreshold: false, goals: [{ metric: 'calories', total: 1200, goal: 1800, mode: 'target', status: 'under' }] }],
+    } as SharedView;
+    renderAt('/dashboard?user=2&date=2026-11-01', { ...DASHBOARD, sharedViews: [self, friendTarget] });
+    const ring = await screen.findByLabelText('Calories: 1200 / 1800 kcal');
+    expect(ring).toHaveAttribute('data-status', 'warning');
+  });
+
   it('ignores ?user for someone who is not linked', async () => {
     renderAt('/dashboard?user=999');
     await screen.findByText('Tue, Nov 3 — You');
@@ -206,17 +225,36 @@ describe('Dashboard URL state and view switcher', () => {
     expect(getDayEntries).not.toHaveBeenCalledWith(1, '2026-11-09');
   });
 
-  it('shows the empty state with its own Add action on an empty own day', async () => {
+  // Owner, 2026-12-30: the empty Entries card was a hero block (icon, title,
+  // body, big button), twice as tall as a card with one entry. It is one line
+  // and an inline Add action now.
+  it('shows a one-line empty state with its own Add action on an empty own day', async () => {
     renderAt('/dashboard');
-    expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add your first food' })).toBeInTheDocument();
-    expect(screen.getByText('What you eat today shows up here.')).toBeInTheDocument();
+    const empty = await screen.findByTestId('entries-empty');
+    expect(empty).toHaveTextContent('Nothing logged yet');
+    expect(empty).toContainElement(screen.getByRole('button', { name: 'Add your first food' }));
+    // No hero block: no body paragraph, no second heading inside the card.
+    expect(screen.queryByText('What you eat today shows up here.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Nothing logged yet' })).toBeNull();
   });
 
-  it('does not say "today" in the empty state of a past day', async () => {
-    renderAt('/dashboard?date=2026-11-01');
-    expect(await screen.findByText('What you eat on this day shows up here.')).toBeInTheDocument();
-    expect(screen.queryByText(/today shows up here/)).toBeNull();
+  it("keeps a friend's empty day to one line, with no Add action", async () => {
+    renderAt('/dashboard?user=2');
+    const empty = await screen.findByTestId('entries-empty');
+    expect(empty).toHaveTextContent("Anna hasn't logged anything for this day.");
+    expect(empty.querySelector('button')).toBeNull();
+  });
+
+  it('puts Select in the Entries heading row, not on a row of its own', async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({
+      entries: [{ id: 1, date: '2026-11-03', time: '12:00', amount: 300, name: 'Coffee', macros: null }],
+    } as never);
+    renderAt('/dashboard');
+    const select = await screen.findByTestId('select-entries');
+    const heading = screen.getByRole('heading', { name: /Entries/ });
+    // The slot is a sibling of the heading, in the same row.
+    expect(screen.getByTestId('entries-actions')).toContainElement(select);
+    expect(screen.getByTestId('entries-actions').parentElement).toBe(heading.parentElement);
   });
 });
 
@@ -243,23 +281,57 @@ describe('Dashboard desktop layout', () => {
     }));
   }
 
-  it('puts Weight under Entries in the left column at lg', async () => {
-    stubWide(true);
+  const ACTIVE_PLAN = {
+    goal: { status: 'active', start_weight: 84, target_weight: 76 },
+    currentWeight: 80,
+    unit: 'kg',
+    series: [],
+  };
+  const sectionIds = (root: Element) => [...root.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'));
+
+  /** The weight row and the weight goal: siblings, nothing between them. */
+  async function expectWeightNextToPlan() {
+    const plan = (await screen.findByRole('heading', { name: 'Weight goal' })).closest('a');
+    const row = screen.getByTestId('weight-row-wrap');
+    expect(row.nextElementSibling).toBe(plan);
+    expect(row.closest('[data-section]')).toHaveAttribute('data-section', 'weight');
+  }
+
+  // Owner, 2026-12-30: entering a weight and the weight goal it moves sat far
+  // apart (the Timeline between them on a phone). They are one group now.
+  it('on a phone: one column in the default order, the weight goal right under the weight row', async () => {
+    stubWide(false);
+    vi.mocked(getPlan).mockResolvedValue(ACTIVE_PLAN as never);
     renderAt('/dashboard', DASHBOARD);
-    const weight = await screen.findByRole('heading', { name: 'Weight' });
-    const [left, right] = [...screen.getByTestId('today-grid').children];
-    expect(left).toContainElement(weight);
-    expect(left).toContainElement(screen.getByRole('heading', { name: /Entries/ }));
-    expect(right).not.toContainElement(weight);
+    await screen.findByRole('heading', { name: 'Weight' });
+    const grid = screen.getByTestId('today-grid');
+    expect(grid.children).toHaveLength(1);
+    expect(sectionIds(grid)).toEqual(['nutrition', 'entries', 'todos', 'weight', 'notes', 'timeline']);
+    await expectWeightNextToPlan();
+    // Before the week strip, not at the bottom of the page.
+    const plan = screen.getByRole('heading', { name: 'Weight goal' });
+    expect(plan.compareDocumentPosition(screen.getByTestId('timeline')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('keeps Weight in the second column group on a phone', async () => {
-    stubWide(false);
+  it('at lg: the day in the main column with weight and its goal together, todos and the week beside it', async () => {
+    stubWide(true);
+    vi.mocked(getPlan).mockResolvedValue(ACTIVE_PLAN as never);
     renderAt('/dashboard', DASHBOARD);
-    const weight = await screen.findByRole('heading', { name: 'Weight' });
-    const [left, right] = [...screen.getByTestId('today-grid').children];
-    expect(right).toContainElement(weight);
-    expect(left).not.toContainElement(weight);
+    await screen.findByRole('heading', { name: 'Weight' });
+    const [main, side] = [...screen.getByTestId('today-grid').children];
+    expect(sectionIds(main)).toEqual(['nutrition', 'entries', 'weight', 'notes']);
+    expect(sectionIds(side)).toEqual(['todos', 'timeline']);
+    await expectWeightNextToPlan();
+    expect(main).toContainElement(screen.getByRole('heading', { name: 'Weight goal' }));
+  });
+
+  it("shows only the weight row on a friend's day (the goal is your own)", async () => {
+    stubWide(false);
+    vi.mocked(getPlan).mockClear().mockResolvedValue(ACTIVE_PLAN as never);
+    renderAt('/dashboard?user=2');
+    await screen.findByTestId('weight-row-wrap');
+    expect(screen.queryByRole('heading', { name: 'Weight goal' })).toBeNull();
+    expect(getPlan).not.toHaveBeenCalled();
   });
 });
 

@@ -6,6 +6,7 @@ import kotlinx.datetime.isoDayNumber
 import to.schauer.schautrack.data.minusDays
 import to.schauer.schautrack.data.model.DayGoal
 import to.schauer.schautrack.data.model.DayStat
+import to.schauer.schautrack.data.model.MeUser
 import to.schauer.schautrack.data.plusDays
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -59,7 +60,7 @@ val GOAL_ORDER = listOf("calories", "protein", "carbs", "fat", "fiber", "sugar")
 fun goalSpecs(days: List<DayStat>, calorieGoal: Int?): List<GoalSpec> {
     val withGoals = days.firstOrNull { it.goals.isNotEmpty() }
     if (withGoals != null) return withGoals.goals.map { GoalSpec(it.metric, it.goal, it.mode) }
-    return if (calorieGoal != null && calorieGoal > 0) listOf(GoalSpec("calories", calorieGoal, "limit")) else emptyList()
+    return if (calorieGoal != null && calorieGoal > 0) listOf(GoalSpec("calories", calorieGoal, MeUser.DEFAULT_MODES.calories)) else emptyList()
 }
 
 /** How a ring is drawn: its own colour, or over a limit (amber dashed) or well over it (red). */

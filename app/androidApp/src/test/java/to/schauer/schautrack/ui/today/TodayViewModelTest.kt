@@ -16,6 +16,7 @@ import org.junit.Before
 import org.junit.Test
 import to.schauer.schautrack.data.ApiException
 import to.schauer.schautrack.data.model.Days
+import to.schauer.schautrack.data.model.DayGoal
 import to.schauer.schautrack.data.model.DayStat
 import to.schauer.schautrack.data.model.DotReason
 import to.schauer.schautrack.data.model.Entry
@@ -481,6 +482,24 @@ class TodayViewModelTest {
         settle()
         assertEquals("cannot step past the server's today", LocalDate.parse("2026-12-06"), vm.state.value.selected)
         assertEquals("the timeline ends on the server's today", LocalDate.parse("2026-12-06"), fake.days.calls("days").first().args[1])
+    }
+
+    // A linked account's calorie goal is judged in its own mode (its /days goals carry it), not as a
+    // limit: 1200 of a 1500 target on a finished day is a missed target, not "on goal".
+    @Test
+    fun `a friend's calorie target is judged as a target`() {
+        fake.links.links = Links(listOf(Link(userId = 99, email = "kim@example.org", sharesWithMe = Shares(nutrition = true))))
+        fake.days.result = Days(
+            listOf(DayStat("2026-12-05", 1200, status = "under", goals = listOf(DayGoal("calories", 1200, 1500, "target", "under")))),
+            goal = 1500, threshold = 10,
+        )
+        fake.entries.entries += entry(5, "2026-12-05", 1200)
+        val vm = vm()
+        settle()
+        vm.selectUser(99)
+        vm.selectDay(LocalDate.parse("2026-12-05"))
+        settle()
+        assertEquals(Status.Warning, vm.state.value.calorieStatus)
     }
 
     @Test

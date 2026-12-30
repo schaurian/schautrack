@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,8 +74,9 @@ const val VIEWED_DAY_KEY = "today.day"
 
 /**
  * The Today tab (L1), laid out as the redesigned web Today on a phone: header
- * with the `‹ date ›` control and the view switcher, goal prompt, summary,
- * entries, todos, weight, note, timeline (a week strip), weight goal. The
+ * with the `‹ date ›` control and the view switcher, goal prompt, then the
+ * sections of [DEFAULT_TODAY_SECTIONS]: summary, entries, todos, weight with
+ * the weight goal right under it, note, timeline (a week strip). The
  * header's Add food button opens Add food with `nav.open(AddFoodOverlay(day))`,
  * only on your own day. There is no floating button: over the scrolling page
  * it always covered some card's control (a todo checkbox, Add weight).
@@ -153,27 +155,36 @@ fun TodayScreen(
                     if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
                         GoalPromptCard(apis, s.me, nav, onSetGoals = { nav.select(Tab.Settings) })
                     }
-                    // A section the viewed account does not share is left out (as on the web), never a "Not shared" card.
-                    if (s.showsNutrition) {
-                        TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
-                        EntriesCard(
-                            s, viewName,
-                            onAdd = openAdd,
-                            onDelete = vm::deleteEntry,
-                            onUpdate = vm::updateEntry,
-                            onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
-                        )
+                    // The sections in the web's order (TodayLogic DEFAULT_TODAY_SECTIONS). A section the
+                    // viewed account does not share is left out (as on the web), never a "Not shared" card.
+                    for (section in DEFAULT_TODAY_SECTIONS) key(section) {
+                        when (section) {
+                            TodaySection.Nutrition -> if (s.showsNutrition) TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
+                            TodaySection.Entries -> if (s.showsNutrition) {
+                                EntriesCard(
+                                    s, viewName,
+                                    onAdd = openAdd,
+                                    onDelete = vm::deleteEntry,
+                                    onUpdate = vm::updateEntry,
+                                    onSaveAsFood = { e -> scope.launch { saveAsFood(e) } },
+                                )
+                            }
+                            TodaySection.Todos -> if (s.showsTodos && (s.canEdit && s.me.features.todos || !s.canEdit)) {
+                                TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                            }
+                            // The day's weight and the goal it moves, with nothing between them. The goal
+                            // is your own (Plan), so a friend's day has the weight card only.
+                            TodaySection.Weight -> {
+                                if (s.showsWeight) WeightCard(s, vm)
+                                if (s.canEdit) PlanCard(apis, s.me, nav, s.planVersion, onOpenPlan = { nav.select(Tab.Plan) })
+                            }
+                            TodaySection.Notes -> if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
+                                NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
+                            }
+                            // A day ring already picks the day; Open day brings its summary and entries back into view.
+                            TodaySection.Timeline -> Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
+                        }
                     }
-                    if (s.showsTodos && (s.canEdit && s.me.features.todos || !s.canEdit)) {
-                        TodosCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                    }
-                    if (s.showsWeight) WeightCard(s, vm)
-                    if (s.showsNotes && (s.canEdit && s.me.features.notes || !s.canEdit)) {
-                        NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
-                    }
-                    // A day ring already picks the day; Open day brings its summary and entries back into view.
-                    Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
-                    if (s.canEdit) PlanCard(apis, s.me, nav, s.planVersion, onOpenPlan = { nav.select(Tab.Plan) })
                 }
             }
         }

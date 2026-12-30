@@ -17,6 +17,26 @@ import to.schauer.schautrack.ui.design.DotStatus
 import to.schauer.schautrack.ui.design.Status
 import kotlinx.datetime.LocalDate
 
+/**
+ * The Today sections by stable id, as the web's todaySections.ts: one ordered
+ * list drives the screen. [Weight] is one group, the day's weight card with
+ * the weight goal (PlanCard) right under it.
+ */
+enum class TodaySection(val id: String) {
+    Nutrition("nutrition"),
+    Entries("entries"),
+    Todos("todos"),
+    Weight("weight"),
+    Notes("notes"),
+    Timeline("timeline"),
+}
+
+/** Top to bottom, the order the web uses on a phone (DEFAULT_TODAY_SECTIONS). */
+val DEFAULT_TODAY_SECTIONS: List<TodaySection> = listOf(
+    TodaySection.Nutrition, TodaySection.Entries, TodaySection.Todos,
+    TodaySection.Weight, TodaySection.Notes, TodaySection.Timeline,
+)
+
 /** The web's MAX_BODY_FAT_PCT (lib/bodyFat.ts). */
 const val MAX_BODY_FAT_PCT = 75.0
 

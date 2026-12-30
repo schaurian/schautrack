@@ -27,6 +27,7 @@ import to.schauer.schautrack.data.model.EntryPatch
 import to.schauer.schautrack.data.model.Link
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.MePatch
+import to.schauer.schautrack.data.model.MeUser
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.data.model.ServerEvent
@@ -130,8 +131,16 @@ data class TodayState(
         } else {
             val stat = viewedRow?.days?.firstOrNull { it.date == selected.toString() }
             if (stat != null && stat.reason?.metric == Metric.Calories.key) dayStatusToStatus(DotStatus.parse(stat.status))
-            else macroStatus(totalCalories, calorieGoal, "limit", viewedRow?.threshold ?: 0, dayOver)
+            else macroStatus(totalCalories, calorieGoal, viewedCalorieMode, viewedRow?.threshold ?: 0, dayOver)
         }
+
+    /**
+     * A linked account's calorie goal mode: the one its /days rows carry (every row carries the
+     * same), else the default. A fixed "limit" judged a friend's calorie target as a limit.
+     */
+    private val viewedCalorieMode: String
+        get() = viewedRow?.days?.firstNotNullOfOrNull { d -> d.goals.firstOrNull { it.metric == Metric.Calories.key }?.mode }
+            ?: MeUser.DEFAULT_MODES.calories
 
     /** Today is still running: its goals are judged only once their outcome is settled (design review r1 #7). */
     val dayOver: Boolean get() = selected < today
