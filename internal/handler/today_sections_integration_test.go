@@ -100,12 +100,20 @@ func TestSessionTodaySectionsWrite(t *testing.T) {
 		}
 	}
 
+	// A partial list switches only what it names: todos off, the order kept.
+	if rec := e.postTodaySections(h, `{"sections":[{"id":"todos","visible":false}]}`); rec.Code != http.StatusOK {
+		t.Fatalf("todos off: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, todos, notes = e.storedToday(); todos || notes {
+		t.Fatalf("after switching todos off: todos %v notes %v, want both false", todos, notes)
+	}
+
 	if rec := e.postTodaySections(h, `{"sections":null}`); rec.Code != http.StatusOK {
 		t.Fatalf("reset: %d %s", rec.Code, rec.Body.String())
 	}
 	raw, todos, notes = e.storedToday()
-	if raw != "<NULL>" || !todos || notes {
-		t.Errorf("after reset: column %s todos %v notes %v; want NULL and the switches as they were (true, false)", raw, todos, notes)
+	if raw != "<NULL>" || todos || notes {
+		t.Errorf("after reset: column %s todos %v notes %v; want NULL and both switches left off", raw, todos, notes)
 	}
 }
 

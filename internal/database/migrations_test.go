@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -364,17 +366,38 @@ func TestIndexName(t *testing.T) {
 }
 
 // users.today_sections is a nullable JSONB column (NULL = the default order),
-// and running the migrations again leaves it so.
+// created on an empty database and left so by a second run. A database of its
+// own: the shared test database already has the column from earlier runs, so
+// a missing migration step would go unnoticed there.
 func TestTodaySectionsColumn(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
 		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	pool, err := NewPool(ctx, url)
+	admin, err := NewPool(ctx, base)
 	if err != nil {
 		t.Fatalf("NewPool failed: %v", err)
+	}
+	defer admin.Close()
+	name := fmt.Sprintf("today_sections_mig_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	defer func() {
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Logf("drop database %s: %v", name, err)
+		}
+	}()
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	pool, err := NewPool(ctx, u.String())
+	if err != nil {
+		t.Fatalf("NewPool (fresh) failed: %v", err)
 	}
 	defer pool.Close()
 	for i := 0; i < 2; i++ {
