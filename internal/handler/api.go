@@ -109,6 +109,7 @@ func Me(pool *pgxpool.Pool, adminEmail string, settingsCache *database.SettingsC
 				"totpEnabled":         user.TOTPEnabled,
 				"macrosEnabled":       macrosEnabled,
 				"macroGoals":          macroGoals,
+				"macroModes":          resolvedMacroModes(user.MacroGoals),
 				"goalThreshold":       user.GoalThreshold,
 				"preferredAiProvider": user.PreferredAIProvider,
 				"hasAiKey":            user.AIKey != nil && *user.AIKey != "",
@@ -188,6 +189,7 @@ func Settings(pool *pgxpool.Pool, adminEmail string, settingsCache *database.Set
 			"totpEnabled":         user.TOTPEnabled,
 			"macrosEnabled":       macrosEnabled,
 			"macroGoals":          macroGoals,
+			"macroModes":          resolvedMacroModes(user.MacroGoals),
 			"goalThreshold":       user.GoalThreshold,
 			"preferredAiProvider": user.PreferredAIProvider,
 			"hasAiKey":            hasAiKey,
@@ -493,4 +495,12 @@ func CleanExpiredTokens(pool *pgxpool.Pool, broker *sse.Broker) {
 	if _, err := pool.Exec(ctx, "DELETE FROM ai_usage WHERE usage_date < CURRENT_DATE - 400"); err != nil {
 		slog.Error("failed to prune old ai_usage rows", "error", err)
 	}
+}
+
+// resolvedMacroModes is every metric's mode with the defaults applied
+// (service.GetMacroModes), so the SPA's goal settings never have to invent a
+// fallback for a mode that was never saved. macroGoals stays the raw stored
+// object beside it.
+func resolvedMacroModes(macroGoals json.RawMessage) map[string]string {
+	return service.GetMacroModes(service.ParseMacroUser(nil, macroGoals, nil, 0))
 }

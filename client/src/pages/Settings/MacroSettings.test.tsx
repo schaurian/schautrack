@@ -123,3 +123,44 @@ describe('MacroSettings goals of 0', () => {
     expect(screen.getByRole('spinbutton', { name: /Carbs/ })).toHaveValue(null);
   });
 });
+
+// A mode never saved used to seed as '' (no toggle pressed), and calories as
+// 'limit' by its own fallback. Each metric now shows its default — protein and
+// fiber Target, the rest Limit — and an autosave keeps it.
+describe('MacroSettings default modes', () => {
+  const unset = {
+    macrosEnabled: { calories: true, protein: true, carbs: true, fat: true, fiber: true, sugar: true },
+    macroGoals: { calories: 2000, protein: 150 },
+    goalThreshold: 10,
+  } as unknown as User;
+  const pressed = (name: string) =>
+    within(screen.getByRole('radiogroup', { name })).getByRole('radio', { checked: true }).textContent;
+
+  it('preselects each metric\'s default when no mode was saved', () => {
+    render(<MacroSettings user={unset} onSave={() => {}} />);
+    expect(pressed('Calories')).toBe('Limit');
+    expect(pressed('Protein')).toBe('Target');
+    expect(pressed('Carbs')).toBe('Limit');
+    expect(pressed('Fat')).toBe('Limit');
+    expect(pressed('Fiber')).toBe('Target');
+    expect(pressed('Sugar')).toBe('Limit');
+  });
+
+  it('prefers the server\'s resolved macroModes and keeps a saved mode', () => {
+    render(<MacroSettings user={{ ...unset, macroGoals: { ...unset.macroGoals, fiber_mode: 'limit' }, macroModes: { protein: 'limit' } } as unknown as User} onSave={() => {}} />);
+    expect(pressed('Protein')).toBe('Limit');
+    expect(pressed('Fiber')).toBe('Limit');
+  });
+
+  it('saves the defaults for untouched modes when another field changes', async () => {
+    vi.mocked(saveMacros).mockClear().mockResolvedValue(undefined as never);
+    render(<MacroSettings user={unset} onSave={() => {}} />);
+    await userEvent.setup().type(screen.getByRole('spinbutton', { name: /Fiber/ }), '30');
+    await waitFor(() => expect(saveMacros).toHaveBeenCalled(), { timeout: 3000 });
+    const p = vi.mocked(saveMacros).mock.calls.at(-1)![0] as Record<string, unknown>;
+    expect(p).toMatchObject({
+      calories_mode: 'limit', protein_mode: 'target', carbs_mode: 'limit',
+      fat_mode: 'limit', fiber_mode: 'target', sugar_mode: 'limit',
+    });
+  });
+});

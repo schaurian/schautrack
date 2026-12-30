@@ -21,7 +21,11 @@ import to.schauer.schautrack.data.model.encodeBody
 import to.schauer.schautrack.fakes.FakeMeApi
 import to.schauer.schautrack.fakes.fakeMe
 import to.schauer.schautrack.ui.MainDispatcherRule
+import to.schauer.schautrack.data.model.MacroSet
+import to.schauer.schautrack.data.model.MeUser
+import to.schauer.schautrack.ui.settings.sections.GoalsForm
 import to.schauer.schautrack.ui.settings.sections.GoalsViewModel
+import to.schauer.schautrack.ui.settings.sections.goalsPatch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GoalsViewModelTest {
@@ -216,5 +220,39 @@ class GoalsViewModelTest {
         vm.flush()
         runCurrent()
         assertEquals("""{"goals":{"protein":170}}""", body(api))
+    }
+
+    // The app's copy of the server's default modes (service.MacroGoalModes). The Go test
+    // TestClientGoalModeDefaultsMatchServer reads this file too; this pin is what runs on an
+    // app-only change, which skips the Go suite.
+    @Test
+    fun `default modes are protein and fiber targets, the rest limits`() {
+        assertEquals(MacroSet("limit", "target", "limit", "limit", "target", "limit"), MeUser.DEFAULT_MODES)
+    }
+
+    @Test
+    fun `a mode the payload lacks shows as the metric's default and an untouched form sends nothing`() {
+        val me = fakeMe().withUser { it.copy(goalModes = MacroSet("", "", "junk", "", "", "")) }
+        val form = GoalsForm.from(me)
+        assertEquals("limit", form.row(Metric.Calories).mode)
+        assertEquals("target", form.row(Metric.Protein).mode)
+        assertEquals("limit", form.row(Metric.Carbs).mode)
+        assertEquals("target", form.row(Metric.Fiber).mode)
+        assertEquals("limit", form.row(Metric.Sugar).mode)
+        assertEquals(null, goalsPatch(form, form))
+    }
+
+    @Test
+    fun `a goal_modes object missing from me decodes as the default modes`() {
+        val me = fakeMe()
+        val json = to.schauer.schautrack.data.ApiJson
+        val raw = json.encodeToString(Me.serializer(), me)
+        val stripped = json.parseToJsonElement(raw).let { el ->
+            val obj = el as kotlinx.serialization.json.JsonObject
+            val user = (obj["user"] as kotlinx.serialization.json.JsonObject).filterKeys { it != "goal_modes" }
+            kotlinx.serialization.json.JsonObject(obj + ("user" to kotlinx.serialization.json.JsonObject(user)))
+        }
+        val decoded = json.decodeFromJsonElement(Me.serializer(), stripped)
+        assertEquals("target", GoalsForm.from(decoded).row(Metric.Protein).mode)
     }
 }

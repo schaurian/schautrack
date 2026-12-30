@@ -6456,7 +6456,7 @@
       },
       "MacroModes": {
         "type": "object",
-        "description": "How each goal is judged: `limit` (stay at or under) or `target` (reach it).",
+        "description": "How each goal is judged: `limit` (stay at or under) or `target` (reach it). Every metric has one: a mode never set is reported as its default, `target` for protein and fiber and `limit` for the rest.",
         "properties": {
           "calories": {
             "type": "string",

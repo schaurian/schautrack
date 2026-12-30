@@ -1610,7 +1610,9 @@ func paritySchemas() map[string]*Schema {
 		"MacroGoals": perMetric("The account's goal per metric. `null` means no goal. A macro's goal is "+
 			"reported even while that macro is disabled, so a settings form can round-trip it.",
 			func(m string) *Schema { return nullInt(metricNoun(m)) }, true),
-		"MacroModes": perMetric("How each goal is judged: `limit` (stay at or under) or `target` (reach it).",
+		"MacroModes": perMetric("How each goal is judged: `limit` (stay at or under) or `target` (reach it). "+
+			"Every metric has one: a mode never set is reported as its default, `target` for protein and fiber "+
+			"and `limit` for the rest.",
 			func(m string) *Schema { return enumStr(metricNoun(m), "limit", "target") }, true),
 		"MacroToggles": perMetric("Which metrics are tracked. Calories are on unless switched off; each macro is "+
 			"off unless switched on.",

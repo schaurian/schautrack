@@ -42,6 +42,7 @@ import to.schauer.schautrack.data.model.FeaturesPatch
 import to.schauer.schautrack.data.model.MacroPatch
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.MePatch
+import to.schauer.schautrack.data.model.MeUser
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
 import to.schauer.schautrack.ui.design.StCard
@@ -83,13 +84,21 @@ data class GoalsForm(val rows: Map<Metric, GoalRow>, val autoCalc: Boolean, val 
     companion object {
         fun from(me: Me): GoalsForm = GoalsForm(
             rows = Metric.entries.associateWith { m ->
-                GoalRow(me.user.enabled[m], me.user.goals[m]?.toString().orEmpty(), me.user.goalModes[m])
+                GoalRow(me.user.enabled[m], me.user.goals[m]?.toString().orEmpty(), resolveMode(m, me.user.goalModes[m]))
             },
             autoCalc = me.features.autoCalcCalories,
             threshold = me.user.goalThreshold.toString(),
         )
     }
 }
+
+/**
+ * The server sends every mode resolved; a value that is neither "limit" nor "target" (an older
+ * server, a stale cache) falls back to the metric's default, [MeUser.DEFAULT_MODES] — protein and
+ * fiber targets — so the picker always shows a choice and an untouched form sends no mode.
+ */
+private fun resolveMode(m: Metric, mode: String): String =
+    if (mode == "limit" || mode == "target") mode else MeUser.DEFAULT_MODES[m]
 
 /** The goal typed into a field: blank = no goal (null), else a whole number 1..[MAX_GOAL]; anything else is invalid. */
 sealed interface ParsedGoal {

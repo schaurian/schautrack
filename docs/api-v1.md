@@ -1746,7 +1746,7 @@ Goals to change. `null` clears that goal; an absent key is left alone.
 
 ### MacroModes
 
-How each goal is judged: `limit` (stay at or under) or `target` (reach it).
+How each goal is judged: `limit` (stay at or under) or `target` (reach it). Every metric has one: a mode never set is reported as its default, `target` for protein and fiber and `limit` for the rest.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
