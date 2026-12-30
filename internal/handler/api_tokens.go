@@ -4,13 +4,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 )
 
@@ -139,8 +139,8 @@ func (h *APITokensHandler) Create(w http.ResponseWriter, r *http.Request) {
 // they think a token has leaked, and putting a re-authentication prompt between
 // them and the kill switch is exactly the wrong tradeoff.
 func (h *APITokensHandler) Revoke(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	id, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid token id")
 		return
 	}

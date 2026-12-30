@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
 )
@@ -466,7 +467,7 @@ func (h *PasskeyHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID int `json:"id"`
 	}
-	if err := ReadJSON(r, &body); err != nil || body.ID == 0 {
+	if err := ReadJSON(r, &body); err != nil || !model.ValidID(body.ID) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
@@ -509,7 +510,7 @@ func (h *PasskeyHandler) Rename(w http.ResponseWriter, r *http.Request) {
 		ID   int    `json:"id"`
 		Name string `json:"name"`
 	}
-	if err := ReadJSON(r, &body); err != nil || body.ID == 0 {
+	if err := ReadJSON(r, &body); err != nil || !model.ValidID(body.ID) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}

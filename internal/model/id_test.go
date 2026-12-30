@@ -48,3 +48,21 @@ func TestParseIDRejectsValuesTooLargeForInt4(t *testing.T) {
 		})
 	}
 }
+
+// ValidID is ParseID's bound for an id that is already an int, as a number
+// in a JSON body is. The session routes that take one (passkey remove and
+// rename, SSO unlink, link respond and remove) used to check only `!= 0`.
+func TestValidIDBoundsToPositiveInt4(t *testing.T) {
+	for n, want := range map[int]bool{
+		1:         true,
+		MaxID:     true,
+		MaxID + 1: false,
+		0:         false,
+		-1:        false,
+		-MaxID:    false,
+	} {
+		if got := ValidID(n); got != want {
+			t.Errorf("ValidID(%d) = %v, want %v", n, got, want)
+		}
+	}
+}

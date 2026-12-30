@@ -18,6 +18,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
 	"schautrack/internal/sse"
@@ -698,7 +699,7 @@ func (h *LinksHandler) LinkRespond(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.RequestID == 0 || (body.Action != "accept" && body.Action != "decline") {
+	if !model.ValidID(body.RequestID) || (body.Action != "accept" && body.Action != "decline") {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
@@ -756,7 +757,7 @@ func (h *LinksHandler) LinkRemove(w http.ResponseWriter, r *http.Request) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
-	if body.LinkID == 0 {
+	if !model.ValidID(body.LinkID) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid link.")
 		return
 	}
@@ -793,8 +794,8 @@ const linkLabelMax = 120
 
 // LinkLabel handles POST /links/:id/label
 func (h *LinksHandler) LinkLabel(w http.ResponseWriter, r *http.Request) {
-	linkID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	linkID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid link")
 		return
 	}
@@ -837,8 +838,8 @@ func (h *LinksHandler) LinkLabel(w http.ResponseWriter, r *http.Request) {
 // the linked friend (per-category, read-only). Only the caller's own direction
 // is updated; the friend's direction is untouched.
 func (h *LinksHandler) SetShares(w http.ResponseWriter, r *http.Request) {
-	linkID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	linkID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid link")
 		return
 	}

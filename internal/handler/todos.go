@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -154,8 +154,8 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}
@@ -223,7 +223,7 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var schedule json.RawMessage
 	var timeOfDay *string
 	var sortOrder int
-	err = h.Pool.QueryRow(r.Context(), query, values...).Scan(&id, &name, &schedule, &timeOfDay, &sortOrder)
+	err := h.Pool.QueryRow(r.Context(), query, values...).Scan(&id, &name, &schedule, &timeOfDay, &sortOrder)
 	if err != nil {
 		ErrorJSON(w, http.StatusNotFound, "Todo not found")
 		return
@@ -237,8 +237,8 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}
@@ -398,8 +398,8 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Toggle(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}
@@ -447,6 +447,22 @@ func (h *TodosHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A number in the list must be a whole id an int4 column can hold; anything
+	// else is refused before the database sees it. A non-number is skipped, as
+	// it always was, and keeps its position in the order.
+	ids := make([]int, len(body.Order))
+	for i, v := range body.Order {
+		f, ok := v.(float64)
+		if !ok {
+			continue
+		}
+		if f != math.Trunc(f) || f < 1 || f > model.MaxID {
+			ErrorJSON(w, http.StatusBadRequest, "Order must be an array of todo IDs")
+			return
+		}
+		ids[i] = int(f)
+	}
+
 	user := middleware.GetCurrentUser(r)
 	tx, err := h.Pool.Begin(r.Context())
 	if err != nil {
@@ -455,12 +471,11 @@ func (h *TodosHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
-	for i, v := range body.Order {
-		id, ok := v.(float64)
-		if !ok {
+	for i, id := range ids {
+		if id == 0 {
 			continue
 		}
-		if _, err := tx.Exec(r.Context(), "UPDATE todos SET sort_order = $1 WHERE id = $2 AND user_id = $3", i, int(id), user.ID); err != nil {
+		if _, err := tx.Exec(r.Context(), "UPDATE todos SET sort_order = $1 WHERE id = $2 AND user_id = $3", i, id, user.ID); err != nil {
 			slog.Error("failed to update todo sort order", "error", err)
 			ErrorJSON(w, http.StatusInternalServerError, "Failed to reorder todos")
 			return

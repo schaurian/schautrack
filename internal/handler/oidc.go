@@ -19,6 +19,7 @@ import (
 	"schautrack/internal/config"
 	"schautrack/internal/database"
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/session"
 )
@@ -578,7 +579,7 @@ func (h *OIDCHandler) Unlink(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID int `json:"id"`
 	}
-	if err := ReadJSON(r, &body); err != nil || body.ID == 0 {
+	if err := ReadJSON(r, &body); err != nil || !model.ValidID(body.ID) {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
