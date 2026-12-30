@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,6 +29,7 @@ import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.Plan
 import to.schauer.schautrack.data.model.ServerEvent
 import to.schauer.schautrack.data.model.Shares
+import to.schauer.schautrack.data.model.Weight
 import to.schauer.schautrack.data.model.WeightGoal
 import to.schauer.schautrack.fakes.FakeApis
 import to.schauer.schautrack.fakes.fakeMe
@@ -47,6 +49,7 @@ import java.time.Duration
 @Config(sdk = [36])
 class TodayScreenLayoutTest {
     private val friend = 99L
+    private var lastPlanCalls = 0
 
     private fun me(): Me = fakeMe().let { it.copy(user = it.user.copy(onboardingCompleted = true)) }
 
@@ -63,6 +66,9 @@ class TodayScreenLayoutTest {
             currentWeight = 80.0,
         )
         fake.links.links = Links(listOf(Link(userId = friend, email = "kim@example.org", sharesWithMe = Shares(nutrition = true, weight = true))))
+        // Today's reading, so a friend's day has a weight card to show (the fake ignores the user).
+        fake.weight.weights += Weight(me.server.today, 80.0)
+        lastPlanCalls = fake.plan.calls("plan").size
         repeat(entries) { i ->
             fake.entries.entries += Entry(id = 5L + i, date = me.server.today, calories = 300, name = "Coffee $i")
         }
@@ -84,10 +90,12 @@ class TodayScreenLayoutTest {
             }
         }
         settle()
+        lastPlanCalls = fake.plan.calls("plan").size
         val root = findRoot(activity.window.decorView) ?: error("no compose root")
         val out = mutableMapOf<String, Rect>()
         fun walk(n: SemanticsNode) {
-            n.config.getOrNull(SemanticsProperties.TestTag)?.let { if (it !in out) out[it] = n.boundsInRoot }
+            // Unclipped: boundsInRoot clips to the viewport, and most cards are below the fold.
+            n.config.getOrNull(SemanticsProperties.TestTag)?.let { if (it !in out) out[it] = Rect(n.positionInRoot, n.size.toSize()) }
             n.children.forEach(::walk)
         }
         walk(root.semanticsOwner.unmergedRootSemanticsNode)
@@ -104,7 +112,7 @@ class TodayScreenLayoutTest {
     fun `the sections follow the default order, the weight goal right under the weight card`() {
         val b = bounds(entries = 0)
         val order = listOf("today-summary", "entries-card", "todos-card", "weight-card", "plan-card", "note-card", "timeline")
-        for (tag in order) assertTrue("$tag is on screen: ${b.keys}", tag in b)
+        for (tag in order) assertTrue("$tag is on screen (plan fetched $lastPlanCalls x): ${b.keys}", tag in b)
         val tops = order.map { b.getValue(it).top }
         assertEquals("top to bottom in this order: ${order.zip(tops)}", tops.sorted(), tops)
         // Nothing between the weight card and the goal: no other section starts in the gap.
