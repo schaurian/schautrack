@@ -15,6 +15,7 @@ import (
 
 	"schautrack/internal/apierr"
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 )
 
@@ -66,8 +67,11 @@ var (
 )
 
 // validateCopySource checks the shape of a copy request: exactly one source,
-// a real date, and a bounded list of positive ids (duplicates collapse, so
-// selecting an entry twice copies it once). It returns the cleaned source and
+// a real date, and a bounded list of positive ids an int4 column can hold
+// (duplicates collapse, so selecting an entry twice copies it once). The upper
+// bound is model.MaxID for the reason model.ParseID gives: a larger id is not
+// a row that does not exist but a driver encoding error, which would surface
+// as a 500 instead of a refused request. It returns the cleaned source and
 // a message for the caller when the request is malformed.
 func validateCopySource(ids []int, sourceDate *string) (copySource, string, string) {
 	hasIDs := len(ids) > 0
@@ -86,7 +90,7 @@ func validateCopySource(ids []int, sourceDate *string) (copySource, string, stri
 	}
 	clean := make([]int, 0, len(ids))
 	for _, id := range ids {
-		if id <= 0 {
+		if id <= 0 || id > model.MaxID {
 			return copySource{}, "entry_ids", "Entry ids must be positive integers."
 		}
 		if !slices.Contains(clean, id) {
