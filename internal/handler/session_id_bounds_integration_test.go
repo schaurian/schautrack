@@ -91,7 +91,7 @@ func TestSessionRoutesRejectOutOfRangeIDs(t *testing.T) {
 			"0",
 			"-1",
 		} {
-			t.Run(rt.pattern+"/"+id, func(t *testing.T) {
+			t.Run(strings.TrimPrefix(rt.pattern, "/")+"/"+id, func(t *testing.T) {
 				rec := serve(fill(rt.path, rt.body, id))
 				if rec.Code != http.StatusBadRequest {
 					t.Fatalf("id %s: status %d, want 400; body %s", id, rec.Code, rec.Body.String())
@@ -107,7 +107,7 @@ func TestSessionRoutesRejectOutOfRangeIDs(t *testing.T) {
 		}
 		// The largest id int4 holds is a well-formed id that matches no row:
 		// the bound must not refuse it, and the database must not choke on it.
-		t.Run(rt.pattern+"/max", func(t *testing.T) {
+		t.Run(strings.TrimPrefix(rt.pattern, "/")+"/max", func(t *testing.T) {
 			rec := serve(fill(rt.path, rt.body, fmt.Sprint(model.MaxID)))
 			if rec.Code >= http.StatusInternalServerError {
 				t.Errorf("id %d: status %d; body %s", model.MaxID, rec.Code, rec.Body.String())
