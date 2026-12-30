@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { Plus, UtensilsCrossed } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useRequireAuth } from '@/hooks/useAuth';
 import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
@@ -16,7 +16,6 @@ import { timelineMatches } from '@/lib/weekStrip';
 import { useDayRollover } from '@/hooks/useDayRollover';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { shouldShowGoalPrompt } from '@/lib/goalFeedback';
-import { EmptyState } from '@/components/app/EmptyState';
 import { ErrorState } from '@/components/app/ErrorState';
 import { Button } from '@/components/ui/button';
 import { viewLabel } from './viewLabel';
@@ -33,6 +32,7 @@ import WeightRow from './WeightRow';
 import PlanCard from './PlanCard';
 import TodoList from './TodoList';
 import NoteEditor from './NoteEditor';
+import { DEFAULT_TODAY_SECTIONS, wideColumns, type TodaySectionId } from './todaySections';
 
 // The server's todayStr as of the last dashboard render; see followToday below.
 let lastSeenToday: string | undefined;
@@ -45,6 +45,8 @@ export default function Dashboard() {
   const { user, isLoading: authLoading } = useRequireAuth();
   const { weekOffset, setWeekOffset } = useDashboardStore();
   const [addOpen, setAddOpen] = useState(false);
+  // The Entries heading row, where the list puts its Select / Copy day buttons.
+  const [entriesActions, setEntriesActions] = useState<HTMLElement | null>(null);
   // Tailwind's lg: the two-column Today.
   const wide = useMediaQuery('(min-width: 1024px)');
   // Every week drawn here (the Timeline, the day picker) starts on the
@@ -240,33 +242,169 @@ export default function Dashboard() {
   const entries = dayData?.entries ?? [];
   const entriesLoaded = !!dayData;
 
-  // Weight and the note sit under Entries on desktop, so the left column
-  // does not end in empty space while the right one runs on; on a phone they
-  // keep the apps' order, after Todos (design review r1 #19).
-  const dayCards = (
-    <>
-      {showCat('weight') && weightUnavailable && !(dayUnavailable && showCat('nutrition')) && (
-        <ErrorState error={weightQuery.error} onRetry={() => void weightQuery.refetch()} retrying={weightQuery.isFetching} />
-      )}
-      {/* The day's ErrorState above already says this day did not load. */}
-      {showCat('weight') && !weightUnavailable && (
-        <div inert={weightStale || undefined} aria-busy={weightStale || undefined} className={cn(weightStale && 'opacity-60')} data-stale={weightStale || undefined}>
-          <WeightRow
-            weightEntry={weightData?.entry || null}
-            lastWeightEntry={weightData?.lastWeight || null}
-            // The day's owner's unit: a linked friend's lb reading is not kg
-            // because the viewer uses kg.
-            weightUnit={weightData?.weightUnit || dashboard.weightUnit}
-            canEdit={canEdit}
-            selectedDate={selectedDate}
-            bodyFatEnabled={!!user?.bodyFatEnabled}
+  // Each section by its stable id (todaySections.ts). The page renders them in
+  // DEFAULT_TODAY_SECTIONS order: one column on a phone, and from lg up each
+  // column keeps that order for the sections assigned to it. A section the
+  // viewed account does not share renders nothing.
+  const sections: Record<TodaySectionId, () => ReactNode> = {
+    nutrition: () => {
+      if (!showCat('nutrition')) return null;
+      if (dayUnavailable) {
+        return (
+          <div data-testid="day-unavailable">
+            <ErrorState
+              error={dayQuery.error}
+              onRetry={() => {
+                void dayQuery.refetch();
+                void weightQuery.refetch();
+              }}
+              retrying={dayQuery.isFetching}
+            />
+          </div>
+        );
+      }
+      return (
+        <TodayPanel
+          dailyGoal={viewGoal}
+          todayTotal={selectedTotal}
+          caloriesEnabled={dashboard.caloriesEnabled}
+          calorieStatus={selectedCalorieStatus}
+          enabledMacros={viewMacros}
+          macroGoals={viewMacroGoals}
+          todayMacroTotals={selectedMacroTotals}
+          macroStatuses={selectedMacroStatuses}
+          macroModes={dashboard.macroModes}
+          showDeltas={canEdit}
+          nothingLogged={nothingLogged}
+          sharedMacros={sharedMacros}
+        />
+      );
+    },
+
+    entries: () => showCat('nutrition') && !dayUnavailable && (
+      <section aria-labelledby="entries-heading" className={CARD}>
+        {/* One row: title, the day, and the list's Select / Copy day buttons
+            (EntryList portals them into the slot), wrapping only when a
+            narrow card cannot hold all three. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 id="entries-heading" tabIndex={-1} className="flex items-baseline gap-2 text-base font-semibold outline-none">
+            {t('dashboard.entriesSectionTitle')}
+            {entries.length > 0 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{entries.length}</span>}
+          </h2>
+          <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">
+            {t('dashboard.entriesDateAndLabel', { date: formatDay(selectedDate, 'short'), label: viewName })}
+          </span>
+          <div
+            ref={setEntriesActions}
+            data-testid="entries-actions"
+            className="ml-auto flex flex-wrap justify-end gap-2 empty:hidden"
+            inert={entriesStale || undefined}
           />
         </div>
-      )}
+        {entriesLoaded && entries.length === 0 ? (
+          // A day with nothing on it is one line, not a hero block: it used to
+          // be twice as tall as a card with one entry (owner, 2026-12-30).
+          canAdd ? (
+            <div data-testid="entries-empty" className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-sm text-muted-foreground">{t('emptyDay.title')}</p>
+              <Button variant="outline" onClick={() => setAddOpen(true)}>
+                <Plus aria-hidden="true" />
+                {t('emptyDay.action')}
+              </Button>
+            </div>
+          ) : (
+            <p data-testid="entries-empty" className="mt-3 text-sm text-muted-foreground">{t('emptyDay.friend', { name: viewName })}</p>
+          )
+        ) : (
+          <div inert={entriesStale || undefined} aria-busy={entriesStale || undefined} className={cn(entriesStale && 'opacity-60')} data-stale={entriesStale || undefined}>
+          <EntryList
+            entries={entries}
+            date={selectedDate}
+            canEdit={canEdit}
+            enabledMacros={viewMacros}
+            caloriesEnabled={dashboard.caloriesEnabled}
+            autoCalcCalories={dashboard.autoCalcCalories}
+            headingId="entries-heading"
+            todayStr={canEdit ? dashboard.todayStr : undefined}
+            actionsTarget={entriesActions}
+            // The copies are on the target day: open it, so the result is in view.
+            onCopied={(d) => { if (d !== selectedDate) setDate(d); }}
+          />
+          </div>
+        )}
+      </section>
+    ),
 
-      {userId && showCat('notes') && <NoteEditor date={selectedDate} userId={userId} canEdit={canEdit} />}
-    </>
-  );
+    todos: () => userId && showCat('todos') && viewTimezone && (
+      <TodoList date={selectedDate} userId={userId} canEdit={canEdit} timezone={viewTimezone} />
+    ),
+
+    // The day's weight and the weight goal it moves, as one group with nothing
+    // between them. The goal is your own (Plan), so a friend's day has the row only.
+    weight: () => showCat('weight') && (
+      <>
+        {weightUnavailable && !(dayUnavailable && showCat('nutrition')) && (
+          <ErrorState error={weightQuery.error} onRetry={() => void weightQuery.refetch()} retrying={weightQuery.isFetching} />
+        )}
+        {/* The day's ErrorState already says this day did not load. */}
+        {!weightUnavailable && (
+          <div data-testid="weight-row-wrap" inert={weightStale || undefined} aria-busy={weightStale || undefined} className={cn(weightStale && 'opacity-60')} data-stale={weightStale || undefined}>
+            <WeightRow
+              weightEntry={weightData?.entry || null}
+              lastWeightEntry={weightData?.lastWeight || null}
+              // The day's owner's unit: a linked friend's lb reading is not kg
+              // because the viewer uses kg.
+              weightUnit={weightData?.weightUnit || dashboard.weightUnit}
+              canEdit={canEdit}
+              selectedDate={selectedDate}
+              bodyFatEnabled={!!user?.bodyFatEnabled}
+            />
+          </div>
+        )}
+        {canEdit && <PlanCard weightUnit={dashboard.weightUnit} />}
+      </>
+    ),
+
+    notes: () => userId && showCat('notes') && <NoteEditor date={selectedDate} userId={userId} canEdit={canEdit} />,
+
+    timeline: () => (
+      <Timeline
+        sharedViews={dashboard.sharedViews}
+        firstDay={firstDay}
+        weekOffset={weekOffset}
+        onWeekChange={setWeekOffset}
+        // keepPreviousData leaves the last week's stats in place while the
+        // next one loads; they must not be drawn under the new week's dates.
+        loading={!timelineMatches(dashboard.range, weekOffset < 0 ? weekDates(dashboard.todayStr, firstDay, weekOffset)[0] : undefined, dashboard.todayStr)}
+        todayStr={dashboard.todayStr}
+        selectedDate={selectedDate}
+        viewedUserId={userId}
+        onPick={setView}
+        onSelectUser={setUser}
+        // A ring already picks the day; on a phone its entries are far
+        // above the Timeline, so "Open day" takes you (and focus) there.
+        onOpenDay={() => {
+          const heading = document.getElementById('entries-heading');
+          heading?.scrollIntoView?.({ block: 'start' });
+          heading?.focus({ preventScroll: true });
+        }}
+      />
+    ),
+  };
+
+  // `contents`: the wrapper only names the section (data-section); its cards
+  // stay direct flex children of the column, so the column's gap spaces them
+  // and an empty section adds no gap.
+  const renderSections = (ids: readonly TodaySectionId[]) =>
+    ids.map((id) => (
+      <div key={id} data-section={id} className="contents">
+        {sections[id]()}
+      </div>
+    ));
+
+  const order = DEFAULT_TODAY_SECTIONS;
+  const columns = wideColumns(order);
+  const COLUMN = 'flex min-w-0 flex-col gap-4 lg:gap-6';
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
@@ -280,119 +418,17 @@ export default function Dashboard() {
         <GoalPromptCard userId={dashboard.user.id} />
       )}
 
+      {/* Real DOM order follows what is seen (never CSS `order`), so the tab
+          order matches the layout at either width. */}
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6" data-testid="today-grid">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7 lg:gap-6">
-          {showCat('nutrition') && dayUnavailable && (
-            <div data-testid="day-unavailable">
-              <ErrorState
-                error={dayQuery.error}
-                onRetry={() => {
-                  void dayQuery.refetch();
-                  void weightQuery.refetch();
-                }}
-                retrying={dayQuery.isFetching}
-              />
-            </div>
-          )}
-
-          {showCat('nutrition') && !dayUnavailable && (
-            <TodayPanel
-              dailyGoal={viewGoal}
-              todayTotal={selectedTotal}
-              caloriesEnabled={dashboard.caloriesEnabled}
-              calorieStatus={selectedCalorieStatus}
-              enabledMacros={viewMacros}
-              macroGoals={viewMacroGoals}
-              todayMacroTotals={selectedMacroTotals}
-              macroStatuses={selectedMacroStatuses}
-              macroModes={dashboard.macroModes}
-              showDeltas={canEdit}
-              nothingLogged={nothingLogged}
-              sharedMacros={sharedMacros}
-            />
-          )}
-
-          {showCat('nutrition') && !dayUnavailable && (
-            <section aria-labelledby="entries-heading" className={CARD}>
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 id="entries-heading" tabIndex={-1} className="flex items-baseline gap-2 text-base font-semibold outline-none">
-                  {t('dashboard.entriesSectionTitle')}
-                  {entries.length > 0 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{entries.length}</span>}
-                </h2>
-                <span className="min-w-0 truncate text-sm text-muted-foreground">
-                  {t('dashboard.entriesDateAndLabel', { date: formatDay(selectedDate, 'short'), label: viewName })}
-                </span>
-              </div>
-              {entriesLoaded && entries.length === 0 ? (
-                canAdd ? (
-                  <EmptyState
-                    icon={UtensilsCrossed}
-                    title={t('emptyDay.title')}
-                    body={selectedDate === todayStr ? t('emptyDay.body') : t('emptyDay.bodyPast')}
-                    action={
-                      <Button onClick={() => setAddOpen(true)}>
-                        <Plus aria-hidden="true" />
-                        {t('emptyDay.action')}
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <p className="py-6 text-center text-sm text-muted-foreground">{t('emptyDay.friend', { name: viewName })}</p>
-                )
-              ) : (
-                <div inert={entriesStale || undefined} aria-busy={entriesStale || undefined} className={cn(entriesStale && 'opacity-60')} data-stale={entriesStale || undefined}>
-                <EntryList
-                  entries={entries}
-                  date={selectedDate}
-                  canEdit={canEdit}
-                  enabledMacros={viewMacros}
-                  caloriesEnabled={dashboard.caloriesEnabled}
-                  autoCalcCalories={dashboard.autoCalcCalories}
-                  headingId="entries-heading"
-                  todayStr={canEdit ? dashboard.todayStr : undefined}
-                  // The copies are on the target day: open it, so the result is in view.
-                  onCopied={(d) => { if (d !== selectedDate) setDate(d); }}
-                />
-                </div>
-              )}
-            </section>
-          )}
-
-          {wide && dayCards}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-5 lg:gap-6">
-          {userId && showCat('todos') && viewTimezone && (
-            <TodoList date={selectedDate} userId={userId} canEdit={canEdit} timezone={viewTimezone} />
-          )}
-
-          {!wide && dayCards}
-
-
-          <Timeline
-            sharedViews={dashboard.sharedViews}
-            firstDay={firstDay}
-            weekOffset={weekOffset}
-            onWeekChange={setWeekOffset}
-            // keepPreviousData leaves the last week's stats in place while the
-            // next one loads; they must not be drawn under the new week's dates.
-            loading={!timelineMatches(dashboard.range, weekOffset < 0 ? weekDates(dashboard.todayStr, firstDay, weekOffset)[0] : undefined, dashboard.todayStr)}
-            todayStr={dashboard.todayStr}
-            selectedDate={selectedDate}
-            viewedUserId={userId}
-            onPick={setView}
-            onSelectUser={setUser}
-            // A ring already picks the day; on a phone its entries are far
-            // above the Timeline, so "Open day" takes you (and focus) there.
-            onOpenDay={() => {
-              const heading = document.getElementById('entries-heading');
-              heading?.scrollIntoView?.({ block: 'start' });
-              heading?.focus({ preventScroll: true });
-            }}
-          />
-
-          {canEdit && <PlanCard weightUnit={dashboard.weightUnit} />}
-        </div>
+        {wide ? (
+          <>
+            <div className={cn(COLUMN, 'lg:col-span-7')} data-column="main">{renderSections(columns.main)}</div>
+            <div className={cn(COLUMN, 'lg:col-span-5')} data-column="side">{renderSections(columns.side)}</div>
+          </>
+        ) : (
+          <div className={COLUMN} data-column="single">{renderSections(order)}</div>
+        )}
       </div>
 
       {/* One add-food flow at every width: the header's Add food button (below

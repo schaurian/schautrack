@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Entry } from '@/types';
 import { updateEntry, deleteEntry, createEntry } from '@/api/entries';
@@ -54,9 +55,16 @@ interface Props {
   todayStr?: string;
   /** After a copy, with the day the copies landed on (Dashboard opens it). */
   onCopied?: (date: string) => void;
+  /**
+   * Where the idle Select / Copy day buttons go: the card's heading row
+   * (Dashboard), so they do not take a row of their own above the first
+   * entry. Without it they render above the list. Select mode's toolbar
+   * always stays here, above the rows it acts on.
+   */
+  actionsTarget?: HTMLElement | null;
 }
 
-export default function EntryList({ entries, date, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, headingId, todayStr, onCopied }: Props) {
+export default function EntryList({ entries, date, canEdit, enabledMacros, caloriesEnabled, autoCalcCalories, headingId, todayStr, onCopied, actionsTarget }: Props) {
   const { t } = useTranslation('dashboard');
   const queryClient = useQueryClient();
   const listRef = useRef<HTMLDivElement>(null);
@@ -185,6 +193,8 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
     if (target) lastReflowAt.current = Date.now();
   };
 
+  const inHeading = (node: ReactNode) => (actionsTarget ? createPortal(node, actionsTarget) : node);
+
   return (
     <>
       {/* Always the first child of the same fragment, so React keeps this one
@@ -251,7 +261,8 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
             </Button>
           </div>
         ) : (
-          <div className="flex flex-wrap justify-end gap-2">
+          inHeading(
+          <div className="flex flex-wrap justify-end gap-2" data-testid="entry-actions">
             {date && date < todayStr! && (
               <Button
                 type="button"
@@ -276,7 +287,8 @@ export default function EntryList({ entries, date, canEdit, enabledMacros, calor
               <ListChecks aria-hidden="true" />
               {t('copy.select')}
             </Button>
-          </div>
+          </div>,
+          )
         )
       )}
       {entries.length === 0 ? (
