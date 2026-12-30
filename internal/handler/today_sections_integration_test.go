@@ -90,6 +90,9 @@ func TestSessionTodaySectionsWrite(t *testing.T) {
 		"duplicate":        `{"sections":[{"id":"weight","visible":true},{"id":"weight","visible":true}]}`,
 		"seven":            `{"sections":[{"id":"nutrition","visible":true},{"id":"entries","visible":true},{"id":"todos","visible":true},{"id":"weight","visible":true},{"id":"notes","visible":true},{"id":"timeline","visible":true},{"id":"nutrition","visible":true}]}`,
 		"not a list":       `{"sections":"timeline"}`,
+		"no sections key":  `{}`,
+		"missing visible":  `{"sections":[{"id":"weight"}]}`,
+		"null element":     `{"sections":[null]}`,
 		"switch todos off": `{"sections":[{"id":"todos","visible":false},{"id":"water","visible":true}]}`,
 	} {
 		if rec := e.postTodaySections(h, body); rec.Code != http.StatusBadRequest {

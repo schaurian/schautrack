@@ -3,10 +3,10 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,30 +61,39 @@ func readTodaySections(ctx context.Context, q interface {
 
 // TodaySections handles POST /settings/today-sections: {"sections": [{id, visible}, ...]}
 // stores the order and visibility; {"sections": null} restores the default.
+// The key is required and every element needs both fields: a body without
+// them is a 400, never a silent reset or a hidden section.
 func (h *SettingsHandler) TodaySections(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Sections json.RawMessage `json:"sections"`
-	}
+	var body map[string]json.RawMessage
 	if err := ReadJSON(r, &body); err != nil {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
-	reset := len(body.Sections) == 0 || string(body.Sections) == "null"
+	raw, present := body["sections"]
+	if !present {
+		ErrorJSON(w, http.StatusBadRequest, "The sections are missing.")
+		return
+	}
+	reset := string(raw) == "null"
 	var list []service.TodaySection
 	if !reset {
-		if err := json.Unmarshal(body.Sections, &list); err != nil {
+		var elems []json.RawMessage
+		if err := json.Unmarshal(raw, &elems); err != nil {
 			ErrorJSON(w, http.StatusBadRequest, "The sections must be a list of {id, visible}.")
 			return
 		}
-		if err := service.ValidateTodaySections(list); err != nil {
-			var se *service.TodaySectionError
-			if errors.As(err, &se) && se.Reason == "the entries section cannot be hidden" {
-				ErrorJSON(w, http.StatusBadRequest, "Entries cannot be hidden.")
-				return
+		parsed, prob := parseV1TodaySections(&elems)
+		if prob != nil {
+			for _, p := range prob.InvalidParams {
+				if strings.Contains(p.Reason, "cannot be hidden") {
+					ErrorJSON(w, http.StatusBadRequest, "Entries cannot be hidden.")
+					return
+				}
 			}
-			ErrorJSON(w, http.StatusBadRequest, "Unknown or repeated Today section.")
+			ErrorJSON(w, http.StatusBadRequest, "Unknown, repeated or incomplete Today section.")
 			return
 		}
+		list = parsed
 	}
 	cols, vals, err := todaySectionsSets(list, reset)
 	if err != nil {
