@@ -6860,6 +6860,13 @@
                 "type": "string",
                 "description": "IANA time zone. Determines what `today` and every bare date mean."
               },
+              "today_sections": {
+                "type": "array",
+                "description": "The Today page's sections in the account's order, every known section exactly once. A section the account never placed (one added later) appears where the default order puts it, visible. Default order: `nutrition`, `entries`, `todos`, `weight`, `notes`, `timeline`.",
+                "items": {
+                  "$ref": "#/components/schemas/TodaySection"
+                }
+              },
               "week_start": {
                 "type": [
                   "string",
@@ -6895,7 +6902,8 @@
               "enabled",
               "goal_threshold",
               "onboarding_completed",
-              "ai"
+              "ai",
+              "today_sections"
             ]
           }
         },
@@ -7847,6 +7855,17 @@
             "type": "string",
             "description": "IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means."
           },
+          "today_sections": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "The Today page's order and visibility. Each section at most once; a section left out keeps its default place. `entries` cannot be hidden (`422`). The `visible` of `todos` and `notes` IS `features.todos` / `features.notes`: it is written there, and a body that sets both must agree (`422`). `null` restores the default order and shows every section except todos and notes, whose switches it leaves alone.",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/TodaySection"
+            }
+          },
           "week_start": {
             "type": [
               "string",
@@ -7869,6 +7888,32 @@
             ]
           }
         }
+      },
+      "TodaySection": {
+        "type": "object",
+        "description": "One section of the Today page.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The section.",
+            "enum": [
+              "nutrition",
+              "entries",
+              "todos",
+              "weight",
+              "notes",
+              "timeline"
+            ]
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Whether Today shows it. Always `true` for `entries`."
+          }
+        },
+        "required": [
+          "id",
+          "visible"
+        ]
       },
       "Todo": {
         "type": "object",

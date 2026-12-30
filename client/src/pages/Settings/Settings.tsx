@@ -20,6 +20,7 @@ import AISettings from './AISettings';
 import LinkSettings from './LinkSettings';
 import TodoSettings from './TodoSettings';
 import NoteSettings from './NoteSettings';
+import TodaySectionsSettings from './TodaySectionsSettings';
 import BodyFatSettings from './BodyFatSettings';
 import SavedFoodsSettings from './SavedFoodsSettings';
 import OnboardingSettings from './OnboardingSettings';
@@ -133,6 +134,7 @@ function SettingsBody({ data, refresh }: { data: SettingsData; refresh: () => vo
             <BodyFatSettings user={data.user} onSave={refresh} />
           </div>
         </SettingsCard>
+        <TodaySectionsSettings user={data.user} onSave={refresh} />
         <SavedFoodsSettings />
       </SettingsSection>
 

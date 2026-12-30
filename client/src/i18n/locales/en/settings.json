@@ -393,6 +393,26 @@
   "status": {
     "saved": "Saved"
   },
+  "todaySections": {
+    "alwaysShown": "Always shown: it is where you log food.",
+    "description": "Choose which sections Today shows, and in what order.",
+    "heading": "Today page",
+    "moved": "{{name}} moved to position {{position}} of {{total}}.",
+    "moveDown": "Move {{name}} down",
+    "moveUp": "Move {{name}} up",
+    "names": {
+      "entries": "Entries",
+      "notes": "Daily note",
+      "nutrition": "Nutrition summary",
+      "timeline": "Timeline",
+      "todos": "Todos",
+      "weight": "Weight and goal"
+    },
+    "reset": "Reset to default",
+    "resetDone": "Today page reset to the default order.",
+    "saveFailed": "Could not save the Today page.",
+    "show": "Show {{name}}"
+  },
   "todo": {
     "description": "Manage your todos on the dashboard.",
     "heading": "Todos",

@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -360,5 +362,56 @@ func TestIndexName(t *testing.T) {
 		if _, err := indexName(stmt); err == nil {
 			t.Errorf("indexName(%q) accepted a statement createIndexes cannot gate", stmt)
 		}
+	}
+}
+
+// users.today_sections is a nullable JSONB column (NULL = the default order),
+// created on an empty database and left so by a second run. A database of its
+// own: the shared test database already has the column from earlier runs, so
+// a missing migration step would go unnoticed there.
+func TestTodaySectionsColumn(t *testing.T) {
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	admin, err := NewPool(ctx, base)
+	if err != nil {
+		t.Fatalf("NewPool failed: %v", err)
+	}
+	defer admin.Close()
+	name := fmt.Sprintf("today_sections_mig_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	defer func() {
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Logf("drop database %s: %v", name, err)
+		}
+	}()
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	pool, err := NewPool(ctx, u.String())
+	if err != nil {
+		t.Fatalf("NewPool (fresh) failed: %v", err)
+	}
+	defer pool.Close()
+	for i := 0; i < 2; i++ {
+		if err := runAllMigrations(ctx, pool); err != nil {
+			t.Fatalf("runAllMigrations (run %d) failed: %v", i+1, err)
+		}
+	}
+	var dataType, nullable string
+	if err := pool.QueryRow(ctx, `
+		SELECT data_type, is_nullable FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'today_sections'`).Scan(&dataType, &nullable); err != nil {
+		t.Fatalf("users.today_sections missing: %v", err)
+	}
+	if dataType != "jsonb" || nullable != "YES" {
+		t.Errorf("users.today_sections is %s nullable=%s, want jsonb nullable=YES", dataType, nullable)
 	}
 }

@@ -1879,6 +1879,7 @@ The account this token belongs to.
 | `language` | `string` or `null` | yes | UI language, if set. |
 | `onboarding_completed` | `boolean` | yes | The welcome tour has been completed or skipped. |
 | `timezone` | `string` | yes | IANA time zone. Determines what `today` and every bare date mean. |
+| `today_sections` | array of [`TodaySection`](#todaysection) | yes | The Today page's sections in the account's order, every known section exactly once. A section the account never placed (one added later) appears where the default order puts it, visible. Default order: `nutrition`, `entries`, `todos`, `weight`, `notes`, `timeline`. |
 | `week_start` | `monday` \| `sunday` \| `saturday` \| `null` | yes | The first day of the week the account picked. `null` is automatic: the client derives it from its locale. |
 | `weight_unit` | `kg` \| `lb` | yes | The unit weight readings are stored in. |
 
@@ -2126,8 +2127,18 @@ Account settings to change. Omit a field to leave it alone.
 | `language` | `string` or `null` |  | UI language: one of en, de, es, fr, it, nl, pl, pt. `null` restores automatic. |
 | `onboarding_completed` | `boolean` |  | Mark the welcome tour done. Only `true` is accepted. |
 | `timezone` | `string` |  | IANA time zone name, e.g. `Europe/Berlin`. Decides what every bare date means. |
+| `today_sections` | `array` or `null` |  | The Today page's order and visibility. Each section at most once; a section left out keeps its default place. `entries` cannot be hidden (`422`). The `visible` of `todos` and `notes` IS `features.todos` / `features.notes`: it is written there, and a body that sets both must agree (`422`). `null` restores the default order and shows every section except todos and notes, whose switches it leaves alone. |
 | `week_start` | `monday` \| `sunday` \| `saturday` \| `null` |  | First day of the week: `monday`, `sunday` or `saturday`. `null` restores automatic (the client's locale decides). |
 | `weight_unit` | `kg` \| `lb` |  | Display unit. Changing it does NOT convert stored readings — they are kept as entered. |
+
+### TodaySection
+
+One section of the Today page.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `nutrition` \| `entries` \| `todos` \| `weight` \| `notes` \| `timeline` | yes | The section. |
+| `visible` | `boolean` | yes | Whether Today shows it. Always `true` for `entries`. |
 
 ### Todo
 

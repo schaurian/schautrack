@@ -24,6 +24,12 @@ export interface User {
   aiDailyLimit: number | null;
   todosEnabled: boolean;
   notesEnabled: boolean;
+  /**
+   * The Today page's sections in the user's order, each once (/api/me,
+   * /api/settings); todos/notes visibility is todosEnabled/notesEnabled.
+   * Absent from an older server: the page then uses the default order.
+   */
+  todaySections?: { id: string; visible: boolean }[];
   bodyFatEnabled: boolean;
   /** False until the welcome tour is dismissed — drives its first-run open. */
   onboardingCompleted: boolean;

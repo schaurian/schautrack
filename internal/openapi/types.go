@@ -156,6 +156,7 @@ type Schema struct {
 	Maximum     *float64 `json:"maximum,omitempty"`
 	MinLength   *int     `json:"minLength,omitempty"`
 	MaxLength   *int     `json:"maxLength,omitempty"`
+	MaxItems    *int     `json:"maxItems,omitempty"`
 
 	Properties           map[string]*Schema `json:"properties,omitempty"`
 	Required             []string           `json:"required,omitempty"`

@@ -13,6 +13,14 @@ export function saveMacros(data: Record<string, string | boolean | number>) {
   });
 }
 
+/** Stores the Today page's order and visibility; null restores the default order. */
+export function saveTodaySections(sections: { id: string; visible: boolean }[] | null) {
+  return api<{ ok: boolean; todaySections: { id: string; visible: boolean }[] }>('/settings/today-sections', {
+    method: 'POST',
+    body: JSON.stringify({ sections }),
+  });
+}
+
 export function savePreferences(data: { weight_unit: string; timezone: string; language: string; week_start: string }) {
   return api<{ ok: boolean }>('/settings/preferences', {
     method: 'POST',

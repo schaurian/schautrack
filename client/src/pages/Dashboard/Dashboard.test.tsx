@@ -335,6 +335,94 @@ describe('Dashboard desktop layout', () => {
   });
 });
 
+// Settings -> Today page: the page follows the user's order and visibility,
+// a friend's day keeps the viewer's order, and a side column with nothing left
+// in it gives the main column the full width.
+describe('Dashboard Today order', () => {
+  const before = { ...auth.user };
+  beforeEach(async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({ entries: [] } as never);
+    vi.mocked(getWeightDay).mockResolvedValue({ entry: null } as never);
+    vi.mocked(getPlan).mockResolvedValue({ goal: null } as never);
+    await i18n.changeLanguage('en');
+  });
+  afterEach(() => {
+    auth.user = { ...before };
+    vi.unstubAllGlobals();
+  });
+  function stubWide(wide: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: wide && query === '(min-width: 1024px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+  }
+  const sectionIds = (root: Element) => [...root.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'));
+  const CUSTOM = [
+    { id: 'timeline', visible: true },
+    { id: 'weight', visible: false },
+    { id: 'entries', visible: true },
+    { id: 'nutrition', visible: true },
+    { id: 'notes', visible: false },
+    { id: 'todos', visible: true },
+  ];
+
+  it('on a phone: the user\'s order, hidden sections left out', async () => {
+    stubWide(false);
+    auth.user = { ...before, todaySections: CUSTOM };
+    renderAt('/dashboard', DASHBOARD);
+    await screen.findByTestId('timeline');
+    expect(sectionIds(screen.getByTestId('today-grid'))).toEqual(['timeline', 'entries', 'nutrition', 'todos']);
+    expect(screen.queryByTestId('weight-row-wrap')).toBeNull();
+  });
+
+  it('at lg: each column keeps the user\'s relative order', async () => {
+    stubWide(true);
+    auth.user = { ...before, todaySections: CUSTOM };
+    renderAt('/dashboard', DASHBOARD);
+    await screen.findByTestId('timeline');
+    const [main, side] = [...screen.getByTestId('today-grid').children];
+    expect(sectionIds(main)).toEqual(['entries', 'nutrition']);
+    expect(sectionIds(side)).toEqual(['timeline', 'todos']);
+  });
+
+  it('at lg with todos and the timeline hidden: one full-width column', async () => {
+    stubWide(true);
+    auth.user = {
+      ...before,
+      todaySections: [
+        { id: 'nutrition', visible: true }, { id: 'entries', visible: true }, { id: 'todos', visible: false },
+        { id: 'weight', visible: true }, { id: 'notes', visible: true }, { id: 'timeline', visible: false },
+      ],
+    };
+    renderAt('/dashboard', DASHBOARD);
+    await screen.findByTestId('weight-row-wrap');
+    const grid = screen.getByTestId('today-grid');
+    expect(grid.children).toHaveLength(1);
+    expect(grid.children[0]).toHaveAttribute('data-column', 'single');
+    expect(grid.children[0].className).toContain('lg:col-span-12');
+    expect(sectionIds(grid)).toEqual(['nutrition', 'entries', 'weight', 'notes']);
+  });
+
+  it("a friend's day: your order and hidden weight, their todos and note still offered", async () => {
+    stubWide(false);
+    auth.user = { ...before, todaySections: CUSTOM };
+    renderAt('/dashboard?user=2');
+    await screen.findByTestId('timeline');
+    expect(sectionIds(screen.getByTestId('today-grid'))).toEqual(['timeline', 'entries', 'nutrition', 'notes', 'todos']);
+  });
+
+  it('without the setting (an older server): the default order', async () => {
+    stubWide(false);
+    renderAt('/dashboard', DASHBOARD);
+    await screen.findByTestId('timeline');
+    expect(sectionIds(screen.getByTestId('today-grid'))).toEqual(['nutrition', 'entries', 'todos', 'weight', 'notes', 'timeline']);
+  });
+});
+
 // Design review r1 #7: today is not judged until it is over. 870 of a 3157
 // limit at noon is neutral, and the same total on a finished day is on goal.
 describe('Dashboard day status', () => {

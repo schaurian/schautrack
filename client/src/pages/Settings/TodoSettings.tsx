@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toggleTodosEnabled } from '@/api/todos';
 import type { User } from '@/types';
@@ -16,6 +16,10 @@ export default function TodoSettings({ user, onSave }: Props) {
   const addToast = useToastStore((s) => s.addToast);
   const [enabled, setEnabled] = useState(user.todosEnabled);
   const [toggling, setToggling] = useState(false);
+  // The Today page list below writes the same switch: follow the server's value.
+  useEffect(() => {
+    if (!toggling) setEnabled(user.todosEnabled);
+  }, [user.todosEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleToggle = async (next: boolean) => {
     setToggling(true);

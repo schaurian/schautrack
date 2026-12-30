@@ -32,7 +32,7 @@ import WeightRow from './WeightRow';
 import PlanCard from './PlanCard';
 import TodoList from './TodoList';
 import NoteEditor from './NoteEditor';
-import { DEFAULT_TODAY_SECTIONS, wideColumns, type TodaySectionId } from './todaySections';
+import { todayOrder, wideColumns, type TodaySectionId } from './todaySections';
 
 // The server's todayStr as of the last dashboard render; see followToday below.
 let lastSeenToday: string | undefined;
@@ -249,9 +249,10 @@ export default function Dashboard() {
   const entriesLoaded = !!dayData;
 
   // Each section by its stable id (todaySections.ts). The page renders them in
-  // DEFAULT_TODAY_SECTIONS order: one column on a phone, and from lg up each
-  // column keeps that order for the sections assigned to it. A section the
-  // viewed account does not share renders nothing.
+  // the user's order (Settings -> Today page; the default order without one):
+  // one column on a phone, and from lg up each column keeps that order for the
+  // sections assigned to it. A section the viewed account does not share
+  // renders nothing.
   const sections: Record<TodaySectionId, () => ReactNode> = {
     nutrition: () => {
       if (!showCat('nutrition')) return null;
@@ -408,8 +409,12 @@ export default function Dashboard() {
       </div>
     ));
 
-  const order = DEFAULT_TODAY_SECTIONS;
+  // The viewer's own order and visibility, on a friend's day too (todayOrder).
+  const order = todayOrder(user?.todaySections, isSelf);
   const columns = wideColumns(order);
+  // With nothing left for the side column (todos and the timeline hidden) the
+  // main one takes the full width rather than 7 of 12 next to a blank.
+  const twoColumns = columns.main.length > 0 && columns.side.length > 0;
   const COLUMN = 'flex min-w-0 flex-col gap-4 lg:gap-6';
 
   return (
@@ -427,13 +432,13 @@ export default function Dashboard() {
       {/* Real DOM order follows what is seen (never CSS `order`), so the tab
           order matches the layout at either width. */}
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start lg:gap-6" data-testid="today-grid">
-        {wide ? (
+        {wide && twoColumns ? (
           <>
             <div className={cn(COLUMN, 'lg:col-span-7')} data-column="main">{renderSections(columns.main)}</div>
             <div className={cn(COLUMN, 'lg:col-span-5')} data-column="side">{renderSections(columns.side)}</div>
           </>
         ) : (
-          <div className={COLUMN} data-column="single">{renderSections(order)}</div>
+          <div className={cn(COLUMN, 'lg:col-span-12')} data-column="single">{renderSections(order)}</div>
         )}
       </div>
 

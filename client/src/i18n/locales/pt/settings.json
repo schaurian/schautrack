@@ -442,5 +442,25 @@
     "env": "ENV",
     "restart": "Reinício necessário",
     "dangerous": "Perigoso"
+  },
+  "todaySections": {
+    "alwaysShown": "Sempre visível: é aqui que regista a comida.",
+    "description": "Escolha que secções a página Hoje mostra e por que ordem.",
+    "heading": "Página Hoje",
+    "moveDown": "Mover {{name}} para baixo",
+    "moveUp": "Mover {{name}} para cima",
+    "moved": "{{name}} está agora na posição {{position}} de {{total}}.",
+    "names": {
+      "entries": "Registos",
+      "notes": "Nota do dia",
+      "nutrition": "Resumo nutricional",
+      "timeline": "Cronologia",
+      "todos": "Tarefas",
+      "weight": "Peso e objetivo"
+    },
+    "reset": "Repor predefinição",
+    "resetDone": "Página Hoje reposta na ordem predefinida.",
+    "saveFailed": "Não foi possível guardar a página Hoje.",
+    "show": "Mostrar {{name}}"
   }
 }

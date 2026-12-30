@@ -37,6 +37,7 @@ import to.schauer.schautrack.data.model.Links
 import to.schauer.schautrack.data.model.Me
 import to.schauer.schautrack.data.model.Plan
 import to.schauer.schautrack.data.model.ServerEvent
+import to.schauer.schautrack.data.model.TodaySectionSetting
 import to.schauer.schautrack.data.model.Shares
 import to.schauer.schautrack.data.model.Weight
 import to.schauer.schautrack.data.model.WeightGoal
@@ -88,9 +89,9 @@ class TodayScreenLayoutTest {
     }
 
     /** Composes TodayScreen with fakes and returns the bounds of every tagged node (first one per tag), in tree order. */
-    private fun bounds(entries: Int, viewFriend: Boolean = false): Map<String, Rect> {
+    private fun bounds(entries: Int, viewFriend: Boolean = false, sections: List<TodaySectionSetting>? = null): Map<String, Rect> {
         val fake = FakeApis()
-        val me = me()
+        val me = me().let { it.copy(user = it.user.copy(todaySections = sections)) }
         fake.plan.plan = Plan(
             goal = WeightGoal(id = 1, startWeight = 84.0, targetWeight = 76.0, paceMode = "rate", status = "active"),
             currentWeight = 80.0,
@@ -188,5 +189,25 @@ class TodayScreenLayoutTest {
         val b = bounds(entries = 0, viewFriend = true)
         assertTrue(b.keys.toString(), "weight-card" in b && "empty-friend" in b)
         assertFalse(b.keys.toString(), "plan-card" in b)
+    }
+
+    private val custom = listOf(
+        TodaySectionSetting("timeline", true), TodaySectionSetting("weight", false), TodaySectionSetting("entries", true),
+        TodaySectionSetting("nutrition", true), TodaySectionSetting("notes", true), TodaySectionSetting("todos", true),
+    )
+    private val cards = listOf("today-summary", "entries-card", "todos-card", "weight-card", "plan-card", "note-card", "timeline")
+
+    // Settings → Today page: the screen follows the account's order and leaves hidden sections out.
+    @Test
+    fun `the sections follow the account's order, a hidden one left out`() {
+        val b = bounds(entries = 0, sections = custom)
+        assertEquals(listOf("timeline", "entries-card", "today-summary", "note-card", "todos-card"), b.keys.filter { it in cards })
+    }
+
+    @Test
+    fun `a friend's day keeps your order and your hidden weight`() {
+        val b = bounds(entries = 0, viewFriend = true, sections = custom)
+        // Kim shares nutrition and weight only: no todos or note; weight is hidden by your setting.
+        assertEquals(listOf("timeline", "entries-card", "today-summary"), b.keys.filter { it in cards })
     }
 }

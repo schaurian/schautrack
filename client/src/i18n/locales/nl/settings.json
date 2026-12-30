@@ -438,5 +438,25 @@
     "env": "ENV",
     "restart": "Herstart vereist",
     "dangerous": "Gevaarlijk"
+  },
+  "todaySections": {
+    "alwaysShown": "Altijd zichtbaar: hier log je eten.",
+    "description": "Kies welke onderdelen Vandaag toont en in welke volgorde.",
+    "heading": "Vandaag-pagina",
+    "moveDown": "{{name}} omlaag",
+    "moveUp": "{{name}} omhoog",
+    "moved": "{{name}} staat nu op plaats {{position}} van {{total}}.",
+    "names": {
+      "entries": "Items",
+      "notes": "Dagnotitie",
+      "nutrition": "Voedingsoverzicht",
+      "timeline": "Tijdlijn",
+      "todos": "Taken",
+      "weight": "Gewicht en doel"
+    },
+    "reset": "Standaard herstellen",
+    "resetDone": "Vandaag-pagina teruggezet naar de standaardvolgorde.",
+    "saveFailed": "De Vandaag-pagina kon niet worden opgeslagen.",
+    "show": "{{name}} tonen"
   }
 }

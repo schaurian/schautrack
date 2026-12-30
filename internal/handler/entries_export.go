@@ -181,7 +181,8 @@ func buildExport(ctx context.Context, pool *pgxpool.Pool, user *model.User, now 
 			"goal_threshold": user.GoalThreshold,
 			"weight_unit":    user.WeightUnit, "timezone": tz, "timezone_manual": user.TimezoneManual,
 			"language": user.Language, "week_start": user.WeekStart,
-			"todos_enabled": user.TodosEnabled, "notes_enabled": user.NotesEnabled,
+			"today_sections": todaySectionsOf(user),
+			"todos_enabled":  user.TodosEnabled, "notes_enabled": user.NotesEnabled,
 			"body_fat_enabled": user.BodyFatEnabled,
 			"height_cm":        user.HeightCm, "birth_year": user.BirthYear,
 			"sex": user.Sex, "activity_level": user.ActivityLevel,
@@ -1154,6 +1155,9 @@ func writeImportSettings(ctx context.Context, tx pgx.Tx, userID int, s importSet
 	}
 	if s.weekStart.set {
 		set("week_start = $%d", s.weekStart.v)
+	}
+	if s.todaySections.set {
+		set("today_sections = $%d", s.todaySections.v)
 	}
 	if s.todosEnabled != nil {
 		set("todos_enabled = $%d", *s.todosEnabled)

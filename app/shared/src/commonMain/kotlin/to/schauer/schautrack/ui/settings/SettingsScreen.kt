@@ -56,6 +56,7 @@ import to.schauer.schautrack.ui.settings.sections.HelpSection
 import to.schauer.schautrack.ui.settings.sections.PreferencesSection
 import to.schauer.schautrack.ui.settings.sections.SavedFoodsSection
 import to.schauer.schautrack.ui.settings.sections.SharingSection
+import to.schauer.schautrack.ui.settings.sections.TodaySectionsSection
 import to.schauer.schautrack.ui.settings.sections.TodosNotesSection
 import to.schauer.schautrack.ui.shell.NavState
 import to.schauer.schautrack.ui.shell.ThemeController
@@ -127,6 +128,7 @@ fun SettingsScreen(
                     for (card in SETTINGS_CARDS.getValue(g)) when (card) {
                         SettingsCardId.Goals -> GoalsSection(apis, me, nav, onMeChanged, onSessionExpired)
                         SettingsCardId.TodosNotes -> TodosNotesSection(apis, me, nav, onMeChanged, onSessionExpired)
+                        SettingsCardId.TodaySections -> TodaySectionsSection(apis, me, onMeChanged, onSessionExpired)
                         SettingsCardId.SavedFoods -> SavedFoodsSection(apis, me, nav, events, onSessionExpired)
                         SettingsCardId.Preferences -> PreferencesSection(apis, me, nav, theme, onMeChanged, onSessionExpired)
                         SettingsCardId.Sharing -> SharingSection(apis, me, nav, events, onSessionExpired)
@@ -139,14 +141,15 @@ fun SettingsScreen(
     }
 }
 
-enum class SettingsCardId { Goals, TodosNotes, SavedFoods, Preferences, Sharing, Ai, Help }
+enum class SettingsCardId { Goals, TodosNotes, TodaySections, SavedFoods, Preferences, Sharing, Ai, Help }
 
 /**
  * Which cards each group shows, as on the web. Saved foods sit under Goals &
  * tracking: one term, one place (review r1 #13), not an AI setting.
  */
 val SETTINGS_CARDS: Map<SettingsGroup, List<SettingsCardId>> = mapOf(
-    SettingsGroup.Goals to listOf(SettingsCardId.Goals, SettingsCardId.TodosNotes, SettingsCardId.SavedFoods),
+    // Today page right after the todos and notes switches it shares (as on the web).
+    SettingsGroup.Goals to listOf(SettingsCardId.Goals, SettingsCardId.TodosNotes, SettingsCardId.TodaySections, SettingsCardId.SavedFoods),
     SettingsGroup.Preferences to listOf(SettingsCardId.Preferences),
     SettingsGroup.Sharing to listOf(SettingsCardId.Sharing),
     SettingsGroup.Ai to listOf(SettingsCardId.Ai),

@@ -51,6 +51,7 @@ type User struct {
 	BirthYear           *int            `json:"birth_year,omitempty"`
 	Sex                 *string         `json:"sex,omitempty"`
 	ActivityLevel       *string         `json:"activity_level,omitempty"`
+	TodaySections       json.RawMessage `json:"-"` // users.today_sections; read through service.NormalizeTodaySections
 	AIPhotoConsent      *string         `json:"-"` // provider key the user agreed to send food photos to; nil = never asked
 }
 

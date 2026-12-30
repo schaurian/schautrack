@@ -68,6 +68,9 @@ import to.schauer.schautrack.ui.shell.Tab
 import to.schauer.schautrack.ui.shell.TourController
 import to.schauer.schautrack.ui.theme.LocalStColors
 import to.schauer.schautrack.ui.todos.TodosCard
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateMapOf
 
 /** [NavState.keep] key of the day Today shows (absent = today). */
 const val VIEWED_DAY_KEY = "today.day"
@@ -127,6 +130,8 @@ fun TodayScreen(
 
     val openAdd = { nav.open(AddFoodOverlay(s.selected.toString())) }
     val scroll = rememberScrollState()
+    // Each section's top in the scrolled column, for Open day.
+    val sectionTops = remember { mutableStateMapOf<TodaySection, Int>() }
     val viewName = s.viewedLink?.displayName ?: stringResource(Res.string.dashboard__viewswitcher_you)
 
     Box(modifier.fillMaxSize().testTag("today-screen")) {
@@ -155,12 +160,16 @@ fun TodayScreen(
                     if (shouldShowGoalPrompt(s.canEdit, s.caloriesEnabled, s.calorieGoal)) {
                         GoalPromptCard(apis, s.me, nav, onSetGoals = { nav.select(Tab.Settings) })
                     }
-                    // The sections in the web's order (TodayLogic DEFAULT_TODAY_SECTIONS). A section the
-                    // viewed account does not share is left out (as on the web), never a "Not shared" card.
-                    for (section in DEFAULT_TODAY_SECTIONS) key(section) {
+                    // The sections in the account's order (Settings → Today page; TodayLogic todayOrder), on a
+                    // friend's day too. A section the viewed account does not share is left out (as on the
+                    // web), never a "Not shared" card.
+                    val order = todayOrder(s.me.user.todaySections, ownDay = s.canEdit)
+                    for (section in order) key(section) {
+                        // Where the day's summary and entries are, for the Timeline's Open day.
+                        val tracked = Modifier.fillMaxWidth().onGloballyPositioned { sectionTops[section] = it.positionInParent().y.toInt() }
                         when (section) {
-                            TodaySection.Nutrition -> if (s.showsNutrition) TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) })
-                            TodaySection.Entries -> if (s.showsNutrition) {
+                            TodaySection.Nutrition -> if (s.showsNutrition) Box(tracked) { TodayPanel(s, onOpenSettings = { nav.select(Tab.Settings) }) }
+                            TodaySection.Entries -> if (s.showsNutrition) Box(tracked) {
                                 EntriesCard(
                                     s, viewName,
                                     onAdd = openAdd,
@@ -182,7 +191,13 @@ fun TodayScreen(
                                 NoteCard(apis, s.me, nav, s.selected, s.viewUserId, readOnly = !s.canEdit, events)
                             }
                             // A day ring already picks the day; Open day brings its summary and entries back into view.
-                            TodaySection.Timeline -> Timeline(s, vm, onOpenDay = { scope.launch { scroll.animateScrollTo(0) } })
+                            TodaySection.Timeline -> Timeline(s, vm, onOpenDay = {
+                                // To the day's summary and entries, wherever the account placed them.
+                                val top = if (!s.showsNutrition) 0 else order
+                                    .filter { it == TodaySection.Nutrition || it == TodaySection.Entries }
+                                    .mapNotNull { sectionTops[it] }.minOrNull() ?: 0
+                                scope.launch { scroll.animateScrollTo(top) }
+                            })
                         }
                     }
                 }

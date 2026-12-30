@@ -10,6 +10,7 @@ import to.schauer.schautrack.data.model.Entry
 import to.schauer.schautrack.data.model.EntryCreate
 import to.schauer.schautrack.data.model.Metric
 import to.schauer.schautrack.data.model.Optional
+import to.schauer.schautrack.data.model.TodaySectionSetting
 import to.schauer.schautrack.ui.addfood.AmountField
 import to.schauer.schautrack.ui.addfood.FieldCheck
 import to.schauer.schautrack.ui.addfood.checkAmount
@@ -36,6 +37,38 @@ val DEFAULT_TODAY_SECTIONS: List<TodaySection> = listOf(
     TodaySection.Nutrition, TodaySection.Entries, TodaySection.Todos,
     TodaySection.Weight, TodaySection.Notes, TodaySection.Timeline,
 )
+
+/** A Today section by its id; null for one this app does not know (a newer server's). */
+fun todaySectionOf(id: String): TodaySection? = TodaySection.entries.firstOrNull { it.id == id }
+
+/**
+ * The account's Today setting as the screen and Settings use it: [list] (`me.user.today_sections`,
+ * already complete and ordered by the server) with unknown and repeated ids dropped, entries
+ * always shown, and any section the list lacks appended, shown; the default order, all shown,
+ * when there is no list (an older server). The web's resolveTodaySections.
+ */
+fun resolveTodaySections(list: List<TodaySectionSetting>?): List<Pair<TodaySection, Boolean>> {
+    if (list.isNullOrEmpty()) return DEFAULT_TODAY_SECTIONS.map { it to true }
+    val out = mutableListOf<Pair<TodaySection, Boolean>>()
+    for (row in list) {
+        val section = todaySectionOf(row.id) ?: continue
+        if (out.any { it.first == section }) continue
+        out += section to (section == TodaySection.Entries || row.visible)
+    }
+    for (section in DEFAULT_TODAY_SECTIONS) if (out.none { it.first == section }) out += section to true
+    return out
+}
+
+/**
+ * The sections Today renders, in the account's order. Your own day leaves hidden ones out. A
+ * friend's day keeps your order, and your choice for nutrition, weight and the timeline; todos
+ * and notes there are up to the friend's shares (their switch is whether YOU use them), as
+ * before this setting. The web's todayOrder.
+ */
+fun todayOrder(list: List<TodaySectionSetting>?, ownDay: Boolean): List<TodaySection> =
+    resolveTodaySections(list)
+        .filter { (section, visible) -> visible || (!ownDay && (section == TodaySection.Todos || section == TodaySection.Notes)) }
+        .map { it.first }
 
 /** The web's MAX_BODY_FAT_PCT (lib/bodyFat.ts). */
 const val MAX_BODY_FAT_PCT = 75.0

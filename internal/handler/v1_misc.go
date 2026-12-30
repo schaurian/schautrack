@@ -44,6 +44,9 @@ type v1Me struct {
 		GoalThreshold       int                `json:"goal_threshold"` // 0..99, percent
 		OnboardingCompleted bool               `json:"onboarding_completed"`
 		AI                  v1AIUsage          `json:"ai"`
+		// TodaySections is the Today page's sections in the account's order,
+		// every known one exactly once (service.NormalizeTodaySections).
+		TodaySections []service.TodaySection `json:"today_sections"`
 	} `json:"user"`
 	Token struct {
 		ID        int        `json:"id"`
