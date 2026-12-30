@@ -90,7 +90,7 @@ func validateCopySource(ids []int, sourceDate *string) (copySource, string, stri
 	}
 	clean := make([]int, 0, len(ids))
 	for _, id := range ids {
-		if id <= 0 || id > model.MaxID {
+		if !model.ValidID(id) {
 			return copySource{}, "entry_ids", "Entry ids must be positive integers."
 		}
 		if !slices.Contains(clean, id) {

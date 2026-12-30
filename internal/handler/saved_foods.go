@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -305,8 +306,8 @@ func (h *SavedFoodsHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SavedFoodsHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	id, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
@@ -370,7 +371,7 @@ func (h *SavedFoodsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var amount, protein, carbs, fat, fiber, sugar *int
 	var useCount int
 	var lastUsedAt *time.Time
-	err = h.Pool.QueryRow(r.Context(), query, values...).Scan(
+	err := h.Pool.QueryRow(r.Context(), query, values...).Scan(
 		&id, &name, &emoji, &amount, &protein, &carbs, &fat, &fiber, &sugar,
 		&useCount, &lastUsedAt)
 	if err != nil {
@@ -397,8 +398,8 @@ func (h *SavedFoodsHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SavedFoodsHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	id, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
@@ -421,8 +422,8 @@ func (h *SavedFoodsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // and sets last_used_at. Returns the created entry id so the dashboard can
 // offer Undo (delete that specific entry).
 func (h *SavedFoodsHandler) Track(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	id, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
@@ -640,8 +641,8 @@ func buildTrackedEntry(name string, emoji *string, amount, protein, carbs, fat, 
 // SaveFromEntry handles POST /api/entries/{id}/save-as-food — Phase 4 helper that
 // turns an existing entry into a saved food. Useful from the EntryList row menu.
 func (h *SavedFoodsHandler) SaveFromEntry(w http.ResponseWriter, r *http.Request) {
-	entryID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	entryID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid entry id")
 		return
 	}

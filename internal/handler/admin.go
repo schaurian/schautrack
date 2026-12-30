@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -15,6 +14,7 @@ import (
 	"schautrack/internal/config"
 	"schautrack/internal/database"
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -115,8 +115,8 @@ func (h *AdminHandler) auditTrustProxy() bool {
 
 // DeleteUser handles POST /admin/users/:id/delete
 func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	userID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	userID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid user ID.")
 		return
 	}
@@ -305,8 +305,8 @@ func (h *AdminHandler) ListInvites(w http.ResponseWriter, r *http.Request) {
 
 // DeleteInvite handles POST /admin/invites/:id/delete
 func (h *AdminHandler) DeleteInvite(w http.ResponseWriter, r *http.Request) {
-	inviteID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	inviteID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid invite ID.")
 		return
 	}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 	"schautrack/internal/sse"
 )
@@ -218,8 +218,8 @@ func (h *WeightHandler) WeightUpsert(w http.ResponseWriter, r *http.Request) {
 
 // WeightDelete handles POST /weight/:id/delete
 func (h *WeightHandler) WeightDelete(w http.ResponseWriter, r *http.Request) {
-	weightID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	weightID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid id")
 		return
 	}

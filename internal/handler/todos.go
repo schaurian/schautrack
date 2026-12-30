@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -154,8 +153,8 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}
@@ -223,7 +222,7 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var schedule json.RawMessage
 	var timeOfDay *string
 	var sortOrder int
-	err = h.Pool.QueryRow(r.Context(), query, values...).Scan(&id, &name, &schedule, &timeOfDay, &sortOrder)
+	err := h.Pool.QueryRow(r.Context(), query, values...).Scan(&id, &name, &schedule, &timeOfDay, &sortOrder)
 	if err != nil {
 		ErrorJSON(w, http.StatusNotFound, "Todo not found")
 		return
@@ -237,8 +236,8 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}
@@ -398,8 +397,8 @@ func (h *TodosHandler) DayTodos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TodosHandler) Toggle(w http.ResponseWriter, r *http.Request) {
-	todoID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	todoID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid todo id")
 		return
 	}

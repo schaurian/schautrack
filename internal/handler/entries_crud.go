@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"schautrack/internal/middleware"
+	"schautrack/internal/model"
 	"schautrack/internal/service"
 )
 
@@ -226,8 +227,8 @@ func (h *EntriesHandler) CreateEntry(w http.ResponseWriter, r *http.Request) {
 
 // UpdateEntry handles POST /entries/:id/update
 func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
-	entryID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	entryID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid entry id")
 		return
 	}
@@ -341,8 +342,8 @@ func (h *EntriesHandler) UpdateEntry(w http.ResponseWriter, r *http.Request) {
 
 // DeleteEntry handles POST /entries/:id/delete
 func (h *EntriesHandler) DeleteEntry(w http.ResponseWriter, r *http.Request) {
-	entryID, err := strconv.Atoi(chi.URLParam(r, "id"))
-	if err != nil {
+	entryID, ok := model.ParseID(chi.URLParam(r, "id"))
+	if !ok {
 		ErrorJSON(w, http.StatusBadRequest, "Invalid entry id")
 		return
 	}
@@ -354,7 +355,7 @@ func (h *EntriesHandler) DeleteEntry(w http.ResponseWriter, r *http.Request) {
 		createdAt                              time.Time
 		proteinG, carbsG, fatG, fiberG, sugarG *int
 	)
-	err = h.Pool.QueryRow(r.Context(),
+	err := h.Pool.QueryRow(r.Context(),
 		`DELETE FROM calorie_entries WHERE id = $1 AND user_id = $2
 		 RETURNING entry_date, amount, entry_name, created_at, protein_g, carbs_g, fat_g, fiber_g, sugar_g`,
 		entryID, user.ID).Scan(&entryDate, &amount, &entryName, &createdAt, &proteinG, &carbsG, &fatG, &fiberG, &sugarG)

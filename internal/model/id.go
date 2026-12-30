@@ -27,8 +27,15 @@ const MaxID = math.MaxInt32
 // generates exactly this kind of boundary value.
 func ParseID(s string) (int, bool) {
 	n, err := strconv.Atoi(s)
-	if err != nil || n <= 0 || n > MaxID {
+	if err != nil || !ValidID(n) {
 		return 0, false
 	}
 	return n, true
+}
+
+// ValidID reports whether n is a positive value an int4 id column can hold.
+// It is ParseID's bound for an id that arrives already typed, such as a
+// number in a JSON body, which needs the same check for the same reason.
+func ValidID(n int) bool {
+	return n > 0 && n <= MaxID
 }
