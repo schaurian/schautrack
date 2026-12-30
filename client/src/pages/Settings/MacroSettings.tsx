@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User } from '@/types';
 import { saveMacros } from '@/api/settings';
-import { MACRO_LABELS } from '@/lib/macros';
+import { MACRO_LABELS, resolveGoalMode } from '@/lib/macros';
 import { cn } from '@/lib/utils';
 import { useAutosave } from '@/hooks/useAutosave';
 import { Input } from '@/components/ui/input';
@@ -67,10 +67,12 @@ function formFromUser(user: User) {
       calories: goalText(macroGoals.calories),
       ...Object.fromEntries(MACRO_KEYS.map((k) => [k, goalText(macroGoals[k])])),
     } as Record<string, string>,
-    modes: {
-      calories: String(macroGoals.calories_mode || 'limit'),
-      ...Object.fromEntries(MACRO_KEYS.map((k) => [k, macroGoals[`${k}_mode`] || ''])),
-    } as Record<string, string>,
+    // The server's resolved mode (macroModes) first, then the raw stored one,
+    // then the metric's default: a mode never saved shows, and saves, as its
+    // default (protein and fiber targets) instead of an empty toggle.
+    modes: Object.fromEntries(
+      ['calories', ...MACRO_KEYS].map((k) => [k, resolveGoalMode(k, user.macroModes?.[k], macroGoals[`${k}_mode`])]),
+    ) as Record<string, string>,
     threshold: String(user.goalThreshold ?? 10),
   };
 }

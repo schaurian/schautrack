@@ -82,16 +82,26 @@ func GetMacroModes(u MacroUser) map[string]string {
 	result := make(map[string]string)
 	keys := append([]string{"calories"}, MacroKeys...)
 	for _, key := range keys {
-		modeKey := key + "_mode"
-		if v, ok := u.MacroGoals[modeKey].(string); ok && (v == "limit" || v == "target") {
-			result[key] = v
-		} else if def, ok := MacroGoalModes[key]; ok {
-			result[key] = def
-		} else {
-			result[key] = "limit"
-		}
+		v, _ := u.MacroGoals[key+"_mode"].(string)
+		result[key] = ResolveMacroMode(key, v)
 	}
 	return result
+}
+
+// ResolveMacroMode is the one place a metric's mode falls back to its default:
+// a stored "limit" or "target" wins, anything else (never set, empty, junk)
+// reads as MacroGoalModes[metric] — protein and fiber are targets, the rest
+// limits. The web (client/src/lib/macros.ts DEFAULT_GOAL_MODES) and the app
+// (Me.DEFAULT_MODES) mirror the table for a stale or partial payload, and
+// TestClientGoalModeDefaultsMatchServer keeps all three equal.
+func ResolveMacroMode(metric, mode string) string {
+	if mode == "limit" || mode == "target" {
+		return mode
+	}
+	if def, ok := MacroGoalModes[metric]; ok {
+		return def
+	}
+	return "limit"
 }
 
 func GetCalorieGoal(u MacroUser) *int {

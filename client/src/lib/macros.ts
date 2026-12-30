@@ -24,6 +24,29 @@ export const MACRO_LABELS: Record<MacroKey, { readonly short: string; readonly l
   sugar: macroLabel('sugar'),
 };
 
+export type GoalMode = 'limit' | 'target';
+
+/**
+ * How a goal is judged when its mode was never saved: protein and fiber are
+ * targets, the rest limits. The server resolves every mode before sending it
+ * (Go service.MacroGoalModes); this copy covers a payload that lacks one, and
+ * TestClientGoalModeDefaultsMatchServer keeps it equal to the server's table.
+ */
+export const DEFAULT_GOAL_MODES = {
+  calories: 'limit',
+  protein: 'target',
+  carbs: 'limit',
+  fat: 'limit',
+  fiber: 'target',
+  sugar: 'limit',
+} as const satisfies Record<'calories' | MacroKey, GoalMode>;
+
+/** The first of `candidates` that is a real mode, else the metric's default. */
+export function resolveGoalMode(metric: string, ...candidates: unknown[]): GoalMode {
+  for (const c of candidates) if (c === 'limit' || c === 'target') return c;
+  return DEFAULT_GOAL_MODES[metric as keyof typeof DEFAULT_GOAL_MODES] ?? 'limit';
+}
+
 export function computeCaloriesFromMacros(protein: number, carbs: number, fat: number): number | null {
   const p = protein || 0;
   const c = carbs || 0;

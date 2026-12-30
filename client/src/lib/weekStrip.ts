@@ -1,6 +1,6 @@
 import type { DailyStat, DayGoal } from '@/types';
 import { MACRO_STROKE, STATUS_STROKE, type Status } from '@/lib/status';
-import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
+import { DEFAULT_GOAL_MODES, MACRO_LABELS, type MacroKey } from '@/lib/macros';
 
 // The week strip's rings (Dashboard Timeline): one ring per goal on each day,
 // each filling toward its own goal (goalRing).
@@ -85,7 +85,7 @@ export function goalSpecs(stats: DailyStat[], dailyGoal: number | null | undefin
   const withGoals = stats.find((s) => s.goals && s.goals.length > 0);
   if (withGoals?.goals) return withGoals.goals.map(({ metric, goal, mode }) => ({ metric, goal, mode }));
   const g = usableGoal(dailyGoal);
-  return g === null ? [] : [{ metric: 'calories', goal: g, mode: 'limit' }];
+  return g === null ? [] : [{ metric: 'calories', goal: g, mode: DEFAULT_GOAL_MODES.calories }];
 }
 
 /** A goal's name as the Timeline says it: "Calories", "Protein", … */

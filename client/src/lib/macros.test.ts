@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import i18n, { i18nReady } from '@/i18n';
-import { MACRO_LABELS, computeCaloriesFromMacros, computeMacroStatus, getEnabledMacros } from './macros';
+import { MACRO_LABELS, computeCaloriesFromMacros, computeMacroStatus, getEnabledMacros, resolveGoalMode } from './macros';
 
 describe('computeCaloriesFromMacros', () => {
   it('returns null when all macros are zero', () => {
@@ -136,5 +136,15 @@ describe('a day that is not over', () => {
     expect(computeMacroStatus(120, 100, 'limit', 10, false).statusClass).toBe('macro-stat--danger');
     expect(computeMacroStatus(105, 100, 'limit', 10, false).statusClass).toBe('macro-stat--warning');
     expect(computeMacroStatus(140, 140, 'target', 10, false).statusClass).toBe('macro-stat--success');
+  });
+});
+
+describe('resolveGoalMode', () => {
+  it('takes the first real mode, else the metric default', () => {
+    expect(resolveGoalMode('protein')).toBe('target');
+    expect(resolveGoalMode('fiber', '', undefined)).toBe('target');
+    expect(resolveGoalMode('sugar', 'junk')).toBe('limit');
+    expect(resolveGoalMode('protein', undefined, 'limit')).toBe('limit');
+    expect(resolveGoalMode('carbs', 'target', 'limit')).toBe('target');
   });
 });

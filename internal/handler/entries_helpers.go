@@ -352,10 +352,7 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 		goals := []dayGoal{}
 
 		if dailyGoal != nil {
-			calMode := "limit"
-			if m, ok := macroModes["calories"]; ok {
-				calMode = m
-			}
+			calMode := service.ResolveMacroMode("calories", macroModes["calories"])
 			if !hasEntries {
 				statuses = append(statuses, "zero")
 				if *dailyGoal > 0 {
@@ -379,10 +376,7 @@ func buildDailyStats(dayOptions []string, totalsByDate map[string]int, dailyGoal
 				if !ok || goal == 0 {
 					continue
 				}
-				mode := macroModes[key]
-				if mode == "" {
-					mode = "limit"
-				}
+				mode := service.ResolveMacroMode(key, macroModes[key])
 				if !hasEntries {
 					goals = append(goals, dayGoal{Metric: key, Goal: goal, Mode: mode, Status: "zero"})
 					continue

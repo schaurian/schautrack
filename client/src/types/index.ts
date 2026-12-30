@@ -10,6 +10,8 @@ export interface User {
   totpEnabled: boolean;
   macrosEnabled: Record<string, boolean>;
   macroGoals: Record<string, number>;
+  /** Every metric's mode with the defaults applied (/api/me, /api/settings); absent from an older server. */
+  macroModes?: Record<string, string>;
   goalThreshold: number;
   preferredAiProvider: string | null;
   hasAiKey: boolean;
