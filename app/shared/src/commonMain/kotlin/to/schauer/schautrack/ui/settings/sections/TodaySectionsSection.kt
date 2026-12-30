@@ -147,19 +147,22 @@ fun TodaySectionsSection(
                 }
             }
         }
-        StButton(
-            stringResource(Res.string.settings__todaysections_reset),
-            onClick = vm::reset,
-            variant = StButtonVariant.Outline,
-            size = StButtonSize.Sm,
-            enabled = !s.isDefault,
-            modifier = Modifier.testTag("today-sections-reset"),
-        )
-        Text(
-            announcement,
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("today-sections-status"),
-            style = MaterialTheme.typography.bodySmall,
-            color = c.mutedFg,
-        )
+        // Reset, and beside it the live region TalkBack reads after a move or a reset.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StButton(
+                stringResource(Res.string.settings__todaysections_reset),
+                onClick = vm::reset,
+                variant = StButtonVariant.Outline,
+                size = StButtonSize.Sm,
+                enabled = !s.isDefault,
+                modifier = Modifier.testTag("today-sections-reset"),
+            )
+            Text(
+                announcement,
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("today-sections-status"),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.mutedFg,
+            )
+        }
     }
 }
