@@ -8,7 +8,7 @@ import { getDashboard, getDayEntries } from '@/api/entries';
 import { getWeightDay } from '@/api/weight';
 import { getSettings } from '@/api/settings';
 import { useDashboardStore } from '@/stores/dashboardStore';
-import { MACRO_KEYS, computeMacroStatus } from '@/lib/macros';
+import { MACRO_KEYS, computeMacroStatus, resolveGoalMode } from '@/lib/macros';
 import { formatDay } from '@/lib/format';
 import { followToday } from '@/lib/date';
 import { resolveFirstDay, weekDates, weekOffsetOf } from '@/lib/weekGrid';
@@ -203,6 +203,12 @@ export default function Dashboard() {
   const viewGoal = isSelf ? (dashboard?.dailyGoal ?? null) : (activeView?.dailyGoal ?? null);
   const viewThreshold = isSelf ? dashboard?.user.goalThreshold : activeView?.goalThreshold;
   const viewMacroGoals = useMemo(() => (isSelf ? (dashboard?.macroGoals ?? {}) : {}), [isSelf, dashboard?.macroGoals]);
+  // A friend's calorie goal is judged in their own mode: the server resolves it
+  // onto every day of their timeline row. A fixed 'limit' judged a friend's
+  // calorie target as a limit.
+  const viewCalorieMode = isSelf
+    ? resolveGoalMode('calories', dashboard?.macroModes?.calories)
+    : resolveGoalMode('calories', activeView?.dailyStats?.flatMap((d) => d.goals ?? []).find((g) => g.metric === 'calories')?.mode);
 
   // The viewed account's today is still running: it is judged only once its
   // outcome is settled (computeMacroStatus). A friend's today is their own date.
@@ -215,8 +221,8 @@ export default function Dashboard() {
 
   const selectedCalorieStatus = useMemo(() => {
     if (!dashboard) return { statusClass: '', statusText: '' };
-    return computeMacroStatus(selectedTotal, viewGoal, isSelf ? dashboard.macroModes?.calories || 'limit' : 'limit', viewThreshold ?? 0, judged);
-  }, [selectedTotal, dashboard, viewGoal, viewThreshold, isSelf, judged]);
+    return computeMacroStatus(selectedTotal, viewGoal, viewCalorieMode, viewThreshold ?? 0, judged);
+  }, [selectedTotal, dashboard, viewGoal, viewThreshold, viewCalorieMode, judged]);
 
   const selectedMacroStatuses = useMemo(() => {
     if (!dashboard) return {};
@@ -224,7 +230,7 @@ export default function Dashboard() {
     for (const key of viewMacros) {
       const total = selectedMacroTotals[key] || 0;
       const goal = viewMacroGoals[key] ?? null;
-      statuses[key] = computeMacroStatus(total, goal, dashboard.macroModes?.[key] || 'limit', dashboard.user.goalThreshold, judged);
+      statuses[key] = computeMacroStatus(total, goal, resolveGoalMode(key, dashboard.macroModes?.[key]), dashboard.user.goalThreshold, judged);
     }
     return statuses;
   }, [selectedMacroTotals, dashboard, viewMacros, viewMacroGoals, judged]);

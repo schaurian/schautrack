@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Check, TriangleAlert } from 'lucide-react';
 import type { MacroStatus } from '@/types';
-import { MACRO_LABELS, type MacroKey } from '@/lib/macros';
+import { MACRO_LABELS, resolveGoalMode, type MacroKey } from '@/lib/macros';
 import { ringProgress } from '@/lib/ring';
 import { MACRO_SWATCH, STATUS_BAR, STATUS_TEXT, toStatus, type Status } from '@/lib/status';
 import { Ring } from '@/components/ui/Ring';
@@ -143,7 +143,7 @@ export default function TodayPanel({
 }: Props) {
   const { t, i18n } = useTranslation('dashboard');
   const deltaText = useDeltaText();
-  const calorieDelta = caloriesEnabled && showDeltas ? goalDelta(todayTotal, dailyGoal, macroModes?.calories || 'limit') : null;
+  const calorieDelta = caloriesEnabled && showDeltas ? goalDelta(todayTotal, dailyGoal, resolveGoalMode('calories', macroModes?.calories)) : null;
   const calorieSt = toStatus(calorieStatus.statusClass);
   // A friend's macros they do not track are not shared. One line names them
   // all; a "Not shared" row per macro filled the card with non-data.
@@ -200,7 +200,7 @@ export default function TodayPanel({
               label={MACRO_LABELS[key as MacroKey]?.label || key}
               value={todayMacroTotals[key] || 0}
               goal={macroGoals[key] ?? null}
-              mode={macroModes?.[key] || 'limit'}
+              mode={resolveGoalMode(key, macroModes?.[key])}
               showDelta={showDeltas}
               status={macroStatuses[key] || { statusClass: '', statusText: '' }}
               shared={sharedMacros === null ? null : true}

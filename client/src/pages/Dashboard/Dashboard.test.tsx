@@ -189,6 +189,22 @@ describe('Dashboard URL state and view switcher', () => {
     expect(screen.queryByLabelText('Calories: 0 / 2000 kcal')).toBeNull();
   });
 
+  // A friend who set calories as a target: 1200 of 1800 on a finished day is a
+  // missed target (amber), not "on goal" as a hard-coded 'limit' judged it.
+  it("judges a linked user's calories in their own goal mode", async () => {
+    vi.mocked(getDayEntries).mockResolvedValue({
+      entries: [{ id: 1, date: '2026-11-01', time: '12:00', amount: 1200, name: 'Pasta', macros: null }],
+    } as never);
+    const friendTarget = {
+      ...anna,
+      dailyGoal: 1800,
+      dailyStats: [{ date: '2026-11-01', total: 1200, status: 'under', overThreshold: false, goals: [{ metric: 'calories', total: 1200, goal: 1800, mode: 'target', status: 'under' }] }],
+    } as SharedView;
+    renderAt('/dashboard?user=2&date=2026-11-01', { ...DASHBOARD, sharedViews: [self, friendTarget] });
+    const ring = await screen.findByLabelText('Calories: 1200 / 1800 kcal');
+    expect(ring).toHaveAttribute('data-status', 'warning');
+  });
+
   it('ignores ?user for someone who is not linked', async () => {
     renderAt('/dashboard?user=999');
     await screen.findByText('Tue, Nov 3 — You');
