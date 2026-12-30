@@ -62,6 +62,7 @@ func TestSessionRoutesRejectOutOfRangeIDs(t *testing.T) {
 		{"/api/todos/{id}/update", todos.Update, "/api/todos/%s/update", `{"name":"Walk"}`},
 		{"/api/todos/{id}/delete", todos.Delete, "/api/todos/%s/delete", `{}`},
 		{"/api/todos/{id}/toggle", todos.Toggle, "/api/todos/%s/toggle", `{}`},
+		{"/api/todos/reorder", todos.Reorder, "/api/todos/reorder", `{"order":[%s]}`},
 		{"/admin/users/{id}/delete", admin.DeleteUser, "/admin/users/%s/delete", `{}`},
 		{"/admin/invites/{id}/delete", admin.DeleteInvite, "/admin/invites/%s/delete", `{}`},
 	}
@@ -113,5 +114,10 @@ func TestSessionRoutesRejectOutOfRangeIDs(t *testing.T) {
 				t.Errorf("id %d: status %d; body %s", model.MaxID, rec.Code, rec.Body.String())
 			}
 		})
+	}
+
+	// A reorder list is JSON numbers: a fraction is not an id either.
+	if rec := serve("/api/todos/reorder", `{"order":[1.5]}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("reorder with a fractional id: status %d, want 400", rec.Code)
 	}
 }
