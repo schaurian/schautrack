@@ -13,6 +13,8 @@
  *   dashboard-desktop, dashboard-mobile, add-sheet-mobile, plan-desktop,
  *   plan-mobile, settings-desktop, settings-mobile   raw app captures
  *   card-macros, card-timeline, card-trend           single cards, for the website
+ *   card-weight                                      the day's weight row and the
+ *                                                    weight goal card right under it
  *   card-today-sections, card-empty-day              single cards: the Settings
  *                                                    "Today page" card and the
  *                                                    one-line Entries card of a
@@ -131,6 +133,23 @@ async function card(page: Page, name: string, selector: string) {
   console.log(`  ${OUT}/${name}.png (${selector})`);
 }
 
+/** Two stacked elements as one picture, from the top of `from` to the bottom of `to`. */
+async function cards(page: Page, name: string, from: string, to: string) {
+  await settle(page);
+  await page.locator(from).first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const a = await page.locator(from).first().boundingBox();
+  const b = await page.locator(to).first().boundingBox();
+  if (!a || !b) throw new Error(`${from} / ${to} not on ${page.url()}`);
+  const pad = 12;
+  const x = Math.min(a.x, b.x) - pad, y = Math.min(a.y, b.y) - pad;
+  await page.screenshot({
+    path: `${OUT}/${name}.png`,
+    clip: { x, y, width: Math.max(a.x + a.width, b.x + b.width) + pad - x, height: Math.max(a.y + a.height, b.y + b.height) + pad - y },
+  });
+  console.log(`  ${OUT}/${name}.png (${from} .. ${to})`);
+}
+
 /**
  * Compose the README hero: the desktop app and two phones side by side, on
  * the flat brand stage (no gradients, glows or shadows — see frame-style.ts).
@@ -218,6 +237,8 @@ async function composeOg(browser: Browser) {
   await shotThrough(desktop, 'dashboard', '[data-testid="timeline"]');
   await card(desktop, 'card-macros', '[data-testid="today-summary"]');
   await card(desktop, 'card-timeline', '[data-testid="timeline"]');
+  await cards(desktop, 'card-weight', '[data-testid="weight-row-wrap"]', ':has(> section[aria-labelledby="plan-card-heading"])');
+  await desktop.evaluate(() => window.scrollTo(0, 0));
 
   await desktop.goto(`${BASE}/plan`);
   await shot(desktop, 'plan-desktop');
