@@ -119,7 +119,7 @@ Nothing uploads listing images automatically: `android-release.yml` publishes
 only the app bundle. To replace the listing images, either upload
 `phoneScreenshots/1..7.png` and `featureGraphic.png` by hand in Play Console
 (Grow users > Store presence > Main store listing > Phone screenshots, Feature
-graphic; delete the old ones first). That is the tested route. fastlane
+graphic; delete the old ones first), or through the Play Developer API in one edit (`edits.listings` image `deleteall` + upload, `validate`, `commit`, with the Play service account; used for the v2.12.0 and v2.13.0 sets, hashes read back afterwards). Those are the tested routes. fastlane
 `supply` with the Play service account should do the same, but this command
 has not been run against the listing yet:
 
