@@ -6,7 +6,7 @@
  *
  * Input: the raw 1080x2400 dark-mode screenshots `scripts/android-shots.sh`
  * pulls off the emulator. Output:
- *   app/fastlane/metadata/android/en-US/images/phoneScreenshots/1..6.png
+ *   app/fastlane/metadata/android/en-US/images/phoneScreenshots/1..7.png
  *     1080x1920 (9:16, Play's minimum is 1080 on the short side), opaque PNG:
  *     a short headline over the app on the flat brand stage
  *   app/fastlane/metadata/android/en-US/images/featureGraphic.png  1024x500
@@ -34,6 +34,7 @@ const FRAMES: Array<{ shot: string; title: string; sub: string }> = [
   { shot: 'store-week', title: 'Keep each other on track', sub: 'Your week and a friend\'s, one ring per day' },
   { shot: 'store-plan-chart', title: 'Plan your weight', sub: 'A daily budget, a target date and your trend' },
   { shot: 'store-todos', title: 'Build daily habits', sub: 'Recurring todos with streaks, and a note per day' },
+  { shot: 'store-today-sections', title: 'Make Today yours', sub: 'Show, hide and reorder the sections of your day' },
   { shot: 'store-server', title: 'Self-hosted. Your data stays yours', sub: 'Sign in to your own Schautrack server' },
 ];
 

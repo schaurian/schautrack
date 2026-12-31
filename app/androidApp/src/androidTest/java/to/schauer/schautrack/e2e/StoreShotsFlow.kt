@@ -84,6 +84,14 @@ class StoreShotsFlow : E2eBase() {
         // The chart card at the top: leave room above the chart for its title.
         bringTo("plan-chart", 290)
         shot("store-plan-chart")
+
+        // Settings, Today page card: the sections of the Today page, shown,
+        // hidden and reordered. Right under the header and its chips.
+        compose.onNodeWithTag("tab-settings").performClick()
+        waitForTag("settings-screen", 30_000)
+        waitForTag("today-sections-list", 30_000)
+        bringTo("today-sections-card", headerBottom("settings-chips") + 40)
+        shot("store-today-sections")
     }
 
     private fun headerBottom(tag: String): Int =

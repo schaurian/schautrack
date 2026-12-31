@@ -444,7 +444,7 @@ docker compose -f compose.dev.yml up -d --build
    # Play frames + feature graphic (same Playwright image), then the website set into a gh-pages clone
    npx tsx scripts/store-frames.ts ../droid && sh scripts/site-shots.sh ../site ../droid
    ```
-   Then: a `docs:` PR with the images, a PR against `gh-pages` (update `width`/`height` and alt texts that no longer match), and upload `app/fastlane/metadata/android/en-US/images/phoneScreenshots/1..6.png` + `featureGraphic.png` in Play Console (Store presence > Main store listing; delete the old ones first). Look at every image before committing.
+   Then: a `docs:` PR with the images, a PR against `gh-pages` (update `width`/`height` and alt texts that no longer match), and upload `app/fastlane/metadata/android/en-US/images/phoneScreenshots/1..7.png` + `featureGraphic.png` in Play Console (Store presence > Main store listing; delete the old ones first). Look at every image before committing.
 
 **IMPORTANT:** Never push directly to main, and never cut a release or touch production without the user's go-ahead.
 
