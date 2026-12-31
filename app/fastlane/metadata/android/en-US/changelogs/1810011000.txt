@@ -1,0 +1,5 @@
+- New: pick which sections the Today page shows, and their order, in Settings
+- An empty day now shows a compact Entries card instead of a large blank one
+- The weight entry card sits next to your weight goal
+- New nutrition goals start with sensible defaults: protein and fiber as targets, the rest as limits
+- The Track button in the Add food sheet stays reachable on small screens
