@@ -58,8 +58,8 @@ adb shell am instrument -w \
   "$pkg" | tee "$OUT/instrument.log"
 grep -q '^OK (1 test)' "$OUT/instrument.log"
 
-# The six store-frames.ts frames; a missing one fails the run here, not there.
-for name in today add week plan-chart todos server; do
+# The seven store-frames.ts frames; a missing one fails the run here, not there.
+for name in today add week plan-chart todos today-sections server; do
   f=dark-store-$name.png
   adb pull "/sdcard/Download/parity/$f" "$OUT/$f" >/dev/null
   echo "  $OUT/$f"

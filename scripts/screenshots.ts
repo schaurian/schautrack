@@ -13,6 +13,10 @@
  *   dashboard-desktop, dashboard-mobile, add-sheet-mobile, plan-desktop,
  *   plan-mobile, settings-desktop, settings-mobile   raw app captures
  *   card-macros, card-timeline, card-trend           single cards, for the website
+ *   card-today-sections, card-empty-day              single cards: the Settings
+ *                                                    "Today page" card and the
+ *                                                    one-line Entries card of a
+ *                                                    day with nothing logged
  *   hero.png                                         the README hero, composed
  *   og.png                                           schautrack.com's link preview, composed
  *
@@ -30,6 +34,14 @@ const PASSWORD = 'demo1234demo';
 
 const DESKTOP = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
+
+/** The demo timezone's date N days back (as scripts/demo-seed.ts computes it). */
+function daysBack(n: number): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.DEMO_TZ || 'Europe/Berlin' }).format(new Date());
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
 
 async function newDarkPage(browser: Browser, viewport: { width: number; height: number }, scale: number) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -220,6 +232,14 @@ async function composeOg(browser: Browser) {
 
   await desktop.goto(`${BASE}/settings`);
   await shot(desktop, 'settings-desktop');
+  await card(desktop, 'card-today-sections', '[data-testid="today-sections-card"]');
+  await desktop.evaluate(() => window.scrollTo(0, 0));
+
+  // A day before the seeded meal history (it starts 41 days back) but with a
+  // weigh-in (every second day): the compact one-line empty Entries card.
+  await desktop.goto(`${BASE}/dashboard?date=${daysBack(44)}`);
+  await desktop.getByTestId('entries-empty').waitFor({ timeout: 20000 });
+  await card(desktop, 'card-empty-day', 'section[aria-labelledby="entries-heading"]');
 
   // ---- mobile ------------------------------------------------------------
   const mobile = await newDarkPage(browser, MOBILE, 3);
